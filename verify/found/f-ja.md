@@ -2,7 +2,30 @@
 
 基準版: `ca2abb3ccf1872f0e91510a20efdd57b75f73b00` (verify-lean)。作業枝: verify-codex-proof。
 
-## 第2巡の到達点（最新）
+## 第3巡の到達点（最新）
+
+- G/H/I と後続の帰納仮定の下で局所本体が通過: **15/23**。第2巡の13件に call と ret を追加。call は直接・間接の選択、順序付き引数の移動、G の入れ子 call 契約、fresh/既存いずれの戻り先への set、cleanup/edge を結合。ret は hand/used、held 中の cleanup、Env.ends、G の caller-facing postcondition を結合した。
+- 残る8件: begin（fresh の場合は通過）、def、put、swap、fill（一般 hand と型付きネスト先の本体は通過）、change、size、open。一般の hand、運搬値の Said/Fits、引数列、set の共通補題が通ったため、これらに再利用できる。ただし採用された全プログラムについて Theorems.event / Parts を構成した数は依然0。
+- **重要な不変条件の障害:** Part.new は初期化前の空の Shared ノードを割り当てる。現在の Cover.Val' の full は Firm な Shared 参照に There を要求するため、初期化前の Shared について pending_not_val / pending_not_said で矛盾を Lean により示した。これは安全性の穴という主張ではなく、通常の Cov に初期化前の状態を表現する余地がないという指摘。new/fill を分けた中間不変条件が必要（またはイベントの境界の再検討）。第2巡の再束縛の問題も未解消。
+- **再検証:** Lean 4.37.1、Mathlibなし。元の41ファイルと Event*.lean 全44ファイルを依存順コンパイルし、全44ファイルを一括 import して通過。計4,616行。213件の #print axioms を確認、sorryAx 0、追加 axiom 0、新規ファイルのエラー・警告0。既存の判定・機械・証明・verify/run/ は変更していない。
+
+### 第3巡の追加条件（名前付き）
+
+| 名前 | 残る根拠 |
+|---|---|
+| HandMoveRule | G/H/I: Lone、NoArenaAt、運搬値の Off、実際の移動後の Aside。 |
+| HandStateRule | G/I: 手渡し後の Typ/Tab/Mem（Cov と Said は hand_general で証明した）。 |
+| ArgEvidence / ArgsRules | G/H/I: 各引数の型/表/full/ownership、HandMoveRule、既に運搬中の値が次の移動元に依存しない Off。 |
+| SetDestination / SetRule | I/G/H: 既存の生きた目的変数か fresh の境界、型・表、アリーナの非消去、Apart、Aside。 |
+| WhoReady | I: 間接関数/クロージャの型と full。who_safe は実際の whoE と codes/EnvT を結ぶ。 |
+| Called / CallRule | G/H/I: 入れ子の rest .call の契約のみ。成功時の呼出し側 Cov と戻り値の Said/Fits/comes。 |
+| RetHandRule / UsedNumbers | I/G/H: return の hand と数の更新後の評価。 |
+| RetCleanRule | G/H/I: 実際の .vars が運搬中の戻り値を保つこと。 |
+| RetPostRule | G/H/I: accepted な return summary と cleanup 後の Cov/RetPayload から、フレーム終了後に caller の postcondition を構成する。 |
+
+以下は各時点の作業経過。
+
+## 第2巡終了時の到達点（過去の記録）
 
 - G/H/I と後続の帰納仮定を明示した局所本体: **13/23**。前回の9件に end・turn・fail・look（深い場合も）を追加。look の一般の参照探索には DeepRule が残る。参照を含まない型については deep_rule_plain でその条件も証明した。
 - 残る10件: begin（fresh なら局所本体）、def、put、swap、fill（通常のコピー・ネスト先の局所本体）、change、size、open、call、ret。個別の構成部品は全件あり。採用された全プログラムの Theorems.event / Parts に接続できた数はまだ0。
