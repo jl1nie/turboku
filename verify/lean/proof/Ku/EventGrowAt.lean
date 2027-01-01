@@ -99,7 +99,7 @@ theorem grown_since {g : Call} {U : Objs} {ρ : Env} {st : St} {O : List (Loc ×
     have bound := fits_refs_bounds (mem.fits o b h3) (have ⟨u,e1,_,e2⟩ := hr; refs_down e1 e2)
     have fast : Fast g st r → Fast {g with T := U} st r := .imp (fun e => by show (U r.o).node = true; rw [le.2 _ bound]; exact e) (.imp (grown_firm le bound).mpr id)
     exact (h8 p r hr).imp id (.imp (.imp id fast)
-      fun ⟨l,m,k1,k2,k3,k4,k5⟩ => ⟨l,m,k1,by cases l <;> exact k2,grown_tells le bound k3,k4,k5.imp fast id⟩)
+      fun ⟨l,m,k1,k2,k3,k4,k5⟩ => ⟨l,m,k1,by cases l <;> exact k2,grown_tells le bound k3,k4,k5.imp fast (.imp id fun h e e' => h e (e'.imp id (grown_firm le bound).mp))⟩)
   · obtain ⟨h1,h2,h3,h4⟩ := h.safe r hr
     obtain ⟨b,h5,_⟩ := leads_iff.mp h4
     have bound : r.o < g.T.n := by rw [← mem.size]; exact (List.getElem?_eq_some_iff.mp h5).1

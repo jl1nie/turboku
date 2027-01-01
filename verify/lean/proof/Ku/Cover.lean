@@ -268,7 +268,7 @@ def FineAt (f : List (Loc × VF)) (l : Loc) : Prop := ∀ u w, (l, u) ∈ f → 
 def Fast (r : Ref) : Prop := (g.T r.o).node = true ∨ (Firm g r ∧ Leads st r)
 /-- It was put there since, as it is told. -/
 def PutIn (f : List (Loc × VF)) (o : Nat) (p : List (Nat × Nat)) (r : Ref) : Prop := (o < g.globs ∧ Fast g st r) ∨
-  ∃ l m, g.puts l m ∧ PutAt g l o p ∧ Tells g ρ m r ∧ HeldAt f l m ∧ (Fast g st r ∨ (r.o < g.start ∧ (FineAt f l → g.hot m.loc → Leads st r)))
+  ∃ l m, g.puts l m ∧ PutAt g l o p ∧ Tells g ρ m r ∧ HeldAt f l m ∧ (Fast g st r ∨ (r.o < g.start ∧ (FineAt f l → g.hot m.loc ∨ Firm g r → Leads st r)))
 /-- **What is so of what was there before the call**: it is there still; where no write is told it is as it was; each reference in it is an
 old one, or one that it tells to have put there; and what no told write breaks leads somewhere still. -/
 structure Since (f : List (Loc × VF)) : Prop where
@@ -390,7 +390,7 @@ theorem Since.keep (h : Since g ρ st f) (k : ∀ (o : Nat) b, o < g.start → g
   by_cases hn : (g.T r.o).node = true
   · exact .inl (.inl hn)
   refine k6.imp fast fun ⟨k4, k6⟩ => ⟨k4, fun e e' =>
-    hl r (by simpa using hn) (.inl ⟨k4, .inr ⟨l, m, k3, e', k5, e⟩⟩) (k6 (fun u w hu hw => have ⟨u', h1, _, h3⟩ := ho l u hu; have ⟨w', h4⟩ := h3 w hw; e u' w' h1 h4) e')⟩
+    hl r (by simpa using hn) (e'.imp (fun e' => ⟨k4, .inr ⟨l, m, k3, e', k5, e⟩⟩) id) (k6 (fun u w hu hw => have ⟨u', h1, _, h3⟩ := ho l u hu; have ⟨w', h4⟩ := h3 w hw; e u' w' h1 h4) e')⟩
 theorem has_join {a b : Has} (h : a.join b = a) : (a = .none → b = .none) ∧ (a = .full → b = .full) ∧ (a = .maybe → b = .none ∨ b = .full ∨ b = .maybe) := by
   cases a <;> cases b <;> simp_all [Has.join]
 theorem val_has {a b : VF} (h1 : a.has.join b.has = a.has) (h2 : ∀ l ∈ b.loans, l ∈ a.loans) (h3 : ∀ k ∈ b.codes, k ∈ a.codes)

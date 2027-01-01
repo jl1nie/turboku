@@ -520,7 +520,7 @@ theorem Wr.since (W : Wr c g ρ st a x st' q tw) (hc : Since g ρ st O)
       · refine lead base hrt ?_
         rcases g4.2 with g4 | g4
         · exact safe_none base g4
-        · exact tells_safe W.apart e3 W.way (.inl hot) (g4 m e6)
+        · exact tells_safe W.apart e3 W.way hot (g4 m e6)
       · rcases ho l v hv with ⟨v', i1, _, i3⟩ | h
         · exact (i3 fun w => fine v' w i1).1 w hw
         · have := h o p e2; exact hp this.1 this.2

@@ -179,7 +179,7 @@ theorem put_since (hc : Since g ρ st f.outs) (W : Wr c g ρ st a x st' q tw) (R
       rcases w1 with w1 | ⟨l, w1, _, w4, _⟩
       · obtain ⟨u, g6, g7⟩ := h2.out q hq y d e
         exact .inr ⟨.out y d, m, R.puts _ m (hK m g4), ⟨k0, w1, w2, covers_app (by rw [← w3]; exact hp)⟩, g5.1, ⟨u, e ▸ g6, g7 m g4⟩,
-          (R.before _ _ m (hK m g4) r g5.1).imp (fun h => .inr ⟨h, g5.2 (.inr h) r .here⟩) fun h => ⟨h, fun _ h => g5.2 (.inl h) r .here⟩⟩
+          (R.before _ _ m (hK m g4) r g5.1).imp (fun h => .inr ⟨h, g5.2 (.inr h) r .here⟩) fun h => ⟨h, fun _ h => g5.2 h r .here⟩⟩
       · cases l with
         | glob n => exact glob (by rw [← w2, w4.1]; exact w4.2)
         | node => rw [← w2] at nn; rw [show (g.T k0.o).node = true from w4] at nn; cases nn
