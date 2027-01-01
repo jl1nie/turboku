@@ -308,3 +308,5 @@ SelectedRule と TagSelectedRule の入口に Settled を追加し、Live/LiveBa
 ### 21:37 前提点検（WriteOutSafe / Typ.outs）
 追加の受理回帰 a–c はコンパイラ・旧新判定とも受理、各 ok 12/12、bad/lost/stop 0。WriteOutSafe の direct/firm と Typ.outs は撤去対象であり、これらを仮定した既存の局所証明は新契約で再検証する。put/fill/swap にノードを書かない条件を追加しない。
 EventPastContract.past_all_from_firm_conflict は、単純な「past の out に対する全 From のノード禁止」も強過ぎることを Lean で示す。深さ2以上で firm の out が past に入り、表に任意のノードがあると、From の firm 分岐は無関係なそのノードも含むため矛盾する。実際の入口到達範囲と汎用の Firm の区別が必要で、G での firm/inner/outs の契約と合わせて扱う。Apart の own/vars/alone/other は R8/R14 から G で導く方針、one/noin はその契約の確定まで残る。Aside（MarksOk と数の条件を満たす ν の存在）は事象後の未証明の H/I 条件であり、Fの局所証明が通ったこととは区別する。
+
+21:43: EventPastContract に、入口で固定した直接の outs だけを対象とする EntryPast を追加。型表の node 属性から実機の OfNode を除けること（EntryPast.nonnode）、既存番地の型表拡張で不変なこと（EntryPast.grow）を証明。現在の値の中にノード参照を書かない条件ではない。加えて、calls の past 検査の実際の内側ループ（翻訳済み as_ のローン列）について tri_past_mapped / tri_past_mapped_all を証明：各ローンは .node ではなく、mine 以外なら呼出し側の said.past に入る。Fact は保存する。Lean 4.37.1、sorry なし、標準3公理以内。as_ の実際の到達経路および firm への接続は G の残件であり、EntryPast はまだ Typ.outs の完全な置換ではない。

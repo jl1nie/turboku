@@ -1,4 +1,5 @@
 import Ku.Logic
+import Ku.Keep
 
 namespace Ku.Cover
 open Ku.Base Ku.Judge
@@ -25,5 +26,112 @@ theorem past_all_from_firm_conflict {c : Cx} {g : Call} {ρ : Env} {x d o : Nat}
   have no := contract x d q recorded qfrom
   simp [q, node] at no
 
+/-- The fixed call-entry obligation for references explicitly represented
+by outs. It talks about object identity, not the current contents. No ban
+on storing a newly allocated node through an out is imposed here. The
+firm fallback needs its own actual-entry reachability witness in G. -/
+def EntryPast (c : Cx) (g : Call) : Prop :=
+  ∀ x d r, Loc.out x d ∈ c.said.past → g.outs x d r →
+    (g.T r.o).node = false
+
+theorem EntryPast.nonnode {c : Cx} {g : Call} {st : St}
+    (h : EntryPast c g) (typed : Typed g.S g.T st)
+    (hp : Loc.out x d ∈ c.said.past) (ho : g.outs x d r) :
+    ¬ OfNode st r := by
+  rintro ⟨b,hb,hn⟩
+  have e := (typed.node _ _ hb).mpr hn
+  rw [h x d r hp ho] at e
+  contradiction
+
+theorem EntryPast.grow {c : Cx} {g : Call} {U : Objs}
+    (h : EntryPast c g) (hl : Objs.le g.T U)
+    (bound : ∀ x d r, g.outs x d r → r.o < g.T.n) :
+    EntryPast c {g with T := U} := by
+  intro x d r hp ho
+  change (U r.o).node = false
+  rw [hl.2 _ (bound x d r ho)]
+  exact h x d r hp ho
+
+/-- This is the exact body of the inner past loop in calls, after as_
+has translated the callee's location to a caller loan. -/
+def pastMapped (c : Cx) (a : Loan) : Prop :=
+  a.loc ≠ .node ∧
+    ((match a.loc with | .var x => c.f.mine.getD x true | _ => false) = false →
+      a.loc ∈ c.said.past)
+
+theorem tri_past_mapped {c : Cx} {F : Fact → Prop} (a : Loan) (name : String) :
+    Tri c (fun w => F w.f) (do
+      if a.loc == .node then
+        err s!"R5 {name} lets an arena begin again, and then uses a node that it gets"
+      else if !(← mine a.loc) then
+        tell fun u => { u with past := un u.past [a.loc] })
+      (fun _ w => F w.f ∧ pastMapped c a) := by
+  refine tri_ite (fun h => tri_err) fun hn => ?_
+  have key : a.loc ≠ .node := by simpa using hn
+  have mine_eq : ∀ w : W, (mine a.loc c) w =
+      ((match a.loc with | .var x => c.f.mine.getD x true | _ => false),w) := by
+    cases e : a.loc <;> intro w <;> first | rfl | (simp only [m,e]; rfl)
+  let b := match a.loc with | .var x => c.f.mine.getD x true | _ => false
+  have H : Tri c (fun w => F w.f) (if !b then tell fun u => {u with past := un u.past [a.loc]} else pure ())
+      (fun _ w => F w.f ∧ pastMapped c a) := by
+    refine tri_ite (fun _ => ?_) fun h => ?_
+    · exact tri_tell (fun s => past_add s a.loc) fun w hw hu =>
+        ⟨hw,key,fun _ => hu.past _ (past_added _ _)⟩
+    · exact tri_pure fun w hw => ⟨hw,key,fun hb => by
+        change b = false at hb
+        simp [hb] at h⟩
+  have E (w : W) : ((do if !(← mine a.loc) then tell fun u => {u with past := un u.past [a.loc]} : J Unit) c) w =
+        ((if !b then tell fun u => {u with past := un u.past [a.loc]} else pure () : J Unit) c) w := by
+    show (((if !((mine a.loc c w).1) then tell fun u => {u with past := un u.past [a.loc]} else pure () : J Unit) c) (mine a.loc c w).2) = _
+    rw [mine_eq]
+  exact ⟨fun w he => H.mono w (by rw [E] at he; exact he),
+    fun w hp he => by rw [E] at he ⊢; exact H.spec w hp he⟩
+
+/-- The inner loop of calls checks every mapped loan, not merely one
+chosen representative. -/
+theorem tri_past_mapped_all {c : Cx} {F : Fact → Prop}
+    (ls : List Loan) (name : String) :
+    Tri c (fun w => F w.f) (do
+      for a in ls do
+        if a.loc == .node then
+          err s!"R5 {name} lets an arena begin again, and then uses a node that it gets"
+        else if !(← mine a.loc) then
+          tell fun u => {u with past := un u.past [a.loc]})
+      (fun _ w => F w.f ∧ ∀ a ∈ ls, pastMapped c a) := by
+  apply tri_each
+  intro a ha b
+  refine tri_ite (fun _ => tri_bind (tri_err (Q := fun _ _ => False)) fun _ => tri_pure fun _ h => h.elim) fun hn => ?_
+  have key : a.loc ≠ .node := by simpa using hn
+  let m := match a.loc with | .var x => c.f.mine.getD x true | _ => false
+  have mine_eq : ∀ w : W, (mine a.loc c) w = (m,w) := by
+    cases e : a.loc <;> intro w <;> first | rfl | (simp only [m,e]; rfl)
+  have H : Tri c (fun w => F w.f)
+      (if !m then do
+        tell fun u => {u with past := un u.past [a.loc]}
+        pure (.yield PUnit.unit : ForInStep PUnit)
+      else pure (.yield PUnit.unit)) (fun s w => F w.f ∧ pastMapped c a ∧ ∃ z, s = .yield z) := by
+    refine tri_ite (fun _ => ?_) fun h => ?_
+    · refine tri_bind (tri_tell (fun s => past_add s a.loc) (P := fun w => F w.f) (Q := fun _ w => F w.f ∧ pastMapped c a) fun w hw hu => ?_) fun _ => ?_
+      · exact ⟨hw,key,fun _ => hu.past _ (past_added _ _)⟩
+      · exact tri_pure fun _ h => ⟨h.1,h.2,_,rfl⟩
+    · exact tri_pure fun w hw => ⟨hw, ⟨key,fun hb => by change m = false at hb; simp [hb] at h⟩,_,rfl⟩
+  have E (w : W) : ((do
+      if !(← mine a.loc) then
+        tell fun u => {u with past := un u.past [a.loc]}
+        pure (.yield PUnit.unit : ForInStep PUnit)
+      else pure (.yield PUnit.unit) : J (ForInStep PUnit)) c) w =
+      ((if !m then do
+        tell fun u => {u with past := un u.past [a.loc]}
+        pure (.yield PUnit.unit : ForInStep PUnit)
+      else pure (.yield PUnit.unit) : J (ForInStep PUnit)) c) w := by
+    show (((if !((mine a.loc c w).1) then do tell fun u => {u with past := un u.past [a.loc]}; pure (.yield PUnit.unit : ForInStep PUnit) else pure (.yield PUnit.unit) : J (ForInStep PUnit)) c) (mine a.loc c w).2) = _
+    rw [mine_eq]
+  exact ⟨fun w he => H.mono w (by rw [E] at he; exact he),
+    fun w hp he => by rw [E] at he ⊢; exact H.spec w hp he⟩
+
+#print axioms tri_past_mapped_all
+#print axioms tri_past_mapped
+#print axioms EntryPast.nonnode
+#print axioms EntryPast.grow
 #print axioms past_all_from_firm_conflict
 end Ku.Cover
