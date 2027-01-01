@@ -115,3 +115,5 @@ EventPutWholeMore.whole_put_after_clean_more は裸変数の local/非arena put 
 EventWriteCarry.said_after_write / Carried.write: 実際の Wr、元の strict Fits、Judge.bringing が検査する Free から、運んでいる別の値の Said/Carried を書込後も保存する。swap の旧値を新値書込から old への代入まで運ぶ時に使える。標準3公理のみ。
 
 EventPutWholeLive.put_whole_mine_event_live: 裸変数の mine/非arena put を実際の Base.step と Judge.does から全事象接続。hand_live_more、PutCarryCleanMore（value と More の事前掃除契約）、whole_put_after_clean_more、MoreEdgeRule を組み合わせ、More の消去を仮定しない。数・lit・既存 slot と arena 識別子の G/H/I 条件は残る。標準3公理のみ。
+
+EventArenaWrite: resetArena は実際の root write と同じ arena 番地で node を kill する。Live.resetArena は g.mine の変数は node でないことと C kill_mem、Settled.kill から Live を保持。whole_write_lasts_dead は NoArenaAt より弱い NoLiveArenaAt（dead node の表行は残ってよい）で、以後の root write が live bit を変えないことを証明。H の anew との Cov/Said 対応を別に接続する。標準公理のみ。
