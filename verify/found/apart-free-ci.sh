@@ -27,10 +27,14 @@ cmp -s "$W/old/Ku/Judge.lean" "$W/new/Ku/Judge.lean" && { echo "::error::both ju
 DUMPBIN=$(find "$K/target/release/deps" -maxdepth 1 -type f -executable -name 'dump-*' | head -1)
 python3 "$ROOT/verify/lean/patterns/gen/apartfree.py" "$W/apartfree.txt"
 for f in "$ROOT"/verify/run/c1_*.txt.xz "$ROOT"/verify/found/added-corpus/*.txt.xz; do xzcat "$f" > "$W/$(basename "$f" .txt.xz).txt"; done
+# A thousand programs at a time: a dump is read as a whole.
+mkdir "$W/part"
+for f in "$W"/*.txt; do awk -v p="$W/part/$(basename "$f" .txt)" '/^### / { if (n % 1000 == 0) { close(o); o = sprintf("%s@%03d.txt", p, n / 1000) } n++ } o { print > o }' "$f"; rm "$f"; done
+ls "$W/part" | wc -l; free -g | sed -n 2p; df -h "$W" | tail -1
 run() { # one corpus
-  local n=$1; (cd "$K"; PROBE="$W/$n.txt" DUMP="$W/$n.dump" "$DUMPBIN" dump) > /dev/null 2>&1
+  local n=$1; (cd "$K"; PROBE="$W/part/$n.txt" DUMP="$W/$n.dump" "$DUMPBIN" dump) > /dev/null 2>&1
   "$W/pick/main" "$W/$n.dump" "$W/$n.some" > "$W/results/$n.pick"; rm "$W/$n.dump"
-  "$W/old/main" "$W/$n.some" 1 0 6 > "$W/results/$n.old" ; "$W/new/main" "$W/$n.some" 1 0 6 > "$W/results/$n.new"; }
+  "$W/old/main" "$W/$n.some" 1 0 6 > "$W/results/$n.old" ; "$W/new/main" "$W/$n.some" 1 0 6 > "$W/results/$n.new"; rm "$W/$n.some"; }
 export -f run; export W K DUMPBIN
-(cd "$W"; ls *.txt | sed 's/.txt$//') | xargs -P 4 -I{} bash -c 'run {}'
+(cd "$W/part"; ls *.txt | sed 's/.txt$//') | xargs -P 4 -I{} bash -c 'run {}'
 python3 "$ROOT/verify/found/apart-free-tell.py" "$W/results"
