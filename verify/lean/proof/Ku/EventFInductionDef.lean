@@ -33,8 +33,9 @@ structure OrdinaryDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   prepare : let p := defPrepare (B.M.cx k) x ((B.M.cx k).f.evs.getD i default).extra ps (B.M.cx k) (reset w i)
         Ok (B.M.cx k) p.2
   scalarSource : ScalarDefSource g ρ (g.S.ty k x) how ps
-  assign : ∀ g' v s, Grown g g' →
+  assign : ∀ g' vs v s, Grown g g' → makes st ρ ps = .ok (vs,s) → built s ρ how vs = .ok v →
         let p := defPrepare (B.M.cx k) x ((B.M.cx k).f.evs.getD i default).extra ps (B.M.cx k) (reset w i)
+        AtCore (B.M.cx k) g' ρ s p.2.f → Live B.M.S g' k ρ s (B.M.dead k i) →
         AssignAfterContracts (B.M.cx k) g' k ρ s p.2 x v p.1
   check : let p := defPrepare (B.M.cx k) x ((B.M.cx k).f.evs.getD i default).extra ps (B.M.cx k) (reset w i)
         assignSiteCheck (B.M.cx k).f fn e (B.M.dead k i) p.2.f = true ∧ arenaNamesCheck p.2.f = true
@@ -144,10 +145,11 @@ structure MarkDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   rules : DeadCorePartsRules B.M.S (B.M.cx k) k ((B.M.cx k).f.evs.getD i default).extra
         (defPtr (B.M.cx k) x) ρ (B.M.dead k i) ps ts (reset w i) []
   okParts : PartsOk (B.M.cx k) ((B.M.cx k).f.evs.getD i default).extra (defPtr (B.M.cx k) x) ps (reset w i)
-  assign : ∀ g' s v, Grown g g' →
+  assign : ∀ g' vs s v, Grown g g' → makes st ρ ps = .ok (vs,s) → built s ρ (.mark j t) vs = .ok v →
         let mid := defPartsJ ((B.M.cx k).f.evs.getD i default).extra (defPtr (B.M.cx k) x) ps (B.M.cx k) (reset w i)
         let G := markDefGot mid.1 mid.2
         let after := (gets x G (B.M.cx k) mid.2).2
+        AtCore (B.M.cx k) g' ρ s mid.2.f → Live B.M.S g' k ρ s (B.M.dead k i) →
         AssignMarksRule (B.M.cx k) g' k ρ s mid.2 x v G (B.M.dead k i) (markDefList (B.M.cx k) x t mid.1 mid.2 after)
   okGets : let mid := defPartsJ ((B.M.cx k).f.evs.getD i default).extra (defPtr (B.M.cx k) x) ps (B.M.cx k) (reset w i)
         Ok (B.M.cx k) (gets x (markDefGot mid.1 mid.2) (B.M.cx k) mid.2).2

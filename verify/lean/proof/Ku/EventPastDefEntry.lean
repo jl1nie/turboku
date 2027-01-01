@@ -24,8 +24,9 @@ theorem event_def_ordinary_entry_core {M : Form} {pr : Prog} {rest : Rest} {fuel
     (prepare : let p := defPrepare (M.cx k) x ((M.cx k).f.evs.getD i default).extra ps (M.cx k) (reset w i)
       Ok (M.cx k) p.2)
     (scalarSource : ScalarDefSource g ρ (g.S.ty k x) how ps)
-    (assign : ∀ g' v s, Grown g g' →
+    (assign : ∀ g' vs v s, Grown g g' → makes st ρ ps = .ok (vs,s) → built s ρ how vs = .ok v →
       let p := defPrepare (M.cx k) x ((M.cx k).f.evs.getD i default).extra ps (M.cx k) (reset w i)
+      AtCore (M.cx k) g' ρ s p.2.f → Live M.S g' k ρ s (M.dead k i) →
       AssignEntrySetup (M.cx k) g' k ρ s p.2 x v p.1 (M.dead k i))
     (okGets : let p := defPrepare (M.cx k) x ((M.cx k).f.evs.getD i default).extra ps (M.cx k) (reset w i)
       Ok (M.cx k) (gets x p.1 (M.cx k) p.2).2)
@@ -74,7 +75,7 @@ theorem event_def_ordinary_entry_core {M : Form} {pr : Prog} {rest : Rest} {fuel
     have sameWorld : g'.S = g.S := by obtain ⟨_,rfl,_⟩ := gr; rfl
     rw [sameWorld]
     exact scalar_ready_from_def_source live.settled scalarSource initialReady actual builtOk
-  refine Safe.bind (assign_entry_setup_core ha' hl fit scalar world' (world' ▸ said) full (assign g' v s gr) okGets) fun (s',ρ') hs ⟨g'',gr',value,ha'',hl'⟩ => ?_
+  refine Safe.bind (assign_entry_setup_core ha' hl fit scalar world' (world' ▸ said) full (assign g' vs v s gr actual builtOk ha' hl) okGets) fun (s',ρ') hs ⟨g'',gr',value,ha'',hl'⟩ => ?_
   have tail := defTail_core (how := how) (ps := ps) (known := w.f.nums) ha''
     (fun z hz => by rw [← def_lit_actual actual builtOk hz]; exact value)
     (numbers vs s v s' ρ' actual builtOk hs)

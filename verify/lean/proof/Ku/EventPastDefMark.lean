@@ -77,10 +77,11 @@ theorem event_def_mark_core {M : Form} {pr : Prog} {rest : Rest} {fuel k i x j t
     (rules : DeadCorePartsRules M.S (M.cx k) k ((M.cx k).f.evs.getD i default).extra
       (defPtr (M.cx k) x) ρ (M.dead k i) ps ts (reset w i) [])
     (okParts : PartsOk (M.cx k) ((M.cx k).f.evs.getD i default).extra (defPtr (M.cx k) x) ps (reset w i))
-    (assign : ∀ g' s v, Grown g g' →
+    (assign : ∀ g' vs s v, Grown g g' → makes st ρ ps = .ok (vs,s) → built s ρ (.mark j t) vs = .ok v →
       let mid := defPartsJ ((M.cx k).f.evs.getD i default).extra (defPtr (M.cx k) x) ps (M.cx k) (reset w i)
       let G := markDefGot mid.1 mid.2
       let after := (gets x G (M.cx k) mid.2).2
+      AtCore (M.cx k) g' ρ s mid.2.f → Live M.S g' k ρ s (M.dead k i) →
       AssignMarksRule (M.cx k) g' k ρ s mid.2 x v G (M.dead k i) (markDefList (M.cx k) x t mid.1 mid.2 after))
     (okGets : let mid := defPartsJ ((M.cx k).f.evs.getD i default).extra (defPtr (M.cx k) x) ps (M.cx k) (reset w i)
       Ok (M.cx k) (gets x (markDefGot mid.1 mid.2) (M.cx k) mid.2).2)
@@ -96,14 +97,14 @@ theorem event_def_mark_core {M : Form} {pr : Prog} {rest : Rest} {fuel k i x j t
   let mid := defPartsJ ((M.cx k).f.evs.getD i default).extra (defPtr c x) ps c (reset w i)
   rw [step_ev hf he]
   simp only [evE,hw]
-  refine Safe.bind (def_parts_core rules (l := []) rfl h live (by simp [Carried]) okParts) fun (vs,s) _ ⟨g',gr,ha,hl,_,_,_⟩ => ?_
+  refine Safe.bind (def_parts_core rules (l := []) rfl h live (by simp [Carried]) okParts) fun (vs,s) actual ⟨g',gr,ha,hl,_,_,_⟩ => ?_
   have same : g'.S = g.S := by obtain ⟨U,rfl,_⟩ := gr; rfl
   have world' : g'.S.ty k x = handTy c x := by rw [same]; exact world
   have dest' : g'.S.ty k x = .struct si args := by rw [same]; exact dest
   have typ' : (Mean.isMark g'.S.D (.struct si args)).isSome = true := by rw [same]; exact markTy
-  refine Safe.bind (mark_build_core typ') fun v _ ⟨fit,said,ready⟩ => ?_
+  refine Safe.bind (mark_build_core typ') fun v builtOk ⟨fit,said,ready⟩ => ?_
   have said' : Said g' ρ s v (handTy c x) (markDefGot mid.1 mid.2).v := by rw [← world',dest']; exact said
-  refine Safe.bind (assign_marks_core ha hl (dest'.symm ▸ fit) (dest'.symm ▸ ready) world' said' rfl (assign g' s v gr) okGets)
+  refine Safe.bind (assign_marks_core ha hl (dest'.symm ▸ fit) (dest'.symm ▸ ready) world' said' rfl (assign g' vs s v gr actual builtOk ha hl) okGets)
     fun (s',ρ') _ ⟨g'',gr',_,ha',hl'⟩ => ?_
   exact done_core_live_dead (w := w) (i := i) (gr.trans gr') ha' hl' okClean (clean g'' s' ρ')
     (congrArg W.f (mark_def_after hj gone).symm) dead (guard ρ') (selected ρ') (edge ρ')
