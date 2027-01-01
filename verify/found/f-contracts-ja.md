@@ -85,7 +85,7 @@
 | `PartsOk` | FDef | 部品を1つずつ進めた途中でも、判定に文句が無い | `MarkDefSite`, `OrdinaryDefSite` |  |
 | `DeadCorePartsRules` | FDef | `def_` の部品を左から順に作る | `MarkDefSite`, `OrdinaryDefSite` |  |
 | `DeadCorePartRule` | FDef | `def_` の部品1つ。貸す、数、関数、読む、動かすなど、形ごとに補題がある | `DeadCorePartsRules` | `dead_core_part_lend_rest_rule`(FAllMore), `dead_core_part_lend_slice_rule`(FAllMore), `dead_core_part_take_plain_rule`(FDefMore), `dead_core_part_lend_some_rule`(FAllMore), `dead_core_part_take_move_rule`(FDefMore) ほか12 |
-| `FindReady` | EventPastFillNested | 書き込む場所の道に参照をたどる段が無いか、まだこの関数でアリーナを作り直していない(下の「形の穴」) | `FillNestedCoreSide`, `PutArenaRootCoreSide`, `PutElemCoreSide`, `PutLastCoreSide`, `PutOrdinaryRootCoreSide` |  |
+| `FindReady` | EventThereReady | 場所の道に参照をたどる段が無いか、まだこの関数でアリーナを作り直していない(下の「形の穴」3)。読む・書く出来事の全部が使う | 10個の Site | `same`(EventThereReady) |
 | `IdxReady` | EventPutElemJudge | 添字の変数が full で、検査を省いていない | `PutElemCoreSide` |  |
 | `okIdx` | Finds | 添字の型が整数 | `PutElemCoreSide` |  |
 | `FillFree` | FFill | 埋める場所への書き込みで、別の事実が使えなくならない | `FillNestedCoreSide` | `mask_fill_free`(FFill), `node_fill_free`(FFill) |
@@ -98,9 +98,8 @@
 | `OpenCopyMetaReady` | FOpen | 上と同じ。写しを取る時の、値の付き物 | `CopyOpenSite` |  |
 | `NumOpenCoreRules` | FOpen | 数の部品を1つずつ写す `open` の条件 | `ManyNumOpenSite` |  |
 | `there` | Theorems | 出来事の無い所へ行かない | `FLocalContracts` | `there`(EventIntProg) |
-| `ThereCoreFor` | EventNumCore | この場所を読むと、判定の言う場所に着く。**参照をたどる道にはまだ定理が無い**(下の「形の穴」3) | 10個の Site | `there_core_no_to`(FSwap) |
 | `NumTy` | NumLink | 数の式の型 | `ChangeSite`, `CheckNumbers`, `SizeRules` |  |
-| `NumPlaces` | EventNumCore | 数の式が読む場所 | `ChangeSite`, `CheckSite`, `SizeSite` |  |
+| `NumPlaces` | EventNumCore | 数の式が読む場所 | `ChangeSite`, `CheckSite`, `SizeSite` | `imp`(EventNumCore) |
 | `Free` | After | 書き込む場所を、この事実は指していない | `FillFree`, `FillNestedCoreSide` | `off_free`(FSwap), `free_leftOut`(After), `free_left`(After), `free_hits`(After), `free_nil`(After) ほか2 |
 | `Off` | Gone | この変数を、この事実は指していない | `HandMoveRule`, `MaskMoveRule`, `SwapGhostRule` | `priorOff_actual`(FDefMore) |
 
@@ -121,9 +120,13 @@
 | `SwapWholeCoreSide` | FSwap | 変数を丸ごと `swap` | `WholeSwapSite` |  |
 | `RetHandRule` | FRet | 返す変数を動かす | `RetSite` |  |
 
+## 直した前提
+
+`look`・`tag`・`change`・`check`・`size`・`swap`・`open` は前に `ThereCoreFor` を求めていた。「どの事実からでも読める」と言うので、参照をたどる道では誰も出せず、アリーナを使わないプログラムでも `*p` を読む所を埋められなかった。今は `FindReady` だけを求め、残りは `there_ready`・`num_ready` が示す。
+
 ## 形の穴:F にまだ定理が無い形
 
-上の約束を全部示しても、`…Site` に入れられない形がある。コンパイラはこの形を出すので、そういうプログラムには `FLocalContracts` を渡せない。G・H・I の仕事ではなく、**F の残り**。
+上の約束を全部示しても、`…Site` に入れられない形がある。コンパイラはこの形を出すので、そういうプログラムには `FLocalContracts` を渡せない。G・H・I の仕事ではなく、**F の残り**(2 は H と一緒に G の側で受け持つ)。どの形にも入らない出来事は `EventForms.lean` の `formGaps` で数えられる。
 
 1. **`open` のほとんど**。今あるのは3つだけ:数を1つ取る、数をいくつか取る(元が変数そのもので、variant を覚えている時)、読むだけの参照を1つ写す(`CopyOpenSite`)。無いのは、
    - 中身を借りる名前(`case .some(&x)`, `&mut x`。`Part.lend`)
@@ -131,11 +134,9 @@
    - 印のある中身(`marky`)
    - 数でも参照でもない中身の写し(数だけの構造体など)と、種類の違う名前がいくつかある形
 2. **アリーナの型の変数を丸ごと書く・入れ替える**:`MinePutSite`, `CapturePutSite` と `swap` の2つは `arena = false`、`anew = false`。大域変数と参照の先への `put` だけは `ArenaPutSite` がある。
-3. **参照をたどる道**(`*p`, `p.x`)。
-   - `look`・`tag`・`change`・`check`・`size`・`swap`・`open` は `ThereCoreFor` を求める。これは「どの事実からでも」と言うので、出せるのは参照をたどらない道だけ(`there_core_no_to`)。たどる道には `tri_there_before_reset` があるが、「まだアリーナを作り直していない(`old = false`)」を書く欄が `ThereCoreFor` に無い。**アリーナを使わないプログラムでも埋められない**。
-   - `aim`・`fill`・`put` には `old = false` の欄がある(`AimBeforeResetSite.old`, `FindReady`)。
-   - アリーナを作り直したあとにたどる道は、どの出来事にも定理が無い。部品は `EventStepToCore`, `EventStepToLater`、Gの側の `GPlaces.Renewed`。
+3. **アリーナを作り直したあとに、参照をたどる道**(`*p`, `p.x`)。同じ関数で先にアリーナを作り直していて(`old = true`)、道に参照をたどる段がある時。どの出来事も同じ条件 `FindReady`(`EventThereReady.lean`)を求めるので、足す所は1つ。部品は `EventStepToCore`, `EventStepToLater`、Gの側の `GPlaces.Renewed`。
 4. **配列の要素への `put` で、添字の検査を省いた形**:`ElemPutSite` の `IdxReady` は `sure = false` を求める。`.near` も除く(形の拡張は `EventPutNearShape`)。
+5. **`def_` の部品**:文字列(`Part.text`)、借り直し(`extra`)、生のポインタへ貸す形、変数でない所からの移動。`…Site` には入るが、`DeadCorePartRule` を出す補題が無い。
 
 `FPutSite.lean` で、示してあったのに最後の定理につながっていなかった `put` の3つの形(参照の先や大域変数を丸ごと、配列の要素、アリーナ)をつないだ。
 
