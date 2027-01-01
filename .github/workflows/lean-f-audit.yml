@@ -1,0 +1,39 @@
+name: Clean Lean F proof audit
+on:
+  push:
+    branches: [verify-codex-proof]
+    paths:
+      - '.github/workflows/lean-f-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Lean 4.37.1
+        run: |
+          curl --fail --location --retry 3 https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+      - name: Rebuild every Ku module from empty out
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$GITHUB_WORKSPACE"
+          W="$RUNNER_TEMP/lean-audit"
+          mkdir -p "$W"/{out/Ku,log}
+          cp -r "$ROOT/verify/lean/proof/Ku" "$W/"
+          (cd "$W"; LEAN_PATH=out python3 "$ROOT/verify/found/holders-proof-audit.py") | tee "$W/result.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lean-f-audit
+          path: |
+            ${{ runner.temp }}/lean-audit/log/
+            ${{ runner.temp }}/lean-audit/result.log
+          retention-days: 7
