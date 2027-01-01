@@ -1,0 +1,11 @@
+START c2_unset.txt 2094
+PRE_FAILURE_COUNTS {"programs": 0, "compiler_accepted": 0, "no_tree": 0, "judge_taken": 0, "judge_refused": 0, "mean_events": 0, "mean_functions": 0, "untyped_takes": 0, "prior_candidates": 0, "prior_functions": 0, "prior_events": 0, "verdict_equal": 0, "machine_equal": 0}
+FAILED
+c2_unset.txt
+乙 値の無い要素 物=スライス 数=3 番号=1 入れ方=何も入れない 読み方=じか 場所=変数
+=
+unchecked
+BAD	乙 値の無い要素 物=スライス 数=3 番号=1 入れ方=何も入れない 読み方=じか 場所=変数	os.named	1	empty-clipped-room
+BAD	乙 値の無い要素 物=スライス 数=3 番号=1 入れ方=何も入れない 読み方=じか 場所=変数	os.rename	1	empty-clipped-room
+BAD	乙 値の無い要素 物=スライス 数=3 番号=1 入れ方=何も入れない 読み方=じか 場所=変数	os.execv	1	empty-clipped-room
+BAD	乙 値の無い要素 物=スライス 数=3 番号=1 入れ方=何も入れない 読み方=じか 場所=変数	dirty	1	empty-clipped-room

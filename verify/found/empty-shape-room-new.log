@@ -1,0 +1,10 @@
+START c1_new.txt.xz 10785
+PRE_FAILURE_COUNTS {"programs": 0, "compiler_accepted": 0, "no_tree": 0, "judge_taken": 0, "judge_refused": 0, "mean_events": 0, "mean_functions": 0, "untyped_takes": 0, "prior_candidates": 0, "prior_functions": 0, "prior_events": 0, "verdict_equal": 0, "machine_equal": 0}
+FAILED
+c1_new.txt.xz
+甲 元=引数の先のノード 持つ人=呼んだ関数 間の事=印を替える だれが=もらったクロージャ
+=
+unchecked
+BAD	甲 元=引数の先のノード 持つ人=呼んだ関数 間の事=印を替える だれが=もらったクロージャ	os.named	1	empty-clipped-room
+BAD	甲 元=引数の先のノード 持つ人=呼んだ関数 間の事=印を替える だれが=もらったクロージャ	os.rename	1	empty-clipped-room
+BAD	甲 元=引数の先のノード 持つ人=呼んだ関数 間の事=印を替える だれが=もらったクロージャ	os.execv	1	empty-clipped-room

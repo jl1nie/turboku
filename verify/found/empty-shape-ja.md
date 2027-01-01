@@ -14,3 +14,9 @@
 - Base 更新後、Event 107個、依存を含め149個の再コンパイルが通った（最後の globalSlots のずれ修正と clipped の begin 用拡張を含む完全な再構築は続行中）。新規 sorry/axiom なし。旧 Review.lean は既に変更前から .change の引数が足りない古い例であるため、証明集合には含めない。
 - c2_near の停止例を単独で再試験し、新旧とも判定拒絶、empty-room 違反なし。全総当たりはこれから再開する。
 - 比較は旧37d1e96 と新の独立した機械で、受理された各プログラムにつき12種×2500 steps。ok/stop/changed/lost/bad の集計文字列全体も比較する。旧2,318例は empty-only モード。
+
+## ROOM の名前付きI検査の停止
+
+追加の storageRoomCheck で過去2,318件の再検査を開始。c1_tab の49例目、c1_new の1例目、c2_unset の1例目で止まった。標準ライブラリの os.named と os.rename は [128]u8、os.execv は [624]u8 の begin。さらに c2_unset の1例目でユーザー関数 dirty の x0 は [90]u8 の begin。実際の compiler は3例とも受理。Judge.solve は tab/new を拒絶、unset を受理。受理された unset の機械集計は旧37d1e96/修正版とも ok 12、stop 0、changed 0、lost 0、bad 0。これらは機械の空きリストの新しい不一致ではなく、Fits.arr と64に切った機械の長さの不一致を条件で見つけたもの。
+過去例の再検査は fm 64例、tab 48例、合計112例を通った段階。他の3群は0、全過去例未完。c2_near の再開はしていない。ROOMの制約を全型の検査にするか、機械で全長を用意するか、または適用範囲を明示するかの決定を待つ。判定は変更しない。
+具体例と型診断を同じディレクトリに保存した。

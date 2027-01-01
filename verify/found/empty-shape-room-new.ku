@@ -1,0 +1,32 @@
+use arena
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+struct ND { line: [2]u8, s: []u8, o: Option<Shared<ND>> } new unsafe tree
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn gets(x: Shared<ND>) -> []u8 { return x.s }
+fn geto(x: Shared<ND>) -> Option<Shared<ND>> { return x.o }
+fn gete(x: Shared<ND>) -> []u8 { if let Some(n) = x.o { return n.line[..] }
+ return z2[..] }
+var kg: Option<Shared<ND>>
+fn back2(m: arena.Mark) { arena.back(m) }
+fn f(c: &fn(), x: Shared<ND>) { c()
+ let z = new ND(y4, "z", None)
+ see(x.line[..]) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var m = mark()
+ f(|| { m = mark() }, new ND(z2, "p", None)) }

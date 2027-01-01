@@ -1,0 +1,2 @@
+START c2_near.txt 48316
+STOPPED c2_near.txt 0 {"programs": 0, "compiler_accepted": 0, "no_tree": 0, "judge_taken": 0, "judge_refused": 0, "mean_events": 0, "mean_functions": 0, "untyped_takes": 0, "prior_candidates": 0, "prior_functions": 0, "prior_events": 0, "verdict_equal": 0, "machine_equal": 0}

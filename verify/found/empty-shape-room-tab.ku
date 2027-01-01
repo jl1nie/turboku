@@ -1,0 +1,55 @@
+use arena
+let z4: [4]u8 = [7, 0, 0, 0]
+var room: [400]u8
+var trees: arena.Arena
+var other: arena.Arena
+var bad: bool
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+enum K { No, Num(u16), Two(u8, u8) }
+struct N { v: u16, line: [4]u8, next: Option<Shared<N>>, k: K } new unsafe tree
+struct E2 { v: u16, line: [4]u8 } new unsafe tree
+fn node(v: u16) -> Shared<N> { var l: [4]u8
+ l[0] = u8(v)
+ return new N(v, l, None, Num(v)) }
+fn mkmark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn wipe(m: arena.Mark) { arena.back(m) }
+fn letstay(m: arena.Mark) { arena.stay(m) }
+fn hold(m: arena.Mark) -> arena.Mark { return m }
+fn pass(n: Shared<N>) -> Shared<N> { return n }
+struct TM { f: fn() -> arena.Mark, n: u8 }
+struct TN { f: fn(u16) -> Shared<N>, n: u8 }
+struct TB { f: fn(arena.Mark), n: u8 }
+let gm: [1]fn() -> arena.Mark = [mkmark]
+let gn: [1]fn(u16) -> Shared<N> = [node]
+let gb: [1]fn(arena.Mark) = [wipe]
+let sm: TM = TM(mkmark, 0)
+let sn: TN = TN(node, 0)
+let sb: TB = TB(wipe, 0)
+var vm: [1]fn() -> arena.Mark = [mkmark]
+var vn: [1]fn(u16) -> Shared<N> = [node]
+var vb: [1]fn(arena.Mark) = [wipe]
+fn over() { }
+fn begin() { bad = false
+ trees = unsafe { arena.new(&mut room) } }
+fn at(x: Shared<N>) { if x.v != 7 { bad = true } }
+fn look(s: []u8) { if s[0] != 7 { bad = true } }
+fn look1(s: &[4]u8) { if s[0] != 7 { bad = true } }
+fn num(s: &u16) { if s.* != 7 { bad = true } }
+fn fresh() { for i in 0..3 { let q = node(99) } }
+fn low1() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn f1(f: fn() -> arena.Mark) -> arena.Mark { return f() }
+fn first(x: Shared<N>) -> []u8 { return x.line[..] }
+fn each(f: &fn()) { f() }
+fn got(f: &fn() -> Shared<N>) -> Shared<N> { return f() }
+fn gotm(f: &fn() -> arena.Mark) -> arena.Mark { return f() }
+fn getm(f: &fn(arena.Mark), m: arena.Mark) { f(m) }
+let ns: [3]u8 = [7, 7, 7]
+fn t_(c9: bool) { begin()
+ for s in ns.map(|x| { var l: [4]u8
+  l[0] = x
+  l[..] }) { let q = 5
+  look(s) }
+ if bad { print("BAD ") }
+ print("ok ") }
+fn main() { t_(false)
+ t_(true) }
