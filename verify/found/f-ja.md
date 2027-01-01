@@ -403,3 +403,5 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 修正後の既存＋移行済み Event 90ファイルを全再コンパイル、標準3公理のみ。join/either/head/out/point/look/aim/end も再確認済み。新規の代入・書込み・呼出境界の定理も標準公理のみ。
 
 - begin: `new_fine_push` は C の new_keeps から実際の再束縛（fresh 不要）の型テーブルを構成。new_env の単射・生存と NoVarOuts を使い `event_begin_live` を証明。D から当該名を除いた後に cleanup し、その D の包含で辺を取る。標準3公理のみ。
+
+- Part.num: tri_num と実際の Part.make/NumE.eval の等式で、計算後の Cov・Live・運搬中の値を維持（cut 含む）。 #print axioms は標準3公理のみ。
