@@ -1,0 +1,1 @@
+DropSite, RetSite と一般の site_name_event を追加。drop は実際の1回の clean と末尾の掃除・辺、ret は手渡し・掃除・終了・戻り契約を既存の局所定理から接続。scoped_parts の残余全事象仮定を2つ減らし、10/23の事象名を局所契約から dispatcher に接続した。残13名、G/H/Iの局所条件と本体の call/clean/入口を残す。Lean 4.37.1 標準3公理、sorry なし。
