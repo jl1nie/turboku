@@ -50,11 +50,16 @@ def openGaps (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart
 /-- Whether both orders come out at the same, and where not. -/
 def serialSays (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart : Bool) : String :=
   let w : W := {f}
-  let a := (openMidJ p names apart c w).2; let b := (openSerialJ p names apart c w).2
+  let took := names.any fun x => tookPart x.2
+  let a := (openMidJ p names apart c w).2
+  let b := match names with
+    | [(x,q)] => if took then (openTakenJ p x q apart c w).2 else (openSerialJ p names apart c w).2
+    | _ => (openSerialJ p names apart c w).2
   let d := (if a.f.vs == b.f.vs then [] else ["vs"]) ++ (if a.f.marks == b.f.marks then [] else ["marks"]) ++ (if a.f.asked == b.f.asked then [] else ["asked"])
     ++ (if a.f.nums == b.f.nums then [] else ["nums"]) ++ (if a.f == b.f then [] else ["fact"])
-  let took := names.any fun x => tookPart x.2
-  s!" [names {if names.length ≤ 1 then "1" else "more"}, {if p.way.isEmpty then "whole" else "place"}{if took then ", took" else ""}{if a.errs.isEmpty then "" else ", err"}{if b.errs.isEmpty then "" else ", serial err"}{if d.isEmpty then "" else s!", differs {d}"}]"
+  let t := (there p false c w).1.ty
+  let own := if (took || apart) then (if c.D.own t then ", owner" else ", no owner") ++ (if (match p.root with | .var x => c.f.mine.getD x true | _ => false) then "" else ", not mine") else ""
+  s!" [names {if names.length ≤ 1 then "1" else "more"}, {if p.way.isEmpty then "whole" else "place"}{if took then ", took" else ""}{own}{if a.errs.isEmpty then "" else ", err"}{if b.errs.isEmpty then "" else ", serial err"}{if d.isEmpty then "" else s!", differs {d}"}]"
 
 def formGaps (c : Cx) (f : Fact) (i : Nat) : List String :=
   let e := c.f.evs.getD i default

@@ -110,10 +110,16 @@ def openRestJ (c : Cx) (r : Found) (v : Option Nat)
       else if ← isOwned r.ty then err "R2 a part is taken out of what is somewhere else"
 
 /-- One name: its part is looked at, and it gets it. -/
-def openStepJ (c : Cx) (r : Found) (marks : List Nat) (asked : Option (Place × List Nat × List Loc)) (x : Nat × Part) : J Unit := do
-  upd fun f => { f with asked := asked }
+def openStepJ (c : Cx) (r : Found) (marks : List Nat) (x : Nat × Part) : J Unit := do
   let g ← part x.2 true
   openBindOneJ c r marks (x.1,g)
+
+/-- What is known of the marks of what is looked into is known of 1000005 as well: that will be the name. -/
+def openMarksJ (c : Cx) (r : Found) (marks : List Nat) (x : Nat) : J Unit := do
+  if marky c.D (c.f.types.getD x .void) then
+    upd fun f => { f with marks := (f.marks.filter fun (m : MF) => marks.contains m.var).map (fun m => { m with var := 1000005 }) ++ f.marks }
+    if marks.isEmpty && (match r.ty with | .enum .. => true | _ => false) then
+      upd fun f => { f with marks := ⟨1000005, [], [], [], []⟩ :: f.marks }
 
 /-- The judge's order, up to what is cleaned up. -/
 def openMidJ (p : Place) (names : List (Nat × Part)) (apart : Bool) : J Unit := do
@@ -125,7 +131,16 @@ def openMidJ (p : Place) (names : List (Nat × Part)) (apart : Bool) : J Unit :=
 /-- The machine's order. -/
 def openSerialJ (p : Place) (names : List (Nat × Part)) (apart : Bool) : J Unit := do
   let (r,v,marks,asked) ← openHeadJ p
-  names.forM (openStepJ (← read) r marks asked)
+  names.forM (openStepJ (← read) r marks)
   openRestJ (← read) r v asked names (names.any fun x => tookPart x.2) apart
+
+/-- One name, to which a part goes that is taken out: here what is left is given up before the name gets it. In between, what is
+looked into would have a value with a hole in it, of which no fact is true. -/
+def openTakenJ (p : Place) (x : Nat) (q : Part) (apart : Bool) : J Unit := do
+  let (r,v,marks,asked) ← openHeadJ p
+  let g ← part q true
+  openMarksJ (← read) r marks x
+  openRestJ (← read) r v asked [(x,q)] true apart
+  gets x { g with marks := if marky (← read).D ((← read).f.types.getD x .void) then [1000005] else [] }
 
 end Ku.Event.Revised
