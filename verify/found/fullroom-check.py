@@ -6,7 +6,7 @@ oldbin=pathlib.Path(os.environ["OLD_DUMPER"]); batch=int(os.environ.get('BATCH',
 for src in sys.argv[2:]:
  p=pathlib.Path(src);corpus=(lzma.open(p,'rt') if p.suffix=='.xz' else p.open()).read().split('### ')[1:]
  print('START',p.name,len(corpus),flush=True)
- counts=dict(programs=0,compiler_accepted=0,no_tree=0,judge_taken=0,judge_refused=0,mean_events=0,mean_functions=0,untyped_takes=0,prior_candidates=0,prior_functions=0,prior_events=0,verdict_equal=0,machine_equal=0,machine_checked=0,machine_changed_long=0,with_long=0,without_long=0,ok_changed=0,stop_changed=0,changed_changed=0,bad_equal=0)
+ counts=dict(programs=0,compiler_accepted=0,no_tree=0,judge_taken=0,judge_refused=0,mean_events=0,mean_functions=0,untyped_takes=0,prior_candidates=0,prior_functions=0,prior_events=0,verdict_equal=0,machine_equal=0,machine_checked=0,machine_changed_long=0,with_long=0,without_long=0,ok_changed=0,stop_changed=0,changed_changed=0,bad_equal=0,stop_to_ok=0,ok_to_stop=0,accepted_zero_ok=0,accepted_machine=0,rejected_machine=0)
  end=min(len(corpus),start+limit) if limit else len(corpus)
  for i in range(start,end,batch):
   if stop.exists():print('STOPPED',p.name,i,json.dumps(counts),flush=True);sys.exit(1)
@@ -51,7 +51,7 @@ for src in sys.argv[2:]:
    status,me,mf,pc,pf,pe,b=cases[name]
    nv=newv.get(name,'no_tree');ov=oldv.get(name,'missing')
    changed=[];machineBad=False
-   if not empty_only and nv=='true' and ov=='true':
+   if not empty_only and nv in ('true','false') and nv==ov:
     def result(v):
      m=re.search(r'ok (\d+) stop (\d+) changed (\d+) lost (\d+) bad (\[.*\]) (\d+)$',v or '')
      if not m:raise ValueError(f"missing machine result {name}: {v}")
@@ -62,9 +62,14 @@ for src in sys.argv[2:]:
     if changed and not long.get(name,False):machineBad=True
     if not machineBad:
      counts['bad_equal']+=1
+     counts['accepted_machine' if nv=='true' else 'rejected_machine']+=1
+     if nv=='true' and int(n[0])==0:
+      counts['accepted_zero_ok']+=1; print('ZERO_OK',name,flush=True)
      counts['with_long' if long.get(name,False) else 'without_long']+=1
      if changed:
       counts['machine_changed_long']+=1
+      if int(n[0])>int(o[0]):counts['stop_to_ok']+=1
+      if int(n[0])<int(o[0]):counts['ok_to_stop']+=1
       for k in changed:counts[k+'_changed' if k!='changed' else 'changed_changed']+=1
    if b or (not empty_only and (nv!=ov or machineBad)):
     stop.touch();said=lines[1]

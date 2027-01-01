@@ -104,7 +104,7 @@ def coins : Nat → Nat → List Nat | 0, _ => [] | n+1, s => let s := rand s; (
 /-- Small ones, so that a number that nobody knows is often one that fits. -/
 def few : Nat → Nat → List Nat | 0, _ => [] | n+1, s => let s := rand s; [0, 2, 4, 1, 2, 0, 3, 1].getD ((s / 65536) % 8) 0 :: few n s
 def Case.runs (c : Case) (seeds steps : Nat) : String :=
-  let rs := (List.range seeds).map fun s => c.pr.go steps c.main ((if s % 2 = 0 then coins else few) 400 (s * 7919 + 1))
+  let rs := (List.range seeds).map fun s => c.pr.go steps c.main ((if s % 2 = 0 then coins else few) 400 (s * 7919 + 1)) (s % 2 = 1)
   let bad := rs.filterMap fun | .bad w => some (reprStr w |>.replace "Ku.Base.Why." "") | _ => .none
   let ok := (rs.filter fun | .ok _ => true | _ => false).length
   let lo := (rs.filter fun | .ok (_, st) => st.lost | _ => false).length

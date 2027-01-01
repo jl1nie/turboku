@@ -18,3 +18,8 @@ c1_tab の0始まり391番（392例目）「表misaligned list direct slice list
 新版の同じ機械・ダンプ・seed を small=false/true で個別比較。通常の旧版は偶数seed small=false、奇数seed small=true だった。奇数seed 3,5,7 だけ small=true で main の ret まで進み、false では t_ #56 の size で stop。他の9 seed は旧設定でも stop。原因は型の全長ではなく、Base.step の size が small=true の時に範囲外でも次へ進む枝だった。G行も同じ。fullroom-small-diagnose.lean と .log に記録。全長化後の実行では small=false が正しいので、この違いを許すか、旧版も64以下では small=false の基準に揃えた再比較をするか判断を待つ。
 
 STOP までの累積 2,215 例（near 576: index270–845、tab 391、fm 512、new 480、unset 256）。判定は全件一致、受理875例の bad/lost は一致。許容した64超の ok/stop の差は74例。changed の差0。64以下だけで機械結果が一致した受理32例。失敗例はこの数に含めない。確認済区間と生ログは fullroom-checkpoint.json / fullroom-progress-*.log。全総当たりは停止して未完。
+
+## 混合seedによる再比較
+
+利用者の指示で Case.runs と cover の試験時だけ odd seed の small=true を復元。長い型があると全seedをsmall=trueにする旧条件は戻さない。size で小さい実験モードが元の長さ k のまま進むのは、any がちょうど k を返した走りに相当する場合があり、調べる走りを増やす道具。定理と Live は small=false の実機だけを扱う。c1_tab の392例目は、odd seed の復元で新旧とも ok 3 / stop 9 / changed 0 / lost 0 / bad 0 を確認した。判定は受理で同じ。
+旧版・新版とも Judge の受理/拒絶を比較し、その両方の機械集計も比較するランナーを用意。分類は判定が受理された例で ok 0 回の件数、新旧で ok の増減（stop→ok/ok→stop）、bad/lost と短い型の差を含む。全falseで比較した範囲は再実行する。exact の .half a false（リスト）は将来 .len を試すが、今は変えない。

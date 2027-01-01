@@ -41,7 +41,7 @@ def main (a : List String) : IO Unit := do
       for s in List.range seeds do
         seenRef.set #[]
         let orc := (if s % 2 = 0 then Base.coins else Base.few) 400 (s * 7919 + 1)
-        let g := Base.runT pr steps (Base.Todo.call main_ [] []) { objs := pr.globs.map fun v => { val := v }, orc := orc }
+        let g := Base.runT pr steps (Base.Todo.call main_ [] []) { objs := pr.globs.map fun v => { val := v }, orc := orc, small := s % 2 = 1 }
         let (o, b, c) := match g with | .ok (_, st) => (1, 0, if st.changed then 1 else 0) | .bad _ => (0, 1, 0) | .stop => (0, 0, 0)
         ok := ok + o; bad := bad + b; ch := ch + c
         let seen ← seenRef.get
