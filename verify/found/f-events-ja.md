@@ -179,3 +179,5 @@ EventSwapWholeTail.swap_after_whole: 非arena の actual Judge.does の whole �
 EventSwapWholeReady.hand_read_value / hand_scalar_ready: actual St.hand が返す値は元の変数を読んだものと同一であり、scalar なら元の Live.Settled から ScalarReady が成り立つ。whole swap の新値の条件も仮定せず導出できる。標準公理のみ。
 
 swap_whole_more_none と swap_whole_gets_more_none: whole の実際の moveOut が more を消し、続く gets でも空のままとなることを段階の補題として分離した。標準公理のみ。
+
+EventSwapWholeAfterRead.swap_whole_after_read: whole の旧値の実際の読出し後、ghost take→mark rename→実 write→old への Base.set を1本の Safe/Grown/AtMore/Live に接続。新・旧値の ScalarReady はこの部品の呼び出し元で Live.Settled から供給できる（旧値はこの定理の内部で導出）。標準3公理のみ。残るは actual hand/there と doneE の接続。
