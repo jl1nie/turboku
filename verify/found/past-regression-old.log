@@ -1,0 +1,14 @@
+MACHINE	reject-read	true	reject-read	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	reject-write	true	reject-write	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	reject-return	true	reject-return	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	reject-pass	true	reject-pass	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	reject-value-H	true	reject-value-H	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	reject-ref-H	true	reject-ref-H	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	reject-closure	true	reject-closure	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	reject-loop	true	reject-loop	=	ok 10 stop 0 changed 0 lost 0 bad [gone] 2
+MACHINE	reject-partial	true	reject-partial	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	accept-text	true	accept-text	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	accept-local	true	accept-local	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	accept-global	true	accept-global	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	accept-before	true	accept-before	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	accept-rebind-whole	true	accept-rebind-whole	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
