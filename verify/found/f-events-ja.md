@@ -251,3 +251,5 @@ EventOpenSingleLive.event_open_single_num_live: 実際の .open_ p [(x,.num (.cu
 ### 20:34 全証明再構築監査
 
 walker修正後、空の出力先から開始した再構築を20:27までの監査ログで確認し、環境の停止後に同じ永続出力を依存順・更新時刻で再開した。追加の EventOpenParts / Single / Num / SingleLive も含む全254モジュール（Event 221）完了。sorryAx / sorry 警告なし、#print axioms 854件は標準3公理の部分集合のみ。f-proof-audit-walks.log に最終結果を保存。局所接続の残条件は前記のとおり。
+
+EventOpenCached: cached root から1ステップの field/variant read を実際の St.find と Judge.find/there（names=true）で接続した。E の step_on を再利用し、Doomed は実際の touch から排除する。variant のタグ条件は Cov.asked の singleton tag から出し、root のオブジェクト番号も singleton root loan の Way/From から出した。OpenStartReady は root cache の way=[]、s=none、since=none のみ残る局所形条件（実番地の一致は仮定しない）。任意の projected root と複数名・印・所有は未完。標準公理のみ。
