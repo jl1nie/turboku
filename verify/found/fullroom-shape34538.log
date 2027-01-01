@@ -1,0 +1,26 @@
+corpus=c2_near.txt index=34538 compiler=! 39: what 'to' leads to would keep a view of what 'p' leads to, and nobody said that it lives long enough judge=taken
+ACCEPTED_BAD_OR_LOST
+MACHINE_CHANGED old=@34538 乙 体=main 出る道=&mut引数 間の事=足す代入 見方=鎖 enumerate 中身=整数 しまう所=&mut引数の先 歩み=リストの要素	! 39: what 'to' leads to would keep a view of what 'p' leads to, and nobody said that it lives long enough	ok 6 stop 6 changed 0 lost 0 bad [] 0 new=@34538 乙 体=main 出る道=&mut引数 間の事=足す代入 見方=鎖 enumerate 中身=整数 しまう所=&mut引数の先 歩み=リストの要素	! 39: what 'to' leads to would keep a view of what 'p' leads to, and nobody said that it lives long enough	ok 7 stop 4 changed 0 lost 0 bad [shape] 1 long=True
+seed 0: ok
+seed 1: ok
+seed 2: ok
+seed 3: Ku.Base.Why.shape
+seed 4: stop
+seed 5: stop
+seed 6: ok
+seed 7: ok
+seed 8: ok
+seed 9: stop
+seed 10: ok
+seed 11: stop
+bad Ku.Base.Why.shape fun=33 ev=1 small=true some (Ku.Base.Do.def_
+  1
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.num
+     (Ku.Base.NumE.cut
+       0
+       255
+       (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.at_ { root := Ku.Base.Root.var 0, way := [Ku.Base.Step.to] })))])
+rho=[(0, 84)]; first=Ku.Base.Val.ref 27 [] false none 147 false; deref1=Ku.Base.Val.list [Ku.Base.Val.junk, Ku.Base.Val.junk] 0; deref2=Ku.Base.Why.shape
+rho=[(0, 84)]; first=Ku.Base.Val.ref 27 [] false none 147 false; deref1=Ku.Base.Val.list [Ku.Base.Val.junk, Ku.Base.Val.junk] 0; deref2=Ku.Base.Why.shape
+SOME_ROOT Ku.Base.Val.list [Ku.Base.Val.junk, Ku.Base.Val.junk] 0 result Ku.Base.Val.ref 27 [] false none 9 false
