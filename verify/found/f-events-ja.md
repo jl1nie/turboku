@@ -105,3 +105,5 @@ EventPutWholeRest/Local: 裸変数への put（mine、arenaTy=false）の実際�
 EventPutWholeJudge / EventPutWholeAfter: 実際の Judge.does の裸変数 put は hand、掃除（持ち運ぶ値を held）、gets、countsAs、arenaTy、says、外の変数なら store、の列と等しい。whole_put_run は入力の fact/nums を固定した actual state-run の分解、put_whole_after は judgeAfter と同定。標準公理のみ。
 
 EventMoreEmptyFrame: 古い root の値が none なら、既存の More の root にもリストを含む物にもなれないことを実際の read/place から証明。More.write_empty_root は別々の番地であることを仮定に置かず、書込後の More を保存する。gets が古い Fact の has=none で more を残す場合に使う。標準公理のみ。
+
+EventGetsMore.gets_more_fact: 実際の Judge.gets は、旧 Fact の has が none なら more を残し、そうでなければ clears の write が more を消す。後続の knows/loses/marked/renames/aged は more を変えない。More.write_empty_root とつなげるための分岐を導出。標準公理のみ。
