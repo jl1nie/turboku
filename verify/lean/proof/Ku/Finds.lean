@@ -90,45 +90,29 @@ theorem by_ofClo {k : Bool → J β} (h : ∀ b, Tri c P (k b) Z) : Tri c P (ofC
 /-- Nothing but what is told changes. -/
 theorem tri_touch (F : Fact → Prop) : Tri c (fun w => F w.f) (touch l) (fun _ w => F w.f ∧ Seen c l) := by
   refine by_mineB (by_cloB (tri_ite (fun _ => ?_) fun h => tri_pure fun w hw => ⟨hw, ?_⟩))
-  · exact tri_tell (fun s => ⟨fun _ h => mem_un.mpr (.inl h), fun _ h => h, fun _ h => h, fun _ h => h⟩) fun w h hu => ⟨h, .inr (.inr (hu.touch _ (mem_un.mpr (.inr (List.mem_singleton.mpr rfl)))))⟩
+  · exact tri_tell (fun s => ⟨fun _ h => mem_un.mpr (.inl h), fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩) fun w h hu => ⟨h, .inr (.inr (hu.touch _ (mem_un.mpr (.inr (List.mem_singleton.mpr rfl)))))⟩
   · unfold Seen; cases h1 : mineB c l <;> cases h2 : cloB c l <;> simp_all
 theorem tri_touch' (F : Fact → Prop) : Tri c (fun w => F w.f) (touch l) (fun _ w => F w.f) := (tri_touch F).post fun _ _ h => h.1
-/-- What lies there leads to nothing that went with a mark or an arena. -/
-def Clean (c : Cx) (f : Fact) (l : Loc) : Prop :=
-  (∀ x, l ≠ .var x) → l ≠ .text → l ≠ .raw → l ∉ f.stale ∧ (f.old = true → match l with
-    | .glob n => (∀ a ∈ (c.t.globs.getD n {}).loans, a.loc ≠ .node) ∨ n ∈ f.fresh
-    | .out x _ => l ∈ f.renew ∨ toNode c.D 20 (c.f.types.getD x .void) = false
-    | _ => True)
-theorem tri_stales : Tri c (fun w => w.f = f) (stales l) (fun _ w => w.f = f ∧ Clean c f l) := by
-  unfold stales
-  refine by_read (by_get fun k => tri_ite (fun h => ?_) fun h => by_get fun k' => ?_)
-  · cases l <;> first | exact tri_err | exact tri_pure fun w h => ⟨h.2, fun h1 h2 h3 => by simp at h1 h2 h3⟩
-  · have base : ∀ w : W, (w = k' ∧ w = k ∧ w.f = f) → l ∉ f.stale := by
-      rintro w ⟨rfl, rfl, e⟩ he; apply h; rw [e]; simp [Cx.among, he]
-    refine tri_ite (fun ho => by_read ?_) fun ho => tri_pure fun w hw => ⟨hw.2.2, fun _ _ _ => ⟨base w hw, fun e => absurd (by rw [← hw.1, hw.2.2]; exact e) ho⟩⟩
-    cases l with
-    | glob g =>
-      refine by_get fun k2 => tri_ite (fun _ => tri_err) fun h1 => tri_pure fun w hw => ⟨hw.2.2.2, fun _ _ _ => ⟨base w hw.2, fun _ => ?_⟩⟩
-      obtain ⟨rfl, rfl, rfl, e⟩ := hw
-      rw [e] at h1
-      simp only [Bool.and_eq_true, List.any_eq_true, beq_iff_eq, Bool.not_eq_true', not_and, List.contains_eq_mem, decide_eq_false_iff_not, Classical.not_not] at h1
-      by_cases h2 : ∃ a ∈ (c.t.globs.getD g {}).loans, a.loc = .node
-      · exact .inr (h1 h2)
-      · exact .inl fun a ha e => h2 ⟨a, ha, e⟩
-    | out y d =>
-      refine by_get fun k2 => tri_ite (fun _ => tri_err) fun h1 => tri_pure fun w hw => ⟨hw.2.2.2, fun _ _ _ => ⟨base w hw.2, fun _ => ?_⟩⟩
-      obtain ⟨rfl, rfl, rfl, e⟩ := hw
-      rw [e] at h1
-      simp only [Bool.and_eq_true, Bool.not_eq_true', not_and, List.contains_eq_mem, decide_eq_false_iff_not, Bool.not_eq_true] at h1
-      by_cases h2 : Loc.out y d ∈ f.renew
-      · exact .inl h2
-      · exact .inr (h1 h2)
-    | _ => exact tri_pure fun w hw => ⟨hw.2.2, fun _ _ _ => ⟨base w hw, fun _ => trivial⟩⟩
-theorem tri_looks : Tri c (fun w => w.f = f) (looks l) (fun _ w => w.f = f ∧ Clean c f l) := by
+/-- Legacy static acceptance condition, not a semantic no-node guarantee.
+During migration, the old E proof still has Typ.outs as a premise; the
+replacement proof uses PastClean instead. -/
+abbrev LegacyClean := StalesStatic
+/-- The new check records a call-entry obligation, with the exact renewal
+exception of passed. It is not the former type-based non-node claim. -/
+abbrev Clean := PastClean
+theorem tri_stales : Tri c (fun w => w.f = f) (stales l) (fun _ w => w.f = f ∧ Clean c f l) :=
+  tri_stales_past
+theorem tri_looks : Tri c (fun w => w.f = f) (looks l) (fun _ w => w.f = f ∧ Clean c f l) :=
+  tri_looks_past
+
+theorem tri_stales_legacy : Tri c (fun w => w.f = f) (stales l) (fun _ w => w.f = f ∧ LegacyClean c f l) := by
+  rw [stales_split]
+  exact by_seq (tri_passed_f (· = f)) fun _ => tri_stales_check
+theorem tri_looks_legacy : Tri c (fun w => w.f = f) (looks l) (fun _ w => w.f = f ∧ LegacyClean c f l) := by
   unfold looks
-  refine tri_bind tri_stales fun _ => ?_
+  refine tri_bind tri_stales_legacy fun _ => ?_
   cases l with
-  | glob g => exact by_get fun k => tri_ite (fun _ => tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩) fun w h _ => h.2) fun _ => tri_pure fun w h => h.2
+  | glob g => exact by_get fun k => tri_ite (fun _ => tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩) fun w h _ => h.2) fun _ => tri_pure fun w h => h.2
   | _ => exact tri_pure fun _ h => h
 theorem by_behind {k : List Nat → J β} (h : Tri c P (k (((c.t.gets.getD c.me []).lookup (FUNS x)).getD [])) Z) : Tri c P (behind x >>= k) Z := ⟨h.mono, h.spec⟩
 theorem text_refs {s : World} (h : Fits s false T v (.arr n .u8)) : refs v = [] := by
@@ -145,7 +129,10 @@ theorem tells_far {l : Loan} (h : Tells g ρ l r) : Tells g ρ { l with far := b
 theorem refs_of (h : Val.get b w = .ok v) : ∀ k ∈ refs v, k ∈ refs b := fun _ hk => get_refs h hk
 theorem tri_looks' : Tri c (fun w => w.f = f ∧ Seen c l) (looks l) (fun _ w => w.f = f ∧ Clean c f l ∧ Seen c l) :=
   (tri_pull (Q0 := fun _ _ => True) (tri_looks.post fun _ _ _ => trivial) fun h => tri_looks.post fun _ _ hw => ⟨hw.1, hw.2, h⟩)
-/-- **All that lies there is told, and is there.** -/
+theorem tri_looks_legacy' : Tri c (fun w => w.f = f ∧ Seen c l) (looks l) (fun _ w => w.f = f ∧ LegacyClean c f l ∧ Seen c l) :=
+  (tri_pull (Q0 := fun _ _ => True) (tri_looks_legacy.post fun _ _ _ => trivial) fun h => tri_looks_legacy.post fun _ _ hw => ⟨hw.1, hw.2, h⟩)
+/-- Legacy conditional inLoc: still relies on Typ.outs, under migration.
+The current F proof must not count this condition as established. -/
 theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (hw : ∃ q : Loan, q.loc = l ∧ Way g ρ q false o way) (ho : st.objs[o]? = some b) (hl : b.live = true)
     (hg : b.val.get way = .ok v) (hn : b.arena.isSome = true → ∀ k ∈ refs b.val, There st k) :
     Tri c (fun w => w.f = f) (inLoc l) fun r w => w.f = f ∧ ∀ k ∈ refs v, ∃ a ∈ r.1, Tells g ρ a k ∧ (g.hot a.loc ∨ Firm g k → There st k) := by
@@ -171,8 +158,8 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
     obtain ⟨v0, g1, g2⟩ := this
     have hlies : Lies g ρ st (.out x d) v0 := ⟨r0, b, h1, ho, hl, g1⟩
     unfold inLoc
-    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks' fun _ => ?_
-    refine by_get fun k0 => tri_bind (Q := fun _ w => (k0.f = f ∧ w.f = f ∧ Clean c f (.out x d) ∧ Seen c (.out x d)) ∧ ∀ v ∈ (k0.f.outs.filter (·.1 == Loc.out x d)).map (·.2), ∀ w, v.has ≠ .bad w) ?_ fun _ => ?_
+    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks_legacy' fun _ => ?_
+    refine by_get fun k0 => tri_bind (Q := fun _ w => (k0.f = f ∧ w.f = f ∧ LegacyClean c f (.out x d) ∧ Seen c (.out x d)) ∧ ∀ v ∈ (k0.f.outs.filter (·.1 == Loc.out x d)).map (·.2), ∀ w, v.has ≠ .bad w) ?_ fun _ => ?_
     · refine (tri_forM (Z := fun v => ∀ w, v.has ≠ .bad w) fun a _ => ?_).weak (fun w hw => ⟨by rw [← hw.1]; exact hw.2.1, hw.2⟩) fun _ _ h => h
       split
       · exact tri_err
@@ -195,7 +182,7 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
   unfold inLoc at H ⊢
   cases e : q.loc with
   | var x =>
-    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks' fun _ => ?_
+    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks_legacy' fun _ => ?_
     rw [e] at h1
     refine tri_bind tri_usable fun _ => by_vf fun v => tri_pure fun w hw => ?_
     obtain ⟨rfl, ⟨e, _⟩, hu⟩ := hw
@@ -203,7 +190,7 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
     have := hc.vars x _ b h1.1 ho hl
     exact ⟨rfl, fun k hk => this.good (.inl hu) k (refs_of hg k hk)⟩
   | glob n =>
-    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks' fun _ => ?_
+    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks_legacy' fun _ => ?_
     rw [e] at h1
     have hlies : Lies g ρ st (.glob n) b.val := ⟨r0.o, b, ⟨h1.1, h1.2.1⟩, ho, hl, rfl⟩
     refine by_read (tri_pure fun w hw => ⟨hw.1, fun k hk => ?_⟩)
@@ -227,8 +214,8 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
     rw [e] at h1
     rcases h1 with h1 | ⟨hf, hd, hfirm⟩
     · have := H x d e h1; rw [e] at this; exact this
-    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks' fun _ => ?_
-    refine by_get fun k0 => tri_bind (Q := fun _ w => (k0.f = f ∧ w.f = f ∧ Clean c f (.out x d) ∧ Seen c (.out x d)) ∧ ∀ v ∈ (k0.f.outs.filter (·.1 == Loc.out x d)).map (·.2), ∀ w, v.has ≠ .bad w) ?_ fun _ => ?_
+    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks_legacy' fun _ => ?_
+    refine by_get fun k0 => tri_bind (Q := fun _ w => (k0.f = f ∧ w.f = f ∧ LegacyClean c f (.out x d) ∧ Seen c (.out x d)) ∧ ∀ v ∈ (k0.f.outs.filter (·.1 == Loc.out x d)).map (·.2), ∀ w, v.has ≠ .bad w) ?_ fun _ => ?_
     · refine (tri_forM (Z := fun v => ∀ w, v.has ≠ .bad w) fun a _ => ?_).weak (fun w hw => ⟨by rw [← hw.1]; exact hw.2.1, hw.2⟩) fun _ _ h => h
       split
       · exact tri_err
@@ -254,7 +241,7 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
         obtain ⟨a, ha, ht1⟩ := hb.nodes _ hlies k hk
         exact fin ⟨_, a, ha, hb.onlyN a ha, ht1⟩ (hn h5 k hk)
   | node =>
-    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks' fun _ => ?_
+    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks_legacy' fun _ => ?_
     rw [e] at h1
     refine by_read (tri_pure fun w hw => ⟨hw.1, fun k hk => ?_⟩)
     have hk := refs_of hg k hk
@@ -263,7 +250,7 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
     obtain ⟨a, ha, ht1⟩ := hb.nodes _ hlies k hk
     exact ⟨_, List.mem_map_of_mem ha, tells_far ht1, fun _ => hn hb2 k hk⟩
   | text =>
-    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks' fun _ => ?_
+    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks_legacy' fun _ => ?_
     rw [e] at h1
     refine tri_pure fun w hw => ⟨hw.1, fun k hk => ?_⟩
     have hk := refs_of hg k hk
