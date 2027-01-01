@@ -48,6 +48,8 @@ EventLiveFillGeneral.lean: **event_fill_node_live** は root node の初期化 f
 
 EventDefSetLive.lean: 通常の def の代入部を任意の Said/Fits の値へ一般化した。fresh_set_at_live は C set_keeps の canonical push と E の事実保存、existing_set_at_live は C の set_keeps / mem_write、E の def_store_cov を用い、post At + Live を導出。assign_live は mine の fresh/既存両方を一つにし、VarOutDisjoint は Live から出す。done_live は強い CleanRule と EdgeRule、実際の selector に Live を渡す。数リテラルの event_def_literal_live をその形で再証明した（state/value の仮定を除去）。一般の makes/built と pending 中の別変数への代入は次段。標準3公理のみ。
 
+EventMaskOtherSet.lean: pending と異なる変数への代入に対して mask_acted / mask_got1_other / mask_got2_other を導出した。fresh_set_other_live / existing_set_other_live / assign_other_live で一般の Said/Fits の値を actual gets / Base.set に渡し、C の set_keeps と E の Cov/Typ/Tab から PendingAt + Live + PendingFresh を保存する。I では pending が full のまま、代入先は mine であることを確認する。new と fill の間にある def が pending を保持できる代入側の証明。一般の makes/built と flags/nums/辺の合成は残る。標準3公理。
+
 ## NoVarOuts は I の表の性質
 
 EventInitOut.lean: 実際の Judge.begins を開き、数の入口の二重ループと引数・捕捉変数の初期化ループに対して forIn_id_inv を適用し、begins_noVar を証明した。TableNoVar は Form.F の全 Fact に対する性質であり At には加えない。table_outOff は各出来事で必要な OutOff を直接導く。tableFact_noVar は入口・保存する辺・Fact.join による生成の帰納法。残る I の仕事は実際の flow の表（meet を含む）と受理された goes の保存則をこの帰納法につなげること。ここも sorry / 新しい公理なし。
