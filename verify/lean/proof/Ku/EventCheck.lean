@@ -75,21 +75,81 @@ theorem check_learn {g : Call} {ρ : Env} {st : St} {f : Fact}
   obtain ⟨s, he, hs⟩ := Num.behind_right hh ha hn hx hy ok.1 ok.2
   exact ⟨s, he, { h with nums := ⟨ν, hv, hs⟩ }⟩
 
+theorem check_seq (a n : NumE) (le sure : Bool) (tail : J Unit) :
+    checkThen a n le sure tail = (do checkThen a n le sure (pure ()); tail) := by
+  unfold checkThen
+  simp only [bind_assoc]
+  funext c w
+  simp [bind, ReaderT.bind, StateT.bind, read, pure]
+  generalize e0 : (readThe Cx : J Cx) c w = rw
+  obtain ⟨c',w'⟩ := rw
+  simp only
+  generalize e1 : num a c w' = nw
+  obtain ⟨_,w1⟩ := nw
+  simp only
+  generalize e2 : num n c w1 = nw
+  obtain ⟨_,w2⟩ := nw
+  simp only
+  split
+  · simp [bind, ReaderT.bind, StateT.bind, get, getThe, modify, modifyGet, err, upd, MonadStateOf.get, MonadStateOf.modifyGet, liftM, monadLift, MonadLift.monadLift, StateT.get, StateT.modifyGet, pure]
+    split <;> cases hb : Num.behind w2.f.nums a n le <;> simp [bind, ReaderT.bind, StateT.bind, StateT.modifyGet, pure]
+    all_goals rfl
+  · split <;> rfl
+
+def checkRead (c : Cx) (w : W) (a n : NumE) : W :=
+  (num n c (num a c w).2).2
+theorem check_num_fact {c : Cx} {w : W} {a n : NumE} {le sure : Bool}
+    {s : Num.State} (hc : c.nums = true)
+    (hb : Num.behind (checkRead c w a n).f.nums a n le = some s) :
+    ((checkThen a n le sure (pure ()) c) w).2.f = {(checkRead c w a n).f with nums := s} := by
+  unfold checkThen checkRead at *
+  simp [bind, ReaderT.bind, StateT.bind, read, pure]
+  have hread : (readThe Cx : J Cx) c w = (c,w) := rfl
+  rw [hread]
+  simp only
+  generalize e1 : num a c w = nw at *
+  obtain ⟨_,w1⟩ := nw
+  simp only at *
+  generalize e2 : num n c w1 = nw at *
+  obtain ⟨_,w2⟩ := nw
+  simp only at *
+  simp only [hc, ite_true]
+  simp [bind, ReaderT.bind, StateT.bind, get, getThe, modify, modifyGet, err, upd, MonadStateOf.get, MonadStateOf.modifyGet, liftM, monadLift, MonadLift.monadLift, StateT.get, StateT.modifyGet, pure]
+  split <;> simp [hb, bind, ReaderT.bind, StateT.bind, StateT.modifyGet, pure] <;> rfl
+
+/-- The two judge reads may weaken facts. E proves Cov of their actual
+output, not that the facts remain unchanged. -/
+theorem check_reads {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
+    {a n : NumE} (h : Before c g ρ st w) (settled : Settled ρ st)
+    (ta : NumTy c g ρ a) (tn : NumTy c g ρ n)
+    (oa : Ok c (num a c w).2) (on : Ok c (checkRead c w a n)) :
+    Cov g ρ st (checkRead c w a n).f ∧ Ku.Cover.Out ρ st a ∧
+      ∀ s, Same st s → Ku.Cover.Out ρ s n := by
+  obtain ⟨hca,ha⟩ := (tri_num h.tab h.typ settled ta).spec w h.cov oa
+  have hcn := (tri_num h.tab h.typ settled tn).spec (num a c w).2 hca on
+  refine ⟨hcn.1,ha,?_⟩
+  intro s hs
+  have hsettled : Settled ρ s := by simpa only [Settled, hs.var] using settled
+  exact ((tri_num (hs.tab h.tab) (hs.typ h.typ) hsettled tn).spec
+     (num a c w).2 (hs.cov hca) on).2
+
 /-- I: the valuation is shared by the two machine evaluations, and the
-judge may omit a check only when inside is true. The last condition is
-only the deterministic fact update of the numerical judge prefix. -/
+judge may omit a check only when inside is true. The exact update is
+check_num_fact, not an assumption. -/
 structure CheckNumbers (c : Cx) (g : Call) (ρ : Env) (st : St)
     (w : W) (a n : NumE) (le sure : Bool) (ν : Num.Key → Int) : Prop where
   value : numOf ρ st ν
   counts : Counts ρ st ν
-  holds : Num.Holds w.f.nums ν
-  outA : Ku.Cover.Out ρ st a
-  outN : ∀ s, Same st s → Ku.Cover.Out ρ s n
+  holds : Num.Holds (checkRead c w a n).f.nums ν
+  enabled : c.nums = true
+  settled : Settled ρ st
+  tyA : NumTy c g ρ a
+  tyN : NumTy c g ρ n
+  okA : Ok c (num a c w).2
+  okN : Ok c (checkRead c w a n)
   fineA : Num.fine a = true
   fineN : Num.fine n = true
-  omitted : sure = true → Num.inside w.f.nums a n le = true
-  update : ∀ s, Num.behind w.f.nums a n le = some s →
-    ((checkThen a n le sure (pure ()) c) w).2.f = {w.f with nums := s}
+  omitted : sure = true → Num.inside (checkRead c w a n).f.nums a n le = true
 
 /-- Successful checks preserve the updated numeric Cov by E/I. On a
 failed check no omitted check can reach .bad, by inside_right. -/
@@ -97,7 +157,7 @@ theorem event_check {pr : Prog} {rest : Rest} {fuel k i : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {a n : NumE} {le sure : Bool}
     {c : Cx} {g : Call} {w : W} {ν : Num.Key → Int} {Q : Val × St → Prop}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
-    (hw : e.what = .check a n le sure) (hc : Cov g ρ st w.f)
+    (hw : e.what = .check a n le sure) (h : Before c g ρ st w)
     (num : CheckNumbers c g ρ st w a n le sure ν)
     (okClean : Ok c ((cleanJ e.gone c) ((checkThen a n le sure (pure ()) c) w).2).2)
     (clean : ∀ s, CleanRule c rest g ρ s ((checkThen a n le sure (pure ()) c) w).2 e.gone)
@@ -119,13 +179,14 @@ theorem event_check {pr : Prog} {rest : Rest} {fuel k i : Nat}
     | stop => rfl
     | bad z => rfl
   rw [eq]
-  exact Safe.bind (check_eval num.outA num.outN num.value num.counts) fun (x,y,s) _ ⟨hs,hx,hy⟩ => by
+  obtain ⟨hc,ha,hn⟩ := check_reads h num.settled num.tyA num.tyN num.okA num.okN
+  exact Safe.bind (check_eval ha hn num.value num.counts) fun (x,y,s) _ ⟨hs,hx,hy⟩ => by
     dsimp only
     by_cases h : 0 ≤ x ∧ x + (if le then 0 else 1) ≤ y
     · rw [ite_eq_left h]
       obtain ⟨j,hj,hcov⟩ := check_learn hc num.value num.holds num.fineA num.fineN hx hy h
       have hcov' : Cov g ρ s ((checkThen a n le sure (pure ()) c) w).2.f := by
-        rw [num.update j hj]
+        rw [check_num_fact num.enabled hj]
         exact hs.cov hcov
       exact done_cov hcov' okClean (clean s) guard edge (by intro p hp; rw [hw] at hp; cases hp)
     · rw [ite_eq_right h]
@@ -133,6 +194,9 @@ theorem event_check {pr : Prog} {rest : Rest} {fuel k i : Nat}
       · exact (h he).elim
       · simp [he, Safe]
 
+#print axioms check_seq
+#print axioms check_num_fact
+#print axioms check_reads
 #print axioms event_check
 #print axioms check_judge
 #print axioms check_machine

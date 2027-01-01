@@ -85,3 +85,6 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 ## check の再試行（進展）
 - check_judge が通った（継続を引数とする checkThen で Judge.does の等式）。event_check は実際の二つの eval、検査成功時の Num.behind_right/Cov と cleanup/edge、検査失敗時に sure=true なら矛盾、false なら stop を結合。
 - I: CheckNumbers の value, counts, holds, outA/outN, fineA/fineN, omitted, update が必要。update は判定の数処理が他の事実まで弱めない場合の等式であり、実際の num に伴う弱化がある場合はより一般的な中間 Cov へ直す必要がある。checkThen の継続と checkThen pure → cleanJ の接続も統合時に確認する。局所の数の検査本体は9/23（強い I 仮定付きの check を含む）。全体は未完。
+
+### check の I 仮定を小さくした
+次の再試行で CheckNumbers.update / outA / outN は不要になった。check_seq で継続の等式、check_num_fact で実際の判定の num 更新、check_reads で tri_num を2回結合し、弱化を含む実際の中間 Fact の Cov と2回の数式評価を示した。CheckNumbers は I の実際の型・数の整合（Settled、NumTy、Counts、Num.Holds、fine、inside、nums 有効）と Ok の証拠だけに縮小した。event_check をこの形で再検証した。
