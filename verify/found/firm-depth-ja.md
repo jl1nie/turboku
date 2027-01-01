@@ -19,18 +19,26 @@ F の2つの約束が、受理されて正しく動く普通のプログラム�
 
 `ApartEntry` は `B.entry` を通して自分の変数への書き込み（`apart_mine`）に要り、`Rely` は全部の書き込みに要る。だからこの形の関数が1つでも書き込みをすると、F の定理の前提が満たせない。判定の穴ではない（壊れる例ではない）。
 
-## 直し方の案
-`firm` を、深さと参照を見る関係にする。
+Lean の反例: `f-holes/FirmDepth.lean` の `sh_cannot_begin`。`firm` をどう選んでも、`sh` の入口で `Rely` と `ApartEntry` は同時に成り立たない（一般の形は `no_firm`）。
 
-    firm : Nat → Nat → Ref → Prop     -- x から d 回で、この参照に届くように、よその手でされていてよい
+## 直し方
+`firm` を、深さと場所の種類を見る関係にする。
 
-- `From` の `.out x d, k` : `g.outs x d k ∨ g.firm x d k`（`Firm g k` と `2 ≤ d` は firm の性質として約束に出す）。
-- `Rely` : `shown : outs y d k → （k が大域変数かノード）→ r がその場所の表の loan で言える → firm y (min (d+1) 3) r`、`on : firm y d k → （同じ）→ firm y (min (d+1) 3) r`、`firm y d k → Firm g k ∧ 2 ≤ d`。
-- `noin : firm x d k → (.out x d, m) ∉ inner`。
+    firm : Nat → Nat → Loc → Prop     -- x から d 回で、この場所（大域変数 n・ノード・文字列）に、よその手で届くかもしれない
 
-G は入口で、`firm` をこの2つの規則で閉じた一番小さい関係に取る。すると `noin` は判定の R4（`inner` の場所が大域変数・ノード・文字列を指したら断る）から出る: 深さ d に届く鎖は表の loan を1つずつ通るので、`seenAs` の答えの中にその loan がある。表が空なら鎖も無い。
+初めの案は「届く参照」だったが、場所にした。参照にすると、後から作られたノードを入口で名指しできない。
 
-触る所: Cover（`Call`、`From`、`Lies'`、`Cov.stale`）、Put の `Rely`、Writes の `Apart` と `tells_safe`、EventMineApart、firm を名で使う十数本。
+- `From` の `.out x d, k` : `outs x d k ∨ ∃ l, firm x d l ∧ 2 ≤ d ∧ Spot g l k ∧ Firm g k`（`Spot`: k はその場所の物）。
+- `Rely.shown` : `outs y d k` で k が大域変数かノードなら、その場所の表の loan の場所は全部 `firm y (min (d+1) 3)`。
+- `Tab.far`（新しい）: `firm x d k` で、表が k から l へ導くなら `firm x (min (d+1) 3) l`。
+- `noin : firm x d l → (.out x d, m) ∉ inner`。
+
+G は入口で、`firm` を上の2つの規則で閉じた一番小さい関係に取る（`firmAt`）。
+
+## noin が判定から出る事
+確かめた（`firm_noin`、公理は propext / Classical.choice / Quot.sound だけ）。`seenAs` は `firmAt` と同じ表を同じ順でたどるので、答えの中に必ずその場所か、呼び出し元の firm な場所がある。前者なら R4 が断り、後者なら判定が呼び出し元の `inner` に書くので、呼び出し元の `noin` に戻る。
+
+要る検査が1つ: 呼び出し元の `Sum.inner` に大域変数・ノード・文字列そのものが無い。判定の答えを見れば分かる。見本2,023件のうち受理612件では全部成り立つ。受理した時に必ず成り立つ事の証明はしていない。
 
 ## 確かめていない事
-直した形で F の全部が通るか（まだ作っていない）。
+直した形で F の全部が通るか（組み直している途中）。クロージャの捕まえた変数。
