@@ -267,3 +267,5 @@ EventOpenFrame.open_cached_num_frame: 実際の Base.set が別の cached source
 EventOpenCommute.gets_empty_num_fact / plain_get_read_commute: 空の名に実 gets x {} を適用した際、共有/ビューなしの型なら、判定 Fact の更新は既定数値（full・loanなし）の上書き、flags/asked の局所更新、loses の数更新に正確に一致する。さらに Cx.actOn read とこの Fact 更新の順序交換を Array.ext で証明。既定数値にはloanがないので read がそれを bad にしない。これで複数名の判定側で遅延 gets と逐次 read を交換する単位が得られた。実際の Judge の W 全体と Ok をつなぐ帰納は残る。標準公理のみ。
 
 EventOpenReadFact.actual_variant_get_read_commute: actual there (names=true、単一 root variant field) の Found/Fact と now の保存を、touch/usable/act の実際の monadic 列から導出。空の数値宛先の actual gets は Fact だけを更新する W の等式も得た。両方の読み順が Ok なら、逐次 gets → read と read → 遅延 gets の Fact が等しいことを証明。次は early read の Ok を late から出す局所条件（root の使用可能性、Asked tag、保持中loan）と複数名の帰納。標準3公理のみ。
+
+EventOpenReadOk.actual_variant_early_ok: actual there (root variant、singleton Asked、root usable、held=[]）が Fact と touch sum だけを変更する状態等式を証明。空数値名の gets が source root と Asked のloan集合から離れていれば、早い gets の後の actual read の Ok は遅い read の Ok から出る。これで単位交換の早い側の Ok を仮定せずに済む（root usable、名前の非干渉、held=[] は明示条件）。複数名の帰納は次。標準3公理のみ。
