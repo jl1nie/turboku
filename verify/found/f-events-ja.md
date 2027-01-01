@@ -263,3 +263,5 @@ EventOpenCacheShape: RootCacheShape（root のキャッシュの way/s/since が
 EventOpenNums.open_numeric_judge: 任意個の数値名の open (apart=false、各名が印を持たない) を分解。実際の openPartsFromJ は名の順を保持し全 Got が既定値、took=false。openBindJ はその順の gets x {} と一致し、judgeAfter が全 Part の後に遅延 gets、最後に cleanJ を行う式に展開されることを証明。機械の逐次 set とこの遅延 gets の交換を証明する土台であり、複数名事象の安全性そのものはまだ未完。
 
 EventOpenFrame.open_cached_num_frame: 実際の Base.set が別の cached source object の read を保持し、oracle を消費しないことを fresh / existing（NoArenaAt と異なる object）で証明。cached immediate field/variant の St.find は固定番地で、St.num の実際の値選択と残り oracle は先行 set の影響を受けない。よって複数の数値名を逐次 set しても後続 cached numeric Part の読取り値と oracle が変わらない（実際の clock/log は比較同一を求めない）。判定側の act/gets 交換と全逐次接続は次。標準公理のみ。
+
+EventOpenCommute.gets_empty_num_fact / plain_get_read_commute: 空の名に実 gets x {} を適用した際、共有/ビューなしの型なら、判定 Fact の更新は既定数値（full・loanなし）の上書き、flags/asked の局所更新、loses の数更新に正確に一致する。さらに Cx.actOn read とこの Fact 更新の順序交換を Array.ext で証明。既定数値にはloanがないので read がそれを bad にしない。これで複数名の判定側で遅延 gets と逐次 read を交換する単位が得られた。実際の Judge の W 全体と Ok をつなぐ帰納は残る。標準公理のみ。
