@@ -54,25 +54,30 @@ theorem def_sites {p : Loaded} {C : Cert} {G : Calls} (a : accepts p C = true) (
     obtain ⟨g1,gr,ha,hl,f1,f2,f3,_⟩ := value vs v s hm hb
     exact bland_of ha.typ (near k g1 ρ (G.grow gr h.ent)) f1 f2 f3 mark loans
   have numbers : ∀ {g0 g' ρ' vs v s s' now}, makes st ρ ps = .ok (vs,s) → built s ρ how vs = .ok v → ValSet g0 g' ρ ρ' s s' x v →
-      numsFit (cx p C k) (fact C k i).nums (roomOf (cx p C k) (bound C k i) (start C k i)) x how ps now = true → ∃ ν, numOf ρ' s' ν ∧ Num.Holds now ν := by
+      numsEither (cx p C k) (fact C k i).nums (roomOf (cx p C k) (bound C k i) (start C k i)) x how ps now = true → ∃ ν, numOf ρ' s' ν ∧ Num.Holds now ν := by
     intro g0 g' ρ' vs v s s' now hm hb set check
     obtain ⟨g1,_,_,_,f1,_,_,f4⟩ := value vs v s hm hb
     have same := makes_kept stl (fun _ _ => h.lives.var_bound) hm
     have typed : ∀ y o b, ρ.lookup y = some o → st.objs[o]? = some b → b.live = true → b.val = .none ∨ Fits g.S false g.T b.val ((cx p C k).f.types.getD y .void) := by
       intro y o b ho hb hl
       rw [← (h.core.typ.vars y o ho).1]; exact h.core.typ.typed.fits o b hb
-    refine nums_set set (same.nums h1) h2 f4 f1 (fun K z hc => stored_of hm hb f1 typed h1 h2 (fun q n a s' u h3 h4 h5 => room_use h.bound (w := start C k i) h.core h3 h4 h5) ?_ hc) check
-    rintro e rfl rfl n s1 he
-    have pf : numFit (cx p C k) (start C k i).f (bound C k i) e = true := by
-      simp only [makeTypes,partsFit,partFit,Bool.and_eq_true] at parts; exact parts.1.1.2
-    have old : (start C k i).f.old = false := by
-      simp only [makeTypes,partsFit,partFit,Bool.and_eq_true,Bool.not_eq_true'] at parts; exact parts.1.1.1
-    have ok : Ok (cx p C k) (num e (cx p C k) (start C k i)).2 := by
-      have := (partsOkB_use okParts).1
-      rw [part_num_judge] at this; exact this
-    rcases (num_ready h.core.tab h.core.typ h.lives.settled (num_fit h.core h.bound e pf).1 (num_ready_all old e) h.core.cov ok).2 with e1 | ⟨m,s2,_,e1,hn⟩
-    · rw [e1] at he; cases he
-    · rw [e1] at he; cases he; exact hn ν h1 h3
+    have key : ∀ was, Num.Holds was ν → numsFit (cx p C k) was (roomOf (cx p C k) (bound C k i) (start C k i)) x how ps now = true → ∃ ν, numOf ρ' s' ν ∧ Num.Holds now ν := by
+     intro was h2 check
+     refine nums_set set (same.nums h1) h2 f4 f1 (fun K z hc => stored_of hm hb f1 typed h1 h2 (fun q n a s' u h3 h4 h5 => room_use h.bound (w := start C k i) h.core h3 h4 h5) ?_ hc) check
+     rintro e rfl rfl n s1 he
+     have pf : numFit (cx p C k) (start C k i).f (bound C k i) e = true := by
+       simp only [makeTypes,partsFit,partFit,Bool.and_eq_true] at parts; exact parts.1.1.2
+     have old : (start C k i).f.old = false := by
+       simp only [makeTypes,partsFit,partFit,Bool.and_eq_true,Bool.not_eq_true'] at parts; exact parts.1.1.1
+     have ok : Ok (cx p C k) (num e (cx p C k) (start C k i)).2 := by
+       have := (partsOkB_use okParts).1
+       rw [part_num_judge] at this; exact this
+     rcases (num_ready h.core.tab h.core.typ h.lives.settled (num_fit h.core h.bound e pf).1 (num_ready_all old e) h.core.cov ok).2 with e1 | ⟨m,s2,_,e1,hn⟩
+     · rw [e1] at he; cases he
+     · rw [e1] at he; cases he; exact hn ν h1 h3
+    rcases (Bool.or_eq_true _ _).mp check with e | e
+    · exact key _ h2 e
+    · exact key _ (lose_right h2) e
   have setter : ∀ {vs v s s' ρ'}, makes st ρ ps = .ok (vs,s) → built s ρ how vs = .ok v → Base.set s ρ x v = .ok (s',ρ') → ∃ g0 g', ValSet g0 g' ρ ρ' s s' x v := by
     intro vs v s s' ρ' hm hb hs
     obtain ⟨g1,gr,ha,hl,_⟩ := value vs v s hm hb

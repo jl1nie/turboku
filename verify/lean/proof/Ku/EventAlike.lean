@@ -152,7 +152,7 @@ theorem AtCore.alike (h : AtCore c g ρ st f) (a : Alike st s) (none_ : f.more =
 
 theorem Live.alike (h : Live S g k ρ st d) (a : Alike st s) : Live S g k ρ s d := by
   have fine : Fine g.S g.T k ρ s := ⟨a.mem h.fine.mem,h.fine.env,h.fine.glob,by rw [a.asked]; exact h.fine.ask⟩
-  have shape : ∀ p b, s.asked = some (p,b) → ∃ q, Shape.place g.S k p = some q := by rw [a.asked]; exact h.asked_shape
+  have shape : AskedEnum g.S k s := by unfold AskedEnum; rw [a.asked]; exact h.asked_shape
   have real : s.small = false := a.small.trans h.real
   refine ⟨⟨fine,h.base_le,h.globals_le,h.globals_pos,h.outs_before,h.locals,shape,real,?_,h.world,?_⟩,h.injective,?_⟩
   · intro x o ho ht; rw [a.var]; exact h.settled x o ho ht

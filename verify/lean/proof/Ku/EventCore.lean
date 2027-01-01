@@ -202,6 +202,10 @@ theorem ArenasOk.set {S : World} {T : Objs} {st s : St} {ρ r : Env} {x o : Nat}
   cases e
   exact (h.same same_loses).write hw'
 
+/-- What was asked last is an enum, and where a variable was asked as a whole the address is that of its slot. -/
+def AskedEnum (S : World) (k : Nat) (st : St) : Prop := ∀ p a, st.asked = some (p,a) →
+  (∃ i ts m, Shape.place S k p = some (.enum i ts,false,m)) ∧ (p.way = [] → a.way = [] ∧ a.s = none ∧ a.since = none)
+
 /-- C and G/I memory/name invariants. The call's base is g.start.
 Captured variables can be below base, but never global slots. -/
 structure LiveBase (S : World) (g : Call) (k : Nat) (ρ : Env) (st : St) : Prop where
@@ -213,7 +217,7 @@ structure LiveBase (S : World) (g : Call) (k : Nat) (ρ : Env) (st : St) : Prop 
   outs_before : ∀ x d r, g.outs x d r → r.o < g.start
   locals : ∀ x o, ρ.lookup x = some o →
     if g.mine x then g.start ≤ o else g.globs ≤ o ∧ o < g.start ∧ ¬ g.kept o
-  asked_shape : ∀ p a, st.asked = some (p,a) → ∃ q, Shape.place g.S k p = some q
+  asked_shape : AskedEnum g.S k st
   real : st.small = false
   settled : Settled g ρ st
   world : g.S = S
@@ -229,8 +233,8 @@ theorem LiveBase.glob_bound {S : World} (h : LiveBase S g k ρ st) : g.globs ≤
   rw [h.fine.mem.size]; exact Nat.le_trans h.globals_le h.base_le
 
 theorem LiveBase.asked_bound {S : World} (h : LiveBase S g k ρ st) (hp : st.asked = some (p,a)) : a.o < g.T.n := by
-  obtain ⟨q,hq⟩ := h.asked_shape p a hp
-  exact (h.fine.ask p a hp q hq).1.1
+  obtain ⟨⟨_,_,_,hq⟩,_⟩ := h.asked_shape p a hp
+  exact (h.fine.ask p a hp _ hq).1.1
 
 theorem LiveBase.local_bound {S : World} (h : LiveBase S g k ρ st) (hx : ρ.lookup x = some o) : g.globs ≤ o := by
   have hb := h.locals x o hx

@@ -38,7 +38,7 @@ def endsFit (c : Cx) : List Nat → W → Bool
   | [],_ => true
   | x :: l,w =>
     let w' := ((endOneJ x c) w).2
-    decide (Ok c w') && marksFit (some x) w.f w'.f && w'.f.nums.has w.f.nums && endsFit c l w'
+    decide (Ok c w') && marksFit (some x) w.f w'.f && without x w.f.nums w'.f.nums && endsFit c l w'
 
 theorem ends_rules {S : World} (typ : TypCore c g ρ st) (live : Live S g k ρ st d) (solo : ∀ x o, ρ.lookup x = some o → g.mine x = true) :
     ∀ (l : List Nat) (s : St) (w : W), Cov g ρ s w.f → Tab c g ρ s → endsFit c l w = true → EndRules c g ρ l s w
@@ -47,7 +47,7 @@ theorem ends_rules {S : World} (typ : TypCore c g ρ st) (live : Live S g k ρ s
     simp only [endsFit,Bool.and_eq_true,decide_eq_true_eq] at fit
     obtain ⟨⟨⟨ok,marks⟩,nums⟩,more⟩ := fit
     obtain ⟨ν,h1,h2⟩ := cov.nums
-    have ev : EndEvidence c g ρ s w x := ⟨fun o ho => ⟨lone_of typ live (solo x o ho) ho,tab⟩,marks_calmer ends_calmer cov marks,ν,ends_num h1,Num.has_right nums h2⟩
+    have ev : EndEvidence c g ρ s w x := ⟨fun o ho => ⟨lone_of typ live (solo x o ho) ho,tab⟩,marks_calmer ends_calmer cov marks,ν,ends_num h1,without_right h2 nums⟩
     exact ⟨ev,ends_rules typ live solo l _ _ (endOne_cov cov ok ev) (ends_tab tab) more⟩
 end
 
@@ -153,7 +153,7 @@ def beginConds : List (String × Bool) :=
   let t := handTy c x
   [("mine", c.f.mine.getD x true), ("value", sameZero v (beginValue c.D t)), ("zero", !(Mean.hasArray c.D t && !Mean.unmade c.D Defs.deep t) || zeroReady c.D Defs.deep t),
    ("slot", decide (x < w.f.vs.size)), ("variables", noVars w.f), ("plain", plainMarks w.f), ("number", noCount v), ("no mark", noMark v),
-   ("ok", decide (Ok c w')), ("gone", (mev p C k i).gone.isEmpty), ("marks", marksFit (some x) w.f w'.f), ("numbers", w'.f.nums.has w.f.nums)]
+   ("ok", decide (Ok c w')), ("gone", (mev p C k i).gone.isEmpty), ("marks", marksFit (some x) w.f w'.f), ("numbers", without x w.f.nums w'.f.nums)]
 def beginFit : Bool := (beginConds p C k i x v).all (·.2)
 end
 
@@ -191,7 +191,7 @@ theorem begin_sites (a : accepts p C = true) (quiet : Quiet (B p C G))
     refine dead_edges (G := G) a h.r t ht y ?_
     rw [hw]; exact List.mem_append_left _ hy
   have oldAside : Aside (newVarG g k x) ρ st (start C k i).f := ⟨marks_calmer old h.core.cov (marksFit_same plain),ν,h1,h2⟩
-  have aside : Aside (newVarG g k x) (newEnv ρ st x) (newSt st v) (beginW p C k i x v).f := ⟨marks_val set h.core.cov marks,ν,set.uncounted (no_count number) h1,Num.has_right nums h2⟩
+  have aside : Aside (newVarG g k x) (newEnv ρ st x) (newSt st v) (beginW p C k i x v).f := ⟨marks_val set h.core.cov marks,ν,set.uncounted (no_count number) h1,without_right h2 nums⟩
   have zeroCheck : (Mean.hasArray g.S.D (g.S.ty k x) && !Mean.unmade g.S.D Defs.deep (g.S.ty k x)) = true → zeroReady g.S.D Defs.deep (g.S.ty k x) = true := by
     intro e; rw [D,world] at e ⊢; exact zero.resolve_left fun z => by rw [e] at z; cases z
   have mine : g.mine x = true := (h.core.typ.mine x).trans mine

@@ -181,6 +181,10 @@ def numsFit (c : Cx) (was : Num.State) (room : Place → Option Nat) (x : Nat) (
     | some e, some q => Num.fine e && (match fullOf c.f.types K with | some f => decide (f.1 ≤ q.1 ∧ q.2 ≤ f.2) | none => true) && s.has (Num.give (fullOf c.f.types) was K e)
     | _, _ => false
 
+/-- The same where what was known of `x` was first let go, with what it had told of others. -/
+def numsEither (c : Cx) (was : Num.State) (room : Place → Option Nat) (x : Nat) (how : Make) (ps : List Part) (s : Num.State) : Bool :=
+  numsFit c was room x how ps s || numsFit c (was.lose x) room x how ps s
+
 /-- What is known of `z`, the number that is stored. -/
 structure Stored (c : Cx) (ν : Num.Key → Int) (was : Num.State) (room : Place → Option Nat) (x : Nat) (how : Make) (ps : List Part) (z : Int) : Prop where
   reach : ∀ q, reach c was room x how ps = some q → q.1 ≤ z ∧ z ≤ q.2
@@ -542,7 +546,7 @@ def defConds : List (String × Bool) :=
    ("slot", assignSiteCheck c.f (mfun p C k) (mev p C k i) (dead C k i) pre.2.f && arenaNamesCheck pre.2.f),
    ("marks", marksFit (some x) pre.2.f got.f),
    ("lens", lensFit c (fact C k i).nums),
-   ("numbers", numsFit c (fact C k i).nums (roomOf c (bound C k i) (start C k i)) x how ps got.f.nums), ("numbers after", numsFit c (fact C k i).nums (roomOf c (bound C k i) (start C k i)) x how ps (defEnd p C k i x how ps).f.nums),
+   ("numbers", numsEither c (fact C k i).nums (roomOf c (bound C k i) (start C k i)) x how ps got.f.nums), ("numbers after", numsEither c (fact C k i).nums (roomOf c (bound C k i) (start C k i)) x how ps (defEnd p C k i x how ps).f.nums),
    ("clean", decide (Ok c ((cleanJ (mev p C k i).gone c) (defEnd p C k i x how ps)).2))]
 
 def defFit : Bool := (defConds p C k i x how ps).all (·.2)

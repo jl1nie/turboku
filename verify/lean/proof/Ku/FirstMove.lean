@@ -38,7 +38,7 @@ theorem bland_none : Bland st .none := ⟨by simp [Pure,refs],rfl⟩
 def moveFit (c : Cx) (w : W) (x : Nat) : Bool :=
   let h := hand x c w
   c.f.mine.getD x true && !arenaTy c.D (handTy c x) && h.1.v.loans.all (fun l => l.loc != .var x) && marksFit (some x) w.f h.2.f &&
-    h.2.f.nums.has w.f.nums
+    without x w.f.nums h.2.f.nums
 
 theorem move_rule {w : W} (ha : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (fit : moveFit c w x = true) : HandMoveRule c g ρ st w x := by
   simp only [moveFit,Bool.and_eq_true,Bool.not_eq_true',List.all_eq_true,bne_iff_ne,ne_eq,decide_eq_true_eq,List.isEmpty_iff] at fit

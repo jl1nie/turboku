@@ -35,7 +35,7 @@ def sizeFit (k i : Nat) (x : Nat) (n : NumE) : Bool :=
 
 def tagFit (k i : Nat) (q : Place) : Bool :=
   let c := cx p C k
-  fits p C k i q && (match tyOf c q with | some (.enum ..,false) => true | _ => false) && (Shape.place (S p) k q).isSome && !(after p C k i).ends &&
+  fits p C k i q && (match tyOf c q with | some (.enum ..,false) => true | _ => false) && (match Shape.place (S p) k q with | some (.enum ..,false,_) => true | _ => false) && !(after p C k i).ends &&
   (match (mev p C k i).by_ with | .tag _ => true | _ => false) && (mev p C k i).gone.isEmpty && decide (Ok c ((Ku.Judge.there q false c) (start C k i)).2)
 end
 
@@ -195,14 +195,24 @@ theorem tag_sites (a : accepts p C = true) (q : Quiet (B p C G)) (fit : ∀ k i,
   obtain ⟨⟨⟨⟨⟨⟨f1,ty'⟩,shape⟩,ends⟩,by_⟩,gone⟩,ok⟩ := f
   obtain ⟨ready,t,d,e,ty⟩ := h.place f1
   rw [e] at ty'
-  obtain ⟨z,hz⟩ := Option.isSome_iff_exists.mp shape
+  obtain ⟨z,hz,enum⟩ : ∃ z, Shape.place (S p) k pl = some z ∧ ∃ i ts m, z = (.enum i ts,false,m) := by
+    revert shape
+    generalize Shape.place (S p) k pl = z
+    intro shape
+    cases z with
+    | none => cases shape
+    | some z =>
+      obtain ⟨t,b,m⟩ := z
+      cases b with
+      | true => cases t <;> cases shape
+      | false => cases t <;> first | (cases shape; done) | exact ⟨_,rfl,_,_,_,rfl⟩
   cases hb : (mev p C k i).by_ <;> rw [hb] at by_ <;> first | (cases by_; done) | skip
   rename_i ls
   cases d with
   | true => cases t <;> cases ty'
   | false =>
     cases t <;> first | (cases ty'; done) | skip
-    exact ⟨_,⟨{ toSiteStep := siteStep a h.r, p := pl, j := _, ts := _, ls, q := z, hw, hb, hjNode := hw, hp := ready, ty, shape := hz, ok, empty := gone
+    exact ⟨_,⟨{ toSiteStep := siteStep a h.r, p := pl, j := _, ts := _, ls, q := z, hw, hb, hjNode := hw, hp := ready, ty, shape := hz, enum, ok, empty := gone
                 restEmpty := fun ρ st => q.safe h.ih fun _ => rfl
                 dead := dead_edges' a h.r (by simp [*,noBegin])
                 selected := selected_tag_core hw hb rfl ends }⟩⟩

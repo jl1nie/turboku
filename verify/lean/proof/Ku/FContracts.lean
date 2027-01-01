@@ -24,7 +24,7 @@ namespace Ku.Event.Revised.Contracts
 open Lean (Name)
 
 /-- What F itself is about: no one owes these, they are the shape of the invariant and of the sites. -/
-def shape : List Name := [``AtCore, ``Live, ``LiveBase, ``LiveMaskedCore, ``More, ``Grown, ``ArenaAt, ``ArenasOk, ``EnvStep,
+def shape : List Name := [``AtCore, ``Live, ``LiveBase, ``AskedEnum, ``LiveMaskedCore, ``More, ``Grown, ``ArenaAt, ``ArenasOk, ``EnvStep,
   ``FLocalContracts, ``EventSites, ``EndSites, ``ControlSites, ``ScopedBoundary.Names, ``defOrdinary, ``MorePlace, ``PutNotBareVar]
 
 /-- The words of `Cover.lean` and `Mean.lean` that the above are said in: what a fact, a loan and a value mean. -/

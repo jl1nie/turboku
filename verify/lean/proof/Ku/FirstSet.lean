@@ -471,15 +471,25 @@ theorem carries_key {f f' : Num.State} (h : Num.Holds f ν) (hz : lo ≤ z ∧ z
         · rw [e]; omega
         · have := h.2 q hq; rw [e3] at this; omega
 
+/-- `x` has another value, or none: what it had told of others is still so. -/
+def without (x : Nat) (was now : Num.State) : Bool := now.has was || now.has (was.lose x)
+
+theorem lose_right {was : Num.State} {ν : Num.Key → Int} {x : Nat} (h : Num.Holds was ν) : Num.Holds (was.lose x) ν := (Num.forget_right (Num.forget_right h).1).1
+
+theorem without_right {was now : Num.State} {ν : Num.Key → Int} {x : Nat} (h : Num.Holds was ν) (check : without x was now = true) : Num.Holds now ν := by
+  rcases (Bool.or_eq_true _ _).mp check with e | e
+  · exact Num.has_right e h
+  · exact Num.has_right e (lose_right h)
+
 /-! ## Both of them -/
 
 theorem set_aside {f f' : Fact} (h : ValSet g g' ρ ρ' st s x v0) (cov : Cov g ρ st f) (fit : marksFit (some x) f f' = true)
-    (nums : (Uncounted v0 ∧ f'.nums.has f.nums = true) ∨ ∃ K z lo hi, Counted x v0 K z ∧ lo ≤ z ∧ z ≤ hi ∧ carriesKey K lo hi f.nums f'.nums = true) :
+    (nums : (Uncounted v0 ∧ without x f.nums f'.nums = true) ∨ ∃ K z lo hi, Counted x v0 K z ∧ lo ≤ z ∧ z ≤ hi ∧ carriesKey K lo hi f.nums f'.nums = true) :
     Aside g' ρ' s f' := by
   obtain ⟨ν,h1,h2⟩ := cov.nums
   refine ⟨marks_val h cov fit,?_⟩
   rcases nums with ⟨c,n⟩ | ⟨K,z,lo,hi,c,l,u,n⟩
-  · exact ⟨ν,h.uncounted c h1,Num.has_right n h2⟩
+  · exact ⟨ν,h.uncounted c h1,without_right h2 n⟩
   · exact ⟨_,h.counted c h1,carries_key h2 ⟨l,u⟩ n⟩
 
 theorem val_old {S : World} (live : Live S g k ρ st d) (vb : Bland st v0) (plain : arenaTy g.S.D (g.T o).ty = false)

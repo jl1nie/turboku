@@ -1,6 +1,7 @@
 import Ku.EventFInduction
 import Ku.EventJoin
 import Ku.EventMoreJudge
+import Ku.EventOpenCacheShape
 import Ku.EventNumCore
 import Ku.EventRead
 
@@ -148,7 +149,7 @@ nor the lifetime or number of any variable changes. -/
 theorem Live.tag {S : World} {g : Call} {k : Nat} {ρ : Env} {st s : St}
     {d : List Nat} {p : Place} {a : Base.At} {q : Ty × Bool × Bool}
     (h : Live S g k ρ st d) (hs : st.place ρ p = .ok (a,s))
-    (shape : Shape.place g.S k p = some q) :
+    (shape : Shape.place g.S k p = some q) (enum : ∃ i ts m, q = (.enum i ts,false,m)) :
     Live S g k ρ {s with asked := some (p,a)} d := by
   have h0 := h.same (place_same hs)
   have adr := place_adr h.fine.mem h.fine.env h.fine.glob shape hs
@@ -162,7 +163,11 @@ theorem Live.tag {S : World} {g : Call} {k : Nat} {ρ : Env} {st s : St}
   intro p' a' he
   simp only [Option.some.injEq,Prod.mk.injEq] at he
   obtain ⟨rfl,rfl⟩ := he
-  exact ⟨q,shape⟩
+  obtain ⟨i,ts,m,rfl⟩ := enum
+  exact ⟨⟨i,ts,m,shape⟩,fun e => by
+    obtain ⟨r,way⟩ := p
+    cases e
+    exact root_place_shape hs⟩
 
 end Ku.Event.Revised
 namespace Ku.Event.Revised
@@ -274,7 +279,7 @@ theorem event_tag_core_of {pr : Prog} {rest : Rest} {n k i : Nat}
     (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i))
     (hp : FindReady c g ρ st w0.f p)
     (ty : ReadType c g ρ p (.enum j ts) false)
-    (shape : Shape.place M.S k p = some q)
+    (shape : Shape.place M.S k p = some q) (enum : ∃ i ts m, q = (.enum i ts,false,m))
     (ok : Ok c ((there p false c) w0).2)
     (empty : e.gone = []) (restEmpty : EmptyVarsRule rest)
     (dead : DeadEdges M k e (M.dead k i))
@@ -285,7 +290,7 @@ theorem event_tag_core_of {pr : Prog} {rest : Rest} {n k i : Nat}
   subst w0
   rw [tag_machine hf he hw]
   refine Safe.bind (tag_prefix_core h hp ty ok) fun (a,s,v) hs ⟨hc,t,l,_,hr,hbound⟩ => ?_
-  have hl := live.tag (readP_place hs) (by rw [live.world]; exact shape)
+  have hl := live.tag (readP_place hs) (by rw [live.world]; exact shape) enum
   unfold doneE
   dsimp only
   rw [empty]
@@ -320,6 +325,7 @@ structure TagSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hp : FindReady (B.M.cx k) g ρ st (reset w i).f p
   ty : ReadType (B.M.cx k) g ρ p (.enum j ts) false
   shape : Shape.place B.M.S k p = some q
+  enum : ∃ i ts m, q = (.enum i ts,false,m)
   ok : Ok (B.M.cx k) ((there p false (B.M.cx k)) (reset w i)).2
   empty : e.gone = []
   restEmpty : EmptyVarsRule rest
@@ -332,6 +338,6 @@ theorem tag_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
   intro rest fuel k i ρ st g w ih ent scope h site
   have ha := site.at_ h
   have edge := site.edge ih ent scope (g := g) (ρ := ρ)
-  exact event_tag_core_of (w := w) (w0 := reset w i) site.hf site.he site.hw site.hb rfl rfl site.hjNode site.gone ha h.2.1 site.hp site.ty site.shape site.ok site.empty site.restEmpty site.dead site.selected edge
+  exact event_tag_core_of (w := w) (w0 := reset w i) site.hf site.he site.hw site.hb rfl rfl site.hjNode site.gone ha h.2.1 site.hp site.ty site.shape site.enum site.ok site.empty site.restEmpty site.dead site.selected edge
 
 end Ku.Event.Revised
