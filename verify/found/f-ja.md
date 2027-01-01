@@ -144,3 +144,8 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - turn: event_turn の局所本体を証明、共通仮定下 11/23。sorryAx なし。
 
 - fail: event_fail の局所本体を証明、共通仮定下 12/23。sorryAx なし。
+
+### look の deep=true も局所本体が通った
+- EventDeep.DeepFrom は機械の whole が辿る意味上の値グラフ（tuple/alt/own/listの有効部分、普通の参照とslice、sharedは辿らない）。DeepReady はそのグラフの値が空でなく、各参照先が読めるという条件。whole_safe_of_ready は燃料の帰納法で実際の whole を証明、slice の mapM も含む。機械の成功を丸ごと仮定していない。
+- tri_onward_f / tri_deep_f / tri_deepTail_f は実際の判定の深読みが Fact を保持することを示す。deepLook_judge / deepLook_read で E の読出しを結合、event_look_deep で whole、sees、cleanup、edge を接続した。
+- DeepRule (G/I) は受理された Judge.deep と型付きメモリから DeepReady を構成する残る義務。CallLink の定理との接続が必要。浅い場合は前回の look_shallow。両方の局所本体が通ったので条件付き局所本体は13/23（G/I の DeepRule に依存することを明示）。9個の追加定理に sorryAx なし。
