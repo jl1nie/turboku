@@ -692,7 +692,7 @@ theorem change_event_core {pr : Prog} {rest : Rest} {fuel k i room : Nat}
     (hw : e.what = .change p n) (hj : ((M.cx k).f.evs.getD i default).what = .change p n)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hp : FindReady (reset w i).f p) (hn : NumPlaces (FindReady (reset w i).f) n)
+    (hp : FindReady (M.cx k) g ρ st (reset w i).f p) (hn : NumPlaces (FindReady (M.cx k) g ρ st (reset w i).f) n)
     (ty : ReadType (M.cx k) g ρ p (.list room t) false)
     (numTy : NumTy (M.cx k) g ρ n)
     (okFind : Ok (M.cx k) (changeFind (M.cx k) (reset w i) p).2)
@@ -717,11 +717,11 @@ theorem change_event_core {pr : Prog} {rest : Rest} {fuel k i room : Nat}
   obtain ⟨hr,hty,hi⟩ := ty
   obtain ⟨hc,_⟩ := there_ready h.tab h.typ hr hty hi hp h.cov okFind
   obtain ⟨hnum,out⟩ := num_ready h.tab h.typ live.settled numTy
-    (hn.imp fun _ h => h.same (there_old okFind)) hc okNum
+    (hn.imp fun _ h => h.less (there_less okFind)) hc okNum
   rcases out with stop | ⟨z,s,hs,hz,hev⟩
   · simp [stop,bind,Got.bind,Safe]
   · simp only [hz,bind,Got.bind]
-    have hfnd := (there_ready (hs.tab h.tab) (h.typ.same hs) hr hty hi hp (hs.cov h.cov) okFind).2
+    have hfnd := (there_ready (hs.tab h.tab) (h.typ.same hs) hr hty hi (hp.same hs) (hs.cov h.cov) okFind).2
     rcases hfnd with stop | ⟨a,s',hss,hplace,hfound⟩
     · simp [stop,Safe,bind,Got.bind]
     · simp only [hplace,Got.bind]
@@ -811,8 +811,8 @@ structure ChangeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hw : e.what = .change p n
   hj : ((B.M.cx k).f.evs.getD i default).what = .change p n
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  hp : FindReady (reset w i).f p
-  hn : NumPlaces (FindReady (reset w i).f) n
+  hp : FindReady (B.M.cx k) g ρ st (reset w i).f p
+  hn : NumPlaces (FindReady (B.M.cx k) g ρ st (reset w i).f) n
   ty : ReadType (B.M.cx k) g ρ p (.list room t) false
   numTy : NumTy (B.M.cx k) g ρ n
   okFind : Ok (B.M.cx k) (changeFind (B.M.cx k) (reset w i) p).2

@@ -31,7 +31,7 @@ theorem put_elem_find_core {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
     {p : Place} {i : Idx} {t u : Ty} {bare : Bool}
     (h : AtCore c g ρ st w.f) (ty : ReadType c g ρ p t bare)
     (elemTy : stepTy g.S.D (t,bare) (.elem i) = some (u,false))
-    (findReady : FindReady w.f p)
+    (findReady : FindReady c g ρ st w.f p)
     (rootFull : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
     (idxTy : okIdx c i) (ready : IdxReady w.f i)
     (notNear : i ≠ .near) (ok : Ok c (find p false c w).2) :

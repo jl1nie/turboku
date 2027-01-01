@@ -200,7 +200,7 @@ set_option autoImplicit true
 
 theorem look_prefix_core {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
     {p : Place} {t : Ty} {b : Bool} (h : AtCore c g ρ st w.f)
-    (hP : FindReady w.f p) (ty : ReadType c g ρ p t b)
+    (hP : FindReady c g ρ st w.f p) (ty : ReadType c g ρ p t b)
     (ok : Ok c ((there p false c) w).2) :
     Safe (readP st ρ p) fun (a, s, _) =>
       AtCore c g ρ (s.saw a) ((there p false c) w).2.f ∧ Same st (s.saw a) := by
@@ -221,7 +221,7 @@ theorem look_shallow_core {pr : Prog} {rest : Rest} {n k i : Nat}
     (ctx : c = M.cx k) (start : w0 = reset w i)
     (hj : (c.f.evs.getD i default).what = .look p false)
     (gone : c.f.gone.map (·.getD i []) = some e.gone)
-    (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i)) (hP : FindReady w0.f p) (ty : ReadType c g ρ p t b)
+    (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i)) (hP : FindReady c g ρ st w0.f p) (ty : ReadType c g ρ p t b)
     (ok : Ok c ((there p false c) w0).2)
     (okClean : Ok c ((cleanJ e.gone c) ((there p false c) w0).2).2)
     (clean : ∀ (a : Base.At) (s : St), CoreCleanRule M.S c k rest g ρ (s.saw a) ((there p false c) w0).2 e.gone (M.dead k i))
@@ -249,7 +249,7 @@ theorem look_shallow_core {pr : Prog} {rest : Rest} {n k i : Nat}
 
 theorem deepLook_read_core {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
     {p : Place} {t : Ty} {b : Bool} (h : AtCore c g ρ st w.f)
-    (hP : FindReady w.f p) (ty : ReadType c g ρ p t b) (ok : Ok c ((deepLookJ p c) w).2) :
+    (hP : FindReady c g ρ st w.f p) (ty : ReadType c g ρ p t b) (ok : Ok c ((deepLookJ p c) w).2) :
     Safe (readP st ρ p) fun (a,s,v) => AtCore c g ρ (s.sees a v) ((deepLookJ p c) w).2.f ∧ Same st (s.sees a v) := by
   let r := (there p false c w).1
   let w' := (there p false c w).2
@@ -273,7 +273,7 @@ theorem event_look_deep_core {pr : Prog} {rest : Rest} {n k i : Nat}
     (ctx : c = M.cx k) (start : w0 = reset w i)
     (hj : (c.f.evs.getD i default).what = .look p true)
     (gone : c.f.gone.map (·.getD i []) = some e.gone) (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hP : FindReady w0.f p) (ty : ReadType c g ρ p t b) (ok : Ok c ((deepLookJ p c) w0).2)
+    (hP : FindReady c g ρ st w0.f p) (ty : ReadType c g ρ p t b) (ok : Ok c ((deepLookJ p c) w0).2)
     (ready : DeepRule st ρ p)
     (okClean : Ok c ((cleanJ e.gone c) ((deepLookJ p c) w0).2).2)
     (clean : ∀ (a : Base.At) (s : St) (v : Val),
@@ -322,7 +322,7 @@ structure LookShallowSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hw : e.what = .look p false
   hj : ((B.M.cx k).f.evs.getD i default).what = .look p false
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  hP : FindReady (reset w i).f p
+  hP : FindReady (B.M.cx k) g ρ st (reset w i).f p
   ty : ReadType (B.M.cx k) g ρ p t b
   ok : Ok (B.M.cx k) ((there p false (B.M.cx k)) (reset w i)).2
   okClean : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) ((there p false (B.M.cx k)) (reset w i)).2).2
@@ -361,7 +361,7 @@ structure LookDeepSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hw : e.what = .look p true
   hj : ((B.M.cx k).f.evs.getD i default).what = .look p true
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  hP : FindReady (reset w i).f p
+  hP : FindReady (B.M.cx k) g ρ st (reset w i).f p
   ty : ReadType (B.M.cx k) g ρ p t b
   ok : Ok (B.M.cx k) ((deepLookJ p (B.M.cx k)) (reset w i)).2
   ready : DeepRule st ρ p

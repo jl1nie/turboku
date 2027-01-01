@@ -198,7 +198,7 @@ and recording the same address as the machine. -/
 theorem tag_prefix_core {c : Cx} {g : Call} {ρ : Env}
     {st : St} {w : W} {p : Place} {i : Nat} {ts : List Ty}
     (h : AtCore c g ρ st w.f)
-    (hp : FindReady w.f p)
+    (hp : FindReady c g ρ st w.f p)
     (ty : ReadType c g ρ p (.enum i ts) false)
     (ok : Ok c ((there p false c) w).2) :
     Safe (readP st ρ p) fun (a,s,v) =>
@@ -271,7 +271,7 @@ theorem event_tag_core_of {pr : Prog} {rest : Rest} {n k i : Nat}
     (hjNode : (c.f.evs.getD i default).what = .tag p)
     (gone : c.f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hp : FindReady w0.f p)
+    (hp : FindReady c g ρ st w0.f p)
     (ty : ReadType c g ρ p (.enum j ts) false)
     (shape : Shape.place M.S k p = some q)
     (ok : Ok c ((there p false c) w0).2)
@@ -318,7 +318,7 @@ structure TagSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hb : e.by_ = .tag ls
   hjNode : ((B.M.cx k).f.evs.getD i default).what = .tag p
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  hp : FindReady (reset w i).f p
+  hp : FindReady (B.M.cx k) g ρ st (reset w i).f p
   ty : ReadType (B.M.cx k) g ρ p (.enum j ts) false
   shape : Shape.place B.M.S k p = some q
   ok : Ok (B.M.cx k) ((there p false (B.M.cx k)) (reset w i)).2

@@ -10,7 +10,7 @@ theorem ordinary_put_after_clean_root_core {S : World} {c : Cx} {g : Call} {k : 
     {t : Ty} {v : Val} {G : Judge.Got}
     (at_ : AtCore c g ρ st w.f) (live : Live S g k ρ st d)
     (ty : ReadType c g ρ p t false)
-    (findReady : FindReady w.f p)
+    (findReady : FindReady c g ρ st w.f p)
     (rootFull : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
     (fit : Fits g.S false g.T v t)
     (said : Said g ρ st v t G.v) (full : G.v.has = .full)

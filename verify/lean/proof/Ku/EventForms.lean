@@ -4,28 +4,20 @@ import Ku.EventOpenSerial
 
 `formGaps c f i` names what of event `i`, reached with fact `f`, fits no site of `FContracts.lean`, or no lemma for a part of
 it. Empty: there is one. It can be run on a program: what is counted with it is in `verify/found/f-forms-ja.md`. For I this is
-the check that every event that is reached is covered. -/
+the check that every event that is reached is covered. A way through a reference is no form of its own: after an arena was reset H owes
+`Renewed` for it (`FindReady`). -/
 namespace Ku.Event.Revised.Forms
 open Ku.Base Ku.Judge
 
-def goesTo (p : Place) : Bool := p.way.contains .to
-/-- A way through a reference after an arena was reset (`FindReady`). -/
-def late (f : Fact) (p : Place) : List String := if goesTo p && f.old then ["a way through a reference after a reset"] else []
-def lateN (f : Fact) : NumE → List String
-  | .any | .lit _ => []
-  | .at_ p | .len p => late f p
-  | .bin _ a b => lateN f a ++ lateN f b
-  | .cut _ _ a => lateN f a
 def bare (p : Place) : Bool := p.way.isEmpty && match p.root with | .var _ => true | .glob _ => false
 def tyOf (c : Cx) (x : Nat) : Ty := c.f.types.getD x .void
 
 /-- A part of a value that is made by `def_`. -/
-def partGaps (f : Fact) (extra ptr : Bool) : Part → List String
-  | .num e => lateN f e
-  | .fn _ | .text _ => []
+def partGaps (extra ptr : Bool) : Part → List String
+  | .num _ | .fn _ | .text _ => []
   | .new => ["def: a new node among others"]
-  | .take p mv => late f p ++ if mv && !bare p then ["def: moved out of a place"] else []
-  | .lend p _ _ => late f p ++ if ptr && !extra then ["def: lent to a pointer"] else []
+  | .take p mv => if mv && !bare p then ["def: moved out of a place"] else []
+  | .lend p _ _ => if ptr && !extra then ["def: lent to a pointer"] else []
 
 def fixed : Step → Bool | .part _ | .in_ .. => true | _ => false
 
@@ -60,20 +52,15 @@ def formGaps (c : Cx) (f : Fact) (i : Nat) : List String :=
     match how, ps with
     | .same, [.new] => []
     | .mark .., _ | .clo .., _ => []
-    | _, _ => (ps.flatMap (partGaps f e.extra ptr)).eraseDups
+    | _, _ => (ps.flatMap (partGaps e.extra ptr)).eraseDups
   | .put p x =>
-    late f p ++ if bare p then if arenaTy c.D (tyOf c x) then ["put: an arena into a variable"] else []
+    if bare p then if arenaTy c.D (tyOf c x) then ["put: an arena into a variable"] else []
     else match p.way.getLast? with
       | some (.elem (.var _ true)) | some (.elem (.lit _ true)) => ["put: an element, its check left out"]
       | some (.elem .near) => ["put: another element than this (near)"]
       | _ => []
-  | .swap _ p x => late f p ++ if arenaTy c.D (tyOf c x) then ["swap: an arena"] else []
-  | .fill p _ => late f p
-  | .look p _ | .aim p | .tag p => late f p
-  | .change p n => late f p ++ lateN f n
-  | .check a n .. => lateN f a ++ lateN f n
-  | .size _ n => lateN f n
-  | .open_ p names apart => late f p ++ openGaps c f p names apart
+  | .swap _ p x => if arenaTy c.D (tyOf c x) then ["swap: an arena"] else []
+  | .open_ p names apart => openGaps c f p names apart
   | _ => []
 
 /-- The name of the event, with the form that it has where there are several. -/

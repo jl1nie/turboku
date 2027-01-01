@@ -1479,7 +1479,7 @@ theorem put_last_find_core {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
     {p : Place} {room : Nat} {t : Ty}
     (h : AtCore c g ρ st w.f)
     (shape : MorePlace p) (ty : ReadType c g ρ p (.list room t) false)
-    (ready : FindReady w.f p)
+    (ready : FindReady c g ρ st w.f p)
     (rootFull : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
     (ok : Ok c (find (lastPlace p) false c w).2) :
     Safe (st.place ρ (lastPlace p) true) fun (b,s) =>
@@ -1527,7 +1527,7 @@ theorem put_last_after_clean_core {S : World} {c : Cx} {g : Call} {k : Nat}
     {room : Nat} {t : Ty} {v : Val} {G : Judge.Got}
     (at_ : AtCore c g ρ st w.f) (live : Live S g k ρ st d)
     (shape : MorePlace p) (ty : ReadType c g ρ p (.list room t) false)
-    (ready : FindReady w.f p)
+    (ready : FindReady c g ρ st w.f p)
     (rootFull : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
     (fit : Fits g.S false g.T v t) (nonnull : v ≠ .none)
     (said : Said g ρ st v t G.v) (full : G.v.has = .full)
@@ -1610,7 +1610,7 @@ set_option maxHeartbeats 2500000
 structure PutLastCoreSide (c : Cx) (g : Call) (ρ : Env) (st : St) (w : W)
     (p : Place) (room : Nat) (t : Ty) (v : Val) (G : Judge.Got) : Prop where
   ty : ReadType c g ρ p (.list room t) false
-  ready : FindReady w.f p
+  ready : FindReady c g ρ st w.f p
   rootFull : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full
   rely : Rely c g ρ
   apart : ∀ q ∈ (find (lastPlace p) false c w).1.at_, Apart c g ρ q (turns g.S.D t)

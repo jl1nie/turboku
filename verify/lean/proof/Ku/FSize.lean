@@ -522,7 +522,7 @@ theorem event_size_core {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (hw : e.what = .size x n) (hj : ((M.cx k).f.evs.getD i default).what = .size x n)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hP : NumPlaces (FindReady (reset w i).f) n)
+    (hP : NumPlaces (FindReady (M.cx k) g ρ st (reset w i).f) n)
     (rules : SizeRules (M.cx k) g ρ st (reset w i) x n)
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (sizeW (M.cx k) (reset w i) x n)).2)
     (clean : ∀ s, CoreCleanRule M.S (M.cx k) k rest g ρ s (sizeW (M.cx k) (reset w i) x n) e.gone (M.dead k i))
@@ -604,7 +604,7 @@ structure SizeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hw : e.what = .size x n
   hj : ((B.M.cx k).f.evs.getD i default).what = .size x n
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  hP : NumPlaces (FindReady (reset w i).f) n
+  hP : NumPlaces (FindReady (B.M.cx k) g ρ st (reset w i).f) n
   rules : SizeRules (B.M.cx k) g ρ st (reset w i) x n
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (sizeW (B.M.cx k) (reset w i) x n)).2
   clean : ∀ s, CoreCleanRule B.M.S (B.M.cx k) k rest g ρ s (sizeW (B.M.cx k) (reset w i) x n) e.gone (B.M.dead k i)

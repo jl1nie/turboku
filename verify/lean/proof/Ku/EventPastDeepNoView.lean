@@ -117,7 +117,7 @@ theorem deep_ready_nofollow {S : World} {T : Objs} {st : St} {v : Val} {t : Ty}
 
 
 theorem deep_rule_noview_core {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
-    {p : Place} {t : Ty} (h : AtCore c g ρ st w.f) (hP : FindReady w.f p)
+    {p : Place} {t : Ty} (h : AtCore c g ρ st w.f) (hP : FindReady c g ρ st w.f p)
     (ty : ReadType c g ρ p t false) (hv : views g.S.D t = false)
     (ok : Ok c ((deepLookJ p c) w).2) :
     DeepRule st ρ p := by
@@ -149,7 +149,7 @@ theorem event_look_deep_core_noview {pr : Prog} {rest : Rest} {n k i : Nat}
     (ctx : c = M.cx k) (start : w0 = reset w i)
     (hj : (c.f.evs.getD i default).what = .look p true)
     (gone : c.f.gone.map (·.getD i []) = some e.gone) (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hP : FindReady w0.f p) (ty : ReadType c g ρ p t false) (ok : Ok c ((deepLookJ p c) w0).2)
+    (hP : FindReady c g ρ st w0.f p) (ty : ReadType c g ρ p t false) (ok : Ok c ((deepLookJ p c) w0).2)
     (noview : views g.S.D t = false)
     (okClean : Ok c ((cleanJ e.gone c) ((deepLookJ p c) w0).2).2)
     (clean : ∀ (a : Base.At) (s : St) (v : Val),

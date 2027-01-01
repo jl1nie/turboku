@@ -1,4 +1,5 @@
 import Ku.EventFindBeforeReset
+import Ku.EventThereReady
 import Ku.Lend
 namespace Ku.Cover
 open Ku.Base Ku.Judge
@@ -43,7 +44,7 @@ theorem lend_core_exact {c : Cx} {g : Call} {ρ : Env} {st : St} {z : W}
     {p : Place} {w : Bool} {as : View} {t : Ty} {b : Bool}
     (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hc : Cov g ρ st z.f)
     (hr : Rooted g ρ p.root) (hs : wayTy g.S.D (rootTy c p.root, false) p.way = some (t,b))
-    (ready : .to ∉ p.way ∨ z.f.old = false) (hi : ∀ i, .elem i ∈ p.way → okIdx c i)
+    (ready : Ku.Event.Revised.FindReady c g ρ st z.f p) (hi : ∀ i, .elem i ∈ p.way → okIdx c i)
     (hu : ∀ x, p.root = .var x → (z.f.vs.getD x {}).has = .full) (ok : Ok c (lend p w false as false c z).2) :
     Lent z.f (lend p w false as false c z).2.f ∧
       Finds g ρ st p (find p false c z).1 t b ∧
@@ -54,7 +55,7 @@ theorem lend_core_exact {c : Cx} {g : Call} {ρ : Env} {st : St} {z : W}
   let s := (find p false c z).2
   have htail := tri_lend_suffix_core (c := c) (f := z.f) (p := p) (w := w) (as := as) (r := r)
   have okTail : Ok c (lendCoreSuffix p w as r c s).2 := by rwa [lend_core_suffix_eq] at ok
-  have hfind := ready.elim (fun noTo => tri_find_no_to hb ht hc hr hs noTo hi hu) (fun old => tri_find_before_reset hb ht hc hr hs old hi hu)
+  have hfind := ready.elim (fun noTo => tri_find_no_to hb ht hc hr hs noTo hi hu) (fun late => tri_find_renewed hb ht hc hr hs late hi hu)
   obtain ⟨hf,found⟩ := hfind.spec z rfl (htail.mono s okTail)
   have out := htail.spec s hf okTail
   rw [lend_core_suffix_eq]

@@ -153,7 +153,7 @@ set_option maxHeartbeats 2000000
 theorem part_num_core {S : World} {c : Cx} {k : Nat} {extra ptr : Bool} {ρ : Env}
     {g : Call} {st : St} {w : W} {l : List (Val × Ty × VF)} {d : List Nat} {e : NumE} {t : Ty}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
-    (hp : NumPlaces (FindReady w.f) e) (settled : Settled g ρ st) (numTy : NumTy c g ρ e)
+    (hp : NumPlaces (FindReady c g ρ st w.f) e) (settled : Settled g ρ st) (numTy : NumTy c g ρ e)
     (ty : t.int = true ∨ t = .bool ∨ t = .void)
     (ok : Ok c (defPartJ extra ptr (.num e) c w).2) :
     Safe (Part.make st ρ none (.num e)) fun (v,s) =>
@@ -660,7 +660,7 @@ theorem part_take_plain_core {S : World} {c : Cx} {g : Call} {k : Nat}
     {l : List (Val × Ty × VF)} {extra ptr : Bool}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
     (ty : ReadType c g ρ p t false)
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : FindReady c g ρ st w.f p)
     (ho : c.D.own t = false) (hv : views c.D t = false)
     (hs : shares c.D t = false) (hf : fns c.D t = false)
     (okThere : Ok c (there p false c w).2) :
@@ -670,7 +670,7 @@ theorem part_take_plain_core {S : World} {c : Cx} {g : Call} {k : Nat}
   obtain ⟨hr,ht,hi⟩ := ty
   have hread := path.elim
     (fun noTo => (tri_there_no_to h.tab h.typ hr ht noTo hi).spec w h.cov okThere)
-    (fun old => (tri_there_before_reset h.tab h.typ hr ht hi).spec w ⟨h.cov,old⟩ okThere)
+    (fun late => (tri_there_renewed h.tab h.typ hr ht hi).spec w ⟨h.cov,late⟩ okThere)
   obtain ⟨hc,hfind⟩ := hread
   have more := (tri_there_more (c := c) (p := p) (m := w.f.more)).spec w rfl okThere
   rcases hfind with hstop | ⟨a,s,same,hp,fnd⟩
@@ -695,14 +695,14 @@ theorem part_take_plain_core {S : World} {c : Cx} {g : Call} {k : Nat}
 
 theorem dead_core_part_take_plain_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {w : W} {d : List Nat}
     {p : Place} {t : Ty} {extra ptr : Bool} {prior : List Judge.Got}
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p)
     (types : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → ReadType c g ρ p t false)
     (ho : c.D.own t = false) (hv : views c.D t = false)
     (hs : shares c.D t = false) (hf : fns c.D t = false)
     (okThere : Ok c (there p false c w).2) :
     DeadCorePartRule S c k extra ptr ρ (.take p false) t d w prior := by
   intro g st l plan h live carry ok
-  exact (part_take_plain_core (extra := extra) (ptr := ptr) h live carry (types g st h live) path
+  exact (part_take_plain_core (extra := extra) (ptr := ptr) h live carry (types g st h live) (path g st h live)
     ho hv hs hf okThere).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
 
 end Ku.Event.Revised
@@ -715,7 +715,7 @@ theorem part_take_meta_core {S : World} {c : Cx} {g : Call} {k : Nat}
     {ρ : Env} {st : St} {w : W} {d : List Nat} {p : Place} {t : Ty}
     {l : List (Val × Ty × VF)} {extra ptr : Bool}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
-    (hp : FindReady w.f p) (type : ReadType c g ρ p t false)
+    (hp : FindReady c g ρ st w.f p) (type : ReadType c g ρ p t false)
     (nonwhole : ∀ x, p ≠ ⟨.var x,[]⟩) (noOwn : c.D.own t = false)
     (metaReady : (views c.D t || shares c.D t || fns c.D t) = true)
     (ready : TakeMetaReady c g ρ st p w)
@@ -750,7 +750,7 @@ theorem part_take_meta_core {S : World} {c : Cx} {g : Call} {k : Nat}
 
 theorem dead_core_part_take_meta_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {w : W} {d : List Nat}
     {p : Place} {t : Ty} {extra ptr : Bool} {prior : List Judge.Got}
-    (hP : FindReady w.f p)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p)
     (types : ∀ g st, AtCore c g ρ st w.f → Live S g k ρ st d → ReadType c g ρ p t false ∧ TakeMetaReady c g ρ st p w)
     (nonwhole : ∀ x, p ≠ ⟨.var x,[]⟩) (noOwn : c.D.own t = false)
     (metaReady : (views c.D t || shares c.D t || fns c.D t) = true)
@@ -758,7 +758,7 @@ theorem dead_core_part_take_meta_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} 
     DeadCorePartRule S c k extra ptr ρ (.take p false) t d w prior := by
   intro g st l plan h live carry ok
   obtain ⟨ty,ready⟩ := types g st h live
-  exact (part_take_meta_core h live carry hP ty nonwhole noOwn metaReady ready okThere ok).map fun (v,s) ⟨ha,hl,hc⟩ =>
+  exact (part_take_meta_core h live carry (path g st h live) ty nonwhole noOwn metaReady ready okThere ok).map fun (v,s) ⟨ha,hl,hc⟩ =>
     ⟨g,Grown.refl _,ha,hl,hc⟩
 
 end Ku.Event.Revised

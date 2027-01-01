@@ -42,8 +42,9 @@ def g : List Name := [``ScopedBoundary.entry, ``ScopedBoundary.also, ``Steady, `
   ``RetCoreCleanRule, ``RetCoreFrameRule, ``SwapOldCodes, ``SwapGatherReady,
   ``Cover.Apart, ``Cover.Rely, ``Cover.EntryPast, ``Cover.Lone, ``Cover.There, ``Cover.Firm, ``Cover.Listed]
 
-/-- H, marks and arenas: `Aside` and where no node is of the arena that is written over. -/
-def h : List Name := [``Cover.Aside, ``HandMoveRule, ``MaskMoveRule, ``NoArenaAt, ``NoLiveArenaAt, ``GiveUpRule,
+/-- H, marks and arenas: `Aside` and where no node is of the arena that is written over.
+`FindReady` is H's for a way through a reference: `Ku.G.Renewed`, which the rule of calls asks too. Without one there is nothing to show. -/
+def h : List Name := [``Cover.Aside, ``HandMoveRule, ``MaskMoveRule, ``NoArenaAt, ``NoLiveArenaAt, ``GiveUpRule, ``FindReady,
   ``AssignDeadRule, ``AssignMarksRule, ``AssignAfterContracts, ``ExistingSlot, ``BaseExistingSlot,
   ``SwapGhostRule, ``SwapCoreMarkRule, ``SwapRenameCoreRule, ``ArenaCoreResetRule]
 
@@ -51,7 +52,7 @@ def h : List Name := [``Cover.Aside, ``HandMoveRule, ``MaskMoveRule, ``NoArenaAt
 the types and the numbers say. -/
 def i : List Name := [``MaskEdgeFacts, ``DeadEdges, ``CoreGuardRule, ``CoreSelectedRule, ``TagSelectedCoreRule,
   ``ReadType, ``WhoReady, ``ScalarReady, ``ScalarDefSource, ``CheckNumbers, ``UsedNumbers, ``SizeRules, ``EndLocal, ``EndRules,
-  ``PartsOk, ``DeadCorePartsRules, ``DeadCorePartRule, ``FindReady, ``IdxReady, ``Cover.okIdx, ``FillFree, ``NoVarOuts, ``DeepRule,
+  ``PartsOk, ``DeadCorePartsRules, ``DeadCorePartRule, ``IdxReady, ``Cover.okIdx, ``FillFree, ``NoVarOuts, ``DeepRule,
   ``OpenStartReady, ``OpenPartRule, ``OpenTakenRule,
   ``Theorems.there, ``Cover.NumTy, ``Cover.NumPlaces, ``Cover.Free, ``Cover.Off]
 

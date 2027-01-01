@@ -1,5 +1,5 @@
 import Ku.EventFInduction
-import Ku.EventFindBeforeReset
+import Ku.EventThereReady
 import Ku.EventJoin
 import Ku.EventPastLook
 
@@ -80,25 +80,15 @@ theorem tri_aim_core_of {P : Fact → Prop} {c : Cx} {g : Call} {ρ : Env} {st :
         exact tri_bind (Q := fun _ _ => False) (tri_bind (Q := fun _ _ => False) no fun _ =>
           tri_pure fun _ h => h.elim) fun _ => tri_pure fun _ h => h.elim
 
-theorem tri_aim_no_to {c : Cx} {g : Call} {ρ : Env} {st : St}
-    {p : Place} {t : Ty} {b : Bool}
-    (hb : Ku.Cover.Tab c g ρ st) (ht : TypCore c g ρ st)
-    (ty : ReadType c g ρ p t b) (noTo : .to ∉ p.way) :
-    Tri c (fun w => Cov g ρ st w.f) (aimJ p) fun r w =>
-      Cov g ρ st w.f ∧ Finds g ρ st p r t b := by
-  obtain ⟨hr,hs,hi⟩ := ty
-  exact (tri_aim_core_of (P := fun _ => True)
-    (fun f hc _ hu => tri_find_no_to hb ht hc hr hs noTo hi hu)).pre fun _ h => ⟨h,trivial⟩
-
-theorem tri_aim_before_reset {c : Cx} {g : Call} {ρ : Env} {st : St}
+theorem tri_aim_ready {c : Cx} {g : Call} {ρ : Env} {st : St}
     {p : Place} {t : Ty} {b : Bool}
     (hb : Ku.Cover.Tab c g ρ st) (ht : TypCore c g ρ st)
     (ty : ReadType c g ρ p t b) :
-    Tri c (fun w => Cov g ρ st w.f ∧ w.f.old = false) (aimJ p) fun r w =>
+    Tri c (fun w => Cov g ρ st w.f ∧ FindReady c g ρ st w.f p) (aimJ p) fun r w =>
       Cov g ρ st w.f ∧ Finds g ρ st p r t b := by
   obtain ⟨hr,hs,hi⟩ := ty
-  exact tri_aim_core_of (P := fun f => f.old = false)
-    (fun f hc old hu => tri_find_before_reset hb ht hc hr hs old hi hu)
+  exact tri_aim_core_of (P := fun f => FindReady c g ρ st f p)
+    (fun f hc ready hu => ready.elim (fun noTo => tri_find_no_to hb ht hc hr hs noTo hi hu) fun late => tri_find_renewed hb ht hc hr hs late hi hu)
 
 theorem tri_aim_fact {c : Cx} {f : Fact} {p : Place} :
     Tri c (fun w => w.f = f) (aimJ p) fun _ w => w.f = f := by
@@ -110,16 +100,16 @@ theorem tri_aim_fact {c : Cx} {f : Fact} {p : Place} :
       · exact by_seq (tri_usable.post fun _ _ h => h.1) fun _ => tri_pure fun _ h => h
       all_goals exact tri_pure fun _ h => h) fun _ => tri_pure fun _ h => h
 
-theorem aim_prefix_core_no_to {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
+theorem aim_prefix_core {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
     {p : Place} {t : Ty} {b : Bool} (h : AtCore c g ρ st w.f)
-    (ty : ReadType c g ρ p t b) (noTo : .to ∉ p.way) (ok : Ok c (aimJ p c w).2) :
+    (ty : ReadType c g ρ p t b) (ready : FindReady c g ρ st w.f p) (ok : Ok c (aimJ p c w).2) :
     Safe (readP st ρ p) fun (_, s, _) => AtCore c g ρ s (aimJ p c w).2.f ∧ Same st s := by
-  obtain ⟨hc, hfind⟩ := (tri_aim_no_to h.tab h.typ ty noTo).spec w h.cov ok
+  obtain ⟨hc, hfind⟩ := (tri_aim_ready h.tab h.typ ty).spec w ⟨h.cov,ready⟩ ok
   have hm := (tri_aim_fact (c := c) (p := p) (f := w.f)).spec w rfl ok
   exact (readP_safe_core h.typ hfind).map fun (_, s, _) hs => ⟨⟨hs.cov hc,h.typ.same hs,hs.tab h.tab,
     hm.symm ▸ h.more.same hs⟩,hs⟩
 
-theorem event_aim_core_no_to {pr : Prog} {rest : Rest} {n k i : Nat}
+theorem event_aim_core {pr : Prog} {rest : Rest} {n k i : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {p : Place}
     {c : Cx} {g : Call} {w w0 : W} {M : Form} {t : Ty} {b : Bool}
     
@@ -128,7 +118,7 @@ theorem event_aim_core_no_to {pr : Prog} {rest : Rest} {n k i : Nat}
     (ctx : c = M.cx k) (start : w0 = reset w i)
     (hj : (c.f.evs.getD i default).what = .aim p)
     (gone : c.f.gone.map (·.getD i []) = some e.gone)
-    (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i)) (ty : ReadType c g ρ p t b) (noTo : .to ∉ p.way)
+    (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i)) (ty : ReadType c g ρ p t b) (ready : FindReady c g ρ st w0.f p)
     (ok : Ok c (aimJ p c w0).2)
     (okClean : Ok c ((cleanJ e.gone c) (aimJ p c w0).2).2)
     (clean : ∀ s, CoreCleanRule M.S c k rest g ρ s (aimJ p c w0).2 e.gone (M.dead k i))
@@ -148,51 +138,7 @@ theorem event_aim_core_no_to {pr : Prog} {rest : Rest} {n k i : Nat}
     | stop => rfl
     | bad z => rfl
   rw [hstep]
-  exact Safe.bind (aim_prefix_core_no_to h ty noTo ok) fun (a, s, v) _ ⟨hc,hs⟩ =>
-    done_core_live_dead (w := w) (i := i) (Grown.refl _) hc (live.same hs) okClean (clean s) (by
-        unfold judgeAfter
-        rw [gone,aim_judge hj]
-        rfl) dead guard selected edge (by intro p hp; rw [hw] at hp; cases hp)
-
-theorem aim_prefix_core_before_reset {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
-    {p : Place} {t : Ty} {b : Bool} (h : AtCore c g ρ st w.f)
-    (ty : ReadType c g ρ p t b) (old : w.f.old = false) (ok : Ok c (aimJ p c w).2) :
-    Safe (readP st ρ p) fun (_, s, _) => AtCore c g ρ s (aimJ p c w).2.f ∧ Same st s := by
-  obtain ⟨hc, hfind⟩ := (tri_aim_before_reset h.tab h.typ ty).spec w ⟨h.cov,old⟩ ok
-  have hm := (tri_aim_fact (c := c) (p := p) (f := w.f)).spec w rfl ok
-  exact (readP_safe_core h.typ hfind).map fun (_, s, _) hs => ⟨⟨hs.cov hc,h.typ.same hs,hs.tab h.tab,
-    hm.symm ▸ h.more.same hs⟩,hs⟩
-
-theorem event_aim_core_before_reset {pr : Prog} {rest : Rest} {n k i : Nat}
-    {fn : Fun} {e : Ev} {ρ : Env} {st : St} {p : Place}
-    {c : Cx} {g : Call} {w w0 : W} {M : Form} {t : Ty} {b : Bool}
-    
-    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
-    (hw : e.what = .aim p)
-    (ctx : c = M.cx k) (start : w0 = reset w i)
-    (hj : (c.f.evs.getD i default).what = .aim p)
-    (gone : c.f.gone.map (·.getD i []) = some e.gone)
-    (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i)) (ty : ReadType c g ρ p t b) (old : w0.f.old = false)
-    (ok : Ok c (aimJ p c w0).2)
-    (okClean : Ok c ((cleanJ e.gone c) (aimJ p c w0).2).2)
-    (clean : ∀ s, CoreCleanRule M.S c k rest g ρ s (aimJ p c w0).2 e.gone (M.dead k i))
-    (dead : DeadEdges M k e (M.dead k i))
-    (guard : CoreGuardRule c ρ e (judgeAfter c i w).f)
-    (selected : CoreSelectedRule c i w ρ e)
-    (edge : CoreEdgeRule M rest k i w g ρ) :
-    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
-  subst c
-  subst w0
-  rw [step_ev hf he]
-  have hstep : evE pr rest n k e ρ st =
-      (readP st ρ p).bind fun (_, s, _) => doneE rest k e s ρ := by
-    simp only [evE, hw, readP]
-    cases hp : st.place ρ p with
-    | ok a => obtain ⟨a, s⟩ := a; cases hs : s.read a <;> simp [bind, Base.Got.bind, hs, pure]
-    | stop => rfl
-    | bad z => rfl
-  rw [hstep]
-  exact Safe.bind (aim_prefix_core_before_reset h ty old ok) fun (a, s, v) _ ⟨hc,hs⟩ =>
+  exact Safe.bind (aim_prefix_core h ty ready ok) fun (a, s, v) _ ⟨hc,hs⟩ =>
     done_core_live_dead (w := w) (i := i) (Grown.refl _) hc (live.same hs) okClean (clean s) (by
         unfold judgeAfter
         rw [gone,aim_judge hj]
@@ -204,7 +150,7 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 set_option maxHeartbeats 3000000
 
-structure AimNoToSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
+structure AimSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
   fn : Fun
   e : Ev
@@ -219,7 +165,7 @@ structure AimNoToSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hj : ((B.M.cx k).f.evs.getD i default).what = .aim p
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   ty : ReadType (B.M.cx k) g ρ p t b
-  noTo : .to ∉ p.way
+  ready : FindReady (B.M.cx k) g ρ st (reset w i).f p
   ok : Ok (B.M.cx k) (aimJ p (B.M.cx k) (reset w i)).2
   okClean : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) (aimJ p (B.M.cx k) (reset w i)).2).2
   clean : ∀ s, CoreCleanRule B.M.S (B.M.cx k) k rest g ρ s (aimJ p (B.M.cx k) (reset w i)).2 e.gone (B.M.dead k i)
@@ -229,11 +175,11 @@ structure AimNoToSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   facts : MaskEdgeFacts B.M k i w
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
-theorem aimNoTo_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
+theorem aim_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
     (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
-    (site : AimNoToSite B pr rest k i ρ st g w) :
+    (site : AimSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
   have ha : AtCore (B.M.cx k) g ρ st w.f := by
     rw [site.fact]
@@ -241,58 +187,12 @@ theorem aimNoTo_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     rw [site.pending] at ha
     exact ha
   have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
-  exact event_aim_core_no_to (w := w) (w0 := reset w i) site.hf site.he site.hw rfl rfl site.hj site.gone ha h.2.1 site.ty site.noTo site.ok site.okClean site.clean site.dead site.guard site.selected edge
-
-structure AimBeforeResetSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
-  p : Place
-  t : Ty
-  b : Bool
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
-  hw : e.what = .aim p
-  hj : ((B.M.cx k).f.evs.getD i default).what = .aim p
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  ty : ReadType (B.M.cx k) g ρ p t b
-  old : (reset w i).f.old = false
-  ok : Ok (B.M.cx k) (aimJ p (B.M.cx k) (reset w i)).2
-  okClean : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) (aimJ p (B.M.cx k) (reset w i)).2).2
-  clean : ∀ s, CoreCleanRule B.M.S (B.M.cx k) k rest g ρ s (aimJ p (B.M.cx k) (reset w i)).2 e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
-  selected : CoreSelectedRule (B.M.cx k) i w ρ e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
-
-theorem aimBeforeReset_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
-    {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
-    (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
-    (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
-    (site : AimBeforeResetSite B pr rest k i ρ st g w) :
-    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
-  exact event_aim_core_before_reset (w := w) (w0 := reset w i) site.hf site.he site.hw rfl rfl site.hj site.gone ha h.2.1 site.ty site.old site.ok site.okClean site.clean site.dead site.guard site.selected edge
-
-inductive AimSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) : Type
-  | aimNoTo : AimNoToSite B pr rest k i ρ st g w → AimSite B pr rest k i ρ st g w
-  | aimBeforeReset : AimBeforeResetSite B pr rest k i ρ st g w → AimSite B pr rest k i ρ st g w
+  exact event_aim_core (w := w) (w0 := reset w i) site.hf site.he site.hw rfl rfl site.hj site.gone ha h.2.1 site.ty site.ready site.ok site.okClean site.clean site.dead site.guard site.selected edge
 
 theorem aim_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .aim (AimSite B pr)) : B.Keeps pr .aim := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
-  cases site with
-  | aimNoTo site => exact aimNoTo_induction ih ent scope h site
-  | aimBeforeReset site => exact aimBeforeReset_induction ih ent scope h site
+  exact aim_induction ih ent scope h site
 
 end Ku.Event.Revised

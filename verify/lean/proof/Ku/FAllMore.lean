@@ -52,7 +52,7 @@ theorem part_lend_one_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} 
     {w : W} {d : List Nat} {p : Place} {wr b : Bool} {u t : Ty} {l : List (Val × Ty × VF)}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
     (ty : ReadType c g ρ p u b) (full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : FindReady c g ρ st w.f p)
     (shape : Shape.part g.S k t (.lend p wr .one) = true)
     (view : views g.S.D t = true)
     (ok : Ok c (defPartJ false false (.lend p wr .one) c w).2)
@@ -86,7 +86,7 @@ theorem part_lend_one_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} 
     carried_append (carry.same hs) fit' (same_said hs got) hfull⟩
 
 theorem dead_core_part_lend_one_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat} {p : Place} {wr b : Bool} {u t : Ty} {w : W} {prior : List Judge.Got}
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p)
     (shape : Shape.part S k t (.lend p wr .one) = true) (view : views S.D t = true)
     (rules : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d →
       ReadType c g ρ p u b ∧
@@ -98,14 +98,14 @@ theorem dead_core_part_lend_one_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {
   have view' : views g.S.D t = true := by rw [live.world]; exact view
   have full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full :=
     fun _ root => lend_one_root_full root ok
-  exact (part_lend_one_core h live carry ty full path shape' view' ok num).map fun (v,s) ⟨ha,hl,hc⟩ =>
+  exact (part_lend_one_core h live carry ty full (path g st h live) shape' view' ok num).map fun (v,s) ⟨ha,hl,hc⟩ =>
     ⟨g,Grown.refl _,ha,hl,hc⟩
 
 theorem part_lend_slice_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {d : List Nat} {p : Place} {wr b : Bool} {u t : Ty} {l : List (Val × Ty × VF)} {as : View}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
     (ty : ReadType c g ρ p u b) (full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : FindReady c g ρ st w.f p)
     (kind : as = .all ∨ as = .cut)
     (see : ∃ n t, u = .arr n t ∨ u = .list n t ∨ b = true)
     (shape : Shape.part g.S k t (.lend p wr as) = true)
@@ -155,7 +155,7 @@ theorem part_lend_slice_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env
 
 theorem dead_core_part_lend_slice_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat}
     {p : Place} {wr b : Bool} {u t : Ty} {w : W} {prior : List Judge.Got} {as : View}
-    (path : .to ∉ p.way ∨ w.f.old = false) (kind : as = .all ∨ as = .cut)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p) (kind : as = .all ∨ as = .cut)
     (see : ∃ n t, u = .arr n t ∨ u = .list n t ∨ b = true)
     (shape : Shape.part S k t (.lend p wr as) = true) (view : views S.D t = true)
     (rules : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d →
@@ -168,7 +168,7 @@ theorem dead_core_part_lend_slice_rule {S : World} {c : Cx} {k : Nat} {ρ : Env}
   have view' : views g.S.D t = true := by rw [live.world]; exact view
   have full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full :=
     fun _ root => lend_slice_root_full root kind ok
-  exact (part_lend_slice_core h live carry ty full path kind see shape' view' ok num).map fun (v,s) ⟨ha,hl,hc⟩ =>
+  exact (part_lend_slice_core h live carry ty full (path g st h live) kind see shape' view' ok num).map fun (v,s) ⟨ha,hl,hc⟩ =>
     ⟨g,Grown.refl _,ha,hl,hc⟩
 
 end Ku.Event.Revised
@@ -185,7 +185,7 @@ theorem part_lend_some_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
     (ty : ReadType c g ρ p t b)
     (full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : FindReady c g ρ st w.f p)
     (source : Shape.place g.S k p = some (t,b,m))
     (element : stepTy g.S.D (t,b) (.elem .any) = some (u,false))
     (writable : (m || !wr) = true)
@@ -234,7 +234,7 @@ theorem part_lend_some_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env}
 and element types; Shape.part's general iterator coverage is an I task. -/
 theorem dead_core_part_lend_some_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat}
     {p : Place} {wr b m : Bool} {t u : Ty} {w : W} {prior : List Judge.Got}
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p)
     (source : Shape.place S k p = some (t,b,m))
     (element : stepTy S.D (t,b) (.elem .any) = some (u,false))
     (writable : (m || !wr) = true) (view : views S.D (.lent u wr) = true)
@@ -248,7 +248,7 @@ theorem dead_core_part_lend_some_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} 
   have element' : stepTy g.S.D (t,b) (.elem .any) = some (u,false) := by rw [live.world]; exact element
   have view' : views g.S.D (.lent u wr) = true := by rw [live.world]; exact view
   have full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full := fun _ root => lend_some_root_full root rfl ok
-  exact (part_lend_some_core h live carry ty full path source' element' writable view' ok nums).map fun (v,s) ⟨ha,hl,hc⟩ =>
+  exact (part_lend_some_core h live carry ty full (path g st h live) source' element' writable view' ok nums).map fun (v,s) ⟨ha,hl,hc⟩ =>
     ⟨g,Grown.refl _,ha,hl,hc⟩
 
 end Ku.Event.Revised
@@ -262,7 +262,7 @@ theorem part_lend_rest_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
     (ty : ReadType c g ρ p t b)
     (full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : FindReady c g ρ st w.f p)
     (ready : RestParentReady c g ρ st p (find p false c w).1 u wr)
     (ok : Ok c (defPartJ false false (.lend p wr .rest) c w).2)
     (numbers : ∃ ν, numOf ρ st ν ∧ Num.Holds (defPartJ false false (.lend p wr .rest) c w).2.f.nums ν) :
@@ -307,7 +307,7 @@ theorem part_lend_rest_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env}
 
 theorem dead_core_part_lend_rest_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat}
     {p : Place} {wr b : Bool} {t u : Ty} {w : W} {prior : List Judge.Got}
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p)
     (rules : ∀ g st, AtCore c g ρ st w.f → Live S g k ρ st d →
       ReadType c g ρ p t b ∧ RestParentReady c g ρ st p (find p false c w).1 u wr ∧
       ∃ ν, numOf ρ st ν ∧ Num.Holds (defPartJ false false (.lend p wr .rest) c w).2.f.nums ν) :
@@ -315,14 +315,14 @@ theorem dead_core_part_lend_rest_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} 
   intro g st l plan h live carry ok
   obtain ⟨ty,ready,num⟩ := rules g st h live
   have full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full := fun _ root => lend_rest_root_full root rfl ok
-  exact (part_lend_rest_core h live carry ty full path ready ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
+  exact (part_lend_rest_core h live carry ty full (path g st h live) ready ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
 
 theorem part_lend_other_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {d : List Nat} {p : Place} {wr : Bool} {u : Ty} {l : List (Val × Ty × VF)}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
     (ty : ReadType c g ρ p u false)
     (full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : FindReady c g ρ st w.f p)
     (ready : OtherParentReady c g ρ st p (find p false c w).1 u)
     (text : ∀ a s, st.place ρ p = .ok (a,s) → (g.T a.o).text = true → wr = false ∧ u = .u8)
     (views_ : views g.S.D (.lent u wr) = true)
@@ -383,7 +383,7 @@ theorem part_lend_other_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env
 
 theorem dead_core_part_lend_other_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat}
     {p : Place} {wr : Bool} {u : Ty} {w : W} {prior : List Judge.Got}
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p)
     (rules : ∀ g st, AtCore c g ρ st w.f → Live S g k ρ st d →
       ReadType c g ρ p u false ∧ OtherParentReady c g ρ st p (find p false c w).1 u ∧
       (∀ a s, st.place ρ p = .ok (a,s) → (g.T a.o).text = true → wr = false ∧ u = .u8) ∧
@@ -393,14 +393,14 @@ theorem dead_core_part_lend_other_rule {S : World} {c : Cx} {k : Nat} {ρ : Env}
   intro g st l plan h live carry ok
   obtain ⟨ty,ready,text,views_,num⟩ := rules g st h live
   have full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full := fun _ root => lend_other_root_full root rfl ok
-  exact (part_lend_other_core h live carry ty full path ready text views_ ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
+  exact (part_lend_other_core h live carry ty full (path g st h live) ready text views_ ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
 
 theorem part_lend_rest_fallback_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {d : List Nat} {p : Place} {wr b : Bool} {t u : Ty} {l : List (Val × Ty × VF)}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
     (ty : ReadType c g ρ p t b)
     (full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : FindReady c g ρ st w.f p)
     (ready : RestFallbackReady c g ρ st p (find p false c w).1 u wr)
     (ok : Ok c (defPartJ false false (.lend p wr .rest) c w).2)
     (numbers : ∃ ν, numOf ρ st ν ∧ Num.Holds (defPartJ false false (.lend p wr .rest) c w).2.f.nums ν) :
@@ -439,7 +439,7 @@ theorem part_lend_rest_fallback_core {S : World} {c : Cx} {g : Call} {k : Nat} {
 
 theorem dead_core_part_lend_rest_fallback_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat}
     {p : Place} {wr b : Bool} {t u : Ty} {w : W} {prior : List Judge.Got}
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p)
     (rules : ∀ g st, AtCore c g ρ st w.f → Live S g k ρ st d →
       ReadType c g ρ p t b ∧ RestFallbackReady c g ρ st p (find p false c w).1 u wr ∧
       ∃ ν, numOf ρ st ν ∧ Num.Holds (defPartJ false false (.lend p wr .rest) c w).2.f.nums ν) :
@@ -447,11 +447,11 @@ theorem dead_core_part_lend_rest_fallback_rule {S : World} {c : Cx} {k : Nat} {�
   intro g st l plan h live carry ok
   obtain ⟨ty,ready,num⟩ := rules g st h live
   have full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full := fun _ root => lend_rest_root_full root rfl ok
-  exact (part_lend_rest_fallback_core h live carry ty full path ready ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
+  exact (part_lend_rest_fallback_core h live carry ty full (path g st h live) ready ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
 
 theorem dead_core_part_lend_rest_ready_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat}
     {p : Place} {wr b : Bool} {t u : Ty} {w : W} {prior : List Judge.Got}
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p)
     (rules : ∀ g st, AtCore c g ρ st w.f → Live S g k ρ st d →
       ReadType c g ρ p t b ∧ RestReady c g ρ st p (find p false c w).1 u wr ∧
       ∃ ν, numOf ρ st ν ∧ Num.Holds (defPartJ false false (.lend p wr .rest) c w).2.f.nums ν) :
@@ -460,8 +460,8 @@ theorem dead_core_part_lend_rest_ready_rule {S : World} {c : Cx} {k : Nat} {ρ :
   obtain ⟨ty,ready,num⟩ := rules g st h live
   have full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full := fun _ root => lend_rest_root_full root rfl ok
   rcases rest_ready_cases ready with parent | fallback
-  · exact (part_lend_rest_core h live carry ty full path parent ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
-  · exact (part_lend_rest_fallback_core h live carry ty full path fallback ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
+  · exact (part_lend_rest_core h live carry ty full (path g st h live) parent ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
+  · exact (part_lend_rest_fallback_core h live carry ty full (path g st h live) fallback ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
 
 end Ku.Event.Revised
 namespace Ku.Event.Revised
@@ -473,7 +473,7 @@ set_option maxHeartbeats 2000000
 and mutability premises to the previously proved E/F part. -/
 theorem dead_core_part_some_checked {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat}
     {p : Place} {wr : Bool} {t : Ty} {w : W} {prior : List Judge.Got}
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p)
     (check : iteratorPartShape S k t p wr .some_ = true)
     (rules : ∀ (g : Call) (st : St) u b m, Shape.place S k p = some (u,b,m) →
       AtCore c g ρ st w.f → Live S g k ρ st d →
@@ -486,7 +486,7 @@ theorem dead_core_part_some_checked {S : World} {c : Cx} {k : Nat} {ρ : Env} {d
 
 theorem dead_core_part_other_checked {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat}
     {p : Place} {wr : Bool} {t : Ty} {w : W} {prior : List Judge.Got}
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p)
     (check : iteratorPartShape S k t p wr .other = true)
     (rules : ∀ g st u m, Shape.place S k p = some (u,false,m) →
       AtCore c g ρ st w.f → Live S g k ρ st d →
@@ -501,7 +501,7 @@ theorem dead_core_part_other_checked {S : World} {c : Cx} {k : Nat} {ρ : Env} {
 
 theorem dead_core_part_rest_checked {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat}
     {p : Place} {wr : Bool} {t : Ty} {w : W} {prior : List Judge.Got}
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p)
     (check : iteratorPartShape S k t p wr .rest = true)
     (rules : ∀ g st u m i, Shape.place S k p = some (u,false,m) →
       p.way.getLast? = some (.elem i) →

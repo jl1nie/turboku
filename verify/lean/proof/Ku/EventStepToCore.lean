@@ -1,3 +1,4 @@
+import Ku.EventInLocCore
 import Ku.EventInLocDeferred
 namespace Ku.Cover
 open Ku.Base Ku.Judge
@@ -10,7 +11,7 @@ from the new G/H/entry provenance, not assumed in the final F theorem. -/
 theorem step_to_core {names : Bool} (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (h : Found' g ρ st a r t b) (hs : stepTy g.S.D (t, b) .to = some (u, b'))
     (ready : ∃ l ∈ r.at_, Way g ρ l b a.o a.way ∧
       ∀ v, st.read a = .ok v → ∀ rf ∈ refs v,
-        OutRenewReady st f l.loc rf ∨ There st rf) :
+        (Clean c f l.loc → Seen c l.loc → PastRecorded c f l.loc → OutRenewReady st f l.loc rf) ∨ There st rf) :
     Tri c (fun w => w.f = f) (stepOn p names k r .to) fun r' w => w.f = f ∧ Both g ρ st a .to r' u b' := by
   unfold stepOn
   refine by_read ?_
@@ -30,12 +31,16 @@ theorem step_to_core {names : Bool} (ht : TypCore c g ρ st) (hb : Tab c g ρ st
     refine tri_bind (tri_mapM (Z := fun l m => l = l0 → ∃ m' ∈ m, Tells g ρ m' rf ∧ (g.hot m'.loc ∨ Firm g rf → There st rf)) fun l _ => ?_) fun ms => ?_
     · by_cases hl : l = l0
       · subst l
-        refine tri_bind (tri_inLoc_deferred ht hb hc ⟨l0, rfl, hi0⟩ h1 h2 h3 (h.good b0 h1)) fun m => tri_pure fun w hw => ⟨hw.1, fun _ => ?_⟩
+        have looked : Tri c (fun w => w.f = f) (inLoc l0.loc) fun r w => (w.f = f ∧ ∀ k ∈ refs v, ∃ a ∈ r.1, Tells g ρ a k ∧ (OutRenewReady st f l0.loc k → g.hot a.loc ∨ Firm g k → There st k)) ∧
+            Clean c f l0.loc ∧ Seen c l0.loc ∧ PastRecorded c f l0.loc :=
+          have t := tri_inLoc_deferred ht hb hc ⟨l0, rfl, hi0⟩ h1 h2 h3 (h.good b0 h1)
+          ⟨t.mono, fun w hw ok => ⟨t.spec w hw ok, (tri_inLoc_clean.spec w hw ok).2.1, (tri_inLoc_clean.spec w hw ok).2.2, (tri_inLoc_recorded.spec w hw ok).2⟩⟩
+        refine tri_bind looked fun m => tri_pure fun w hw => ⟨hw.1.1, fun _ => ?_⟩
         have hrf : rf ∈ refs v := by rw [href]; simp
-        obtain ⟨q,hq,hT,hLive⟩ := hw.2 rf hrf
+        obtain ⟨q,hq,hT,hLive⟩ := hw.1.2 rf hrf
         refine ⟨q,hq,hT,fun hh => ?_⟩
         rcases hready v hv rf hrf with hR | hL
-        · exact hLive hR hh
+        · exact hLive (hR hw.2.1 hw.2.2.1 hw.2.2.2) hh
         · exact hL
       · exact by_seq (tri_inLoc_f.post fun _ _ h => h.1) fun m => tri_pure fun w hw => ⟨hw, fun e => absurd e hl⟩
     · refine tri_pure fun w hw => ⟨hw.1, ?_⟩

@@ -1,4 +1,5 @@
 import Ku.EventFindBeforeReset
+import Ku.EventThereReady
 import Ku.Lend
 namespace Ku.Cover
 open Ku.Base Ku.Judge
@@ -8,12 +9,12 @@ set_option maxHeartbeats 2000000
 variable {c : Cx} {g : Call} {ρ : Env} {st st' : St} {f f1 f2 : Fact} {a : Base.At} {r : Found} {t : Ty}
 
 theorem tri_lend_core {p : Place} {w : Bool} {as : View} {b : Bool} (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hc : Cov g ρ st f) (hr : Rooted g ρ p.root) (hs : wayTy g.S.D (rootTy c p.root, false) p.way = some (t, b))
-    (ready : .to ∉ p.way ∨ f.old = false) (hi : ∀ i, .elem i ∈ p.way → okIdx c i) (hu : ∀ x, p.root = .var x → (f.vs.getD x {}).has = .full) :
+    (ready : Ku.Event.Revised.FindReady c g ρ st f p) (hi : ∀ i, .elem i ∈ p.way → okIdx c i) (hu : ∀ x, p.root = .var x → (f.vs.getD x {}).has = .full) :
     Tri c (fun w => w.f = f) (lend p w false as) fun G w' => Lent f w'.f ∧ ∃ r, Finds g ρ st p r t b ∧ (∀ l ∈ (viewed c.D as r).at_, Firmly c l) ∧ G.v.has = .full ∧ G.marks = [] ∧
       ∀ l ∈ (viewed c.D as r).at_, ∃ l' ∈ G.v.loans, l'.loc = l.loc ∧ l'.way = l.way := by
   unfold lend
   have find : Tri c (fun w => w.f = f) (Judge.find p) fun r w => w.f = f ∧ Finds g ρ st p r t b :=
-    ready.elim (fun noTo => tri_find_no_to hb ht hc hr hs noTo hi hu) (fun old => tri_find_before_reset hb ht hc hr hs old hi hu)
+    ready.elim (fun noTo => tri_find_no_to hb ht hc hr hs noTo hi hu) (fun late => tri_find_renewed hb ht hc hr hs late hi hu)
   refine tri_bind find fun r => by_read ?_
   have hw : ∀ r : Found, (if (w && as != .other && !false) = true then Hit.value else Hit.read) = if (w && as != .other) then .value else .read := fun _ => by simp
   refine tri_bind (Q := fun _ w' => (Lent f w'.f ∧ ∀ l ∈ (viewed c.D as r).at_, (Still l.loc → insides l.way = [])) ∧ Finds g ρ st p r t b) ?_ fun _ => ?_

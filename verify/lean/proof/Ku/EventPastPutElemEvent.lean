@@ -10,7 +10,7 @@ structure PutElemCoreSide (c : Cx) (g : Call) (ρ : Env) (st : St) (w : W)
   elemTy : stepTy g.S.D (t,bare) (.elem i) = some (u,false)
   idxTy : okIdx c i
   ready : IdxReady w.f i
-  findReady : FindReady w.f p
+  findReady : FindReady c g ρ st w.f p
   rootFull : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full
   rely : Rely c g ρ
   apart : ∀ q ∈ (find (elemPlace p i) false c w).1.at_, Apart c g ρ q (turns g.S.D u)

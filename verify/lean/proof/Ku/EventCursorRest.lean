@@ -182,7 +182,7 @@ theorem cursor_to_actual_parent {S : World} {T : Objs} {u : Ty}
 theorem dead_core_part_cursor_rest_checked {S : World} {c : Cx} {k : Nat} {ρ : Env}
     {d : List Nat} {p : Place} {wr : Bool} {t : Ty} {w : W} {prior : List Judge.Got}
     {cursor : Nat → Bool}
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p)
     (check : cursorRestShape S k cursor t p wr = true)
     (rules : ∀ g st x u m, p = ⟨.var x,[.to]⟩ → cursor x = true →
       Shape.place S k p = some (u,false,m) →

@@ -79,7 +79,7 @@ def OpenCopyMetaReady (c : Cx) (g : Call) (ρ : Env) (st : St)
 theorem open_start_ready_uncached_core {pr : Prog} {c : Cx} {g : Call} {k : Nat}
     {ρ : Env} {st : St} {w : W} {p : Place} {t : Ty} {b : Bool}
     (h : AtCore c g ρ st w.f)
-    (hP : FindReady w.f p) (ty : ReadType c g ρ p t b) (ok : Ok c (there p false c w).2)
+    (hP : FindReady c g ρ st w.f p) (ty : ReadType c g ρ p t b) (ok : Ok c (there p false c w).2)
     (uncached : knownE st p = none) :
     OpenStartReady pr g k ρ st p (there p false c w).1 t b := by
   obtain ⟨hr,hp,hi⟩ := ty

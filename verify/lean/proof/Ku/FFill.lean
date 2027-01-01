@@ -673,7 +673,7 @@ theorem fill_nested_place_core {S : World} {c : Cx} {g : Call} {k : Nat}
     {ρ : Env} {st : St} {d : List Nat} {w : W} {v : Val} {G : Judge.Got}
     {p : Place} {t : Ty}
     (at_ : AtCore c g ρ st w.f) (live : Live S g k ρ st d)
-    (ty : ReadType c g ρ p t false) (readReady : FindReady w.f p)
+    (ty : ReadType c g ρ p t false) (readReady : FindReady c g ρ st w.f p)
     (rootFull : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
     (said : Said g ρ st v t G.v) (fit : Fits g.S false g.T v t) (full : G.v.has = .full)
     (okFind : Ok c (fillFind c w p).2)
@@ -712,7 +712,7 @@ theorem fill_nested_place_core {S : World} {c : Cx} {g : Call} {k : Nat}
 
 structure FillNestedCoreSide (c : Cx) (g : Call) (ρ : Env) (st : St) (w : W)
     (p : Place) (t : Ty) (G : Judge.Got) (v : Val) : Prop where
-  readReady : FindReady w.f p
+  readReady : FindReady c g ρ st w.f p
   rootFull : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full
   nested : ∀ a s, st.place ρ p = .ok (a,s) → a.way ≠ []
   rely : Rely c g ρ

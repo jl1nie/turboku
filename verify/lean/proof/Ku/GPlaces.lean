@@ -1,4 +1,5 @@
 import Ku.EventInLocCore
+import Ku.EventRenewed
 import Ku.GInLoc
 /-! # G 4: the places of one who is called, in the words of the caller
 
@@ -10,8 +11,6 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
 /-! ## From one reference to the next -/
-/-- `r` lies where `k` leads. Of a slice: in all of what it is a slice of. -/
-def Next (st : St) (k r : Ref) : Prop := ∃ b u, st.objs[k.o]? = some b ∧ b.live = true ∧ b.val.get k.way = .ok u ∧ r ∈ refs u
 /-- By so many more. -/
 def By (st : St) (P : Ref → Prop) : Nat → Ref → Prop
   | 0 => P
@@ -35,10 +34,6 @@ theorem Any.mono (h : ∀ r, P r → Any st Q r) (hr : Any st P r) : Any st Q r 
 /-- These references are told by these loans, and there is something where they lead if the caller asks for that place. -/
 def Told (g : Call) (ρ : Env) (st : St) (P : Ref → Prop) (l : List Loan) : Prop :=
   ∀ r, P r → ∃ a ∈ l, Tells g ρ a r ∧ (g.hot a.loc ∨ Firm g r → There st r)
-/-- (H) If an arena began again in the caller, then a node is found behind one of its parameters only in a place that got another value since:
-`looks` asks for that by the type (`Clean`). Before, there is nothing to ask. -/
-def Renewed (c : Cx) (g : Call) (ρ : Env) (st : St) (f : Fact) : Prop := f.old = true → ∀ x d k r, From g ρ (.out x d) k → Next st k r → OfNode st r →
-  Seen c (.out x d) → Clean c f (.out x d) → PastRecorded c f (.out x d) → .out x d ∈ f.renew
 theorem Told.mono (h : Told g ρ st P l) (hs : ∀ a ∈ l, a ∈ k) : Told g ρ st P k := fun r hr => have ⟨a, ha, hi⟩ := h r hr; ⟨a, hs a ha, hi⟩
 theorem Told.less (h : Told g ρ st P l) (hs : ∀ r, Q r → P r) : Told g ρ st Q l := fun r hr => h r (hs r hr)
 

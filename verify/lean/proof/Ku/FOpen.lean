@@ -99,7 +99,7 @@ def OpenStartReady (pr : Prog) (g : Call) (k : Nat) (ρ : Env) (st : St)
 theorem open_start_core_live {S : World} {pr : Prog} {c : Cx} {g : Call} {k : Nat}
     {ρ : Env} {st : St} {w : W} {p : Place} {t : Ty} {b : Bool} {d : List Nat}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d)
-    (hP : FindReady w.f p) (ty : ReadType c g ρ p t b) (ok : Ok c (there p false c w).2)
+    (hP : FindReady c g ρ st w.f p) (ty : ReadType c g ρ p t b) (ok : Ok c (there p false c w).2)
     (ready : OpenStartReady pr g k ρ st p (there p false c w).1 t b) :
     Safe (st.find ρ (knownE st p) p) fun (a,s) =>
       AtCore c g ρ s (there p false c w).2.f ∧ Live S g k ρ s d ∧
@@ -412,7 +412,7 @@ theorem event_open_names_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
     (hj : ((M.cx k).f.evs.getD i default).what = .open_ p names apart)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hP : FindReady (reset w i).f p) (type : ReadType (M.cx k) g ρ p t b)
+    (hP : FindReady (M.cx k) g ρ st (reset w i).f p) (type : ReadType (M.cx k) g ρ p t b)
     (okThere : Ok (M.cx k) (there p false (M.cx k) (reset w i)).2)
     (start : OpenStartReady pr g k ρ st p (there p false (M.cx k) (reset w i)).1 t b)
     (ready : OpenNamesReady M.S pr (M.cx k) g k (M.dead k i) fn e ρ st p names apart (reset w i))
@@ -724,7 +724,7 @@ structure NamesOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hw : e.what = .open_ p names apart
   hj : ((B.M.cx k).f.evs.getD i default).what = .open_ p names apart
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  hP : FindReady (reset w i).f p
+  hP : FindReady (B.M.cx k) g ρ st (reset w i).f p
   type : ReadType (B.M.cx k) g ρ p t b
   okThere : Ok (B.M.cx k) (there p false (B.M.cx k) (reset w i)).2
   start : OpenStartReady pr g k ρ st p (there p false (B.M.cx k) (reset w i)).1 t b

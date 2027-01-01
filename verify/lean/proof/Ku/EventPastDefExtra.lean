@@ -25,7 +25,7 @@ theorem part_lend_extra_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env
     {w : W} {d : List Nat} {p : Place} {wr b ptr : Bool} {u t : Ty} {l : List (Val × Ty × VF)} {as : View}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
     (ty : ReadType c g ρ p u b) (full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
-    (path : .to ∉ p.way ∨ w.f.old = false)
+    (path : FindReady c g ρ st w.f p)
     (ready : ExtraViewReady c w p as)
     (see : as = .all → ∃ n t, u = .arr n t ∨ u = .list n t ∨ b = true)
     (shape : Shape.part g.S k t (.lend p wr as) = true) (view : views g.S.D t = true)
@@ -85,7 +85,7 @@ theorem part_lend_extra_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env
 
 theorem dead_core_part_lend_extra_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat}
     {p : Place} {wr b ptr : Bool} {u t : Ty} {w : W} {prior : List Judge.Got} {as : View}
-    (path : .to ∉ p.way ∨ w.f.old = false) (ready : ExtraViewReady c w p as)
+    (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p) (ready : ExtraViewReady c w p as)
     (see : as = .all → ∃ n t, u = .arr n t ∨ u = .list n t ∨ b = true)
     (shape : Shape.part S k t (.lend p wr as) = true) (view : views S.D t = true)
     (rules : ∀ g st, AtCore c g ρ st w.f → Live S g k ρ st d →
@@ -97,7 +97,7 @@ theorem dead_core_part_lend_extra_rule {S : World} {c : Cx} {k : Nat} {ρ : Env}
   have shape' : Shape.part g.S k t (.lend p wr as) = true := by rw [live.world]; exact shape
   have view' : views g.S.D t = true := by rw [live.world]; exact view
   have full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full := fun _ root => lend_other_root_full root rfl ok
-  exact (part_lend_extra_core h live carry ty full path ready see shape' view' ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
+  exact (part_lend_extra_core h live carry ty full (path g st h live) ready see shape' view' ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
 
 #print axioms extra_view_paths
 #print axioms part_lend_extra_core

@@ -12,7 +12,7 @@ theorem elem_put_after_clean_core {S : World} {c : Cx} {g : Call} {k : Nat}
     (ty : ReadType c g ρ p t bare)
     (elemTy : stepTy g.S.D (t,bare) (.elem i) = some (u,false))
     (idxTy : okIdx c i) (ready : IdxReady w.f i) (notNear : i ≠ .near)
-    (findReady : FindReady w.f p)
+    (findReady : FindReady c g ρ st w.f p)
     (rootFull : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
     (fit : Fits g.S false g.T v u)
     (said : Said g ρ st v u G.v) (full : G.v.has = .full)
