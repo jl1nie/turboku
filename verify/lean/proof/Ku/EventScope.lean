@@ -173,6 +173,60 @@ theorem event_scope_edge {f : FunI} {i j : Nat}
     (hj : j ∈ (f.evs.getD i default).to) : j ∈ eventScope f :=
   scope_edge check hi hj
 
+-- The first external policy exempts only the ordinary-body arena.mark
+-- by exact name. Existing primitive calls still require known Library
+-- contracts and are not silently treated as verified ordinary bodies.
+def externalByPolicy (bodyNames : List String) (f : FunI) : Bool :=
+  isExternalScope f && (f.prim != .no || bodyNames.contains f.name)
+
+def arenaMarkScope (f : FunI) : Bool := externalByPolicy ["arena.mark"] f
+
+def scopedPolicyCheck (p : Loaded) (S : World) (xs : List Nat) (bodyNames : List String) : Bool :=
+  functionScopeCheck p xs && xs.all (fun k =>
+    let f := p.fs.getD k default
+    if externalByPolicy bodyNames f then true else
+      f.prim == .no && !f.evs.isEmpty && eventScopeCheck f &&
+        (eventScope f).all (fun i =>
+          (evShapeExtended S k (Mean.machineWhat p.D f.types (f.evs.getD i default).what)).isNone))
+
+def ScopedPolicyCalls (p : Loaded) (pr : Prog) (I : Theorems.Inv)
+    (xs : List Nat) (bodyNames : List String) : Prop :=
+  ∀ k ∈ xs, externalByPolicy bodyNames (p.fs.getD k default) = true →
+    ∃ promise, scopePromise (p.fs.getD k default) = some promise ∧ ExternalStepContract pr I k
+
+theorem scoped_policy_event {p : Loaded} {S : World} {xs : List Nat} {k i : Nat}
+    {bodyNames : List String}
+    (check : scopedPolicyCheck p S xs bodyNames = true) (hk : k ∈ xs)
+    (inside : externalByPolicy bodyNames (p.fs.getD k default) = false)
+    (hi : i ∈ eventScope (p.fs.getD k default)) :
+    evShapeExtended S k (Mean.machineWhat p.D (p.fs.getD k default).types
+      ((p.fs.getD k default).evs.getD i default).what) = none := by
+  simp only [scopedPolicyCheck,Bool.and_eq_true,List.all_eq_true] at check
+  have h := check.2 k hk
+  simp only [inside,Bool.false_eq_true,ite_false,Bool.and_eq_true,List.all_eq_true] at h
+  simpa using h.2 i hi
+
+/-- The named arena.mark call is a precise contract on the actual step
+at its loaded function index. No general unsafe exemption is implied. -/
+theorem scoped_arena_mark_contract {p : Loaded} {pr : Prog} {I : Theorems.Inv}
+    {xs : List Nat} {k : Nat}
+    (h : ScopedPolicyCalls p pr I xs ["arena.mark"]) (hk : k ∈ xs)
+    (name : (p.fs.getD k default).name = "arena.mark") :
+    ∃ promise, scopePromise (p.fs.getD k default) = some promise ∧
+      promise.name = "arena.mark" ∧ ExternalStepContract pr I k := by
+  have ext : externalByPolicy ["arena.mark"] (p.fs.getD k default) = true := by
+    unfold externalByPolicy isExternalScope scopePromise
+    rw [name]
+    simp [promises]
+  obtain ⟨promise,hp,hstep⟩ := h k hk ext
+  have hname : promise.name = "arena.mark" := by
+    simp only [scopePromise,name] at hp
+    have some_ := List.find?_some hp
+    simpa using some_
+  exact ⟨promise,hp,hname,hstep⟩
+
+#print axioms scoped_policy_event
+#print axioms scoped_arena_mark_contract
 #print axioms scoped_shape_event
 #print axioms event_scope_edge
 #print axioms scopeGrow_reachable
