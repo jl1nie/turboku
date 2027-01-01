@@ -7,8 +7,17 @@ Part.take moves its value. None is an ill-typed place, covered by Shape. -/
 def takeModeCheck (c : Cx) : Part → Bool
   | .take p mv => match wayTy c.D (rootTy c p.root,false) p.way with
     | some (t,_) => mv == c.D.own t
-    | none => false
+    | none => true
   | _ => true
+
+def untypedTake (c : Cx) : Part → Bool
+  | .take p _ => (wayTy c.D (rootTy c p.root,false) p.way).isNone
+  | _ => false
+
+def untypedTakes (c : Cx) (e : Mean.Node) : Nat := match e.what with
+  | .def_ _ _ ps => (ps.filter (untypedTake c)).length
+  | .open_ _ ps _ => (ps.filter fun (_,p) => untypedTake c p).length
+  | _ => 0
 
 def numBool (t : Ty) : Bool := t.int || t == .bool
 
@@ -40,7 +49,9 @@ def settledEventBad (c : Cx) (e : Mean.Node) : List String :=
     (match how with
      | .same => if !numBool (c.f.types.getD x .void) || (match ps with | [p] => settledPart p | _ => false)
                 then [] else ["settled-def"]
-     | .empty _ => if emptyRoomCheck c x ps then [] else ["empty-room"]
+     | .empty _ => match Mean.machineWhat c.D c.f.types e.what with
+         | .def_ _ (.empty _) mps => if emptyRoomCheck c x mps then [] else ["empty-room"]
+         | _ => ["empty-translation"]
      | _ => [])
   | .open_ _ ps _ =>
     (if ps.all fun (_,p) => takeModeCheck c p then [] else ["take-mv-open"]) ++

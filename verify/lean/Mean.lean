@@ -254,7 +254,7 @@ def define (v : Nat) (x : Value) (num? : Option NumE := .none) : M Unit := do
       let l' := l'.zip l
       -- A number that nobody knows is one number from here on.
       does (.def_ v .same (if c.first then l'.map fun (b, p) => match b, p with
-        | .take q, .take p false => if t.int then .num (.cut t.range.1 t.range.2 (if q.ty.int then .cut q.ty.range.1 q.ty.range.2 (.at_ p) else .at_ p)) else if t == .bool && !p.way.isEmpty then lone t p else .take p false
+        | .take q, .take p false => if t.int then .num (.cut t.range.1 t.range.2 (if q.ty.int then .cut q.ty.range.1 q.ty.range.2 (.at_ p) else .at_ p)) else if t == .bool && (!p.way.isEmpty || (match p.root with | .glob _ => true | _ => false)) then lone t p else .take p false
         | _, p => p else l))
   if let some n := x.2.findSome? (fun | .clo n => some n | _ => none) then
     return ← does (.def_ v (.clo (c.code c.F.id (n + 1)) (x.2.filterMap fun | .uses v => some v | _ => none)) [])
@@ -742,4 +742,15 @@ def eventsT (c : Cfg) (n : Nat) : Array Node × Array Ty :=
   let s := ((go.run c).run { types := c.F.vars.map (·.ty) }).2
   (s.picks.foldl (fun e (n, p) => e.modify n fun x => match p x.to with | some (to, by_) => { x with to, by_ } | none => x) s.evs, s.types)
 def events (c : Cfg) (n : Nat) : Array Node := (eventsT c n).1
+/-- The abstract judge describes an empty list without its unused storage.
+The machine puts a marker part into a non-numeric list and initializes
+its unused slots to none. This is the single judge-to-machine translation. -/
+def unusedSlots (D : Defs) (types : Array Ty) (x : Nat) : Bool :=
+  match types.getD x .void with | .list _ t => !D.numbers Defs.deep t | _ => false
+
+def machineWhat (D : Defs) (types : Array Ty) : Base.Do → Base.Do
+  | .def_ x (.empty n) _ => .def_ x (.empty n) (if unusedSlots D types x then [.num (.lit 0)] else [])
+  | .begin_ x (.list l n) => .begin_ x (.list (if unusedSlots D types x then l.map fun _ => .none else l) n)
+  | d => d
+
 end Ku.Mean

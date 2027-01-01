@@ -439,3 +439,8 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 `EventSettledCheck.lean` に take-mv、Settled の def/swap/open/begin、EmptyRoom の実行可能な検査を作った。実際の `Load ... 1` の Mean 列で prior と併せて検査するため、実験用 runner を準備した。64例で軽量 dump と完全 dump の再構成列・型等の fingerprint が一致。primitive は Judge.solve が本体を検査しないので対象外。
 
 サンプル15例目 `表bool-says slice glob` の通常関数 t_ の出来事37 `def x17 .same [take glob9 false]` は bool の全体 global 読み（ソース `x = gb_`）で、指定の Settled 検査に通らなかった。コンパイラ・判定ともに別理由で拒絶済みだが、Mean 列に対する条件は偽。ここで停止。全体の再検査および Live の Settled・World 強化は未完。詳しい [報告](mean-check-ja.md) と [入力](mean-settled-glob.ku) を置いた。global の全体 read の安全性保証又は Mean の .num 化について方針が必要。
+
+### Mean の第2回検査（停止）
+bool の global 全体読みを lone に統一。Mean の3コピー同一、Load の .empty/begin list 変換を Mean.machineWhat に一元化。take-mv は型が付く場合だけ、型が付かない数は別計数。empty-room は機械列で検査。新旧 native runner で判定を比較した。
+2,318例は受理・拒絶が同じで新検査も通過。c2_near の271例目の mkc/mkd、要素が [3]u8 の [..2][3]u8 の空リストで停止。D.numbers は真、isNum は偽、machineWhat の ps は [] のまま。元の例は別理由で両方拒絶。全件検査と Settled/Live の新しい証明は未完。未検証の証明変更は含めない。詳細は [第2回報告](mean-check-v2-ja.md)。
+Kind.walks の隠れた q$p (.ptr) を .lent として扱う検討は後続課題、現在は変更しない。

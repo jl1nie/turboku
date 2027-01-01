@@ -43,12 +43,7 @@ def Loaded.runs (p : Loaded) (r : Said) (seeds steps : Nat) : String :=
   let funs := p.fs.toList.zipIdx.map fun (f, k) =>
     let was := q.pr.funs.getD k { params := f.params, evs := [] }
     let gone := r.gone.getD k #[]
-    let list (x : Nat) : Bool := match f.types.getD x .void with | .list _ t => !p.D.numbers Defs.deep t | _ => false
-    let what : Base.Do → Base.Do
-      | .def_ x (.empty n) _ => .def_ x (.empty n) (if list x then [.num (.lit 0)] else [])
-      | .begin_ x (.list l n) => .begin_ x (.list (if list x then l.map fun _ => .none else l) n)
-      | d => d
-    { was with evs := (f.evs.mapIdx fun i e => ({ what := what e.what, to := e.to, by_ := e.by_, gone := gone.getD i [] } : Base.Ev)).toList }
+    { was with evs := (f.evs.mapIdx fun i e => ({ what := Mean.machineWhat p.D f.types e.what, to := e.to, by_ := e.by_, gone := gone.getD i [] } : Base.Ev)).toList }
   -- Whether there is an array longer than what is kept of one.
   let long (t : Ty) : Bool := p.D.some_ (fun | .arr n _ | .list n _ => n > Mean.ROOM | _ => false) Defs.deep t
   -- (run/) An array longer than what is kept of one no longer turns "breaks" into "stops": see CODEX-ja.md.
