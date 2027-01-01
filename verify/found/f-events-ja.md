@@ -271,3 +271,5 @@ EventOpenReadFact.actual_variant_get_read_commute: actual there (names=true、�
 EventOpenReadOk.actual_variant_early_ok: actual there (root variant、singleton Asked、root usable、held=[]）が Fact と touch sum だけを変更する状態等式を証明。空数値名の gets が source root と Asked のloan集合から離れていれば、早い gets の後の actual read の Ok は遅い read の Ok から出る。これで単位交換の早い側の Ok を仮定せずに済む（root usable、名前の非干渉、held=[] は明示条件）。複数名の帰納は次。標準3公理のみ。
 
 - open の複数の数値名に向け、`actual_variant_get_read_state_commute`（EventOpenReadOk）で、同じ cached root の variant read と、別の空の数値変数への gets が、Fact だけでなく W 全体について交換することを示した。時計・Sum・held も含む等式。root usable、singleton asked、held 空、書く名前の root との相違及び asked の loans からの除外を用いる。Lean 4.37.1 で通り、標準3公理のみ。複数名の実イベントへの接続はまだ。
+
+- EventOpenSchedule の `variant_serial_delayed`：実際の judge から取り出した read と空数値 gets の W 変換について、任意の長さの名前リストで「各 read の後に代入」＝「全 read の後に全代入」を示した。各 read/gets の実際の成立条件は前ファイルの定理で別に示す必要があるため、まだ複数名の事象が済んだとは数えない。3定理を Lean 4.37.1 で確認、標準3公理のみ。
