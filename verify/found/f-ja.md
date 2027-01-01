@@ -8,6 +8,8 @@ EventMask.lean: 判定本体の事実を変更せず、初期化待ちの変数�
 
 EventUnmask.lean: filled_there は実際の節点内容が非 none で、格納値の参照が There を満たすと、節点の到達先全体も There を満たすことを Reach の帰納法で証明する。root_tells と filled_handle_val により node loan に対応する Val' を導出し、unmask_filled は実際のハンドルと格納後の read から mask を外して通常の At に戻す。fill の書込み自体の保存証明と Judge の対応は残る。#print axioms は標準のみ。
 
+EventFillNodeCov.lean / EventFillCompleteNode.lean: E の put_cov_nested の空の根に対する制限を、Wr.isVar により node loan の書込み先は変数でないことから解除した別定理 put_cov_node_or_nested を追加。mask_sto は実際の Sto が mask と両立し、mask_fill_free は既存の書込み条件から従う。masked_fill_write は実際の fillStores と Wr から mask 後の Cov を導く。fill_node_unmask では PendingAt、実際の root write、実際の store loop と型・表・Aside の条件から、書いた値の read、ハンドル不変、格納した子の There を証明し、通常の At へ復帰する。残りは hand と place の前段を mask に対応させ、Wr の構成、Typ/Tab の保存および clean/edge と接続すること。fill 全体は未完。標準3公理のみ。
+
 ## NoVarOuts は I の表の性質
 
 EventInitOut.lean: 実際の Judge.begins を開き、数の入口の二重ループと引数・捕捉変数の初期化ループに対して forIn_id_inv を適用し、begins_noVar を証明した。TableNoVar は Form.F の全 Fact に対する性質であり At には加えない。table_outOff は各出来事で必要な OutOff を直接導く。tableFact_noVar は入口・保存する辺・Fact.join による生成の帰納法。残る I の仕事は実際の flow の表（meet を含む）と受理された goes の保存則をこの帰納法につなげること。ここも sorry / 新しい公理なし。
