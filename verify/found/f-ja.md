@@ -51,3 +51,5 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 **現時点のFの個別本体:** aim 1/23（名前付き共通仮定の下で本体を証明）。look は浅い場合のみ。begin, def, put, swap は部品のみで未完。全体の Theorems.event と Parts を完成したとは言わない。全追加定理の #print axioms は許された範囲内、sorryAx なし。
 
 - join: EventJoin.event_join と join_judge 通過。機械は doneE、判定は cleanJ に厳密に一致。共通仮定下の本体は 2/23。
+
+- either: EventEither.event_either と either_judge 通過。機械は doneE、判定は cleanJ に厳密に一致。共通仮定下の本体は 3/23。
