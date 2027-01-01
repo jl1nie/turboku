@@ -1,0 +1,23 @@
+### firm depth one global
+var g: [4]u8
+fn ss(s: [][]u8) { for q in s { print("{q.len} ") } }
+fn sh(p: &[..3][]u8) { ss(p[..]) }
+fn main() { var l: [..3][]u8 = []
+ l.push(g[..])
+ sh(&l) }
+### firm depth one text
+fn ss(s: [][]u8) { for q in s { print("{q} ") } }
+fn sh(p: &[..3][]u8) { ss(p[..]) }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ sh(&l) }
+### firm depth two
+var g: [4]u8
+struct H { r: &[..3][]u8 }
+fn ss(s: [][]u8) { for q in s { print("{q.len} ") } }
+fn sh(p: &H) { let r = p.r
+ ss(r[..]) }
+fn main() { var l: [..3][]u8 = []
+ l.push(g[..])
+ let h = H(&l)
+ sh(&h) }
