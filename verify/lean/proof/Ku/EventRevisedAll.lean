@@ -1,3 +1,4 @@
+import Ku.EventBareMake
 import Ku.EventScope
 import Ku.EventShapeDefExtended
 import Ku.EventShapeIterator
