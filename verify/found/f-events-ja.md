@@ -468,3 +468,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 00:38: EventRestZeroにRestReadyAllとdead_core_part_lend_rest_all_ruleを追加し、実sourceのparent、bare fallback、Zeroの3場合を単一のDeadCorePartRuleへ統合。実place/readの決定性で枝を選び、状態全部で固定枝を仮定しない。標準3公理のみ。
 
 00:40: EventIteratorShapeBoundary。現Shape.partは.some_/.other/.restの貸し出しを全てfalse、また.ptr型への貸し出しも全てfalseとすることをLeanで明示。したがって新しいiterator部品の局所証明は、生成されたsafe loopを定理に含めるShape/Mean/Load側の拡張なしではF全体完了に数えない。標準2公理のみ。変更はまだ行わない。
+
+00:38: EventRevisedAll に今回の新規meanwhile、other、restの3枝、extra、Shape境界の証明を全て追加し一括import成功。新環境で327 oleanを必要依存順に再構築済み、標準3公理まで確認。F全体定理は未完、23事象は全形12・部分11の保守的分類。ユーザーの追加rest 3500例は旧Mean・5c7bbf0 Judgeの別CIで検証し、Mean所有型初期化更新は既存CIと分離する。
