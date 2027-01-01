@@ -422,3 +422,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 23:19: 新規EventPast*.leanの一括importを EventRevisedAll.lean で確認（最終定理ではない）。EventPastArenaの根write補題はEventPastPutLastに既にあったため二重定義を除去し、同時importも成功。
 
 23:22: EventPastDeepNoView。views=false の型に入る実参照はすべて Shared（又は長さ0の特殊sliceでrefs無し）で、St.wholeはSharedの先を読まないことからDeepReadyを導出した。strict Fitsに沿った任意深さの配列・構造体・enum・own・count内listについて、全typeof子にnoneが無く、普通の参照へ進まないことを帰納。非bareのdeep look では Beyond Eの一般there以外のDeepReady条件を消せる。標準3公理のみ。
+
+23:24: EventPastAround で .rest/.other の実aroundを証明。実idxのread成功から親のreadとcountが必ず得られ、論理count=0でも実際に読めるbacking slotなら .other は元の参照を返す。Part.make は .bad を返さず Same を保存する（返った参照のstrict Fits/Saidと実loan path の対応はまだE/Iの残件）。全標準3公理のみ。
