@@ -19,6 +19,7 @@
 - branch: 数式だけの条件分岐（フラグ一覧空、nums有効、any以外）。Lean 4.37.1 通過。Num.learn_right により実際の goes の枝Factを構成（SelectedRuleをこの場合に証明）。
 - aim: Atを読み出しのSameで保存。Lean 4.37.1 通過。Revisedの局所本体に接続。
 - look: 浅い/深い読み出しでAtをSameにより保存。Lean 4.37.1 通過。Revisedの局所本体に接続。
+- check: 数評価のSameからTyp/Tabを保持し、check_seqと実際のgoesを接続。Revisedの局所本体をLean 4.37.1で検証。
 - end も EventEndFrame.lean の `ends_back/ends_keep/ends_typ/ends_tab/ends_at` で Cov に加え Typ と Tab の保持を実証し、`end_after` で判定の実際の goes 前処理に接続、`Revised.event_end` が Lean 4.37.1 で通った。`EndLocal` (I: 終了対象はグローバルと object zero ではない) を追加。端の選択は共通の SelectedRule を使用。旧形の15件は移行済みとは数えない。全体の Theorems.event/Parts の完成数は0のまま。新しい基準の Val' が verify-lean に入るまで再束縛と new/fill には着手しない。
 
 ## 共通の文の形のレビュー依頼（過去の記録）

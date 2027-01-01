@@ -1,3 +1,4 @@
+import Ku.EventJoin
 import Ku.EventCore
 namespace Ku.Event
 open Ku.Base Ku.Judge Ku.Cover
@@ -204,3 +205,57 @@ theorem event_check {pr : Prog} {rest : Rest} {fuel k i : Nat}
 #print axioms check_guard
 #print axioms check_learn
 end Ku.Event
+
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+theorem event_check {pr : Prog} {rest : Rest} {fuel k i : Nat}
+    {fn : Fun} {e : Ev} {ρ : Env} {st : St} {a n : NumE} {le sure : Bool}
+    {c : Cx} {g : Call} {w w0 : W} {ν : Num.Key → Int} {M : Form}
+    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
+    (hw : e.what = .check a n le sure) (haAt : At c g ρ st w0.f)
+    (ctx : c = M.cx k) (start : w0 = reset w i)
+    (hjNode : (c.f.evs.getD i default).what = .check a n le sure)
+    (gone : c.f.gone.map (·.getD i []) = some e.gone)
+    (num : CheckNumbers c g ρ st w0 a n le sure ν)
+    (okClean : Ok c ((cleanJ e.gone c) ((checkThen a n le sure (pure ()) c) w0).2).2)
+    (clean : ∀ s, CleanRule c rest g ρ s ((checkThen a n le sure (pure ()) c) w0).2 e.gone)
+    (guard : GuardRule c ρ e (judgeAfter c i w).f)
+    (selected : SelectedRule c i w ρ e)
+    (edge : EdgeRule M rest k i w g ρ) :
+    Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
+  subst c
+  subst w0
+  rw [check_machine hf he hw]
+  have eq : (do
+      let (x,s) ← a.eval st ρ
+      let (y,s) ← n.eval s ρ
+      if 0 ≤ x ∧ x + (if le then 0 else 1) ≤ y then doneE rest k e s ρ
+      else if sure && !s.small then .bad .outside else .stop) =
+      ((do let (x,s) ← a.eval st ρ; let (y,s) ← n.eval s ρ; pure (x,y,s)) : Base.Got (Int × Int × St)).bind
+        fun (x,y,s) =>
+          if 0 ≤ x ∧ x + (if le then 0 else 1) ≤ y then doneE rest k e s ρ
+          else if sure && !s.small then .bad .outside else .stop := by
+    cases ha : a.eval st ρ with
+    | ok v => obtain ⟨x,s⟩ := v; cases hn : n.eval s ρ <;> simp [bind, Got.bind, hn, pure]
+    | stop => rfl
+    | bad z => rfl
+  rw [eq]
+  obtain ⟨hc,ha,hn⟩ := check_reads ⟨haAt.cov,haAt.typ,haAt.tab⟩ num.settled num.tyA num.tyN num.okA num.okN
+  exact Safe.bind (check_eval ha hn num.value num.counts) fun (x,y,s) _ ⟨hs,hx,hy⟩ => by
+    dsimp only
+    by_cases h : 0 ≤ x ∧ x + (if le then 0 else 1) ≤ y
+    · rw [ite_eq_left h]
+      obtain ⟨j,hj,hcov⟩ := check_learn hc num.value num.holds num.fineA num.fineN hx hy h
+      have hcov' : Cov g ρ s ((checkThen a n le sure (pure ()) (M.cx k)) (reset w i)).2.f := by
+        rw [check_num_fact num.enabled hj]
+        exact hs.cov hcov
+      exact done_cov (w := w) (i := i) ⟨hcov',hs.typ haAt.typ,hs.tab haAt.tab⟩ okClean (clean s)
+        (by unfold judgeAfter; rw [gone,check_judge hjNode,check_seq a n le sure (cleanJ e.gone)]; rfl)
+        guard selected edge (by intro p hp; rw [hw] at hp; cases hp)
+    · rw [ite_eq_right h]
+      rcases check_guard num.holds num.fineA num.fineN num.omitted hx hy with he | he
+      · exact (h he).elim
+      · simp [he, Safe]
+#print axioms event_check
+end Ku.Event.Revised
