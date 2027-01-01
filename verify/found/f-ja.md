@@ -67,3 +67,13 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 ## end / turn / fail / check
 - end, turn, fail: 共通 endsJ と Judge.does の等式、および Base.step の共通分解が通った。単独変数の Env.ends を E の Left に還元し、gone_cov から ends_one_cov を得た。複数変数の kill と判定ループ、Lone / Tab / Went / Aside の構成が残るため3件とも未完。
 - check: check_machine, check_eval, check_guard, check_learn が通った。実際の二つの数の評価で Same と Num.Ev を得て、inside_right で省略された検査の安全性、behind_right で成功後の Cov の nums 更新を示した。I の Counts, Settled, NumTy, fine, inside の証拠と Judge.does 内の checkJ/cleanup への接続は残る。未完。
+
+## fill / change / size / open / call / ret
+- fill: fill_machine と fill_store_tri（E の tri_stores + sto_marks で、実際の store ループと印の更新を結合）が通った。put_cov は書込み前の値が none でないことを要する。fill は空き場所へ書く場合があるため、その前提を取り除いた書込み補題が必要。hand/find とその補題の結合も残る。未完。
+- change: change_machine、change_any_bounds が通った。数の評価、list の場所・読出し、範囲外停止を分けた。any の場合は剰余が必ず範囲内。list の長さ変更と Judge の more/numbers/書き換えの対応が残る（I）。未完。
+- size: size_machine と size_bound が通った。範囲内の slice 短縮、small の例外、停止を分けた。元の slice の型と生存、書込み後の数の事実と判定 counts の接続が残る（I/H）。未完。
+- open: open_machine、open_known が通った。記憶した場所を再評価しないことを示した。right/spent/part/foldlM/apartE の整合、複数割当ての Cov、asked の生存が残る。未完。
+- call: call_machine、who_direct、who_value が通った。引数を hand し、直接関数・値のクロージャを選ぶ部分を分けた。引数と捕捉環境・関数表の対応、戻り値の G の契約、H の印とアリーナ、I の型と数、set/cleanup の接続が残る。未完。
+- ret: ret_machine、ret_none_machine が通った。値なしの戻りで hand を省くこと、指定された mine の変数を終了する正確な機械の末尾を示した。値を持った戻りの hand、戻り値と清掃の整合、関数の postcondition (G/H/I) が残る。未完。
+
+全23件を一度通覧・分解した。共通仮定下の局所本体 7/23、部品まで16/23。全体の Parts.event の証明済み数はまだ0。検証に失敗した試行は提出せず、既存ファイルは変更なし。
