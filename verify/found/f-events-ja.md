@@ -11,7 +11,7 @@
 | point | ○ | ○ | 同上 |
 | begin | ○ | ○ | I: mine、初期化する型の zeroReady、NoVarOuts、H/I: Aside（Fits・ScalarReady・参照/コードなしは zero から導出） |
 | def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
-| put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elemかつ非空実番地の put も全事象接続済み。arena 全体・終端elem一般・実番地root/whole put は残り |
+| put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elem put は非空実番地に加えて root/global まで全事象接続済み。arena 全体・終端elem一般・裸変数への whole put は残り |
 | swap | — | — | EventSwap.swap_old は旧値の読み出しのみ。At・Live、old/new の ScalarReady は未接続 |
 | fill | △ | △ | root node の形は LiveBase、nested fill と full Live 化 |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
@@ -83,3 +83,5 @@ EventPutPlace: 終端が .elem でない道なら、途中の any/near/var に�
 EventPutOrdinaryLive.put_ordinary_event_live は終端が .elem でない非空の道かつ実番地が非空の put を、hand から事前掃除、find/write、onE/MoreEdgeRule まで接続。put の more=true/false 同一性は実際の機械から証明済み。PutOrdinarySide は局所条件（実際の道が非空の分岐に限定）であり post-At/Live を置かない。標準3公理のみ。
 
 EventPutRootSuffix.root_write_typ / put_root_suffix は実番地の way=[] の場合にも、実際の書込から AtMore と Live を返す。条件は旧値非none、NoArenaAt（whole reset が他の node を消さない）、ScalarReady、E の実際の Acts/Store/Fits、OutSafe/Aside。root_write_typ は新値の strict Fits から global の非none を導出し、Tab は nested_write_tab の一般形。これを通常 put の deref/global root 分岐に接続する。標準公理のみ。
+
+EventPutOrdinaryRoot / EventPutOrdinaryAll / EventPutOrdinaryRootLive: 普通の put の実番地が空の場合は root_write_suffix、非空なら nested_write_suffix に分ける。Judge の「whole」は裸変数のみで、global は空の way でも通常分岐であることを実際の does から証明。終端非elem の global、deref、field put を Base.step から onE まで接続した（arenaTy=false、root では NoArenaAt/ScalarReady を局所条件として残す）。標準3公理のみ。
