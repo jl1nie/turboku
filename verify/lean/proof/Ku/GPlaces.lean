@@ -176,10 +176,11 @@ theorem join_nil : ∀ l, S.join l [] = l
     · simp_all
     · rename_i e _; cases e; rw [join_nil]
     · simp_all
-/-- The places of one who is called: `as_` tells where `out x d` is. -/
+/-- The places of one who is called: `as_` tells where `out x d` is, and the way of the loan goes on from there. -/
 theorem tri_seenAs_out (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (late : Renewed c g ρ st f) {as_ : List (Nat × Judge.Got)} {via : List Loan}
-    {ρ' : Env} {first : Nat → Ref → Prop} (hh : Handed g ρ st as_ via ρ' first) (e : a.loc = .out x d) (ha : a.way = []) :
-    Tri c (fun w => w.f = f) (seenAs as_ via a) fun r w => w.f = f ∧ Told g ρ st (outsAt st first x d) r := by
+    {ρ' : Env} {first : Nat → Ref → Prop} (hh : Handed g ρ st as_ via ρ' first) (e : a.loc = .out x d) :
+    Tri c (fun w => w.f = f) (seenAs as_ via a) fun r w => w.f = f ∧
+      ∃ b, r = b.map (fun m => { m.then_ a with w := m.w && a.w }) ∧ Told g ρ st (outsAt st first x d) b := by
   -- From where on, and how many references.
   have key : ∃ P : Ref → Prop, Told g ρ st P (whence as_ via x d).1 ∧
       ∀ r, outsAt st first x d r → if d ≥ 3 then Any st (By st P (whence as_ via x d).2) r else By st P (whence as_ via x d).2 r := by
@@ -211,10 +212,6 @@ theorem tri_seenAs_out (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g
   obtain ⟨P, h1, h2⟩ := key
   unfold seenAs
   rw [e]
-  refine tri_bind (tri_aheadFrom ht hb hc late h1) fun r => tri_pure fun w hw => ⟨hw.1, fun q hq => ?_⟩
-  obtain ⟨m, hm, t1, t2⟩ := hw.2 q (h2 q hq)
-  refine ⟨_, List.mem_map_of_mem hm, tells_same t1 rfl ?_, t2⟩
-  simp only [Loan.then_, ha]
-  exact join_nil _
+  exact tri_bind (tri_aheadFrom ht hb hc late h1) fun r => tri_pure fun w hw => ⟨hw.1, r, rfl, fun q hq => hw.2 q (h2 q hq)⟩
 #print axioms tri_seenAs_out
 end Ku.G
