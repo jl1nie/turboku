@@ -87,3 +87,5 @@ EventPutRootSuffix.root_write_typ / put_root_suffix は実番地の way=[] の�
 EventPutOrdinaryRoot / EventPutOrdinaryAll / EventPutOrdinaryRootLive: 普通の put の実番地が空の場合は root_write_suffix、非空なら nested_write_suffix に分ける。Judge の「whole」は裸変数のみで、global は空の way でも通常分岐であることを実際の does から証明。終端非elem の global、deref、field put を Base.step から onE まで接続した（arenaTy=false、root では NoArenaAt/ScalarReady を局所条件として残す）。標準3公理のみ。
 
 EventPutPlaceEnd.at_put_append/place_put_append: 任意の非空 suffix に対し、機械の put の more=true は prefix の全処理（any/near を含む）では false と同じである。最後の添字だけを実際の more=true で評価できる形に分解する。標準3公理のみ。
+
+EventPutElement.put_list_elem: more=true で実際の list の any/lit/var の終端を評価し、stop または長さ未満の実番地を返すことを証明。count+1 の slot が none でも、read は成功し型は要素型。sure=false と IdxOk は E の tri_idx の条件。last は別の証明、near は Shape の外。標準3公理のみ。
