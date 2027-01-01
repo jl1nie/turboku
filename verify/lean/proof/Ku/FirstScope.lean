@@ -3,7 +3,7 @@ import Ku.EventScope
 /-! # The programs that the whole proof is for first
 
 `scopeOut p` names what keeps a program out of it; `Scope p` is that there is nothing. It is a computation on the program alone. Out are
-arenas with their nodes and marks, closures, pointers of the source, and functions of which only a promise is known (`isExternalScope`):
+arenas with their nodes and marks, closures and functions as values, pointers of the source, and functions of which only a promise is known (`isExternalScope`):
 what F, G, H and I have to show for the others is less. What is looked at is what runs: the functions that `main` gets to, their variables,
 and the global variables that they name. -/
 namespace Ku.First
@@ -15,11 +15,13 @@ def tyOut (D : Defs) (t : Ty) : List String :=
   let has (q : Ty → Bool) := D.some_ q Defs.deep t
   (if has (fun | .ptr _ => true | _ => false) then ["a pointer of the source"] else []) ++
   (if has (fun | .clo .. => true | _ => false) then ["a closure"] else []) ++
+  (if has (fun | .fn .. => true | _ => false) then ["a function as a value"] else []) ++
   (if has (fun t => isArena D t || (Mean.isMark D t).isSome) then ["an arena or a mark"] else []) ++
   (if has (fun | .ref _ => true | _ => false) then ["a node"] else [])
 
 def partOut : Part → List String
   | .new => ["a node"]
+  | .fn _ => ["a function as a value"]
   | _ => []
 
 /-- A step that only a pointer of the source makes. -/
@@ -30,6 +32,8 @@ def whatOut : Do → List String
       l.flatMap fun | .take p _ | .lend p _ _ => placeOut p | _ => []
   | .open_ p l _ => placeOut p ++ l.flatMap fun x => partOut x.2
   | .put p _ | .swap _ p _ | .fill p _ | .look p _ | .aim p | .tag p | .change p _ => placeOut p
+  | .call _ (.fn _) _ => []
+  | .call .. => ["a function as a value"]
   | _ => []
 
 def placesOf : Do → List Place

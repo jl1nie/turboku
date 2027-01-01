@@ -17,7 +17,7 @@ theorem lend_still_fact {c : Cx} {w : W} {p : Place} {wr : Bool} {as : View} :
   rfl
 
 /-- The address of a place of a type, without one of its elements, is one of any pointer. -/
-theorem raw_fits {S : World} {T : Objs} {a : Base.At} {u v : Ty} {wr : Bool} {born : Nat}
+theorem ptr_fits {S : World} {T : Objs} {a : Base.At} {u v : Ty} {wr : Bool} {born : Nat}
     (ho : a.o < T.n) (ht : tyAt S.D (T a.o).ty a.way = some u) :
     Fits S false T (.ref a.o a.way wr none born false) (.ptr v) := .raw ho ht
 
@@ -64,7 +64,7 @@ theorem part_lend_ptr_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} 
     have fit : Fits g.S false g.T (lentVal a s wr) (.ptr v) := by
       have z := adr.1.2
       unfold lentVal; simp only [bare] at z ⊢
-      exact raw_fits adr.1.1 z
+      exact ptr_fits adr.1.1 z
     have got : Said g ρ st (lentVal a s wr) (.ptr v) (lend p wr false .one true c w).1.v :=
       ⟨val,by intro _ hv; exact absurd hv (by simp [views,Defs.some_,Defs.deep])⟩
     exact ⟨⟨hs.cov cov,h.typ.same hs,hs.tab h.tab,more.same hs⟩,live.same hs,
@@ -82,7 +82,7 @@ theorem part_lend_ptr_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} 
         have fit : Fits g.S false g.T (.ref a'.o a'.way wr none (match a'.since with | some t => t | none => s'.now) false) (.ptr v) := by
           have z := a0.2
           simp only [bare] at z
-          exact raw_fits a0.1 z
+          exact ptr_fits a0.1 z
         have val := some_selected_said (wr := wr) hf bare hfull h.typ.inner h.typ.mine firm loans
         have said : Said g ρ s' (.ref a'.o a'.way wr none (match a'.since with | some t => t | none => s'.now) false)
             (.ptr v) (lend p wr false .some_ true c w).1.v :=
