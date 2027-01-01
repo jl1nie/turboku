@@ -2,7 +2,26 @@
 
 基準版: `ca2abb3ccf1872f0e91510a20efdd57b75f73b00` (verify-lean)。作業枝: verify-codex-proof。
 
-## 第3巡の到達点（最新）
+## 共通の文の形のレビュー依頼（2027-01-01）
+
+**現在はいったん新しい出来事の証明を止め、Fの共通形を確認する。** 下記は試行した候補であり、全体の不変条件や定理の形が確定したという意味ではない。これまでの15件は名前付きの仮定の下で局所本体が通ったもの。Theorems.event / Parts への接続は0/23。
+
+候補は [EventCore.lean](../lean/proof/Ku/EventCore.lean) にある。
+
+- 前提: `Before c g ρ st w` = `Cov g ρ st w.f ∧ Typ c g ρ st ∧ Tab c g ρ st`。型と表の整合性は Cov からは出ないので区別した。
+- 結果: `Safe r Q` は `.bad` を偽、`.stop` を真、`.ok a` を `Q a` とする。各出来事で実際の `Base.step` / `Judge.does` の前半を結び、成功した状態と判定後の Fact について Cov を示す。共通の cleanup・辺の部分は `done_cov` / `on_cov` / `go_cov`。
+- `CleanRule`（G/H/I）: `.vars` の片付け契約。 `GuardRule`（I）: 数式の評価の安全性。 `EdgeRule`（I・帰納仮定）: 次の出来事への事実の弱化と後続の実行。これらを最終的には `Theorems.Inv.Pre/Post` と `I.does f` の帰納仮定から渡す必要がある。
+
+確認してほしい点:
+
+1. 上記 Before と Safe、判定前後の Fact を結ぶ局所定理の形が、共通の `Inv.Pre/Post` に接続する設計として適切か。特に後続への EdgeRule が循環せず帰納仮定から導けるようにする。
+2. cleanup、関数呼出し、印・アリーナ、数の責務分担が G/H/I と一致するか。共通形では明示的な契約とし、局所の結論そのものを仮定にしない。
+3. 初期化前の Shared には現行 Cov の There を満たせない状態がある（EventPendingNode.lean の pending_not_val / pending_not_said）。また再束縛で古い参照の Tells が失われる場合がある（EventNew.lean）。どの不変条件・イベント境界でこれらを表すか。
+4. NumLink と Kept が同名 `Ku.Cover.Out` を定義するため、最終的な一括 import には名前の整理が必要。基準側の変更は行っていない。
+
+共通形の確認を受けてから残る証明を進める。既存の局所補題は比較・再利用の材料として残す。今回の追記は報告のみで、新しい Lean 定理は追加していない。
+
+## 第3巡の到達点（局所証明の最新集計）
 
 - G/H/I と後続の帰納仮定の下で局所本体が通過: **15/23**。第2巡の13件に call と ret を追加。call は直接・間接の選択、順序付き引数の移動、G の入れ子 call 契約、fresh/既存いずれの戻り先への set、cleanup/edge を結合。ret は hand/used、held 中の cleanup、Env.ends、G の caller-facing postcondition を結合した。
 - 残る8件: begin（fresh の場合は通過）、def、put、swap、fill（一般 hand と型付きネスト先の本体は通過）、change、size、open。一般の hand、運搬値の Said/Fits、引数列、set の共通補題が通ったため、これらに再利用できる。ただし採用された全プログラムについて Theorems.event / Parts を構成した数は依然0。
