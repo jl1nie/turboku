@@ -63,3 +63,7 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 ## drop / tag
 - drop: event_drop、drop_judge が通った。明示的 drop と通常 cleanup の順序を結んだ。DropRule (G/H/I: 一つの destructor の呼出し・印・数の保持) を加えた。共通仮定下の個別本体 7/23。
 - tag: tag_machine, tag_judge, tag_read が通った。実際の判定 there と機械の place/read を E で結んだ。残りは Asked の構築（hot の証拠、zero slice の除外）と cleanup 後の discriminant 読み直し、enum の型と辺の対応。未完。
+
+## end / turn / fail / check
+- end, turn, fail: 共通 endsJ と Judge.does の等式、および Base.step の共通分解が通った。単独変数の Env.ends を E の Left に還元し、gone_cov から ends_one_cov を得た。複数変数の kill と判定ループ、Lone / Tab / Went / Aside の構成が残るため3件とも未完。
+- check: check_machine, check_eval, check_guard, check_learn が通った。実際の二つの数の評価で Same と Num.Ev を得て、inside_right で省略された検査の安全性、behind_right で成功後の Cov の nums 更新を示した。I の Counts, Settled, NumTy, fine, inside の証拠と Judge.does 内の checkJ/cleanup への接続は残る。未完。
