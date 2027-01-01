@@ -321,3 +321,5 @@ Finds.Clean を PastClean にし、新 tri_stales/tri_looks/tri_looks' が使う
 - root_write_typ_core：根への書込みも WriteOutSafe なし。Wr.back と Wr.new の厳密な Fits から Typed を直接示し、global/first を保存。TypCore.grow も通り、元の番地の型表を保ちながら EntryPast も保存（vars/outs/globs の番地上限は Live/Fine から出す）。いずれも Lean4.37.1 標準3公理以内。再構築の Acts/Fitted も past 追加後に通ったので機械的なUp欄・passed保存の修正を記録する。
 
 - EventInLocCore の tri_inLoc_tells は、実際の inLoc の全分岐（var/glob/out の直接・firm・node/text/raw）を TypCore に移し、値に含まれる各参照について対応する Tells が出ることを示す。旧 Typ.outs に頼らない。tri_inLoc_clean は新 Clean と Seen を返し、tri_inLoc_core が両者をまとめる。この段階で「値を読んだだけで全参照の There が成り立つ」とは主張しない。実際の次の使用の時点に passed/renew/stale と結びつける残件を明示。Lean4.37.1、sorryなし、標準3公理以内。
+
+21:54: past新版での全例再実行は重複を除き5,541/172,558例（c1_tab 完了933、c1_ways 1088、near 1696、wrap 1824）まで。旧新受理1,873、拒否3,495、木なし173、判定変化0、新受理 bad/lost 0、受理ok0 は8例。既知の再開重複は除外し、集計は past-full-checkpoint.json に固定。Stores/Gone/Lend の passed/Up の機械的移行も新Judgeでコンパイル済み（旧の意味論の前提を解消したことは意味しない）。

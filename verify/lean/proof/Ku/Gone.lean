@@ -234,7 +234,7 @@ theorem tri_leaves {H : List VF} : Tri c (fun w => w.f = f ∧ w.held = H) (do u
   refine tri_bind (Q := fun _ w => w.f = { f with flags := (f.flags.filter (·.1 != y)).map fun (z, l) => (z, l.map (·.filter (· != y))) } ∧ w.held = H) (tri_upd fun w h => ⟨by rw [h.1]; exact unsaid y f, h.2⟩) fun _ => ?_
   refine tri_bind (Q := fun _ w => w.f = { f with vs := f.vs.setIfInBounds y { has := .none }, flags := (f.flags.filter (·.1 != y)).map fun (z, l) => (z, l.map (·.filter (· != y))) } ∧ w.held = H) (tri_upd fun w h => ⟨by rw [h.1], h.2⟩) fun _ => ?_
   unfold act
-  refine tri_bind ((tri_told' (F := fun w => w.f = _ ∧ w.held = H) fun _ _ h => h).post fun _ _ h => h.1) fun _ => by_read (by_get fun w0 => ?_)
+  refine tri_bind ((tri_told' (F := fun w => w.f = _ ∧ w.held = H) fun _ _ h => h).post fun _ _ h => h.1) fun _ => by_seq (tri_passed_frame fun _ _ h => h) fun _ => by_read (by_get fun w0 => ?_)
   refine tri_bind (Q := fun _ w => Went y f w.f ∧ w.held = H) (tri_upd fun w hw => ⟨by rw [hw.2.1]; exact went _ _, hw.2.2⟩) fun _ => ?_
   simp only [Option.all_none, ite_true]
   unfold holders

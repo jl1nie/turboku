@@ -168,14 +168,16 @@ theorem join_bad {u x : VF} (h : ∀ w, (u.join x).has ≠ .bad w) : ∀ w, u.ha
 /-- Only `f`, and what is told, is looked at. -/
 theorem tri_toldIn {l : Loc} {F : Fact → Prop} : Tri c (fun w => F w.f) (toldIn l A) fun _ w => F w.f ∧ ∀ m ∈ A.loans, (l, m) ∈ c.said.stores := by
   unfold toldIn
-  exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => mem_un.mpr (.inl h)⟩) fun w h hu => ⟨h, fun m hm => hu.stores _ (mem_un.mpr (.inr (List.mem_map.mpr ⟨m, hm, rfl⟩)))⟩
+  refine by_seq (tri_passed_loans_f F) fun _ => ?_
+  exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => mem_un.mpr (.inl h), fun _ h => h⟩) fun w h hu => ⟨h, fun m hm => hu.stores _ (mem_un.mpr (.inr (List.mem_map.mpr ⟨m, hm, rfl⟩)))⟩
 theorem tri_stays {l : Loc} {F : Fact → Prop} : Tri c (fun w => F w.f) (Judge.stays l what A) fun r w => F w.f ∧ ∀ m ∈ A.loans, (l, m) ∈ c.said.stores ∨ m ∈ r := by
   unfold Judge.stays
+  refine by_seq (tri_passed_loans_f F) fun _ => ?_
   refine tri_bind (tri_forM (Z := fun m => (∀ x, m.loc ≠ .var x) ∧ ((l, m) ∈ c.said.stores ∨ ∀ x d, m.loc ≠ .out x d)) fun m _ => ?_) fun _ => tri_pure fun w h => ⟨h.1, fun m hm => ?_⟩
   · cases e : m.loc <;> dsimp only <;> first
       | exact tri_err
       | exact tri_pure fun _ h => ⟨h, by simp, .inr (by simp)⟩
-      | exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => mem_un.mpr (.inl h)⟩) fun w h hu => ⟨h, by simp, .inl (hu.stores _ (mem_un.mpr (.inr (List.mem_singleton.mpr rfl))))⟩
+      | exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => mem_un.mpr (.inl h), fun _ h => h⟩) fun w h hu => ⟨h, by simp, .inl (hu.stores _ (mem_un.mpr (.inr (List.mem_singleton.mpr rfl))))⟩
   · obtain ⟨h1, h2⟩ := h.2 m hm
     rcases h2 with h2 | h2
     · exact .inl h2
@@ -197,7 +199,7 @@ theorem tri_agedIn {F : Fact → Prop} (hF : ∀ f m, F f → F { f with marks :
 theorem tri_olden {F : Fact → Prop} : Tri c (fun w => F w.f) (olden l g r s b) fun _ w => F w.f := by
   unfold olden
   refine tri_ite (fun _ => tri_ite (fun _ => tri_modify (fun _ h => h) fun _ h => h) fun _ => ?_) fun _ => tri_pure fun _ h => h
-  have T : Tri c (fun w => F w.f) (tell fun s => { s with olds := un s.olds [if l == .node then b.loc else l] }) fun _ w => F w.f := tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩) fun _ h _ => h
+  have T : Tri c (fun w => F w.f) (tell fun s => { s with olds := un s.olds [if l == .node then b.loc else l] }) fun _ w => F w.f := tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩) fun _ h _ => h
   by_cases h1 : l != .text && l != .raw
   · simp only [h1, ite_true]
     exact by_mineB (tri_ite (fun _ => by_read (tri_ite (fun _ => tri_bind (Q := fun _ _ => False) tri_err fun _ => T.no) fun _ => T)) fun _ => tri_pure fun _ h => h)
