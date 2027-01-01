@@ -199,3 +199,5 @@ EventFillRootEventDead.event_fill_node_live_dead は pending root node の actua
 EventDefLendSlice.dead_part_lend_slice_rule: def の lend .all/.cut（通常の判定 extra=false/ptr=false）を実際の Base.Part.make / Judge.lend に接続。配列/list の Fits と実際の count、既存の bare/zero slice の長さから Bad を除外し、E の lend_val と C の part_keeps で strict Fits/Said/At/Live と以前の Carried を保つ。rootFull は actual lend の usableAt から導出し、仮定しない。Seeable/Shape、数の対応は局所 I 条件。標準3公理のみ。
 
 EventAppendPlain: text のような非nodeオブジェクトを末尾に追加する時、既存の値の There/Said を保つ補題と Cov/Typ/Tab を保持する補題を作った。名前や caller out の範囲は Live.NewBoundary から供給し、印・数の Aside だけを別条件にする。標準3公理のみ。text Part と既存 Carried の成長に利用する。
+
+EventDefText.dead_part_text_rule: 文字列 Part の actual .text n は型付き junk の [n]u8 を確保し、読み取り専用sliceを返す。textG の表を伸ばして strict Fits/Tells/There/Said を導出し、Mem/Fine/Cov/Typ/Tab/Settled/Live と以前に運搬した値の Carried を同時に保存。Grown を返す。Aside の印・数の条件のみ。今後の lenRange で text 長の上限は I の静的検査として使う。標準3公理のみ。
