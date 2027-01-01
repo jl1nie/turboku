@@ -24,7 +24,7 @@ def entryCall (c c' : Cx) (g : Call) (st : St) (l : List Nat) (vs : List Val) : 
   S := g.S
   T := entryT g.T l fun x => c'.f.types.getD x .void
 /-- One who is called, seen from the call. `c'`: the judge at the callee. -/
-structure Enters (c c' : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St) (f : Fact) (d : List Nat) (k' : Nat) (l : List Nat) (vs : List Val) (used : List (Loc × List Loan)) : Prop where
+structure Enters (c c' : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St) (f : Fact) (d : List Nat) (k' : Nat) (l : List Nat) (vs : List Val) (used : List (Loc × List Loan)) (B : Loan → List Loan) : Prop where
   typ : TypCore c g ρ st
   tab : Tab c g ρ st
   cov : Cov g ρ st f
@@ -44,25 +44,25 @@ structure Enters (c c' : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St) (f : Fact
   good : ∀ v ∈ vs, ∀ r ∈ refs v, ∃ a : Loan, Tells g ρ a r ∧ (g.hot a.loc ∨ Firm g r → There st r)
   codes : ∀ (j x : Nat) (v : Val), l[j]? = some x → vs[j]? = some v → ∀ p ∈ codesOf v, p.1 ∈ ((c.t.gets.getD c'.me []).lookup x).getD [] ∧ p.2 = []
   junk : ∀ (j x : Nat) (v : Val), l[j]? = some x → vs[j]? = some v → ((c'.f.types.getD x .void).int = true ∨ c'.f.types.getD x .void = .bool) → v ≠ .junk
-  uses : Uses c g ρ st f c'.f c'.said (firstOf l vs) used
+  uses : Uses c g ρ st f c'.f c'.said (firstOf l vs) used B
 
 section
-variable {c c' : Cx} {g : Call} {k k' : Nat} {ρ : Env} {st : St} {f : Fact} {d : List Nat} {l : List Nat} {vs : List Val} {used : List (Loc × List Loan)}
+variable {c c' : Cx} {g : Call} {k k' : Nat} {ρ : Env} {st : St} {f : Fact} {d : List Nat} {l : List Nat} {vs : List Val} {used : List (Loc × List Loan)} {B : Loan → List Loan}
 local notation "g'" => entryCall c c' g st l vs
 local notation "ρ'" => entryEnv st l vs
 local notation "st'" => entrySt st vs
 
-theorem Enters.old {o : Nat} {b : Obj} (h : Enters c c' g k ρ st f d k' l vs used) (ho : st.objs[o]? = some b) (hr : r ∈ refs b.val) : r.o < st.objs.length := by
+theorem Enters.old {o : Nat} {b : Obj} (h : Enters c c' g k ρ st f d k' l vs used B) (ho : st.objs[o]? = some b) (hr : r ∈ refs b.val) : r.o < st.objs.length := by
   rw [h.live.fine.mem.size]
   rcases h.typ.typed.fits o b ho with e | e
   · rw [e] at hr; simp [refs] at hr
   · exact fits_refs_bounds e hr
-theorem Enters.first_old (h : Enters c c' g k ρ st f d k' l vs used) (hr : firstOf l vs x r) : r.o < st.objs.length := by
+theorem Enters.first_old (h : Enters c c' g k ρ st f d k' l vs used B) (hr : firstOf l vs x r) : r.o < st.objs.length := by
   obtain ⟨j, v, h1, h2, h3⟩ := hr
   rw [h.live.fine.mem.size]; exact fits_refs_bounds (h.gives.fits j x v h1 h2).1 h3
-theorem Enters.next_old (h : Enters c c' g k ρ st f d k' l vs used) (hn : Next st q r) : r.o < st.objs.length := by
+theorem Enters.next_old (h : Enters c c' g k ρ st f d k' l vs used B) (hn : Next st q r) : r.o < st.objs.length := by
   obtain ⟨b, u, ho, _, hu, hr⟩ := hn; exact h.old ho (refs_of hu r hr)
-theorem Enters.outs_old (h : Enters c c' g k ρ st f d k' l vs used) (hr : outsAt st (firstOf l vs) x e r) : r.o < st.objs.length := by
+theorem Enters.outs_old (h : Enters c c' g k ρ st f d k' l vs used B) (hr : outsAt st (firstOf l vs) x e r) : r.o < st.objs.length := by
   match e with
   | 0 => exact hr.elim
   | 1 => exact h.first_old hr
@@ -79,39 +79,40 @@ theorem outs_next (hr : outsAt st first x e q) (hn : Next st q r) : outsAt st fi
   | 3 => exact .on hr hn
   | _ + 4 => exact hr.elim
 /-- It is an object from before, as it was. -/
-theorem Enters.ty_old {o : Nat} (h : Enters c c' g k ρ st f d k' l vs used) (ho : o < st.objs.length) : (g').T o = g.T o := entryT_le.2 o (h.live.fine.mem.size ▸ ho)
-theorem Enters.firm (h : Enters c c' g k ρ st f d k' l vs used) (ho : r.o < st.objs.length) : Firm g' r ↔ Firm g r := by
+theorem Enters.ty_old {o : Nat} (h : Enters c c' g k ρ st f d k' l vs used B) (ho : o < st.objs.length) : (g').T o = g.T o := entryT_le.2 o (h.live.fine.mem.size ▸ ho)
+theorem Enters.firm (h : Enters c c' g k ρ st f d k' l vs used B) (ho : r.o < st.objs.length) : Firm g' r ↔ Firm g r := by
   unfold Firm; rw [h.ty_old ho]; exact Iff.rfl
 
 /-- What this function looks at behind its parameters is there. -/
-theorem Enters.touched (h : Enters c c' g k ρ st f d k' l vs used) (hs : Seen c' (.out x e)) :
+theorem Enters.touched (h : Enters c c' g k ρ st f d k' l vs used B) (hs : Seen c' (.out x e)) :
     ∃ m : List Loan, Told g ρ st (outsAt st (firstOf l vs) x e) m ∧ (∀ l', firmAt c g st (firstOf l vs) x e l' → Hits g m l') ∧ ∀ a ∈ m, Seen c a.loc ∧ Whole' f a.loc ∧ Ready c f a.loc := by
   rcases hs with h1 | h1 | h1
   · cases h1
   · rw [h.clo] at h1; cases h1
-  obtain ⟨b, hb, m, rfl, h2, h3⟩ := h.uses.touch _ h1
+  obtain ⟨hb, m, e0, h2, h3⟩ := h.uses.touch _ h1
+  rw [e0] at hb
   refine ⟨m, h2, h3, fun a ha => ?_⟩
   have := h.uses.seen _ hb _ (List.mem_map_of_mem ha)
   exact ⟨this.1.1, this.1.2, this.2 fun n e => by cases e⟩
-theorem Enters.glob_seen (h : Enters c c' g k ρ st f d k' l vs used) (hs : Seen c' (.glob n)) : Seen c (.glob n) := by
+theorem Enters.glob_seen (h : Enters c c' g k ρ st f d k' l vs used B) (hs : Seen c' (.glob n)) : Seen c (.glob n) := by
   rcases hs with h1 | h1 | h1
   · cases h1
   · cases h1
-  obtain ⟨b, hb, e⟩ := h.uses.touch _ h1
-  have e : b = [{ loc := .glob n, w := true }] := e
+  obtain ⟨hb, e⟩ := h.uses.touch _ h1
+  have e : B { loc := .glob n, w := true } = [{ loc := .glob n, w := true }] := e
   exact (h.uses.seen _ hb { loc := .glob n, w := true } (by rw [e]; exact List.mem_singleton.mpr rfl)).1.1
-theorem Enters.there (h : Enters c c' g k ρ st f d k' l vs used) (hs : Seen c' (.out x e)) (hr : outsAt st (firstOf l vs) x e r) : There st r := by
+theorem Enters.there (h : Enters c c' g k ρ st f d k' l vs used B) (hs : Seen c' (.out x e)) (hr : outsAt st (firstOf l vs) x e r) : There st r := by
   obtain ⟨m, h1, _, h3⟩ := h.touched hs
   obtain ⟨a, ha, _, h4⟩ := h1 r hr
   exact h4 (.inl (h.typ.hot _ (h3 a ha).1))
 /-- And one reference further, if it is a place where nobody puts anything else. -/
-theorem Enters.there_next (h : Enters c c' g k ρ st f d k' l vs used) (hs : Seen c' (.out x e)) (hr : outsAt st (firstOf l vs) x e q) (hn : Next st q r) (hf : Firm g r) : There st r := by
+theorem Enters.there_next (h : Enters c c' g k ρ st f d k' l vs used B) (hs : Seen c' (.out x e)) (hr : outsAt st (firstOf l vs) x e q) (hn : Next st q r) (hf : Firm g r) : There st r := by
   obtain ⟨m, h1, _, h3⟩ := h.touched hs
   obtain ⟨a, ha, h4, _⟩ := h1 q hr
   obtain ⟨h5, h6, h7⟩ := h3 a ha
   exact next_there h.typ h.tab h.cov h.late h4 (h.there hs hr) hn h5 h6 h7 hf
 /-- What lies there when the function begins, and leads somewhere, is what a parameter got, or was there before. -/
-theorem Enters.lies {l0 : Loc} {v : Val} {r : Ref} (h : Enters c c' g k ρ st f d k' l vs used) (hl : Lies g' ρ' st' l0 v) (hr : r ∈ refs v) :
+theorem Enters.lies {l0 : Loc} {v : Val} {r : Ref} (h : Enters c c' g k ρ st f d k' l vs used B) (hl : Lies g' ρ' st' l0 v) (hr : r ∈ refs v) :
     (∃ x, l0 = .var x ∧ x ∈ l ∧ firstOf l vs x r) ∨ (∃ x e q, l0 = .out x e ∧ outsAt st (firstOf l vs) x e q ∧ Next st q r) ∨
       (∃ n, l0 = .glob n ∧ n < g.globs ∧ Lies g ρ st (.glob n) v) ∨ (l0 = .node ∧ Lies g ρ st .node v) := by
   have size := h.live.fine.mem.size
@@ -151,14 +152,14 @@ theorem Enters.lies {l0 : Loc} {v : Val} {r : Ref} (h : Enters c c' g k ρ st f 
     · rw [e] at hr; simp [refs] at hr
     · obtain ⟨_, h9⟩ := typed.text o b hb ho; rw [h9] at e; rw [text_refs e] at hr; simp at hr
   | raw => obtain ⟨_, _, ho, _⟩ := hl; exact ho.elim
-theorem Enters.lies_old {l0 : Loc} {v : Val} {r : Ref} (h : Enters c c' g k ρ st f d k' l vs used) (hl : Lies g' ρ' st' l0 v) (hr : r ∈ refs v) : r.o < st.objs.length := by
+theorem Enters.lies_old {l0 : Loc} {v : Val} {r : Ref} (h : Enters c c' g k ρ st f d k' l vs used B) (hl : Lies g' ρ' st' l0 v) (hr : r ∈ refs v) : r.o < st.objs.length := by
   rcases h.lies hl hr with ⟨_, _, _, h1⟩ | ⟨_, _, _, _, _, h1⟩ | ⟨_, _, _, o, b, _, h1, _, rfl⟩ | ⟨_, o, b, _, h1, _, rfl⟩
   · exact h.first_old h1
   · exact h.next_old h1
   · exact h.old h1 hr
   · exact h.old h1 hr
 /-- Global variables, nodes and texts are the same for every function. -/
-theorem Enters.tells_still {a : Loan} {r : Ref} (h : Enters c c' g k ρ st f d k' l vs used) (ht : Tells g ρ a r) (hs : Still a.loc) (ho : r.o < st.objs.length) : Tells g' ρ' a r := by
+theorem Enters.tells_still {a : Loan} {r : Ref} (h : Enters c c' g k ρ st f d k' l vs used B) (ht : Tells g ρ a r) (hs : Still a.loc) (ho : r.o < st.objs.length) : Tells g' ρ' a r := by
   obtain ⟨⟨q, t, r0, h1, h2, h3, h4, h5, h6⟩, h7, _⟩ := ht
   have hq : (g').T q.o = g.T q.o := h.ty_old (h2 ▸ ho)
   refine ⟨⟨q, t, r0, ?_, h2, h3, h4, ?_, h6⟩, h7, fun _ m hm => by rw [h7 hs] at hm; cases hm⟩
@@ -170,7 +171,7 @@ theorem Enters.tells_still {a : Loan} {r : Ref} (h : Enters c c' g k ρ st f d k
     · exact ⟨by rw [hq]; exact h1.1, h1.2⟩
     · exact hs.elim
   · rw [show (g').T r.o = g.T r.o from h.ty_old ho]; exact h5
-theorem Enters.sees {l0 : Loc} {v : Val} {r : Ref} (h : Enters c c' g k ρ st f d k' l vs used) (hl : Lies g' ρ' st' l0 v) (hr : r ∈ refs v) : ∃ u, Sees (g').S.D ((g').T r.o).ty r u := by
+theorem Enters.sees {l0 : Loc} {v : Val} {r : Ref} (h : Enters c c' g k ρ st f d k' l vs used B) (hl : Lies g' ρ' st' l0 v) (hr : r ∈ refs v) : ∃ u, Sees (g').S.D ((g').T r.o).ty r u := by
   have typed := entry_typed (ty := fun x => c'.f.types.getD x .void) h.live.fine.mem.size h.typ.typed h.gives
   have : ∃ (o : Nat) (b : Obj), (st').objs[o]? = some b ∧ r ∈ refs b.val := by
     cases l0 with
@@ -181,7 +182,7 @@ theorem Enters.sees {l0 : Loc} {v : Val} {r : Ref} (h : Enters c c' g k ρ st f 
   · rw [e] at hr; simp [refs] at hr
   · exact refs_sees e hr
 /-- **What the judge knows where the function begins is so.** `marks`: of marks that parameters hold or lead to (H). `nums`: what the table says of numbers. -/
-theorem Enters.cov' (h : Enters c c' g k ρ st f d k' l vs used)
+theorem Enters.cov' (h : Enters c c' g k ρ st f d k' l vs used B)
     (marks : ∀ l0 n v i a s, l0.mark = some n → Lies g' ρ' st' l0 v → .mark i a s ∈ v.owned → ∃ m ∈ (begins c').marks, m.var = n ∧ Mark' g' ρ' st' m a s)
     (nums : ∃ ν, numOf ρ' st' ν ∧ Num.Holds (begins c').nums ν) (last : (begins c').last = []) : Cov g' ρ' st' (begins c') := by
   have b := begins_starts c'
@@ -276,7 +277,7 @@ theorem Enters.cov' (h : Enters c c' g k ρ st f d k' l vs used)
       · rw [h6] at s1 s3
         exact entry_there (glob _ (.inr ⟨y, e', rfl, h7, h.own.deep _ _ _ h7⟩) s3 s1)
 /-- **Types, tables and numbers where the function begins.** -/
-theorem Enters.core (h : Enters c c' g k ρ st f d k' l vs used) (past : EntryPast c' g') (cov : Cov g' ρ' st' (begins c')) : AtCore c' g' ρ' st' (begins c') := by
+theorem Enters.core (h : Enters c c' g k ρ st f d k' l vs used B) (past : EntryPast c' g') (cov : Cov g' ρ' st' (begins c')) : AtCore c' g' ρ' st' (begins c') := by
   have names := entry_names h.gives.nodup h.gives.size (st := st)
   have size := h.live.fine.mem.size
   have gl : g.globs ≤ st.objs.length := by have := h.live.globals_le; have := h.live.base_le; omega
@@ -307,13 +308,13 @@ theorem Enters.core (h : Enters c c' g k ρ st f d k' l vs used) (past : EntryPa
   · refine firmAt_far h1 ?_
     have e : ∀ k0 l0, On c' k0 l0 → On c k0 l0 := by intro k0 l0; unfold On; rw [h.t]; exact id
     exact e _ _ h2
-theorem Enters.tbl (h : Enters c c' g k ρ st f d k' l vs used) (ho : o < st.objs.length) (ht : Tbl c' g' o l0) : Tbl c g o l0 := by
+theorem Enters.tbl (h : Enters c c' g k ρ st f d k' l vs used B) (ho : o < st.objs.length) (ht : Tbl c' g' o l0) : Tbl c g o l0 := by
   have e : ∀ k0 l0, On c' k0 l0 → On c k0 l0 := by intro k0 l0; unfold On; rw [h.t]; exact id
   rcases ht with ⟨h1, h2⟩ | ⟨h1, h2⟩
   · exact .inl ⟨h1, e _ _ h2⟩
   · rw [h.ty_old ho] at h1; exact .inr ⟨h1, e _ _ h2⟩
 /-- **What is promised to it for its parameters.** -/
-theorem Enters.own' (h : Enters c c' g k ρ st f d k' l vs used) : Own c' g' ρ' := by
+theorem Enters.own' (h : Enters c c' g k ρ st f d k' l vs used B) : Own c' g' ρ' := by
   have names := entry_names h.gives.nodup h.gives.size (st := st)
   have size := h.live.fine.mem.size
   have gl : g.globs ≤ st.objs.length := by have := h.live.globals_le; have := h.live.base_le; omega
@@ -329,7 +330,7 @@ theorem Enters.own' (h : Enters c c' g k ρ st f d k' l vs used) : Own c' g' ρ'
     | 1 => exact hf.elim
     | _ + 2 => omega
 /-- **Its variables are there, and no two of them are the same.** -/
-theorem Enters.live' (h : Enters c c' g k ρ st f d k' l vs used) (d' : List Nat) : Live g.S g' k' ρ' st' d' := by
+theorem Enters.live' (h : Enters c c' g k ρ st f d k' l vs used B) (d' : List Nat) : Live g.S g' k' ρ' st' d' := by
   have names := entry_names h.gives.nodup h.gives.size (st := st)
   have size := h.live.fine.mem.size
   have gl : g.globs ≤ st.objs.length := by have := h.live.globals_le; have := h.live.base_le; omega
