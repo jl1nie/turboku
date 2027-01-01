@@ -1,0 +1,1 @@
+完全な入口792本、受理345、NO_TREE 8。assign-prefix 全194216段階、不一致0（openの複数の証明スケジュールは別々に加算した数）。bare 65箇所、root 35、singleton asked 0。scope/each/assign の固定800本再集計は完了（Actions 53171666942）。own の near だけ未完のため、3候補の差分比較はまだ開始しない。

@@ -1,0 +1,10 @@
+2027-01-01T17:32:08.1130953Z SUM programs 792 accepted 345 skipped 8
+2027-01-01T17:32:08.1132229Z PREFIX call.cleared: { count := 17019, bad := 0, withDead := 2644, withArena := 1940 }
+2027-01-01T17:32:08.1132814Z PREFIX def.prepare: { count := 160116, bad := 0, withDead := 29745, withArena := 6179 }
+2027-01-01T17:32:08.1133705Z PREFIX open.numeric.serial: { count := 5066, bad := 0, withDead := 648, withArena := 1 }
+2027-01-01T17:32:08.1134348Z PREFIX open.single: { count := 5732, bad := 0, withDead := 648, withArena := 6 }
+2027-01-01T17:32:08.1135250Z PREFIX open.delayed: { count := 5770, bad := 0, withDead := 648, withArena := 6 }
+2027-01-01T17:32:08.1135894Z PREFIX mark.parts: { count := 458, bad := 0, withDead := 0, withArena := 0 }
+2027-01-01T17:32:08.1136463Z PREFIX swap.other: { count := 53, bad := 0, withDead := 0, withArena := 6 }
+2027-01-01T17:32:08.1137069Z PREFIX swap.whole: { count := 2, bad := 0, withDead := 0, withArena := 2 }
+2027-01-01T17:32:08.1137603Z BARE total 65 root 35 singletonAsked 0
