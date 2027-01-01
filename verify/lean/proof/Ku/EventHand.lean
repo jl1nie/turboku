@@ -102,6 +102,39 @@ theorem hand_move_cov {c : Cx} {g : Call} {ρ : Env} {st st' : St}
     Cov g ρ st' f' :=
   gone_cov hc (write_left hw (hand_write_lasts hw ha)) lone tab went aside
 
+/-- The exact moveOut action in Judge.take; if the variable is not of
+this call, the judge rejects it before invalidation. -/
+theorem tri_moveOut {c : Cx} {f : Fact} {H : List VF} {x : Nat} {over : Bool} :
+    Tri c (fun w => w.f = f ∧ w.held = H) (moveOut x over) fun _ w =>
+      Went x f w.f ∧ w.held = H ∧ ∀ A ∈ H, Off x A.loans := by
+  unfold moveOut
+  refine by_read ?_
+  refine tri_ite (fun _ => ?_) fun _ => ?_
+  · exact by_seq tri_err fun _ => tri_leaves
+  · exact tri_leaves
+
+/-- Actual judge moveOut and actual machine hand agree on the state
+after an owned transfer, modulo the same E/G/H/I obligations. -/
+theorem hand_move_prefix {c : Cx} {g : Call} {ρ : Env} {st : St}
+    {w : W} {x o : Nat} {b : Obj} {own : Bool}
+    (hc : Cov g ρ st w.f) (hf : (w.f.vs.getD x {}).has = .full)
+    (ho : ρ.lookup x = some o) (hb : st.objs[o]? = some b) (hl : b.live = true)
+    (hmove : b.val.owned.isEmpty = false ∨ own = true)
+    (ok : Ok c ((moveOut x false c) w).2)
+    (ha : NoArenaAt st o) (lone : Lone g ρ x o) (tab : Tab c g ρ st)
+    (aside : ∀ s, st.write {o := o} .none = .ok s →
+      Aside g ρ s ((moveOut x false c) w).2.f) :
+    Safe (st.hand ρ x own) fun (v,s) =>
+      v = b.val ∧ v ≠ .none ∧ Cov g ρ s ((moveOut x false c) w).2.f := by
+  have hv := (hc.vars x o b ho hb hl).full hf
+  obtain ⟨s,hs,hh⟩ := hand_write ho hb hl hv hmove
+  have hj := (tri_moveOut (c := c) (f := w.f) (H := w.held) (x := x) (over := false)).spec w ⟨rfl,rfl⟩ ok
+  rw [hh]
+  exact ⟨rfl,hv,hand_move_cov hc hs ha lone tab hj.1 (aside s hs)⟩
+
+#print axioms tri_moveOut
+#print axioms hand_move_prefix
+
 #print axioms hand_source
 #print axioms hand_copy
 #print axioms hand_write

@@ -122,3 +122,9 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 - EventNew: fresh な変数の new を実際のリスト追加・環境への先頭追加として扱い、旧アドレスの read、Is/From/Way/Tells、Reach/There、Val' を輸送。new_begin_cov は実際の Judge の Begun/Went に従い、Cov の各欄を構成した。event_begin_fresh まで通った。条件は fresh（既存の名前を上書きしない）、初期値の refs/codesOf が空、NewBoundary（G/I: 旧環境・呼出し表・グローバルのアドレスが既存メモリの範囲内）、Aside (H/I)。同じ変数を再び begin する場合と型表の更新・全体への接続は残るため、begin 全体はまだ済みに数えない。
 - EventHand: hand_source、hand_copy、hand_write、hand_safe が通った。Cov で full の変数は必ず読め、値なしではなく、コピーまたは none の書込みが成功する。hand_write_lasts は NoArenaAt (H: 他のオブジェクトがその変数のアリーナに属さない) の下で生存を保持する。hand_move_cov はこれを E の write_left/gone_cov と合成した。Judge.take/hand が返す Got（運搬中の値の事実）との接続は次の義務。
 - 既存定義は変更していない。今回追加した28個の #print axioms は sorryAx なし（Lean 4.37.1）。
+
+### new の再束縛と hand の判定との接続
+- EventNew.rebound_tells_not / rebound_val_not: 古いオブジェクトへの借用が残る場合、同じ変数の new でその名前が新アドレスを指すと、古い参照を説明する Tells が成り立たないことを Lean で証明した。Val' は .bad の値に対しても loans/Tells を要求し、Went は他の変数の loans を保持する。したがって fresh 条件を単純に外すのは不可。型付きプログラムの生存条件からこの状況を排除するか、世代付きの名前・無効な参照の事実の扱いを検討する必要がある。これは今の不変条件の構造上の問題で、判定が危険なプログラムを通すことを示したものではない。
+- EventHand.tri_moveOut / hand_move_prefix: 実際の Judge.moveOut の受理から Went を得て、手渡しの書込みと結合し、移動後の Cov を構成した。残りは moveOut までに手渡す値を記述する Got の一般的な構成。
+- EventHandPlain: 参照・関数・所有者を含まない型の hand を実際の Judge.take と結合。there_bare と hand_plain_judge で判定の事実・返す Got を厳密に得て、Fits から refs/codesOf/owned が空であることを証明。hand_plain_cov が機械のコピー・判定後の Cov・運搬値の Said/Fits を同時に返す。所有権・借用のある値への拡張が残る。
+- この追加・更新14定理も sorryAx なし。既存共通ファイルは変更なし。

@@ -273,6 +273,40 @@ theorem event_begin_fresh {pr : Prog} {rest : Rest} {fuel k i x : Nat}
   exact done_cov (new_begin_cov hc fresh hx bound hr hcode begun.1 aside)
     okClean clean guard edge (by intro p hp; rw [hw] at hp; cases hp)
 
+/-- Rebinding an existing name is fundamentally different: the old
+address can no longer be explained by that variable's loan. This is a
+property of the current Cov representation, not a counterexample to
+memory safety (a bad reference need not be usable). -/
+theorem rebound_tells_not {g : Call} {ρ : Env} {st : St} {x : Nat}
+    {l : Loan} {r : Ref} (hl : l.loc = .var x) (old : r.o < st.objs.length) :
+    ¬ Tells g (newEnv ρ st x) l r := by
+  intro h
+  obtain ⟨k,t,rest,hfrom,ho,_,_,_,_⟩ := h.1
+  rw [hl] at hfrom
+  have hlookup : (newEnv ρ st x).lookup x = some k.o := hfrom.1
+  rw [new_lookup_self] at hlookup
+  have hEq : st.objs.length = k.o := Option.some.inj hlookup
+  omega
+
+/-- The old object still stores a reference with the sole loan .var x.
+If that object's fact retains the loan, Cov requires Tells even when
+the fact has been marked bad. Thus general re-binding cannot follow
+from the present Went and Cov alone. -/
+theorem rebound_val_not {g : Call} {ρ : Env} {st : St} {v u : Val}
+    {x : Nat} {l : Loan} {r : Ref} {A : VF}
+    (hl : l.loc = .var x) (old : r.o < st.objs.length)
+    (hr : r ∈ refs u) (hloans : A.loans = [l]) :
+    ¬ Val' g (newEnv ρ st x) (newSt st v) u A := by
+  intro h
+  obtain ⟨q,hq,ht⟩ := h.loans r hr
+  rw [hloans] at hq
+  have he := List.mem_singleton.mp hq
+  subst q
+  exact rebound_tells_not hl old ht
+
+#print axioms rebound_tells_not
+#print axioms rebound_val_not
+
 #print axioms event_begin_fresh
 
 #print axioms new_var_eq
