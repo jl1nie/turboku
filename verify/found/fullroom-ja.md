@@ -55,3 +55,5 @@ c2_near 13,287例目（index 13286）。コンパイラも判定も受理、新�
 18:37 ユーザー確認「記録して続けて」に従い、既知の .some_ 空リストによる shape 例（index 13286）を例外として記録したまま次の index 13287 から比較再開。機械の修正は保留し、他の停止条件は維持する。g0/g1/wrap も checkpoint から再開。
 
 次の index 13287（乙）でも同じ条件で .shape 1/12（新旧 ok 2 / stop 9、lost 0）。新版の実行を追い、seed 3 の同じ fun73 ev1、同じ list [none,none] count=0 の参照であることを確認した。既知原因の再現として別に記録（fullroom-shape13287.ku/log、fullroom-resume2-checkpoint.json）。index 13288 から再開し、新しい原因なら停止。
+
+index 16361（fn の値・クロージャ・rev）も受理かつ新旧とも shape 1/12。新版 seed 3 の fun73 ev1 を追跡し、参照先が list [none,none] count=0、旧来の空リスト選択 .some_ と同じ原因を確認。fullroom-shape16361.ku/log に記録して例外3件目に数える。resume3 の checkpoint を保存、index 16362 から再開。

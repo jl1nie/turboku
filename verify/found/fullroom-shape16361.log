@@ -1,0 +1,18 @@
+corpus=c2_near.txt index=16361 compiler== judge=taken
+ACCEPTED_BAD_OR_LOST
+MACHINE_CHANGED old=@16361 乙 しまう所=ループの前の変数 出る道=fnの値 間の事=クロージャを作る 見方=鎖 rev 歩み=リストの要素	=	ok 9 stop 2 changed 0 lost 0 bad [shape] 1 new=@16361 乙 しまう所=ループの前の変数 出る道=fnの値 間の事=クロージャを作る 見方=鎖 rev 歩み=リストの要素	=	ok 9 stop 2 changed 0 lost 0 bad [shape] 1 long=True
+bad Ku.Base.Why.shape fun=73 ev=1 small=true some (Ku.Base.Do.def_
+  1
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.num
+     (Ku.Base.NumE.cut
+       0
+       255
+       (Ku.Base.NumE.cut
+         0
+         255
+         (Ku.Base.NumE.at_ { root := Ku.Base.Root.var 0, way := [Ku.Base.Step.to, Ku.Base.Step.part 0] })))])
+rho=[(0, 73)]; first=Ku.Base.Val.ref 32 [] false none 109 false; deref1=Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0; deref2=Ku.Base.Why.shape
+bad Ku.Base.Why.shape fun=73 ev=0 small=true some (Ku.Base.Do.join)
+rho=[(0, 73)]; first=Ku.Base.Val.ref 32 [] false none 109 false; deref1=Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0; deref2=Ku.Base.Why.shape
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 1, way := [] } false (Ku.Base.View.some_)])
