@@ -207,3 +207,5 @@ I の追加検査 fill-more-scan.lean / fill-more-check.py: 実際の判定の�
 EventDefTakePlain.dead_part_take_plain_rule: 所有物・参照・関数の metadata を持たない型の take p false（field/index/その他を含む）を、実際の there と Part.make の read/saw に接続。旧値が nonnone/strict Fits、loans/codes 空で full の Said、Carried/At/Live を導出。裸変数以外の plain take を扱える。段ごとの actual there の Ok は名前付きの I 条件として残し、full は仮定しない。標準3公理のみ。
 
 EventNewFreshDead.event_new_fresh_live_dead: .def x .same [.new] の fresh 変数について actual pending node allocation→表の Grown→fresh variable→mask→掃除/辺を full Live で接続。古い物の live bit は allocation で変わらず、新変数は Live.new_env で単射/生存を保つ。DeadEdges で次の集合へ弱める。標準3公理のみ。
+
+EventNewExistingDead.event_new_existing_live_dead: .new の再利用される mine 変数の形も actual Base.set→mask→掃除→次の辺を full Live で接続。ExistingSlot の place は Live.alive から出し、VarOutDisjoint は Live の呼び出し境界と mine から出す（captured 条件不要）。標準3公理のみ。
