@@ -231,7 +231,8 @@ theorem Enters.cov' (h : Enters c c' g k ρ st f d k' l vs used B)
       | false =>
         rw [h.D, ← h.typ.D] at hw
         have h1 := t1 _ _ hw
-        rcases t2 with ⟨u1, m, rfl | rfl⟩ | ⟨⟨u1, rfl⟩, h3, h4, h5⟩
+        rcases t2 with ⟨u1, m, rfl | rfl | rfl⟩ | ⟨⟨u1, rfl⟩, h3, h4, h5⟩
+        · simp at h1
         · simp at h1
         · simp at h1
         have sh : shares c'.D (c'.f.types.getD x .void) = true := by

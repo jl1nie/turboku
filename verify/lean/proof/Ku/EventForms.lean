@@ -1,3 +1,4 @@
+import Ku.EventShapeMakeExtended
 import Ku.EventFactEq
 import Ku.EventOpenSerial
 /-! # Which forms of an event F has a theorem for
@@ -17,7 +18,10 @@ def partGaps (extra ptr : Bool) : Part → List String
   | .num _ | .fn _ | .text _ => []
   | .new => ["def: a new node among others"]
   | .take p mv => if mv && !bare p then ["def: moved out of a place"] else []
-  | .lend p _ _ => if ptr && !extra then ["def: lent to a pointer"] else []
+  | .lend _ _ as => if ptr then (if extra then ["def: lent to a pointer, by the compiler"] else if as matches .one | .some_ then [] else ["def: lent to a pointer, another view"]) else []
+
+/-- The types of the event, by the check that the sites ask for (`OrdinaryDefSite.shape`). -/
+def shapeGaps (S : Cover.World) (k : Nat) (e : Do) : List String := match evShapeExtended S k e with | none => [] | some w => ["types: " ++ w]
 
 
 /-- A name that `open_` gives to a part that stays where it is (`OpenPartRule`). -/
@@ -42,12 +46,12 @@ def partedB : List Take → Bool
 def openGaps (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart : Bool) : List String :=
   let owner := match p with | ⟨.var y, []⟩ => c.D.own (tyOf c y) | _ => false
   if !inTurn c f p names apart then ["open: another order, another fact"]
+  else if apart && !owner then ["open: taken apart, and it has no owner"]
   else if names.any fun x => tookPart x.2 then match p, takesOf names with
     | ⟨.var y, []⟩, some l =>
       if owner && l.all (fun x => x.1 != y && x.2.1.root == p.root && !x.2.1.way.isEmpty && x.2.1.way.all fixedStep && (x.2.2 != .copy || !c.D.own (tyOf c x.1))) &&
         partedB l then [] else ["open: taken out of a place"]
     | _, _ => ["open: taken out, and another form of name"]
-  else if apart && !owner then ["open: taken apart, and it has no owner"]
   else if names.all nameHas then [] else ["open: another part"]
 
 def formGaps (c : Cx) (f : Fact) (i : Nat) : List String :=

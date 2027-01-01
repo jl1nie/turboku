@@ -25,6 +25,8 @@ inductive Fits (S : World) (H : Bool) (T : Objs) : Val → Ty → Prop
   | shared : o < T.n → (T o).ty = t → (T o).node = true → Fits S H T (.ref o [] wr none b true) (.ref t)
   | slice : o < T.n → (tyAt S.D (T o).ty w = some (.arr n t) ∨ tyAt S.D (T o).ty w = some (.list n t)) → (m = true → wr = true) → ((T o).text = true → wr = false) → Fits S H T (.ref o w wr (some s) b false) (.slice t m)
   | zero : Fits S H T (.ref 0 [] wr (some (0, 0)) b false) (.slice t m)
+  -- A pointer of the source is the address of some place. Nothing is said of what lies there: neither that it is a `t`, nor that it may be written.
+  | raw {t u : Ty} : o < T.n → tyAt S.D (T o).ty w = some u → Fits S H T (.ref o w wr none b false) (.ptr t)
   | code {t r : Ty} {p : List Ty} : (t = .fn p r ∨ t = .clo p r) → S.params k = p → S.ret k = r → (∀ x o, (x, o) ∈ l → o < T.n ∧ (T o).ty = S.ty k x ∧ (T o).text = false) → (∀ p r, t = .fn p r → l = []) → Fits S H T (.code k l) t
 variable {S : World} {H : Bool} {T : Objs} {st : St}
 theorem nth_ok (h : nth l n w = .ok v) : l[n]? = some v := by
@@ -118,6 +120,7 @@ theorem sel_fits {H : Bool} (h : Fits S H T v t) (hs : tySel S.D t s = some u) (
   | shared => simp [Val.sel] at he
   | slice => simp [Val.sel] at he
   | zero => simp [Val.sel] at he
+  | raw => simp [Val.sel] at he
   | code => simp [Val.sel] at he
 /-- What is there, all the way in, fits. -/
 theorem get_fits {H : Bool} (h : Fits S H T v t) (hs : tyAt S.D t w = some u) (he : v.get w = .ok x) (hx : x ≠ .none) : Fits S H T x u := by

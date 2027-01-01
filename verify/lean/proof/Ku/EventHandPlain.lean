@@ -23,7 +23,10 @@ theorem plain_no_refs {S : World} {T : Objs} {v : Val} {t : Ty}
   apply List.eq_nil_iff_forall_not_mem.mpr
   intro r hr
   obtain ⟨u0,hp,hh⟩ := refs_typed h hr
-  rcases hh with ⟨u,m,h | h⟩ | ⟨⟨u,h⟩,_,_,_⟩
+  rcases hh with ⟨u,m,h | h | h⟩ | ⟨⟨u,h⟩,_,_,_⟩
+  · subst u0
+    have hh := hp (fun | .slice .. | .lent .. | .ptr _ | .clo .. => true | _ => false) Defs.deep hv
+    cases hh
   · subst u0
     have hh := hp (fun | .slice .. | .lent .. | .ptr _ | .clo .. => true | _ => false) Defs.deep hv
     cases hh
@@ -75,7 +78,7 @@ theorem ownedL_nil_event {l : List Val} (h : ∀ v ∈ l, v.owned = []) :
 theorem plain_no_owned {S : World} {T : Objs} {v : Val} {t : Ty}
     {H : Bool} (h : Fits S H T v t) (ho : S.D.own t = false) : v.owned = [] := by
   induction h with
-  | none | int | junk | lent | shared | slice | zero | code => rfl
+  | none | int | junk | lent | shared | slice | zero | raw | code => rfl
   | own h => have := own_is_event ho; rw [h.2] at this; simp at this
   | mark h =>
     have := own_is_event ho

@@ -1,3 +1,4 @@
+-- 直す前の定義への反例
 import Ku.EventFInductionAll
 namespace Ku.Event.Revised.Witness
 open Ku Ku.Base Ku.Judge Ku.Cover Ku.Event Ku.Event.Revised

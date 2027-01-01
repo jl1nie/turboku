@@ -34,22 +34,22 @@ theorem tri_lendAt_more {c : Cx} {m : Option Place} {wr : Bool} {by_ : List Nat}
   · unfold lone
     exact tri_ite (fun _ => tri_err) (fun _ => tri_pure fun _ h => h)
 
-theorem tri_lend_more_named {names : Bool} {c : Cx} {m : Option Place} {p : Place} {wr : Bool} {as : View} :
-    Tri c (fun w => MoreFrame m w.f) (lend p wr names as) fun _ w => MoreFrame m w.f := by
+theorem tri_lend_more_named {names still : Bool} {c : Cx} {m : Option Place} {p : Place} {wr : Bool} {as : View} :
+    Tri c (fun w => MoreFrame m w.f) (lend p wr names as still) fun _ w => MoreFrame m w.f := by
   unfold lend
   have hf : Tri c (fun w => MoreFrame m w.f) (find p names) fun _ w => MoreFrame m w.f :=
     tri_fix (F := MoreFrame m) (find_f (f := default)) fun f h => find_f.post (fun _ w hh => hh.symm ▸ h)
   refine by_seq hf fun r => by_read ?_
   refine by_seq ((tri_forM (P := fun w => MoreFrame m w.f) (Z := fun _ => True) (l := (viewed c.D as r).at_)
-    (fun q _ => (tri_lendAt_more (m := m) (wr := wr && as != .other && !false) (q := q) (by_ := (viewed c.D as r).by_)).post fun _ _ h => ⟨h,trivial⟩)).post fun _ _ h => h.1) fun _ => ?_
+    (fun q _ => (tri_lendAt_more (m := m) (wr := wr && as != .other && !still) (q := q) (by_ := (viewed c.D as r).by_)).post fun _ _ h => ⟨h,trivial⟩)).post fun _ _ h => h.1) fun _ => ?_
   refine by_seq ((tri_forM (P := fun w => MoreFrame m w.f) (Z := fun _ => True) (l := (viewed c.D as r).at_)
     (fun q _ => (tri_insider_more (m := m) (q := q)).post fun _ _ h => ⟨h,trivial⟩)).post fun _ _ h => h.1) fun _ => ?_
   refine by_get fun z => ?_
   unfold ages
   refine by_seq (by_read (by_get fun _ => tri_pure fun _ h => h.2)) fun _ => tri_pure fun _ h => h.2
 
-theorem tri_lend_more {c : Cx} {m : Option Place} {p : Place} {wr : Bool} {as : View} :
-    Tri c (fun w => MoreFrame m w.f) (lend p wr false as) fun _ w => MoreFrame m w.f :=
+theorem tri_lend_more {still : Bool} {c : Cx} {m : Option Place} {p : Place} {wr : Bool} {as : View} :
+    Tri c (fun w => MoreFrame m w.f) (lend p wr false as still) fun _ w => MoreFrame m w.f :=
   tri_lend_more_named
 
 end Ku.Event.Revised

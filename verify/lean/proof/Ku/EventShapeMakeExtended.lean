@@ -114,7 +114,11 @@ example : evShapeExtended iteratorTestWorld 0 (.def_ 1 .same [.lend ⟨.var 0,[.
 
 example : evShapeExtended iteratorTestWorld 0 (.def_ 2 .same [.lend ⟨.var 0,[.elem (.lit 1 true)]⟩ false .rest]) = none := rfl
 
-example : evShapeExtended iteratorTestWorld 0 (.def_ 3 .same [.lend ⟨.var 0,[]⟩ false .some_]) = some "def" := rfl
+example : evShapeExtended iteratorTestWorld 0 (.def_ 3 .same [.lend ⟨.var 0,[]⟩ false .some_]) = none := rfl
+
+example : evShapeExtended iteratorTestWorld 0 (.def_ 3 .same [.lend ⟨.var 0,[]⟩ true .one]) = none := rfl
+
+example : evShapeExtended iteratorTestWorld 0 (.def_ 3 .same [.lend ⟨.var 0,[]⟩ false .cut]) = some "def" := rfl
 
 example : evShapeExtended iteratorTestWorld 0 (.def_ 4 .same [.lend ⟨.var 0,[]⟩ false .some_]) = some "def" := rfl
 

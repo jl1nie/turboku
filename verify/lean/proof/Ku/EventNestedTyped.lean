@@ -25,6 +25,7 @@ theorem spoilt_strict (h : Fits S false T v t) : Fits S false T v.spoilt t := by
   | shared h0 h1 h2 => exact .shared h0 h1 h2
   | slice h0 h1 h2 h3 => exact .slice h0 h1 h2 h3
   | zero => exact .zero
+  | raw ho ht => exact .raw ho ht
   | code h1 h2 h3 h4 h5 => exact .code h1 h2 h3 h4 h5
 
 theorem set_strict (h : Fits S false T v t) (hs : tyAt S.D t w = some u) (hx : Fits S false T x u) (he : v.set w x = .ok v') : Fits S false T v' t := by
@@ -64,6 +65,7 @@ theorem set_strict (h : Fits S false T v t) (hs : tyAt S.D t w = some u) (hx : F
       | shared => cases s <;> simp [Val.set] at he
       | slice => cases s <;> simp [Val.set] at he
       | zero => cases s <;> simp [Val.set] at he
+      | raw => cases s <;> simp [Val.set] at he
       | code => cases s <;> simp [Val.set] at he
       | tup hl h =>
         cases s with

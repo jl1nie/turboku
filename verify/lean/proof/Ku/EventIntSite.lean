@@ -190,7 +190,7 @@ theorem def_int_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e 
   have hg : e.gone = [] := next.gone
   refine ⟨.ordinaryDef {
     fn, e, x, how := .same, ps := [.num (.lit n)], fact, pending := pend, hf, he, hw, hj, gone := by rw [hg]; exact gone
-    ordinary := trivial, world := by rw [live.2.1.world]; exact world, metaReady := meta_, shape
+    ordinary := trivial, world := by rw [live.2.1.world]; exact world, metaReady := meta_, shape := make_shape_extended_old shape
     rules := .cons ?_ .nil
     okParts := ⟨okPart,trivial⟩, prepare := okPrep, scalarSource := fun _ _ => .inl ⟨_,rfl⟩
     assign := ?_, check, okGets, numbers := ?_, okClean := by rw [hg]; exact okClean
@@ -573,7 +573,7 @@ theorem def_num_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e 
       exact ⟨n,h2,same,ey ▸ (cut_range hlo).1,ey ▸ (cut_range hlo).2,hn⟩
   refine ⟨.ordinaryDef {
     fn, e, x, how := .same, ps := [.num (.cut lo hi a)], fact, pending := pend, hf, he, hw, hj, gone := by rw [hg]; exact gone
-    ordinary := trivial, world := by rw [live.2.1.world]; exact world, metaReady := meta_, shape
+    ordinary := trivial, world := by rw [live.2.1.world]; exact world, metaReady := meta_, shape := make_shape_extended_old shape
     rules := .cons ?_ .nil
     okParts := ⟨okPart,trivial⟩, prepare := okPrep, scalarSource := fun _ _ => .inl ⟨_,rfl⟩
     assign := ?_, check, okGets, numbers := ?_, okClean := by rw [hg]; exact okClean

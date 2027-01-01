@@ -176,6 +176,7 @@ theorem calm_has {v x : Val} (hv : Fit_ S T v t) (hk : Has v k) (hx : Fits S fal
     | lent => cases s <;> simp [tySel] at h3
     | shared => cases s <;> simp [tySel] at h3
     | slice => cases s <;> simp [tySel] at h3
+    | raw => cases s <;> simp [tySel] at h3
     | zero => cases s <;> simp [tySel] at h3
     | code h => rcases h with h | h <;> subst h <;> cases s <;> simp [tySel] at h3
     | mark h => cases s <;> simp only [tySel] at h3 <;> try simp at h3

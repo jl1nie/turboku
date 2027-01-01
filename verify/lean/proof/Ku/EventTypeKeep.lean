@@ -21,6 +21,7 @@ theorem fits_relax {S : World} {T : Objs} {H : Bool} {v : Val} {t : Ty}
   | shared ho ht hn => exact .shared ho ht hn
   | slice ho ht hw hx => exact .slice ho ht hw hx
   | zero => exact .zero
+  | raw ho ht => exact .raw ho ht
   | code ht hp hr hc hcl => exact .code ht hp hr hc hcl
 
 theorem root_write_typed {S : World} {T : Objs} {st st' : St} {o : Nat} {v : Val}

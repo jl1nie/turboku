@@ -250,6 +250,7 @@ theorem refs_sees {S : World} {T : Objs} (h : Fits S H T v t) (hr : r ∈ refs v
     exact ih n v (.inl (by rintro rfl; simp [refs] at hr)) hn hr
   | lent _ h1 => rw [refs_ref (by simp)] at hr; rw [List.mem_singleton.mp hr]; exact ⟨_, _, h1, rfl⟩
   | shared _ h1 => rw [refs_ref (by simp)] at hr; rw [List.mem_singleton.mp hr]; exact ⟨_, _, rfl, rfl⟩
+  | raw _ h1 => rw [refs_ref (by simp)] at hr; rw [List.mem_singleton.mp hr]; exact ⟨_, _, h1, rfl⟩
   | slice _ h1 =>
     rw [refs_one hr]
     rcases h1 with h1 | h1 <;> exact ⟨_, _, h1, _, rfl, rfl⟩

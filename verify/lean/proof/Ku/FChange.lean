@@ -106,6 +106,7 @@ theorem set_count_fit (h : Fits S false T v t) (hs : tyAt S.D t w = some u) (hx 
       | shared => cases s <;> simp [Val.set] at he
       | slice => cases s <;> simp [Val.set] at he
       | zero => cases s <;> simp [Val.set] at he
+      | raw => cases s <;> simp [Val.set] at he
       | code => cases s <;> simp [Val.set] at he
       | tup hl h =>
         cases s with

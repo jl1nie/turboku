@@ -4,7 +4,7 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 set_option maxHeartbeats 2500000
 
-theorem refs_nonnode_typed {S : World} {H : Bool} {T : Objs} {v : Val} {t : Ty} {r : Ref} (h : Fits S H T v t) (hr : r ∈ refs v) (hn : r.node = false) : ∃ u0, (∀ p d, S.D.some_ p d t = false → p u0 = false) ∧ (∃ u m, u0 = .slice u m ∨ u0 = .lent u m) := by
+theorem refs_nonnode_typed {S : World} {H : Bool} {T : Objs} {v : Val} {t : Ty} {r : Ref} (h : Fits S H T v t) (hr : r ∈ refs v) (hn : r.node = false) : ∃ u0, (∀ p d, S.D.some_ p d t = false → p u0 = false) ∧ (∃ u m, u0 = .slice u m ∨ u0 = .lent u m ∨ u0 = .ptr u) := by
   induction h with
   | tup h1 _ ih =>
     obtain ⟨n, v, t, g1, g2, g3, g4⟩ := refsL_at h1 (by simpa only [refs] using hr)
@@ -22,7 +22,8 @@ theorem refs_nonnode_typed {S : World} {H : Bool} {T : Objs} {v : Val} {t : Ty} 
     obtain ⟨v, hv, hr⟩ := refsL_mem.mp (by simpa only [refs] using hr)
     obtain ⟨n, hget⟩ := List.mem_iff_getElem?.mp hv
     obtain ⟨u0, h3, h4⟩ := ih n v (.inl (by rintro rfl; simp [refs] at hr)) hget hr; exact ⟨u0, fun p d hp => h3 p _ ((some_false hp).2 _ (by simp [Defs.inside])), h4⟩
-  | lent => exact ⟨_, fun p d hp => (some_false hp).1, ⟨_, _, .inr rfl⟩⟩
+  | lent => exact ⟨_, fun p d hp => (some_false hp).1, ⟨_, _, .inr (.inl rfl)⟩⟩
+  | raw => exact ⟨_, fun p d hp => (some_false hp).1, ⟨_, false, .inr (.inr rfl)⟩⟩
   | shared =>
     rw [refs_ref (by simp)] at hr
     rw [List.mem_singleton.mp hr] at hn
@@ -34,7 +35,7 @@ theorem refs_noview_nodes {S : World} {T : Objs} {v : Val} {t : Ty}
     (fit : Fits S false T v t) (hv : views S.D t = false) : ∀ r ∈ refs v, r.node = true := by
   intro r hr
   cases hn : r.node
-  · obtain ⟨u,vis,⟨a,m,h | h⟩⟩ := refs_nonnode_typed fit hr hn
+  · obtain ⟨u,vis,⟨a,m,h | h | h⟩⟩ := refs_nonnode_typed fit hr hn
     all_goals subst u; have z := vis (fun | .slice .. | .lent .. | .ptr _ | .clo .. => true | _ => false) Defs.deep hv; cases z
   · rfl
 

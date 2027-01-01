@@ -8,7 +8,7 @@ set_option autoImplicit true
 set_option maxHeartbeats 2000000
 
 /-- Candidate extension of Shape for compiler-created iterator views.
-It does not silently admit raw pointers or change the established
+Raw pointers have a check of their own (`pointerPartShape`). It does not change the established
 Shape checker. 'rest' is admitted only for an explicit element path;
 the semantic parent-path obligation remains in E. -/
 def iteratorPartShape (S : World) (k : Nat) (t : Ty) (p : Place) (wr : Bool) (as : View) : Bool :=
@@ -22,9 +22,35 @@ def iteratorPartShape (S : World) (k : Nat) (t : Ty) (p : Place) (wr : Bool) (as
     | .rest => !b && (match p.way.getLast? with | some (.elem _) => true | _ => false) && same t (.slice u wr)
     | _ => false
 
+/-- Lent to a pointer of the source: the place itself, or one of its elements. Nothing is asked of what lies there, because the value
+says nothing of it (`Fits.raw`). -/
+def PtrView (D : Defs) (t : Ty) (b : Bool) (as : View) : Prop :=
+  as = .one ∧ b = false ∨ as = .some_ ∧ ∃ u, stepTy D (t,b) (.elem .any) = some (u,false)
+
+def pointerPartShape (S : World) (k : Nat) (t : Ty) (p : Place) (as : View) : Bool := match t, Shape.place S k p with
+  | .ptr _, some (u,b,_) => match as with
+    | .one => !b
+    | .some_ => match stepTy S.D (u,b) (.elem .any) with | some (_,false) => true | _ => false
+    | _ => false
+  | _, _ => false
+
+theorem pointer_shape {S : World} {k : Nat} {p : Place} {t : Ty} {as : View} (check : pointerPartShape S k t p as = true) :
+    ∃ u b m v, Shape.place S k p = some (u,b,m) ∧ PtrView S.D u b as ∧ t = .ptr v := by
+  unfold pointerPartShape at check
+  split at check
+  · rename_i v u b m eq
+    refine ⟨u,b,m,v,eq,?_,rfl⟩
+    cases as <;> simp only [Bool.false_eq_true] at check
+    · exact .inl ⟨rfl,by simpa using check⟩
+    · refine .inr ⟨rfl,?_⟩
+      split at check
+      · rename_i u' e; exact ⟨u',e⟩
+      · cases check
+  · cases check
+
 def partShapeExtended (S : World) (k : Nat) (t : Ty) (p : Part) : Bool :=
   Shape.part S k t p || match p with
-    | .lend q wr as => iteratorPartShape S k t q wr as
+    | .lend q wr as => iteratorPartShape S k t q wr as || pointerPartShape S k t q as
     | _ => false
 
 theorem iterator_some_shape {S : World} {k : Nat} {p : Place} {wr : Bool} {t : Ty}
@@ -77,7 +103,7 @@ theorem iterator_rest_shape {S : World} {k : Nat} {p : Place} {wr : Bool} {t : T
 
 theorem shape_extended_iterator_iff (S : World) (k : Nat) (t : Ty) (p : Place) (wr : Bool) (as : View)
     (kind : as = .some_ ∨ as = .other ∨ as = .rest) :
-    partShapeExtended S k t (.lend p wr as) = true ↔ iteratorPartShape S k t p wr as = true := by
+    partShapeExtended S k t (.lend p wr as) = true ↔ iteratorPartShape S k t p wr as = true ∨ pointerPartShape S k t p as = true := by
   simp [partShapeExtended, iterator_lend_shape_false S k p t wr as kind]
 
 end Ku.Event.Revised

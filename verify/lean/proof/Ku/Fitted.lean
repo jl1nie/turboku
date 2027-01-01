@@ -24,7 +24,7 @@ theorem codesL_at {l : List Val} {a : List Ty} (hl : l.length = a.length) (hr : 
   have : n < a.length := by rw [← hl]; exact (List.getElem?_eq_some_iff.mp hn).1
   exact ⟨n, v, _, hn, List.getElem?_eq_getElem this, List.getElem_mem this, hr⟩
 /-- Each reference in it is of a type that is somewhere in the type of it. -/
-theorem refs_typed (h : Fits S H T v t) (hr : r ∈ refs v) : ∃ u0, (∀ p d, S.D.some_ p d t = false → p u0 = false) ∧ ((∃ u m, u0 = .slice u m ∨ u0 = .lent u m) ∨ (∃ u, u0 = .ref u) ∧ r.way = [] ∧ r.s = none ∧ (T r.o).node = true) := by
+theorem refs_typed (h : Fits S H T v t) (hr : r ∈ refs v) : ∃ u0, (∀ p d, S.D.some_ p d t = false → p u0 = false) ∧ ((∃ u m, u0 = .slice u m ∨ u0 = .lent u m ∨ u0 = .ptr u) ∨ (∃ u, u0 = .ref u) ∧ r.way = [] ∧ r.s = none ∧ (T r.o).node = true) := by
   induction h with
   | tup h1 _ ih =>
     obtain ⟨n, v, t, g1, g2, g3, g4⟩ := refsL_at h1 (by simpa only [refs] using hr)
@@ -42,7 +42,8 @@ theorem refs_typed (h : Fits S H T v t) (hr : r ∈ refs v) : ∃ u0, (∀ p d, 
     obtain ⟨v, hv, hr⟩ := refsL_mem.mp (by simpa only [refs] using hr)
     obtain ⟨n, hn⟩ := List.mem_iff_getElem?.mp hv
     obtain ⟨u0, h3, h4⟩ := ih n v (.inl (by rintro rfl; simp [refs] at hr)) hn hr; exact ⟨u0, fun p d hp => h3 p _ ((some_false hp).2 _ (by simp [Defs.inside])), h4⟩
-  | lent => exact ⟨_, fun p d hp => (some_false hp).1, .inl ⟨_, _, .inr rfl⟩⟩
+  | lent => exact ⟨_, fun p d hp => (some_false hp).1, .inl ⟨_, _, .inr (.inl rfl)⟩⟩
+  | raw => exact ⟨_, fun p d hp => (some_false hp).1, .inl ⟨_, false, .inr (.inr rfl)⟩⟩
   | shared _ _ h1 => rw [refs_ref (by simp)] at hr; rw [List.mem_singleton.mp hr]; exact ⟨_, fun p d hp => (some_false hp).1, .inr ⟨⟨_, rfl⟩, rfl, rfl, h1⟩⟩
   | slice => exact ⟨_, fun p d hp => (some_false hp).1, .inl ⟨_, _, .inl rfl⟩⟩
   | _ => simp [refs] at hr
@@ -84,7 +85,8 @@ theorem fit_said {c : Cx} {g : Call} (hD : g.S.D = c.D) (hf : Fits g.S false g.T
     intro r hr hv
     obtain ⟨u0, h1, h2⟩ := refs_typed hf hr
     have h3 := h1 _ _ hv
-    rcases h2 with ⟨u, m, rfl | rfl⟩ | ⟨⟨u, rfl⟩, h2⟩
+    rcases h2 with ⟨u, m, rfl | rfl | rfl⟩ | ⟨⟨u, rfl⟩, h2⟩
+    · simp at h3
     · simp at h3
     · simp at h3
     · refine ⟨?_, h2⟩

@@ -25,6 +25,7 @@ theorem fits_refs_bounds {S : World} {H : Bool} {T : Objs} {v : Val} {t : Ty} {r
     obtain ⟨n,hn⟩ := List.mem_iff_getElem?.mp hv
     exact ih n v (.inl (by rintro rfl; cases hr)) hn hr
   | lent ho => rw [refs_ref (by simp)] at hr; cases List.mem_singleton.mp hr; exact ho
+  | raw ho => rw [refs_ref (by simp)] at hr; cases List.mem_singleton.mp hr; exact ho
   | shared ho => rw [refs_ref (by simp)] at hr; cases List.mem_singleton.mp hr; exact ho
   | @slice o w n t m wr s b ho _ _ _ =>
     by_cases hz : o = 0 ∧ w = [] ∧ some s = some (0,0)

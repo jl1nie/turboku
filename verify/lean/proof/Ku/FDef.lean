@@ -4,6 +4,7 @@ import Ku.EventFInduction
 import Ku.EventJoin
 import Ku.EventPastDef
 import Ku.EventPastDefLiteral
+import Ku.EventShapeMakeExtended
 
 /-! # `def_`: a variable gets its first value, or another one -/
 
@@ -1268,6 +1269,98 @@ def makeTypes (S : World) (t : Ty) (how : Make) (ps : List Part) : List Ty :=
   | .empty .. => List.replicate ps.length .u8
   | _ => []
 
+theorem shape_make_extended_ready {g : Call} {k : Nat} {how : Make} {t : Ty} {ps : List Part}
+    (ordinary : defOrdinary how) (shape : makeShapeExtended g.S k t how ps = true) :
+    partsShapeExtended g.S k (makeTypes g.S t how ps) ps = true ∧ ∀ vs, vs.length = ps.length → MakeReady g how t (makeTypes g.S t how ps) vs := by
+  cases how with
+  | same =>
+    cases ps with
+    | nil => simp [makeShapeExtended] at shape
+    | cons p ps =>
+      cases ps with
+      | nil =>
+        simp only [makeTypes]
+        refine ⟨by simpa [makeShapeExtended,partsShapeExtended] using shape,?_⟩
+        intro vs len
+        have l : vs.length = 1 := by simpa using len
+        cases vs with
+        | nil => simp at l
+        | cons v vs =>
+          cases vs with
+          | nil => exact .same
+          | cons => simp at l
+      | cons => simp [makeShapeExtended] at shape
+  | tup =>
+    cases t <;> simp only [makeShapeExtended,Shape.fields,Shape.element] at shape <;> try contradiction
+    case struct i a => exact ⟨shape,fun _ _ => .struct⟩
+    case arr n u =>
+      simp only [Bool.and_eq_true,beq_iff_eq] at shape
+      exact ⟨by rw [← shape.1];exact parts_extended_repeat shape.2,fun _ _ => .array⟩
+  | alt tag =>
+    cases t <;> simp only [makeShapeExtended,Shape.variant] at shape <;> try contradiction
+    case enum i a =>
+      cases eq : (g.S.D.variants i a)[tag]? with
+      | none => simp [eq] at shape
+      | some ts => rw [eq] at shape; simp only [makeTypes,Shape.variant,eq,Option.getD_some]; exact ⟨shape,fun _ _ => .alt eq⟩
+  | own j =>
+    cases t <;> simp only [makeShapeExtended,Shape.fields,Bool.and_eq_true] at shape <;> try exact (Bool.noConfusion shape.2)
+    case struct i a =>
+      exact ⟨shape.2,fun _ _ => .own ⟨sameL_eq _ _ shape.1.1,shape.1.2⟩⟩
+  | empty room slot =>
+    cases t <;> simp only [makeShapeExtended,Shape.listed] at shape <;> try contradiction
+    case list n u =>
+      simp only [Bool.and_eq_true,beq_iff_eq] at shape
+      obtain ⟨⟨rfl,all⟩,h⟩ := shape
+      refine ⟨parts_extended_repeat all,?_⟩
+      intro vs len
+      refine .empty ?_
+      constructor
+      · intro empty
+        cases ps with
+        | nil => simpa [List.isEmpty,Bool.and_eq_true,beq_iff_eq] using h
+        | cons p ps => simp [empty] at len
+      · intro nonempty
+        cases ps with
+        | nil => have z : vs = [] := List.length_eq_zero_iff.mp (by simpa using len); exact (nonempty z).elim
+        | cons p ps => simpa [List.isEmpty] using h
+  | wrap tag =>
+    cases t <;> simp only [makeShapeExtended,Shape.variant] at shape <;> try contradiction
+    case enum i a =>
+      cases h1 : (g.S.D.variants i a)[tag]? with
+      | none => simp [h1] at shape
+      | some us =>
+        cases us with
+        | nil => simp [h1] at shape
+        | cons u us =>
+          cases us with
+          | cons => simp [h1] at shape
+          | nil =>
+            cases h2 : (g.S.D.variants i a)[1-tag]? with
+            | none => simp [h1,h2] at shape
+            | some ts =>
+              cases ts with
+              | cons => simp [h1,h2] at shape
+              | nil =>
+                cases ps with
+                | nil => simp [h1,h2] at shape
+                | cons p ps =>
+                  cases ps with
+                  | cons => simp [h1,h2] at shape
+                  | nil =>
+                    simp only [makeTypes,Shape.variant,h1,Option.getD_some]
+                    refine ⟨by simpa [h1,h2,partsShapeExtended] using shape,?_⟩
+                    intro vs len
+                    have l : vs.length = 1 := by simpa using len
+                    cases vs with
+                    | nil => simp at l
+                    | cons v vs =>
+                      cases vs with
+                      | nil => exact .wrap h1 h2
+                      | cons => simp at l
+  | clo => cases ordinary
+  | mark => cases ordinary
+  | bare => simp [makeShapeExtended] at shape
+
 theorem shape_make_types_ready {g : Call} {k : Nat} {how : Make} {t : Ty} {ps : List Part}
     (ordinary : defOrdinary how) (shape : Shape.make g.S k t how ps = true) :
     Shape.parts g.S k (makeTypes g.S t how ps) ps = true ∧ ∀ vs, vs.length = ps.length → MakeReady g how t (makeTypes g.S t how ps) vs := by
@@ -1537,7 +1630,7 @@ theorem event_def_ordinary_checked_core {M : Form} {pr : Prog} {rest : Rest} {fu
     (world : g.S.ty k x = handTy (M.cx k) x)
     (metaReady : metadataRaw (M.cx k) x ps
       (defPartsJ ((M.cx k).f.evs.getD i default).extra (defPtr (M.cx k) x) ps (M.cx k) (reset w i)).2 = false)
-    (shape : Shape.make M.S k (M.S.ty k x) how ps = true)
+    (shape : makeShapeExtended M.S k (M.S.ty k x) how ps = true)
     (rules : DeadCorePartsRules M.S (M.cx k) k ((M.cx k).f.evs.getD i default).extra
       (defPtr (M.cx k) x) ρ (M.dead k i) ps (makeTypes M.S (M.S.ty k x) how ps) (reset w i) [])
     (okParts : PartsOk (M.cx k) ((M.cx k).f.evs.getD i default).extra (defPtr (M.cx k) x) ps (reset w i))
@@ -1567,8 +1660,8 @@ theorem event_def_ordinary_checked_core {M : Form} {pr : Prog} {rest : Rest} {fu
     (selected : ∀ ρ', CoreSelectedRule (M.cx k) i w ρ' e)
     (edge : ∀ ρ', CoreEdgeRule M rest k i w g ρ') :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
-  have shape' : Shape.make g.S k (g.S.ty k x) how ps = true := by rw [live.world]; exact shape
-  obtain ⟨_,shapeReady⟩ := shape_make_types_ready ordinary shape'
+  have shape' : makeShapeExtended g.S k (g.S.ty k x) how ps = true := by rw [live.world]; exact shape
+  obtain ⟨_,shapeReady⟩ := shape_make_extended_ready ordinary shape'
   have eqTypes : makeTypes g.S (g.S.ty k x) how ps = makeTypes M.S (M.S.ty k x) how ps := by rw [live.world]
   let ts := makeTypes M.S (M.S.ty k x) how ps
   let c := M.cx k
@@ -2404,7 +2497,7 @@ structure OrdinaryDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   world : g.S.ty k x = handTy (B.M.cx k) x
   metaReady : metadataRaw (B.M.cx k) x ps
         (defPartsJ ((B.M.cx k).f.evs.getD i default).extra (defPtr (B.M.cx k) x) ps (B.M.cx k) (reset w i)).2 = false
-  shape : Shape.make B.M.S k (B.M.S.ty k x) how ps = true
+  shape : makeShapeExtended B.M.S k (B.M.S.ty k x) how ps = true
   rules : DeadCorePartsRules B.M.S (B.M.cx k) k ((B.M.cx k).f.evs.getD i default).extra
         (defPtr (B.M.cx k) x) ρ (B.M.dead k i) ps (makeTypes B.M.S (B.M.S.ty k x) how ps) (reset w i) []
   okParts : PartsOk (B.M.cx k) ((B.M.cx k).f.evs.getD i default).extra (defPtr (B.M.cx k) x) ps (reset w i)

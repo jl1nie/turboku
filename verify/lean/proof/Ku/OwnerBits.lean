@@ -44,7 +44,7 @@ theorem ownedL_nil {l : List Val} (h : ∀ v ∈ l, v.owned = []) : ownedL l = [
   | cons v l ih => rw [ownedL, h v (List.mem_cons_self ..), ih fun v hv => h v (List.mem_cons_of_mem _ hv)]; rfl
 theorem free_owned (h : Fit_ S T v t) (ho : own S t = false) : v.owned = [] := by
   induction h with
-  | none | int | junk | lent | shared | slice | zero | code => rfl
+  | none | int | junk | lent | shared | slice | zero | raw | code => rfl
   | own h => have := own_is ho; rw [h.2] at this; simp at this
   | mark h =>
     have := own_is ho; simp only [Mean.isMark] at h; split at h

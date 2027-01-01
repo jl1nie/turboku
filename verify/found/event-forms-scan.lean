@@ -4,7 +4,7 @@ def bump (l : List (String × Nat × Nat)) (k : String) (n m : Nat) : List (Stri
   if l.any (·.1 == k) then l.map fun (a, x, y) => if a == k then (a, x + n, y + m) else (a, x, y) else l ++ [(k, n, m)]
 
 /-- Of the programs that the judge takes: the events of functions that run, reached in the last pass, by name, and those that
-fit no site (`formGaps`), with the number of programs they are in. For an `open_` both orders are run, that of the judge and that of the
+fit no site (`formGaps`) or whose types do not (`shapeGaps`), with the number of programs they are in. For an `open_` both orders are run, that of the judge and that of the
 machine (EventOpenSerial.lean): where they come out at another fact,
 that is a gap. -/
 def main (args : List String) : IO Unit := do
@@ -27,11 +27,13 @@ def main (args : List String) : IO Unit := do
         acc := acc + 1
         let mut here : List (String × Nat × Nat) := []; let mut mine : List (String × Nat × Nat) := []
         let xs := functionScope p
+        let S := world p
         for (f, k) in p.fs.zipIdx do
           if !xs.contains k || f.prim != .no || f.evs.isEmpty then continue
           let c : Cx := {D := p.D, fs := p.fs, code := p.code, t := r.t, me := k, f, o := {atUse := true}, nums := true}
           let (_, _, l) := flowForms c
           for (i, g) in l do
+            let g := g ++ shapeGaps S k (Mean.machineWhat p.D f.types (f.evs.getD i default).what)
             mine := bump mine (formName c i) 1 0
             events := events + 1
             unless g.isEmpty do lacking := lacking + 1

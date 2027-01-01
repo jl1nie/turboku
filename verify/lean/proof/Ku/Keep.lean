@@ -42,6 +42,7 @@ theorem spoilt_weak (h : Fit_ S T v t) : Fit_ S T v.spoilt t := by
   | shared h0 h1 h2 => exact .shared h0 h1 h2
   | slice h0 h1 h2 h3 => exact .slice h0 h1 h2 h3
   | zero => exact .zero
+  | raw h1 h2 => exact .raw h1 h2
   | code h1 h2 h3 h4 h5 => exact .code h1 h2 h3 h4 h5
 theorem set_get {l : List α} (h : (l.set i x)[n]? = some v) : n = i ∧ v = x ∨ l[n]? = some v := by
   rw [List.getElem?_set] at h; split at h
@@ -79,6 +80,7 @@ theorem set_weak (h : Fit_ S T v t) (hs : tyAt S.D t w = some u) (hx : Fit_ S T 
       | shared => cases s <;> simp [Val.set] at he
       | slice => cases s <;> simp [Val.set] at he
       | zero => cases s <;> simp [Val.set] at he
+      | raw => cases s <;> simp [Val.set] at he
       | code => cases s <;> simp [Val.set] at he
       | tup hl h =>
         cases s with
@@ -338,6 +340,7 @@ theorem at_typed (hm : Mem S T st) (h : Adr S T a t b) (hu : Tx T a.o t b m) (hw
         | zero =>
           simp only [stepTy, Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨rfl, rfl⟩ := h1
           exact ih hm (a := ⟨_, _, some _, _⟩) (b := true) ⟨hm.first, ⟨0, .inr (.inr ⟨rfl, rfl, rfl⟩)⟩⟩ (.of hm.plain) h2 ok
+        | raw => simp [stepTy] at h1
         | slice h3 h4 h5 h6 =>
           simp only [stepTy, Option.some.injEq, Prod.mk.injEq] at h1; obtain ⟨rfl, rfl⟩ := h1
           exact ih hm (a := ⟨_, _, some _, _⟩) (b := true) ⟨h3, ⟨_, by rcases h4 with h4 | h4; exact .inl h4; exact .inr (.inl h4)⟩⟩ (fun e => ⟨by have := h6 e; cases hm : mutOn _ m .to; rfl; rw [h5 hm] at this; exact this, by simp⟩) h2 ok
@@ -402,6 +405,7 @@ theorem fits_le (hl : Objs.le T U) (h : Fits S H T v t) : Fits S H U v t := by
   | alt h1 h2 h3 ih => exact .alt h1 h2 ih
   | lent h0 h1 h2 h3 => exact .lent (Nat.lt_of_lt_of_le h0 hl.1) (by rw [hl.2 _ h0]; exact h1) h2 (by rw [hl.2 _ h0]; exact h3)
   | shared h0 h1 h2 => exact .shared (Nat.lt_of_lt_of_le h0 hl.1) (by rw [hl.2 _ h0]; exact h1) (by rw [hl.2 _ h0]; exact h2)
+  | raw h0 h1 => exact .raw (Nat.lt_of_lt_of_le h0 hl.1) (by rw [hl.2 _ h0]; exact h1)
   | slice h0 h1 h2 h3 => exact .slice (Nat.lt_of_lt_of_le h0 hl.1) (by rw [hl.2 _ h0]; exact h1) h2 (by rw [hl.2 _ h0]; exact h3)
   | zero => exact .zero
   | code h1 h2 h3 h4 h5 => exact .code h1 h2 h3 (fun x o ho => ⟨Nat.lt_of_lt_of_le (h4 x o ho).1 hl.1, by rw [hl.2 _ (h4 x o ho).1]; exact (h4 x o ho).2.1, by rw [hl.2 _ (h4 x o ho).1]; exact (h4 x o ho).2.2⟩) h5

@@ -22,5 +22,6 @@ theorem ref_fit_strict {S : World} {T : Objs} {o : Nat} {way : List Sel} {wr : B
   | shared ho ht hn => exact .shared ho ht hn
   | slice ho ht hw hx => exact .slice ho ht hw hx
   | zero => exact .zero
+  | raw ho ht => exact .raw ho ht
 
 end Ku.Event.Revised
