@@ -38,8 +38,8 @@ def part (S : World) (k : Nat) (t : Ty) : Part → Bool
       | .all, false, .arr _ u | .cut, false, .arr _ u | .all, false, .list _ u | .cut, false, .list _ u => gives (.slice u w) t
       | _, _, _ => false
   | .text _ => gives (.slice .u8 false) t
-  | .new => match t with | .ref _ => true | _ => false
-  | .fn j => same t (.fn (S.params j) (S.ret j)) || same t (.clo (S.params j) (S.ret j))
+  | .new => !S.bare && match t with | .ref _ => true | _ => false
+  | .fn j => !S.bare && (same t (.fn (S.params j) (S.ret j)) || same t (.clo (S.params j) (S.ret j)))
 def parts (S : World) (k : Nat) : List Ty → List Part → Bool
   | [], [] => true
   | t :: r, p :: l => part S k t p && parts S k r l
@@ -60,8 +60,8 @@ def make (S : World) (k : Nat) (t : Ty) (how : Make) (l : List Part) : Bool := m
   | .alt n => match variant S n t with | some ts => parts S k ts l | none => false
   | .wrap n => match variant S n t, variant S (1 - n) t, l with | some [u], some [], [p] => part S k u p | _, _, _ => false
   | .own j => (sameL (S.params j) [t] && S.D.isOwn t) && match fields S t with | some ts => parts S k ts l | none => false
-  | .mark .. => (Mean.isMark S.D t).isSome && match fields S t with | some ts => parts S k ts l | none => false
-  | .clo j xs => same t (.clo (S.params j) (S.ret j)) && (xs.all fun x => same (S.ty k x) (S.ty j x)) && l.all (part S k .u8)
+  | .mark .. => (!S.bare && (Mean.isMark S.D t).isSome) && match fields S t with | some ts => parts S k ts l | none => false
+  | .clo j xs => (!S.bare && same t (.clo (S.params j) (S.ret j))) && (xs.all fun x => same (S.ty k x) (S.ty j x)) && l.all (part S k .u8)
   | .bare _ => false
 /-- What a variable begins with. -/
 def begins (S : World) (v : Val) (t : Ty) : Bool := value S.D true 60 v t

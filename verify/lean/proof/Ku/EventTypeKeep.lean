@@ -13,16 +13,16 @@ theorem fits_relax {S : World} {T : Objs} {H : Bool} {v : Val} {t : Ty}
   | junk h => exact .junk h
   | tup hl _ ih => exact .tup hl ih
   | own hk hl _ ih => exact .own hk hl ih
-  | mark h => exact .mark h
+  | mark h nb => exact .mark h nb
   | arr hl _ ih => exact .arr hl ih
   | list hl hn _ ih => exact .list hl hn ih
   | alt ht hl _ ih => exact .alt ht hl ih
   | lent ho ht hw hx => exact .lent ho ht hw hx
-  | shared ho ht hn => exact .shared ho ht hn
+  | shared ho ht hn nb => exact .shared ho ht hn nb
   | slice ho ht hw hx => exact .slice ho ht hw hx
   | zero => exact .zero
-  | raw ho ht => exact .raw ho ht
-  | code ht hp hr hc hcl => exact .code ht hp hr hc hcl
+  | raw ho ht nb => exact .raw ho ht nb
+  | code ht hp hr hc hcl nb => exact .code ht hp hr hc hcl nb
 
 theorem root_write_typed {S : World} {T : Objs} {st st' : St} {o : Nat} {v : Val}
     (old : Typed S T st) (mem : Mem S T st)

@@ -67,7 +67,7 @@ theorem var_root_tab {c : Cx} {g : Call} {ρ : Env} {st st' : St} {o x : Nat} {v
 
 theorem mem_le_same_size {S : World} {T U : Objs} {st : St}
     (h : Mem S T st) (le : Objs.le T U) (size : T.n = U.n) : Mem S U st := by
-  refine ⟨h.size.trans size,by rw [← size]; exact h.first,?_,?_,?_,?_⟩
+  refine ⟨h.size.trans size,by rw [← size]; exact h.first,?_,?_,?_,?_,fun nb o ho => by rw [le.2 o (size ▸ ho)]; exact h.bare nb o (size ▸ ho)⟩
   · rw [le.2 0 h.first]; exact h.plain
   · intro o b hb
     have ho := (List.getElem?_eq_some_iff.mp hb).1

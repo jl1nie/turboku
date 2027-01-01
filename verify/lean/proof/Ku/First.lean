@@ -84,7 +84,9 @@ def S : World :=
       | none => ((fn p k).evs.toList.findSome? fun e => match e.what with | .ret (some x) => some ((fn p k).types.getD x .void) | _ => none).getD .void
     globs := p.case.pr.globs.length
     -- 0 is the memory that nobody names
-    glob := fun g => if g = 0 then .arr 256 .u8 else (p.D.globals.getD (g - 1) default).ty }
+    glob := fun g => if g = 0 then .arr 256 .u8 else (p.D.globals.getD (g - 1) default).ty
+    -- what the scope leaves out is not in memory either
+    bare := Scope p }
 
 /-! ## The checks -/
 

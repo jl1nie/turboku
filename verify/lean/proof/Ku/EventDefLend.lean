@@ -19,9 +19,9 @@ theorem ref_fit_strict {S : World} {T : Objs} {o : Nat} {way : List Sel} {wr : B
     (h : Fit_ S T (.ref o way wr slice born node) t) : Fits S false T (.ref o way wr slice born node) t := by
   cases h with
   | lent ho ht hw hx => exact .lent ho ht hw hx
-  | shared ho ht hn => exact .shared ho ht hn
+  | shared ho ht hn nb => exact .shared ho ht hn nb
   | slice ho ht hw hx => exact .slice ho ht hw hx
   | zero => exact .zero
-  | raw ho ht => exact .raw ho ht
+  | raw ho ht nb => exact .raw ho ht nb
 
 end Ku.Event.Revised

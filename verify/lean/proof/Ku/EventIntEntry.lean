@@ -35,7 +35,7 @@ theorem GoodMem.main {S : World} (hg : S.globs = 1) (hT : S.glob 0 = rawTy) (orc
     · intro o b h; obtain ⟨rfl,rfl⟩ := main_obj h; exact .inr (raw_fits _ _ _)
     · intro o b h; obtain ⟨rfl,rfl⟩ := main_obj h; simp
     · intro o b _ h; cases h
-  refine ⟨⟨rfl,Nat.one_pos,rfl,?_,typed.node,fun _ _ _ h => by cases h⟩,typed,⟨?_,.inl (Nat.zero_div 256)⟩,?_,
+  refine ⟨⟨rfl,Nat.one_pos,rfl,?_,typed.node,(fun _ _ _ h => by cases h),fun _ _ _ => rfl⟩,typed,⟨?_,.inl (Nat.zero_div 256)⟩,?_,
     ⟨_,rfl,rfl,(fun h => by cases h),raw_plain.1⟩,?_,fun _ h => (by cases h),rfl,rfl⟩
   · intro o b h; obtain ⟨rfl,rfl⟩ := main_obj h; exact raw_fits _ _ _
   · intro i b a h ha; obtain ⟨_,rfl⟩ := main_obj h; cases ha
@@ -185,8 +185,8 @@ theorem int_entry {S : World} {c : Cx} {f : Fact} {k : Nat} {l : List Nat} {vs :
       · rw [le.2 o ho] at ht ⊢; exact good.typed.text o b hb ht
       · rw [tyNew hj] at ht; cases ht
   have mem : Mem S (intCall S c k T0).T p.1 := by
-    refine ⟨?_,Nat.lt_of_lt_of_le pos le.1,?_,?_,typed.node,?_⟩
-    · rw [objs]; simp [intCall,args.size,len,size0]
+    have size : p.1.objs.length = (intCall S c k T0).T.n := by rw [objs]; simp [intCall,args.size,len,size0]
+    refine ⟨size,Nat.lt_of_lt_of_le pos le.1,?_,?_,typed.node,?_,fun nb o ho => ?_⟩
     · rw [le.2 0 pos]; exact good.mem.plain
     · intro o b hb
       rcases some_ hb with ⟨ho,hb⟩ | ⟨j,x,n,rfl,hj,rfl,hi⟩
@@ -196,6 +196,9 @@ theorem int_entry {S : World} {c : Cx} {f : Fact} {k : Nat} {l : List Nat} {vs :
       rcases some_ hb with ⟨ho,hb⟩ | ⟨j,x,n,rfl,hj,rfl,hi⟩
       · rw [le.2 o ho] at ht ⊢; exact good.mem.text o b hb ht
       · rw [tyNew hj] at ht; cases ht
+    · rcases some_ (List.getElem?_eq_getElem (size ▸ ho)) with ⟨ho,_⟩ | ⟨j,x,n,rfl,hj,_,_⟩
+      · rw [le.2 o ho]; exact good.mem.bare nb o ho
+      · rw [tyNew hj]
   have raw : ∃ b, p.1.objs[0]? = some b ∧ b.live = true ∧ b.val ≠ .none ∧ refs b.val = [] := by
     obtain ⟨b,h1,h2⟩ := good.raw
     exact ⟨b,(old pos).trans h1,h2⟩

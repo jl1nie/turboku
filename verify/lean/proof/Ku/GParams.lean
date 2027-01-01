@@ -65,8 +65,12 @@ theorem entry_mem {S : World} (hm : Mem S T0 st) (hv : Gives S T0 l ty vs) : Mem
     have lt := (List.getElem?_eq_some_iff.mp h).1
     have h1 := List.getElem?_eq_getElem (hv.size ▸ lt)
     exact ⟨_, h1, (hv.fits _ _ _ h1 h).1⟩
-  refine ⟨by simp [entrySt, entryT, hv.size, size], Nat.lt_of_lt_of_le hm.first entryT_le.1, by rw [entryT_le.2 0 hm.first]; exact hm.plain, fun o b hb => ?_, fun o b hb => ?_, fun o b hb ht => ?_⟩ <;>
-    rcases entry_obj hb with ⟨ho, hb⟩ | ⟨j, v, rfl, hj, rfl⟩
+  refine ⟨by simp [entrySt, entryT, hv.size, size], Nat.lt_of_lt_of_le hm.first entryT_le.1, by rw [entryT_le.2 0 hm.first]; exact hm.plain, fun o b hb => ?_, fun o b hb => ?_, fun o b hb ht => ?_, fun nb o _ => ?_⟩
+  rotate_right
+  · by_cases ho : o < T0.n
+    · rw [entryT_le.2 o ho]; exact hm.bare nb o ho
+    · exact (entryT_high ho).2
+  all_goals rcases entry_obj hb with ⟨ho, hb⟩ | ⟨j, v, rfl, hj, rfl⟩
   · rw [entryT_le.2 o (size ▸ ho)]; exact fits_le entryT_le (hm.fits o b hb)
   · obtain ⟨x, hx, hf⟩ := new hj
     rw [size, entryT_new hx]; exact fits_relax (fits_le entryT_le hf)

@@ -51,8 +51,8 @@ theorem Grows.on (h : Same st s1) (k : Grows S T s1 st' P) : Grows S T st st' P 
   obtain ⟨U, h1, h2, h3, h4⟩ := k; exact ⟨U, h1, h2, h3.trans h.asked, h4⟩
 theorem Grows.off (k : Grows S T st s1 P) (h : Same s1 st') : Grows S T st st' P := by
   obtain ⟨U, h1, h2, h3, h4⟩ := k; exact ⟨U, h1, h.mem h2, h.asked.trans h3, h4⟩
-theorem grows_push (hm : Mem S T st) (i : Is_) (h1 : Fit_ S (T.push i) b.val i.ty) (h2 : i.node = true ↔ b.arena.isSome = true) (h3 : i.text = true → (∃ n, i.ty = .arr n .u8) ∧ i.node = false) (h4 : st'.objs = st.objs ++ [b]) (h5 : st'.asked = st.asked)
-    (hp : ∀ U, U.n = T.n + 1 → U T.n = i → P U) : Grows S T st st' P := ⟨T.push i, Objs.le_push, mem_push hm h1 h2 h3 h4, h5, hp _ rfl (by show (if T.n = T.n then i else T T.n) = i; rw [ite_eq_left rfl])⟩
+theorem grows_push (hm : Mem S T st) (i : Is_) (h1 : Fit_ S (T.push i) b.val i.ty) (h2 : i.node = true ↔ b.arena.isSome = true) (h3 : i.text = true → (∃ n, i.ty = .arr n .u8) ∧ i.node = false) (h4 : st'.objs = st.objs ++ [b]) (h5 : st'.asked = st.asked) (nb : S.bare = true → i.node = false)
+    (hp : ∀ U, U.n = T.n + 1 → U T.n = i → P U) : Grows S T st st' P := ⟨T.push i, Objs.le_push, mem_push hm h1 h2 h3 h4 nb, h5, hp _ rfl (by show (if T.n = T.n then i else T T.n) = i; rw [ite_eq_left rfl])⟩
 /-- What is lent from there. -/
 theorem lent_fits (ha : AdrM S T a (u, b, m)) (hw : (m || !w) = true) (hb : b = false) : Fit_ S T (.ref a.o a.way w a.s born false) (.lent u w) := by
   subst hb
@@ -154,22 +154,23 @@ theorem part_keeps {p : Part} (hm : Mem S T st) (he : EnvT S T k ρ) (hg : GlobT
       | rest => simp at h
   | text n =>
     simp only [Part.make, Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
-    refine grows_push hm ⟨.arr n .u8, false, true⟩ (.arr List.length_replicate fun v hv => ?_) (by simp) (by simp) rfl rfl fun U h1 h2 => ?_
+    refine grows_push hm ⟨.arr n .u8, false, true⟩ (.arr List.length_replicate fun v hv => ?_) (by simp) (by simp) rfl rfl (fun _ => rfl) fun U h1 h2 => ?_
     · rw [(List.mem_replicate.mp hv).2]; exact .junk (.inl rfl)
     · rw [hm.size]
       refine gives_fits ?_ h
       exact .slice (by omega) (n := n) (.inl (by rw [h2]; rfl)) (by simp) (by simp)
   | new =>
-    simp only [Shape.part] at h; split at h
+    simp only [Shape.part, Bool.and_eq_true, Bool.not_eq_true'] at h; obtain ⟨nb, h⟩ := h; split at h
     · rename_i t
       simp only [Part.make, Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
-      refine grows_push hm ⟨t, true, false⟩ (.none rfl) (by simp) (by simp) rfl rfl fun U h1 h2 => ?_
-      rw [hm.size]; exact .shared (by omega) (by rw [h2]) (by rw [h2])
+      refine grows_push hm ⟨t, true, false⟩ (.none rfl) (by simp) (by simp) rfl rfl (fun e => by rw [nb] at e; cases e) fun U h1 h2 => ?_
+      rw [hm.size]; exact .shared (by omega) (by rw [h2]) (by rw [h2]) nb
     · simp at h
   | fn j =>
     simp only [Part.make, Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
-    simp only [Shape.part, Bool.or_eq_true] at h
-    refine .same .rfl_ hm (.code (p := S.params j) (r := S.ret j) ?_ rfl rfl (by simp) fun _ _ _ => rfl)
+    simp only [Shape.part, Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_true] at h
+    obtain ⟨nb, h⟩ := h
+    refine .same .rfl_ hm (.code (p := S.params j) (r := S.ret j) ?_ rfl rfl (by simp) (fun _ _ _ => rfl) nb)
     rcases h with h | h
     · exact .inl (same_eq _ _ h)
     · exact .inr (same_eq _ _ h)
@@ -272,19 +273,19 @@ theorem make_keeps {l : List Part} (hm : Mem S T st) (he : EnvT S T k ρ) (hg : 
       exact go _ h fun U _ hf => .own ⟨sameL_eq _ _ h1.1, h1.2⟩ hf.1 hf.2
     · simp at h
   | mark j n =>
-    simp only [Shape.make, Bool.and_eq_true] at h; obtain ⟨h1, h⟩ := h; split at h
+    simp only [Shape.make, Bool.and_eq_true, Bool.not_eq_true'] at h; obtain ⟨⟨nb, h1⟩, h⟩ := h; split at h
     · have : ∃ x s, v = .mark j x s := by
         unfold built at hb; split at hb <;> simp_all
         all_goals first | exact ⟨_, _, hb.symm⟩ | exact ⟨_, hb.symm⟩ | (obtain ⟨rfl, _⟩ := ‹_ ∧ _›; exact ⟨_, _, hb.symm⟩)
       obtain ⟨x, s, rfl⟩ := this
       refine go _ h fun U _ _ => ?_
       cases t <;> simp [Mean.isMark] at h1
-      exact .mark (by simpa [Mean.isMark] using h1)
+      exact .mark (by simpa [Mean.isMark] using h1) nb
     · simp at h
   | clo j xs =>
     cases hb
-    simp only [Shape.make, Bool.and_eq_true] at h; obtain ⟨⟨h1, h2⟩, h3⟩ := h
-    refine go _ (all_parts h3) fun U hl _ => .code (.inr (same_eq _ _ h1)) rfl rfl (fun x o hx => ?_) fun _ _ e => by rw [same_eq _ _ h1] at e; cases e
+    simp only [Shape.make, Bool.and_eq_true, Bool.not_eq_true'] at h; obtain ⟨⟨⟨nb, h1⟩, h2⟩, h3⟩ := h
+    refine go _ (all_parts h3) fun U hl _ => .code (.inr (same_eq _ _ h1)) rfl rfl (fun x o hx => ?_) (fun _ _ e => by rw [same_eq _ _ h1] at e; cases e) nb
     obtain ⟨y, hy, e⟩ := List.mem_filterMap.mp hx
     simp only [Option.map_eq_some_iff, Prod.mk.injEq] at e; obtain ⟨o', e, rfl, rfl⟩ := e
     obtain ⟨k1, k2, k3⟩ := (he.le hl) y o' e

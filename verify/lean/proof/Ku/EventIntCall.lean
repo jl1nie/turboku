@@ -162,10 +162,14 @@ theorem call_back {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st s : S
     · have h := grown_since le live.fine.mem ha.cov.since
       have lead : ∀ {r : Ref}, r.o < g.start → Ku.Cover.Leads st r → Ku.Cover.Leads s r := fun h1 ⟨v,h2,h3⟩ => ⟨v,by
         simp only [St.read,St.obj] at h2 ⊢; rw [low (Nat.lt_of_lt_of_le h1 live.base_le)]; exact h2,h3⟩
+      have fast : ∀ {r : Ref}, Fast {g with T := extend g.T s.objs.length} st r → Fast {g with T := extend g.T s.objs.length} s r := fun h => h.imp id fun ⟨h1,h2⟩ => ⟨h1,by
+        have bound : _ < st.objs.length := (List.getElem?_eq_some_iff.mp (leads_iff.mp h2).choose_spec.1).1
+        obtain ⟨v,h2,h3⟩ := h2
+        exact ⟨v,by simp only [St.read,St.obj] at h2 ⊢; rw [low (live.fine.mem.size ▸ bound)]; exact h2,h3⟩⟩
       refine ⟨fun o b0 h0 h1 h2 => ?_,fun r hr => have ⟨h1,h2,h3,h4⟩ := h.safe r hr; ⟨h1,h2,h3,lead h1 h4⟩,h.size⟩
       obtain ⟨b,h3,h4,h5,h6,h7,h8⟩ := h.old o b0 h0 h1 h2
       have lt : o < g.start := Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp h0).1 h.size
-      refine ⟨b,(low (Nat.lt_of_lt_of_le lt live.base_le)).trans h3,h4,h5,h6,h7,fun p r hr => (h8 p r hr).imp id (.imp id (.imp id ?_))⟩
+      refine ⟨b,(low (Nat.lt_of_lt_of_le lt live.base_le)).trans h3,h4,h5,h6,h7,fun p r hr => (h8 p r hr).imp id (.imp (.imp id fast) ?_)⟩
       rintro ⟨l,m,_,e,_⟩
       cases l with
       | out x d => obtain ⟨k,e,_⟩ := e; exact (outs _ _ _ e).elim
@@ -224,7 +228,7 @@ theorem call_back {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st s : S
     · intro l h; rw [none_.2] at h; cases h
   · intro p h; rw [more] at h; cases h
   · have hm := live.fine.mem
-    refine ⟨⟨⟨⟨rfl,Nat.lt_of_lt_of_le hm.first le.1,?_,?_,typed.node,?_⟩,live.fine.env.le le,live.fine.glob.le le,?_⟩,
+    refine ⟨⟨⟨⟨rfl,Nat.lt_of_lt_of_le hm.first le.1,?_,?_,typed.node,?_,fun nb o _ => if ho : o < g.T.n then by show ((extend g.T s.objs.length) o).node = false; rw [le.2 o ho]; exact hm.bare nb o ho else by show ((extend g.T s.objs.length) o).node = false; rw [hi ho]⟩,live.fine.env.le le,live.fine.glob.le le,?_⟩,
       Nat.le_trans live.base_le le.1,live.globals_le,live.globals_pos,live.outs_before,live.locals,?_,calm.small.trans live.real,?_,live.world,?_⟩,
       live.injective,?_⟩
     · show ((extend g.T s.objs.length) 0).text = false

@@ -8,7 +8,7 @@ set_option autoImplicit true
 theorem Fine.ends {g : Call} {k : Nat} {ρ : Env} {st : St} {l : List Nat}
     (h : Fine g.S g.T k ρ st) : Fine g.S g.T k ρ (ρ.ends st l) := by
   have hs := ends_same_kill st ρ l
-  refine ⟨⟨?_,h.mem.first,h.mem.plain,?_,?_,?_⟩,h.env,h.glob,?_⟩
+  refine ⟨⟨?_,h.mem.first,h.mem.plain,?_,?_,?_,h.mem.bare⟩,h.env,h.glob,?_⟩
   · rw [hs.objs]; simp [endKill,St.kill,h.mem.size]
   · intro o b hb
     obtain ⟨u,hu,_,hv,_⟩ := ends_back hb

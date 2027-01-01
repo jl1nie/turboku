@@ -7,7 +7,7 @@ set_option autoImplicit true
 open Ku.Base Ku.Judge
 variable {S : World} {T U : Objs} {st st' : St} {ρ : Env}
 /-! ## Nothing but the oracle changes -/
-theorem Same.mem (h : Same st st') (hm : Mem S T st) : Mem S T st' := ⟨by rw [h.objs]; exact hm.size, hm.first, hm.plain, by rw [h.objs]; exact hm.fits, by rw [h.objs]; exact hm.node, by rw [h.objs]; exact hm.text⟩
+theorem Same.mem (h : Same st st') (hm : Mem S T st) : Mem S T st' := ⟨by rw [h.objs]; exact hm.size, hm.first, hm.plain, by rw [h.objs]; exact hm.fits, by rw [h.objs]; exact hm.node, by rw [h.objs]; exact hm.text, hm.bare⟩
 theorem ok_inj {a b : α} (h : Got.ok a = .ok b) : a = b := by injection h
 theorem num_same (h : st.num v = .ok (n, st')) : Same st st' := by
   unfold St.num at h; split at h <;> try simp at h

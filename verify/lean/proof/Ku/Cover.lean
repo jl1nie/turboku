@@ -90,6 +90,8 @@ structure World where
   ret : Nat → Ty
   globs : Nat
   glob : Nat → Ty
+  /-- there are no nodes, marks, functions as values and pointers of the source in this program: then none is in memory (`Fits`, `Mem`) -/
+  bare : Bool := false
 structure Ref where
   o : Nat
   way : List Sel
@@ -262,9 +264,11 @@ def PutAt (l : Loc) (o : Nat) (p : List (Nat × Nat)) : Prop := match l with
 def HeldAt (f : List (Loc × VF)) (l : Loc) (m : Loan) : Prop := ∃ u, (l, u) ∈ f ∧ m ∈ u.loans
 /-- What is put there by this name is good still. -/
 def FineAt (f : List (Loc × VF)) (l : Loc) : Prop := ∀ u w, (l, u) ∈ f → u.has ≠ .bad w
+/-- It leads to where nothing turns into something else, and there is something. Of nodes nothing is said here. -/
+def Fast (r : Ref) : Prop := (g.T r.o).node = true ∨ (Firm g r ∧ Leads st r)
 /-- It was put there since, as it is told. -/
-def PutIn (f : List (Loc × VF)) (o : Nat) (p : List (Nat × Nat)) (r : Ref) : Prop := Firm g r ∨ (g.T r.o).node = true ∨
-  ∃ l m, g.puts l m ∧ PutAt g l o p ∧ Tells g ρ m r ∧ r.o < g.start ∧ HeldAt f l m ∧ (FineAt f l → g.hot m.loc → Leads st r)
+def PutIn (f : List (Loc × VF)) (o : Nat) (p : List (Nat × Nat)) (r : Ref) : Prop := (o < g.globs ∧ Fast g st r) ∨
+  ∃ l m, g.puts l m ∧ PutAt g l o p ∧ Tells g ρ m r ∧ HeldAt f l m ∧ (Fast g st r ∨ (r.o < g.start ∧ (FineAt f l → g.hot m.loc → Leads st r)))
 /-- **What is so of what was there before the call**: it is there still; where no write is told it is as it was; each reference in it is an
 old one, or one that it tells to have put there; and what no told write breaks leads somewhere still. -/
 structure Since (f : List (Loc × VF)) : Prop where
@@ -360,7 +364,7 @@ theorem var_ok (h : st.var ρ x = .ok v) : ∃ o b, ρ.lookup x = some o ∧ st.
 variable {g ρ st}
 theorem Since.fact (h : Since g ρ st f) (k : ∀ l, FineAt f' l → FineAt f l) (k' : ∀ l m, HeldAt f l m → HeldAt f' l m) : Since g ρ st f' :=
   ⟨fun o b0 h0 h1 h2 => have ⟨b, h3, h4, h5, h6, h7, h8⟩ := h.old o b0 h0 h1 h2
-    ⟨b, h3, h4, h5, h6, h7, fun p r hr => (h8 p r hr).imp id (.imp id (.imp id fun ⟨l, m, k1, k2, k3, k4, k5, k6⟩ => ⟨l, m, k1, k2, k3, k4, k' l m k5, fun e => k6 (k l e)⟩))⟩, h.safe, h.size⟩
+    ⟨b, h3, h4, h5, h6, h7, fun p r hr => (h8 p r hr).imp id (.imp id fun ⟨l, m, k1, k2, k3, k5, k6⟩ => ⟨l, m, k1, k2, k3, k' l m k5, k6.imp id fun ⟨k4, k6⟩ => ⟨k4, fun e => k6 (k l e)⟩⟩)⟩, h.safe, h.size⟩
 /-- It knows of what is put behind names what it knew. -/
 theorem Since.same (h : Since g ρ st f) (k : ∀ l u, (l, u) ∈ f → ∃ u', (l, u') ∈ f' ∧ (∀ m ∈ u.loans, m ∈ u'.loans) ∧ ∀ w, u.has = .bad w → ∃ w, u'.has = .bad w) : Since g ρ st f' :=
   h.fact (fun l e u w hu hw => have ⟨u', h1, _, h3⟩ := k l u hu; have ⟨w', h4⟩ := h3 w hw; e u' w' h1 h4)
@@ -368,20 +372,25 @@ theorem Since.same (h : Since g ρ st f) (k : ∀ l u, (l, u) ∈ f → ∃ u', 
 /-- Names may stand for something else, if what is known to be told is told still. -/
 theorem Since.env (h : Since g ρ st f) (k : ∀ l m r, HeldAt f l m → Tells g ρ m r → Tells g ρ' m r) : Since g ρ' st f :=
   ⟨fun o b0 h0 h1 h2 => have ⟨b, h3, h4, h5, h6, h7, h8⟩ := h.old o b0 h0 h1 h2
-    ⟨b, h3, h4, h5, h6, h7, fun p r hr => (h8 p r hr).imp id (.imp id (.imp id fun ⟨l, m, k1, k2, k3, k4, k5, k6⟩ => ⟨l, m, k1, k2, k l m r k5 k3, k4, k5, k6⟩))⟩, h.safe, h.size⟩
+    ⟨b, h3, h4, h5, h6, h7, fun p r hr => (h8 p r hr).imp id (.imp id fun ⟨l, m, k1, k2, k3, k5, k6⟩ => ⟨l, m, k1, k2, k l m r k5 k3, k5, k6⟩)⟩, h.safe, h.size⟩
 /-- What was there before is as it was. -/
 theorem Since.keep (h : Since g ρ st f) (k : ∀ (o : Nat) b, o < g.start → g.kept o → b.arena = none → st.objs[o]? = some b → ∃ b', st'.objs[o]? = some b' ∧ b'.arena = none ∧ b'.live = b.live ∧ b'.val = b.val)
     (ho : ∀ l u, (l, u) ∈ f → ∃ u', (l, u') ∈ f' ∧ (∀ m ∈ u.loans, m ∈ u'.loans) ∧ ∀ w, u.has = .bad w → ∃ w, u'.has = .bad w)
-    (hl : ∀ r : Ref, r.o < g.start → (g.T r.o).node = false → g.kept r.o ∨ (∃ l m, Tells g ρ m r ∧ g.hot m.loc ∧ HeldAt f l m ∧ FineAt f' l) → Leads st r → Leads st' r) : Since g ρ st' f' := by
-  refine ⟨fun o b0 h0 h1 h2 => ?_, fun r hr => have ⟨h1, h2, h3, h4⟩ := h.safe r hr; ⟨h1, h2, h3, hl r h1 h3 (.inl h2) h4⟩, h.size⟩
+    (hl : ∀ r : Ref, (g.T r.o).node = false → (r.o < g.start ∧ (g.kept r.o ∨ ∃ l m, Tells g ρ m r ∧ g.hot m.loc ∧ HeldAt f l m ∧ FineAt f' l)) ∨ Firm g r → Leads st r → Leads st' r) : Since g ρ st' f' := by
+  refine ⟨fun o b0 h0 h1 h2 => ?_, fun r hr => have ⟨h1, h2, h3, h4⟩ := h.safe r hr; ⟨h1, h2, h3, hl r h3 (.inl ⟨h1, .inl h2⟩) h4⟩, h.size⟩
   obtain ⟨b, h3, h4, h5, h6, h7, h8⟩ := h.old o b0 h0 h1 h2
   have lt : o < g.start := Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp h0).1 h.size
   obtain ⟨b', k1, k2, k3, k4⟩ := k o b lt h1 h4 h3
   refine ⟨b', k1, k2, k3.trans h5, by rw [k4]; exact h6, by rw [k4]; exact h7, fun p r hr => ?_⟩
+  have fast : Fast g st r → Fast g st' r := fun h => by
+    by_cases hn : (g.T r.o).node = true
+    · exact .inl hn
+    · exact h.imp id fun ⟨h1, h2⟩ => ⟨h1, hl r (by simpa using hn) (.inr h1) h2⟩
+  refine (h8 p r (k4 ▸ hr)).imp id (.imp (.imp id fast) fun ⟨l, m, k1, k2, k3, k5, k6⟩ => ⟨l, m, k1, k2, k3, have ⟨u, h1, h2⟩ := k5; have ⟨u', h3, h4, _⟩ := ho l u h1; ⟨u', h3, h4 m h2⟩, ?_⟩)
   by_cases hn : (g.T r.o).node = true
-  · exact .inr (.inr (.inl hn))
-  refine (h8 p r (k4 ▸ hr)).imp id (.imp id (.imp id fun ⟨l, m, k1, k2, k3, k4, k5, k6⟩ => ⟨l, m, k1, k2, k3, k4, have ⟨u, h1, h2⟩ := k5; have ⟨u', h3, h4, _⟩ := ho l u h1; ⟨u', h3, h4 m h2⟩, fun e e' =>
-    hl r k4 (by simpa using hn) (.inr ⟨l, m, k3, e', k5, e⟩) (k6 (fun u w hu hw => have ⟨u', h1, _, h3⟩ := ho l u hu; have ⟨w', h4⟩ := h3 w hw; e u' w' h1 h4) e')⟩))
+  · exact .inl (.inl hn)
+  refine k6.imp fast fun ⟨k4, k6⟩ => ⟨k4, fun e e' =>
+    hl r (by simpa using hn) (.inl ⟨k4, .inr ⟨l, m, k3, e', k5, e⟩⟩) (k6 (fun u w hu hw => have ⟨u', h1, _, h3⟩ := ho l u hu; have ⟨w', h4⟩ := h3 w hw; e u' w' h1 h4) e')⟩
 theorem has_join {a b : Has} (h : a.join b = a) : (a = .none → b = .none) ∧ (a = .full → b = .full) ∧ (a = .maybe → b = .none ∨ b = .full ∨ b = .maybe) := by
   cases a <;> cases b <;> simp_all [Has.join]
 theorem val_has {a b : VF} (h1 : a.has.join b.has = a.has) (h2 : ∀ l ∈ b.loans, l ∈ a.loans) (h3 : ∀ k ∈ b.codes, k ∈ a.codes)

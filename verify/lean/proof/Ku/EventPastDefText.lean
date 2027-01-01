@@ -29,7 +29,7 @@ theorem text_part_core {S : World} {c : Cx} {g : Call} {k : Nat}
   have old := grown_core_at h live le (push_kinds_core h.typ ⟨.arr n .u8,false,true⟩ (by simp)) asideOld
   have bound : NewBoundary (textG g n) ρ st := ⟨live.boundary.vars,live.boundary.outs,live.boundary.globs⟩
   have mem : Mem g.S U (textSt st n) :=
-    mem_push live.fine.mem (fits_relax text_array_fits) (by simp) (by simp) rfl
+    mem_push live.fine.mem (fits_relax text_array_fits) (by simp) (by simp) rfl (fun _ => rfl)
   have fine : Fine g.S U k ρ (textSt st n) :=
     ⟨mem,live.fine.env.le le,live.fine.glob.le le,live.fine.ask.le le⟩
   have typed : Typed g.S U (textSt st n) := by

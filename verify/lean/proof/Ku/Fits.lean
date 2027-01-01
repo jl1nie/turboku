@@ -15,19 +15,19 @@ inductive Fits (S : World) (H : Bool) (T : Objs) : Val → Ty → Prop
   | tup {l : List Val} {i : Nat} {a : List Ty} : l.length = (S.D.fields i a).length → (∀ (n : Nat) v t, l[n]? = some v → (S.D.fields i a)[n]? = some t → Fits S H T v t) → Fits S H T (.tup l) (.struct i a)
   -- what cleans it up takes one of these
   | own {l : List Val} {i k : Nat} {a : List Ty} : S.params k = [.struct i a] ∧ S.D.isOwn (.struct i a) = true → l.length = (S.D.fields i a).length → (∀ (n : Nat) v t, l[n]? = some v → (S.D.fields i a)[n]? = some t → Fits S H T v t) → Fits S H T (.own k l) (.struct i a)
-  | mark {i k x s : Nat} {a : List Ty} : (Mean.isMark S.D (.struct i a)).isSome = true → Fits S H T (.mark k x s) (.struct i a)
+  | mark {i k x s : Nat} {a : List Ty} : (Mean.isMark S.D (.struct i a)).isSome = true → S.bare = false → Fits S H T (.mark k x s) (.struct i a)
   -- all places are there, as many as the type says
   | arr {l : List Val} {t : Ty} {n : Nat} : l.length = n → (∀ v ∈ l, Fits S H T v t) → Fits S H T (.tup l) (.arr n t)
   -- places that do not count may be empty, but not where numbers are
   | list {l : List Val} {t : Ty} {n k : Nat} : l.length = n → k ≤ l.length → (∀ (i : Nat) v, v ≠ .none ∨ i < k ∨ S.D.numbers Defs.deep t = true → l[i]? = some v → Fits S H T v t) → Fits S H T (.list l k) (.list n t)
   | alt {l : List Val} {i tag : Nat} {a ts : List Ty} : (S.D.variants i a)[tag]? = some ts → l.length = ts.length → (∀ (n : Nat) v t, l[n]? = some v → ts[n]? = some t → Fits S H T v t) → Fits S H T (.alt tag l) (.enum i a)
   | lent : o < T.n → tyAt S.D (T o).ty w = some t → (m = true → wr = true) → ((T o).text = true → wr = false ∧ t = .u8) → Fits S H T (.ref o w wr none b false) (.lent t m)
-  | shared : o < T.n → (T o).ty = t → (T o).node = true → Fits S H T (.ref o [] wr none b true) (.ref t)
+  | shared : o < T.n → (T o).ty = t → (T o).node = true → S.bare = false → Fits S H T (.ref o [] wr none b true) (.ref t)
   | slice : o < T.n → (tyAt S.D (T o).ty w = some (.arr n t) ∨ tyAt S.D (T o).ty w = some (.list n t)) → (m = true → wr = true) → ((T o).text = true → wr = false) → Fits S H T (.ref o w wr (some s) b false) (.slice t m)
   | zero : Fits S H T (.ref 0 [] wr (some (0, 0)) b false) (.slice t m)
   -- A pointer of the source is the address of some place. Nothing is said of what lies there: neither that it is a `t`, nor that it may be written.
-  | raw {t u : Ty} : o < T.n → tyAt S.D (T o).ty w = some u → Fits S H T (.ref o w wr none b false) (.ptr t)
-  | code {t r : Ty} {p : List Ty} : (t = .fn p r ∨ t = .clo p r) → S.params k = p → S.ret k = r → (∀ x o, (x, o) ∈ l → o < T.n ∧ (T o).ty = S.ty k x ∧ (T o).text = false) → (∀ p r, t = .fn p r → l = []) → Fits S H T (.code k l) t
+  | raw {t u : Ty} : o < T.n → tyAt S.D (T o).ty w = some u → S.bare = false → Fits S H T (.ref o w wr none b false) (.ptr t)
+  | code {t r : Ty} {p : List Ty} : (t = .fn p r ∨ t = .clo p r) → S.params k = p → S.ret k = r → (∀ x o, (x, o) ∈ l → o < T.n ∧ (T o).ty = S.ty k x ∧ (T o).text = false) → (∀ p r, t = .fn p r → l = []) → S.bare = false → Fits S H T (.code k l) t
 variable {S : World} {H : Bool} {T : Objs} {st : St}
 theorem nth_ok (h : nth l n w = .ok v) : l[n]? = some v := by
   unfold nth at h; split at h <;> simp_all
@@ -190,7 +190,7 @@ theorem Same.cov (h : Same st st') (hc : Cov g ρ st f) : Cov g ρ st' f := by
     intro m a s hm
     exact ⟨by simp only [hi]; exact hm.arena, by simp only [hl, ho]; exact hm.young, by simp only [hl, hn]; exact hm.sure⟩
   refine ⟨hc.size, by simp only [h.objs]; exact hc.there, fun x o b hx hb hli => hv _ _ (hc.vars x o b hx (by rw [← h.objs]; exact hb) hli), by simp only [hl, hr, hn]; exact hc.outs, ?_, by simp only [hl, hn]; exact hc.made, by simp only [hl, ho, hi]; exact hc.classes, ?_, by simp only [hl, hr, hn]; exact hc.stale, ?_, by simp only [hi, h.last]; exact hc.last, ?_,
-    hc.since.keep (fun o b _ _ h1 h2 => ⟨b, by rw [h.objs]; exact h2, h1, rfl, rfl⟩) (fun _ u hu => ⟨u, hu, fun _ h => h, fun w hw => ⟨w, hw⟩⟩) fun r _ _ _ => by simp only [Leads, h.read]; exact id⟩
+    hc.since.keep (fun o b _ _ h1 h2 => ⟨b, by rw [h.objs]; exact h2, h1, rfl, rfl⟩) (fun _ u hu => ⟨u, hu, fun _ h => h, fun w hw => ⟨w, hw⟩⟩) fun r _ _ => by simp only [Leads, h.read]; exact id⟩
   · intro l n v k a s e hv hk
     obtain ⟨m, h1, h2, h3⟩ := hc.marks l n v k a s e ((hl _ _).mp hv) hk
     exact ⟨m, h1, h2, hm _ _ _ h3⟩

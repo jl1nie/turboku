@@ -238,14 +238,15 @@ theorem LenFrame.since_ (h : LenFrame st st') {O O' : List (Loc × VF)} (hc : Si
   obtain ⟨b,h3,h4,h5,h6,h7,h8⟩ := hc.old o b0 h0 h1 h2
   have lt : o < g.start := Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp h0).1 hc.size
   obtain ⟨b',k1,k2,k3,k4⟩ := h.forward o b h3
+  have fast : ∀ {r}, Fast g st r → Fast g st' r := fun h => h.imp id fun ⟨h1,h2⟩ => ⟨h1,lead h2⟩
   have more : ∀ p r, RefAt b.val p r → RefAt b0.val p r ∨ PutIn g ρ st' O' o p r := fun p r hr =>
-    (h8 p r hr).imp id (.imp id (.imp id fun ⟨l,m,e1,e2,e3,e4,⟨u,e5,e6⟩,e7⟩ => by
+    (h8 p r hr).imp id (.imp (.imp id fast) fun ⟨l,m,e1,e2,e3,⟨u,e5,e6⟩,e7⟩ => by
       obtain ⟨u',e8,e9⟩ := ho l u e5
-      refine ⟨l,m,e1,e2,e3,e4,⟨u',e8,by rw [e9.1]; exact e6⟩,fun fine hot => lead (e7 (fun v w hv hw => ?_) hot)⟩
+      refine ⟨l,m,e1,e2,e3,⟨u',e8,by rw [e9.1]; exact e6⟩,e7.imp fast fun ⟨e4,e7⟩ => ⟨e4,fun fine hot => lead (e7 (fun v w hv hw => ?_) hot)⟩⟩
       obtain ⟨v',i1,i2⟩ := ho l v hv
       rcases i2.2.2 with i3 | ⟨w',i3⟩
       · exact fine v' w i1 (i3.trans hw)
-      · exact fine v' w' i1 i3))
+      · exact fine v' w' i1 i3)
   refine ⟨b',k1,k3.trans h4,k2.trans h5,fun e e' => h6 e (k4.none.mp e'),fun nh => ?_,fun p r hr => ?_⟩
   · rcases past o b b' lt h1 h4 h3 k1 with e | ⟨_,w,e⟩
     · rw [e]; exact h7 nh

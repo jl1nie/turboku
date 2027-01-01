@@ -162,7 +162,7 @@ theorem step_call {args : List Val} {vars : Env} (hp : Fit S pr seen) (hq : Prom
         rw [held_all] at this; rw [k3 x]; exact this)
       obtain ⟨U, g1, g2, g3, g4, _⟩ := params_env hm hg h2 (by rw [← hp.params hf]; exact h1)
       dsimp only [bind]
-      refine Calm.bind (hh.ev (k := k) (i := 0) (s0 := st.objs.length) (T := U) ⟨⟨g2.size, g2.first, g2.plain, g2.fits, g2.node, g2.text⟩, g4, g3, .none⟩ (hp.first hf hx) ⟨f, hf, hx⟩ k4 ⟨k6.lost, k6.out, k6.inj, k6.le, k6.sees⟩) fun (v, s1) _ ⟨k7, k8, k9⟩ => ?_
+      refine Calm.bind (hh.ev (k := k) (i := 0) (s0 := st.objs.length) (T := U) ⟨⟨g2.size, g2.first, g2.plain, g2.fits, g2.node, g2.text, g2.bare⟩, g4, g3, .none⟩ (hp.first hf hx) ⟨f, hf, hx⟩ k4 ⟨k6.lost, k6.out, k6.inj, k6.le, k6.sees⟩) fun (v, s1) _ ⟨k7, k8, k9⟩ => ?_
       exact ⟨k7, k2.trans (.trans (.objs rfl) ((k8.le g1 fun o ho => by rw [← hm.size]; exact ho).trans (.objs rfl))), k9⟩
 theorem step_holds (hp : Fit S pr seen) (hq : Promised S pr) (ht : takes S pr t = true) (hr : Keeps S pr seen rest) (hh : Holds S pr seen t rest) : Holds S pr seen t (step pr rest n) where
   ev := fun {k i ρ st T s0 A} hf hs ⟨f, h1, h2⟩ ha h => by

@@ -27,7 +27,7 @@ says nothing of it (`Fits.raw`). -/
 def PtrView (D : Defs) (t : Ty) (b : Bool) (as : View) : Prop :=
   as = .one ∧ b = false ∨ as = .some_ ∧ ∃ u, stepTy D (t,b) (.elem .any) = some (u,false)
 
-def pointerPartShape (S : World) (k : Nat) (t : Ty) (p : Place) (as : View) : Bool := match t, Shape.place S k p with
+def pointerPartShape (S : World) (k : Nat) (t : Ty) (p : Place) (as : View) : Bool := !S.bare && match t, Shape.place S k p with
   | .ptr _, some (u,b,_) => match as with
     | .one => !b
     | .some_ => match stepTy S.D (u,b) (.elem .any) with | some (_,false) => true | _ => false
@@ -35,11 +35,13 @@ def pointerPartShape (S : World) (k : Nat) (t : Ty) (p : Place) (as : View) : Bo
   | _, _ => false
 
 theorem pointer_shape {S : World} {k : Nat} {p : Place} {t : Ty} {as : View} (check : pointerPartShape S k t p as = true) :
-    ∃ u b m v, Shape.place S k p = some (u,b,m) ∧ PtrView S.D u b as ∧ t = .ptr v := by
+    ∃ u b m v, Shape.place S k p = some (u,b,m) ∧ PtrView S.D u b as ∧ t = .ptr v ∧ S.bare = false := by
   unfold pointerPartShape at check
+  simp only [Bool.and_eq_true,Bool.not_eq_true'] at check
+  obtain ⟨nb,check⟩ := check
   split at check
   · rename_i v u b m eq
-    refine ⟨u,b,m,v,eq,?_,rfl⟩
+    refine ⟨u,b,m,v,eq,?_,rfl,nb⟩
     cases as <;> simp only [Bool.false_eq_true] at check
     · exact .inl ⟨rfl,by simpa using check⟩
     · refine .inr ⟨rfl,?_⟩

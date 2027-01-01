@@ -117,7 +117,7 @@ theorem main_entry {S : World} {c : Cx} {f : Fact} (h : MainFact S c f) (hD : S.
     · intro o b h; obtain ⟨rfl,rfl⟩ := main_obj h; simp [mainCall]
     · intro o b _ h; cases h
   have mem : Mem S (mainCall S c).T (mainSt orc) := by
-    refine ⟨rfl,Nat.one_pos,rfl,?_,typed.node,?_⟩
+    refine ⟨rfl,Nat.one_pos,rfl,?_,typed.node,?_,fun _ _ _ => rfl⟩
     · intro o b h; obtain ⟨rfl,rfl⟩ := main_obj h; exact raw_fits _ _ _
     · intro o b _ h; cases h
   refine ⟨⟨?_,?_,?_,?_⟩,?_⟩

@@ -126,7 +126,7 @@ theorem pending_alloc_cov_marks {g : Call} {ρ : Env} {st : St} {f : Fact}
     (h : Cov g ρ st f) (bound : NewBoundary g ρ st)
     (aside : Aside g ρ (pendingSt st) {f with marks := m}) : Cov g ρ (pendingSt st) {f with marks := m} := by
   refine ⟨h.size,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_,
-    h.since.keep (fun o b _ _ h1 h2 => ⟨b,pending_obj_forward h2,h1,rfl,rfl⟩) (fun _ u hu => ⟨u,hu,fun _ h => h,fun w hw => ⟨w,hw⟩⟩) fun _ _ _ _ ⟨u,hu,hn,hs⟩ => ⟨u,pending_read_old hu,hn,hs⟩⟩
+    h.since.keep (fun o b _ _ h1 h2 => ⟨b,pending_obj_forward h2,h1,rfl,rfl⟩) (fun _ u hu => ⟨u,hu,fun _ h => h,fun w hw => ⟨w,hw⟩⟩) fun _ _ _ ⟨u,hu,hn,hs⟩ => ⟨u,pending_read_old hu,hn,hs⟩⟩
   · intro x hx
     obtain ⟨o,b,ho,hb,hl⟩ := h.there x hx
     exact ⟨o,b,ho,pending_obj_forward hb,hl⟩
@@ -1843,11 +1843,11 @@ theorem closure_capture_mem {ρ : Env} {xs : List Nat} {x o : Nat}
 
 theorem closure_val_core {S : World} {c : Cx} {g : Call} {k j : Nat} {ρ : Env} {st : St}
     {d : List Nat} {xs : List Nat} {p : List Ty} {r : Ty}
-    (live : Live S g k ρ st d) (params : S.params j = p) (ret : S.ret j = r)
+    (live : Live S g k ρ st d) (nb : g.S.bare = false) (params : S.params j = p) (ret : S.ret j = r)
     (types : ∀ x ∈ xs, S.ty k x = S.ty j x) :
     Fits g.S false g.T (closureVal ρ j xs) (.clo p r) ∧
       Said g ρ st (closureVal ρ j xs) (.clo p r) (closureVF c j xs) := by
-  refine ⟨.code (.inr rfl) (live.world ▸ params) (live.world ▸ ret) ?_ ?_, ?_⟩
+  refine ⟨.code (.inr rfl) (live.world ▸ params) (live.world ▸ ret) ?_ ?_ nb, ?_⟩
   · intro x o hm
     obtain ⟨hx,ho⟩ := closure_capture_mem hm
     obtain ⟨bd,ty,txt⟩ := live.fine.env x o ho
@@ -1900,7 +1900,7 @@ theorem event_def_closure_core {M : Form} {pr : Prog} {rest : Rest} {fuel k i x 
     (hj : ((M.cx k).f.evs.getD i default).what = .def_ x (.clo j xs) [])
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (world : g.S.ty k x = handTy (M.cx k) x) (dest : g.S.ty k x = .clo p r)
+    (world : g.S.ty k x = handTy (M.cx k) x) (nb : g.S.bare = false) (dest : g.S.ty k x = .clo p r)
     (params : M.S.params j = p) (ret : M.S.ret j = r)
     (types : ∀ y ∈ xs, M.S.ty k y = M.S.ty j y)
     (okPrep : Ok (M.cx k) (closurePrepare j xs (M.cx k) (reset w i)).2)
@@ -1919,7 +1919,7 @@ theorem event_def_closure_core {M : Form} {pr : Prog} {rest : Rest} {fuel k i x 
   let prep := closurePrepare j xs c (reset w i)
   obtain ⟨fact,hmeta,full⟩ := (tri_closure_prepare (c := c) (f := w.f) (j := j) (xs := xs)).spec (reset w i) rfl okPrep
   have hp : AtCore c g ρ st prep.2.f := fact.symm ▸ h
-  have ⟨fit,said⟩ := closure_val_core (c := c) live params ret types
+  have ⟨fit,said⟩ := closure_val_core (c := c) live nb params ret types
   have hg : prep.1.v.has = .full := by rw [hmeta]; rfl
   have fit' : Fits g.S false g.T (closureVal ρ j xs) (g.S.ty k x) := dest.symm ▸ fit
   have said' : Said g ρ st (closureVal ρ j xs) (handTy c x) prep.1.v := by rw [hmeta,← world,dest]; exact said
@@ -2126,13 +2126,13 @@ theorem mark_def_after {c : Cx} {i x j t : Nat} {ps : List Part} {w : W} {e : Ev
 /-- The actual mark constructor returns a mark value for every list
 of carried arguments, without following or writing through a reference. -/
 theorem mark_build_core {g : Call} {ρ : Env} {st : St} {j t i : Nat} {args : List Ty} {vs : List Val}
-    (ty : (Mean.isMark g.S.D (.struct i args)).isSome = true) :
+    (nb : g.S.bare = false) (ty : (Mean.isMark g.S.D (.struct i args)).isSome = true) :
     Safe (built st ρ (.mark j t) vs) fun v => Fits g.S false g.T v (.struct i args) ∧
       Said g ρ st v (.struct i args) {has := .full} ∧ ScalarReady (.struct i args) v := by
   have mark : ∀ a since, Fits g.S false g.T (.mark j a since) (.struct i args) ∧
       Said g ρ st (.mark j a since) (.struct i args) {has := .full} ∧ ScalarReady (.struct i args) (.mark j a since) := by
     intro a since
-    refine ⟨.mark ty,⟨⟨by simp,by simp,by simp [refs],by simp [codesOf],by simp [refs]⟩,by simp [refs]⟩,?_⟩
+    refine ⟨.mark ty nb,⟨⟨by simp,by simp,by simp [refs],by simp [codesOf],by simp [refs]⟩,by simp [refs]⟩,?_⟩
     intro _ h; cases h
   cases vs with
   | nil => exact mark _ _
@@ -2147,7 +2147,7 @@ theorem event_def_mark_core {M : Form} {pr : Prog} {rest : Rest} {fuel k i x j t
     (hw : e.what = .def_ x (.mark j t) ps) (hj : ((M.cx k).f.evs.getD i default).what = .def_ x (.mark j t) ps)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (world : g.S.ty k x = handTy (M.cx k) x) (dest : g.S.ty k x = .struct si args)
+    (world : g.S.ty k x = handTy (M.cx k) x) (nb : g.S.bare = false) (dest : g.S.ty k x = .struct si args)
     (markTy : (Mean.isMark g.S.D (.struct si args)).isSome = true)
     (rules : DeadCorePartsRules M.S (M.cx k) k ((M.cx k).f.evs.getD i default).extra
       (defPtr (M.cx k) x) ρ (M.dead k i) ps ts (reset w i) [])
@@ -2177,7 +2177,7 @@ theorem event_def_mark_core {M : Form} {pr : Prog} {rest : Rest} {fuel k i x j t
   have world' : g'.S.ty k x = handTy c x := by rw [same]; exact world
   have dest' : g'.S.ty k x = .struct si args := by rw [same]; exact dest
   have typ' : (Mean.isMark g'.S.D (.struct si args)).isSome = true := by rw [same]; exact markTy
-  refine Safe.bind (mark_build_core typ') fun v builtOk ⟨fit,said,ready⟩ => ?_
+  refine Safe.bind (mark_build_core (same ▸ nb) typ') fun v builtOk ⟨fit,said,ready⟩ => ?_
   have said' : Said g' ρ s v (handTy c x) (markDefGot mid.1 mid.2).v := by rw [← world',dest']; exact said
   refine Safe.bind (assign_marks_core ha hl (dest'.symm ▸ fit) (dest'.symm ▸ ready) world' said' rfl (assign g' vs s v gr actual builtOk ha hl) okGets)
     fun (s',ρ') hset ⟨g'',gr',_,ha',hl'⟩ => ?_
@@ -2220,7 +2220,7 @@ theorem grown_core_at {S : World} {c : Cx} {g : Call} {U : Objs} {k : Nat}
 
 theorem new_part_grown_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env}
     {st : St} {w : W} {t : Ty} {d : List Nat}
-    (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d)
+    (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (nb : g.S.bare = false)
     (asideOld : Aside (newG g t) ρ st w.f)
     (asideNew : Aside (newG g t) ρ (pendingSt st) (part .new false c w).2.f) :
     Grown g (newG g t) ∧ AtCore c (newG g t) ρ (pendingSt st) (part .new false c w).2.f ∧
@@ -2241,9 +2241,9 @@ theorem new_part_grown_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env}
   have more : More (newG g t) ρ (pendingSt st) (part .new false c w).2.f :=
     h.more.transport grow live.fine.mem.size.symm (.inl (by rw [eq])) (fun _ _ _ _ => rfl)
       (fun _ _ _ _ _ h => pending_read_old h) (fun _ _ _ _ _ _ h => pending_read_old h)
-  have memNew : Mem g.S U (pendingSt st) := mem_push live.fine.mem (.none rfl) (by simp) (by simp) rfl
+  have memNew : Mem g.S U (pendingSt st) := mem_push live.fine.mem (.none rfl) (by simp) (by simp) rfl (fun e => by rw [nb] at e; cases e)
   have fineNew : Fine g.S U k ρ (pendingSt st) := ⟨memNew,live.fine.env.le le,live.fine.glob.le le,live.fine.ask.le le⟩
-  exact ⟨grow,⟨cov,typ,tab,more⟩,fineNew,.shared pos (by rw [kind]) (by rw [kind])⟩
+  exact ⟨grow,⟨cov,typ,tab,more⟩,fineNew,.shared pos (by rw [kind]) (by rw [kind]) nb⟩
 
 theorem fresh_set_pending_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x o born : Nat} {G : Judge.Got}
@@ -2314,7 +2314,7 @@ theorem event_new_fresh_core {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i 
     (hj : ((M.cx k).f.evs.getD i default).what = .def_ x .same [.new])
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (ty : g.S.ty k x = .ref t) (world : g.S.ty k x = handTy (M.cx k) x)
+    (ty : g.S.ty k x = .ref t) (world : g.S.ty k x = handTy (M.cx k) x) (nb : g.S.bare = false)
     (fresh : ρ.lookup x = none) (mine : g.mine x = true) (hx : x < w.f.vs.size)
     (aside0 : Aside (newG g t) ρ st w.f)
     (aside1 : Aside (newG g t) ρ (pendingSt st) (newPartW (M.cx k) i w).f)
@@ -2334,7 +2334,7 @@ theorem event_new_fresh_core {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i 
     (plan : ∀ u ∈ e.to, M.pending k u = some x)
     (edge : MaskCoreEdgeRule M rest k i w g (newEnv ρ (pendingSt st) x)) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
-  obtain ⟨grow1,at1,fine1,fit1⟩ := new_part_grown_core (w := reset w i) h live aside0 aside1
+  obtain ⟨grow1,at1,fine1,fit1⟩ := new_part_grown_core (w := reset w i) h live nb aside0 aside1
   have hx1 : x < (newPartW (M.cx k) i w).f.vs.size := by
     rw [(judge_new_fact (c := M.cx k) (w := reset w i)).1]; exact hx
   have hp : ∃ b, (pendingSt st).objs[st.objs.length]? = some b ∧ b.live = true ∧ b.val = .none ∧ b.arena.isSome = true :=
@@ -2435,7 +2435,7 @@ theorem event_new_existing_core {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k
     (hj : ((M.cx k).f.evs.getD i default).what = .def_ x .same [.new])
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (ty : g.S.ty k x = .ref t) (world : g.S.ty k x = handTy (M.cx k) x)
+    (ty : g.S.ty k x = .ref t) (world : g.S.ty k x = handTy (M.cx k) x) (nb : g.S.bare = false)
     (aside0 : Aside (newG g t) ρ st w.f)
     (aside1 : Aside (newG g t) ρ (pendingSt st) (newPartW (M.cx k) i w).f)
     (dest : ExistingSlot (M.cx k) (newG g t) ρ (pendingSt st) x (M.dead k i))
@@ -2453,7 +2453,7 @@ theorem event_new_existing_core {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k
     (plan : ∀ u ∈ e.to, M.pending k u = some x)
     (edge : MaskCoreEdgeRule M rest k i w g ρ) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
-  obtain ⟨grow1,at1,fine1,fit1⟩ := new_part_grown_core (w := reset w i) h live aside0 aside1
+  obtain ⟨grow1,at1,fine1,fit1⟩ := new_part_grown_core (w := reset w i) h live nb aside0 aside1
   have hp : ∃ b, (pendingSt st).objs[st.objs.length]? = some b ∧ b.live = true ∧ b.val = .none ∧ b.arena.isSome = true :=
     ⟨_,pending_obj_new st,rfl,rfl,rfl⟩
   have lasts : Lasts st (pendingSt st) := by
@@ -2546,6 +2546,7 @@ structure ClosureDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hw : e.what = .def_ x (.clo j xs) []
   hj : ((B.M.cx k).f.evs.getD i default).what = .def_ x (.clo j xs) []
   world : g.S.ty k x = handTy (B.M.cx k) x
+  nb : g.S.bare = false
   dest : g.S.ty k x = .clo p r
   params : B.M.S.params j = p
   ret : B.M.S.ret j = r
@@ -2566,7 +2567,7 @@ theorem closureDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
   have ha := site.at_ h
   have edge := fun ρ' => site.edge (ρ := ρ') ih ent scope (g := g)
-  exact event_def_closure_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.dest site.params site.ret site.types site.okPrep site.assign site.okGets site.okClean site.clean site.dead site.guard site.selected edge
+  exact event_def_closure_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.nb site.dest site.params site.ret site.types site.okPrep site.assign site.okGets site.okClean site.clean site.dead site.guard site.selected edge
 
 structure MarkDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBind B pr k i w where
@@ -2580,6 +2581,7 @@ structure MarkDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hw : e.what = .def_ x (.mark j t) ps
   hj : ((B.M.cx k).f.evs.getD i default).what = .def_ x (.mark j t) ps
   world : g.S.ty k x = handTy (B.M.cx k) x
+  nb : g.S.bare = false
   dest : g.S.ty k x = .struct si args
   markTy : (Mean.isMark g.S.D (.struct si args)).isSome = true
   rules : DeadCorePartsRules B.M.S (B.M.cx k) k ((B.M.cx k).f.evs.getD i default).extra
@@ -2605,7 +2607,7 @@ theorem markDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
   have ha := site.at_ h
   have edge := fun ρ' => site.edge (ρ := ρ') ih ent scope (g := g)
-  exact event_def_mark_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.dest site.markTy site.rules site.okParts site.assign site.okGets site.okClean site.clean site.dead site.guard site.selected edge
+  exact event_def_mark_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.nb site.dest site.markTy site.rules site.okParts site.assign site.okGets site.okClean site.clean site.dead site.guard site.selected edge
 
 structure FreshNodeDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBase B pr k i w where
@@ -2616,6 +2618,7 @@ structure FreshNodeDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hj : ((B.M.cx k).f.evs.getD i default).what = .def_ x .same [.new]
   ty : g.S.ty k x = .ref t
   world : g.S.ty k x = handTy (B.M.cx k) x
+  nb : g.S.bare = false
   fresh : ρ.lookup x = none
   mine : g.mine x = true
   hx : x < w.f.vs.size
@@ -2646,7 +2649,7 @@ theorem freshNodeDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
   have ha := site.at_of site.pending h
   have edge := scoped_mask_edge ih ent scope site.facts (g := g) (ρ := newEnv ρ (pendingSt st) site.x)
-  exact event_new_fresh_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.ty site.world site.fresh site.mine site.hx site.aside0 site.aside1 site.aside2 site.aside3 site.okGets site.okClean site.clean site.dead site.hb site.hjb site.ht site.ends site.plan edge
+  exact event_new_fresh_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.ty site.world site.nb site.fresh site.mine site.hx site.aside0 site.aside1 site.aside2 site.aside3 site.okGets site.okClean site.clean site.dead site.hb site.hjb site.ht site.ends site.plan edge
 
 structure ExistingNodeDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBase B pr k i w where
@@ -2657,6 +2660,7 @@ structure ExistingNodeDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hj : ((B.M.cx k).f.evs.getD i default).what = .def_ x .same [.new]
   ty : g.S.ty k x = .ref t
   world : g.S.ty k x = handTy (B.M.cx k) x
+  nb : g.S.bare = false
   aside0 : Aside (newG g t) ρ st w.f
   aside1 : Aside (newG g t) ρ (pendingSt st) (newPartW (B.M.cx k) i w).f
   dest : ExistingSlot (B.M.cx k) (newG g t) ρ (pendingSt st) x (B.M.dead k i)
@@ -2683,7 +2687,7 @@ theorem existingNodeDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
   have ha := site.at_of site.pending h
   have edge := scoped_mask_edge ih ent scope site.facts (g := g) (ρ := ρ)
-  exact event_new_existing_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.ty site.world site.aside0 site.aside1 site.dest site.mine site.asideSet site.okGets site.okClean site.clean site.dead site.hb site.hjb site.ht site.ends site.plan edge
+  exact event_new_existing_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.ty site.world site.nb site.aside0 site.aside1 site.dest site.mine site.asideSet site.okGets site.okClean site.clean site.dead site.hb site.hjb site.ht site.ends site.plan edge
 
 /-- The five implemented def families. Coverage is an I obligation;
 the constructor only holds the local premises for the chosen family. -/

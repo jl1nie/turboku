@@ -167,7 +167,7 @@ theorem put_since (hc : Since g ρ st f.outs) (W : Wr c g ρ st a x st' q tw) (R
       · exact e6 e w' e7
   · obtain ⟨m, g4, g5⟩ := good r hr
     unfold Kept at hK
-    have glob : a.o < g.globs → PutIn g ρ st' f2.outs a.o p r := fun h => .inl (Y.firm W.tab (.inl h) hr)
+    have glob : a.o < g.globs → PutIn g ρ st' f2.outs a.o p r := fun h => .inl ⟨h, .inr ⟨Y.firm W.tab (.inl h) hr, g5.2 (.inr (Y.firm W.tab (.inl h) hr)) r .here⟩⟩
     cases e : q.loc with
     | var z => exact absurd e ((W.apart.hits a W.way lt hk).2 z)
     | glob n => rw [e] at w1; exact glob (by rw [← w2, w1.1]; exact w1.2.1)
@@ -177,10 +177,9 @@ theorem put_since (hc : Since g ρ st f.outs) (W : Wr c g ρ st a x st' q tw) (R
     | out y d =>
       rw [e] at hK w1
       rcases w1 with w1 | ⟨l, w1, _, w4, _⟩
-      · rcases R.before _ _ m (hK m g4) r g5.1 with h | h
-        · exact .inl h
-        obtain ⟨u, g6, g7⟩ := h2.out q hq y d e
-        exact .inr (.inr ⟨.out y d, m, R.puts _ m (hK m g4), ⟨k0, w1, w2, covers_app (by rw [← w3]; exact hp)⟩, g5.1, h, ⟨u, e ▸ g6, g7 m g4⟩, fun _ h => g5.2 (.inl h) r .here⟩)
+      · obtain ⟨u, g6, g7⟩ := h2.out q hq y d e
+        exact .inr ⟨.out y d, m, R.puts _ m (hK m g4), ⟨k0, w1, w2, covers_app (by rw [← w3]; exact hp)⟩, g5.1, ⟨u, e ▸ g6, g7 m g4⟩,
+          (R.before _ _ m (hK m g4) r g5.1).imp (fun h => .inr ⟨h, g5.2 (.inr h) r .here⟩) fun h => ⟨h, fun _ h => g5.2 (.inl h) r .here⟩⟩
       · cases l with
         | glob n => exact glob (by rw [← w2, w4.1]; exact w4.2)
         | node => rw [← w2] at nn; rw [show (g.T k0.o).node = true from w4] at nn; cases nn

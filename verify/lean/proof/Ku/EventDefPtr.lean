@@ -18,12 +18,12 @@ theorem lend_still_fact {c : Cx} {w : W} {p : Place} {wr : Bool} {as : View} :
 
 /-- The address of a place of a type, without one of its elements, is one of any pointer. -/
 theorem ptr_fits {S : World} {T : Objs} {a : Base.At} {u v : Ty} {wr : Bool} {born : Nat}
-    (ho : a.o < T.n) (ht : tyAt S.D (T a.o).ty a.way = some u) :
-    Fits S false T (.ref a.o a.way wr none born false) (.ptr v) := .raw ho ht
+    (ho : a.o < T.n) (ht : tyAt S.D (T a.o).ty a.way = some u) (nb : S.bare = false) :
+    Fits S false T (.ref a.o a.way wr none born false) (.ptr v) := .raw ho ht nb
 
 theorem part_lend_ptr_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {d : List Nat} {p : Place} {wr b m : Bool} {t v : Ty} {as : View} {l : List (Val × Ty × VF)}
-    (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
+    (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l) (nb : g.S.bare = false)
     (ty : ReadType c g ρ p t b)
     (full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
     (path : FindReady c g ρ st w.f p)
@@ -64,7 +64,7 @@ theorem part_lend_ptr_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} 
     have fit : Fits g.S false g.T (lentVal a s wr) (.ptr v) := by
       have z := adr.1.2
       unfold lentVal; simp only [bare] at z ⊢
-      exact ptr_fits adr.1.1 z
+      exact ptr_fits adr.1.1 z nb
     have got : Said g ρ st (lentVal a s wr) (.ptr v) (lend p wr false .one true c w).1.v :=
       ⟨val,by intro _ hv; exact absurd hv (by simp [views,Defs.some_,Defs.deep])⟩
     exact ⟨⟨hs.cov cov,h.typ.same hs,hs.tab h.tab,more.same hs⟩,live.same hs,
@@ -82,7 +82,7 @@ theorem part_lend_ptr_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} 
         have fit : Fits g.S false g.T (.ref a'.o a'.way wr none (match a'.since with | some t => t | none => s'.now) false) (.ptr v) := by
           have z := a0.2
           simp only [bare] at z
-          exact ptr_fits a0.1 z
+          exact ptr_fits a0.1 z nb
         have val := some_selected_said (wr := wr) hf bare hfull h.typ.inner h.typ.mine firm loans
         have said : Said g ρ s' (.ref a'.o a'.way wr none (match a'.since with | some t => t | none => s'.now) false)
             (.ptr v) (lend p wr false .some_ true c w).1.v :=
@@ -98,7 +98,7 @@ theorem part_lend_ptr_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} 
 theorem dead_core_part_lend_ptr_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat}
     {p : Place} {wr b m : Bool} {t v : Ty} {as : View} {w : W} {prior : List Judge.Got}
     (path : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d → FindReady c g ρ st w.f p)
-    (source : Shape.place S k p = some (t,b,m)) (kind : PtrView S.D t b as)
+    (source : Shape.place S k p = some (t,b,m)) (kind : PtrView S.D t b as) (nb : S.bare = false)
     (rules : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d →
       ReadType c g ρ p t b ∧
       ∃ ν, numOf ρ st ν ∧ Num.Holds (defPartJ false true (.lend p wr as) c w).2.f.nums ν) :
@@ -112,7 +112,7 @@ theorem dead_core_part_lend_ptr_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {
     rcases kind with ⟨rfl,_⟩ | ⟨rfl,_⟩
     · exact lend_one_root_full root ok'
     · exact lend_some_root_full root rfl ok'
-  exact (part_lend_ptr_core h live carry ty full (path g st h live) source' kind' ok nums).map fun (v,s) ⟨ha,hl,hc⟩ =>
+  exact (part_lend_ptr_core h live carry (live.world ▸ nb) ty full (path g st h live) source' kind' ok nums).map fun (v,s) ⟨ha,hl,hc⟩ =>
     ⟨g,Grown.refl _,ha,hl,hc⟩
 
 /-- The check of the program alone (`scopedShapeCheck`) gives the types. -/
@@ -124,7 +124,7 @@ theorem dead_core_part_ptr_checked {S : World} {c : Cx} {k : Nat} {ρ : Env} {d 
       ReadType c g ρ p u b ∧
       ∃ ν, numOf ρ st ν ∧ Num.Holds (defPartJ false true (.lend p wr as) c w).2.f.nums ν) :
     DeadCorePartRule S c k false true ρ (.lend p wr as) t d w prior := by
-  obtain ⟨u,b,m,v,source,kind,rfl⟩ := pointer_shape check
-  exact dead_core_part_lend_ptr_rule path source kind fun g st h live => rules g st u b m source h live
+  obtain ⟨u,b,m,v,source,kind,rfl,nb⟩ := pointer_shape check
+  exact dead_core_part_lend_ptr_rule path source kind nb fun g st h live => rules g st u b m source h live
 
 end Ku.Event.Revised

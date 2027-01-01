@@ -38,7 +38,7 @@ theorem Fine.var_fits (h : Fine S T k ρ st) (ok : st.var ρ x = .ok v) : Fit_ S
   exact mem_read h.mem ok (h.var_ty (env_ok h1))
 theorem new_keeps (h : Fine S T k ρ st) (hv : Fit_ S T v (S.ty k x)) (ok : new st ρ x v = (st', ρ')) : ∃ U, Objs.le T U ∧ Fine S U k ρ' st' := by
   simp only [new, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
-  have hp : Grows S T st { st with objs := st.objs ++ [{ val := v }] } fun U => T.n < U.n ∧ U T.n = ⟨S.ty k x, false, false⟩ := grows_push (b := { val := v }) h.mem ⟨S.ty k x, false, false⟩ (fits_le Objs.le_push hv) (by simp) (by simp) rfl rfl fun U h1 h2 => ⟨by omega, h2⟩
+  have hp : Grows S T st { st with objs := st.objs ++ [{ val := v }] } fun U => T.n < U.n ∧ U T.n = ⟨S.ty k x, false, false⟩ := grows_push (b := { val := v }) h.mem ⟨S.ty k x, false, false⟩ (fits_le Objs.le_push hv) (by simp) (by simp) rfl rfl (fun _ => rfl) fun U h1 h2 => ⟨by omega, h2⟩
   obtain ⟨U, h1, h2, h3⟩ := h.grows hp
   refine ⟨U, h1, h2.mem, fun y o e => ?_, h2.glob, h2.ask⟩
   rw [List.lookup_cons] at e; split at e
@@ -81,7 +81,7 @@ theorem args_keep {l : List Nat} (h : Fine S T k ρ st) (hl : FitL S T vs ts) (o
 /-- The same things, some of them not alive any more. -/
 theorem mem_less (hm : Mem S T st) (h1 : st'.objs.length = st.objs.length) (h2 : ∀ (o : Nat) (b : Obj), st'.objs[o]? = some b → ∃ c : Obj, st.objs[o]? = some c ∧ b.val = c.val ∧ b.arena = c.arena) : Mem S T st' :=
   ⟨by rw [h1]; exact hm.size, hm.first, hm.plain, fun o b e => by obtain ⟨c, h3, h4, _⟩ := h2 o b e; rw [h4]; exact hm.fits o c h3,
-    fun o b e => by obtain ⟨c, h3, _, h4⟩ := h2 o b e; rw [h4]; exact hm.node o c h3, fun o b e => by obtain ⟨c, h3, _⟩ := h2 o b e; exact hm.text o c h3⟩
+    fun o b e => by obtain ⟨c, h3, _, h4⟩ := h2 o b e; rw [h4]; exact hm.node o c h3, fun o b e => by obtain ⟨c, h3, _⟩ := h2 o b e; exact hm.text o c h3, hm.bare⟩
 theorem kill_mem (hm : Mem S T st) : Mem S T (st.kill p) := by
   refine mem_less hm (by simp [St.kill]) fun o b e => ?_
   simp only [St.kill, List.getElem?_mapIdx, Option.map_eq_some_iff] at e; obtain ⟨c, h1, rfl⟩ := e
@@ -116,7 +116,7 @@ theorem owned_all {l : List Val} (h : w ∈ ownedL l) : ∃ v ∈ l, w ∈ v.own
 theorem owned_fits (h : Fit_ S T v t) (hw : w ∈ v.owned) : ∃ t, Fit_ S T w t := by
   induction h with
   | own h0 h1 h2 => simp only [Val.owned, List.mem_singleton] at hw; subst hw; exact ⟨_, .own h0 h1 h2⟩
-  | mark h => simp only [Val.owned, List.mem_singleton] at hw; subst hw; exact ⟨_, .mark h⟩
+  | mark h nb => simp only [Val.owned, List.mem_singleton] at hw; subst hw; exact ⟨_, .mark h nb⟩
   | tup h1 h2 ih =>
     obtain ⟨v, h3, h4⟩ := owned_all hw; obtain ⟨n, h5⟩ := List.getElem?_of_mem h3
     have hlt := (List.getElem?_eq_some_iff.mp h5).1
@@ -299,7 +299,7 @@ theorem ev_ends (hr : Keeps S pr seen rest) (hn : Next pr seen k e) (hs : Shape.
   | tag p =>
     refine .bind fun (a, s1) h1 => .bind fun v h2 => done ?_
     have k1 := h.same (place_same h1)
-    exact ⟨⟨k1.mem.size, k1.mem.first, k1.mem.plain, k1.mem.fits, k1.mem.node, k1.mem.text⟩, k1.env, k1.glob, fun q b e r hr => by cases e; exact place_adr h.mem h.env h.glob hr h1⟩
+    exact ⟨⟨k1.mem.size, k1.mem.first, k1.mem.plain, k1.mem.fits, k1.mem.node, k1.mem.text, k1.mem.bare⟩, k1.env, k1.glob, fun q b e r hr => by cases e; exact place_adr h.mem h.env h.glob hr h1⟩
   | check a n le sure =>
     refine .bind fun (a, s1) h1 => .bind fun (n, s2) h2 => ?_
     exact .ite (fun _ => done ((h.same (eval_same h1)).same (eval_same h2))) fun _ => .ite (fun _ => .bad) fun _ => .stop
@@ -395,9 +395,9 @@ theorem params_env {l : List Nat} {vs : List Val} (h : Mem S T st) (hg : GlobT S
     cases vs with
     | nil => exact ⟨T, .refl, h, hg, he, rfl⟩
     | cons v vs =>
-      have h0 : Fine S T k ρ { st with asked := none } := ⟨⟨h.size, h.first, h.plain, h.fits, h.node, h.text⟩, he, hg, .none⟩
+      have h0 : Fine S T k ρ { st with asked := none } := ⟨⟨h.size, h.first, h.plain, h.fits, h.node, h.text, h.bare⟩, he, hg, .none⟩
       obtain ⟨U, h1, h2⟩ := new_keeps h0 hl.head rfl
-      obtain ⟨V, h3, h4⟩ := ih (T := U) (vs := vs) (st := (new st ρ x v).1) (ρ := (new st ρ x v).2) ⟨h2.mem.size, h2.mem.first, h2.mem.plain, h2.mem.fits, h2.mem.node, h2.mem.text⟩ h2.glob h2.env (hl.tail.le h1)
+      obtain ⟨V, h3, h4⟩ := ih (T := U) (vs := vs) (st := (new st ρ x v).1) (ρ := (new st ρ x v).2) ⟨h2.mem.size, h2.mem.first, h2.mem.plain, h2.mem.fits, h2.mem.node, h2.mem.text, h2.mem.bare⟩ h2.glob h2.env (hl.tail.le h1)
       exact ⟨V, h1.trans h3, h4⟩
 theorem back_mem (h : Mem S T st) : Mem S T (st.back a s) := kill_mem h
 theorem step_keeps (hp : Fit S pr seen) (hr : Keeps S pr seen rest) : Keeps S pr seen (step pr rest n) := by
@@ -438,7 +438,7 @@ theorem step_keeps (hp : Fit S pr seen) (hr : Keeps S pr seen rest) : Keeps S pr
     | nil => simp only [step, Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok; exact ⟨T, .refl, hm, fun _ => rfl, trivial⟩
     | cons x l =>
       obtain ⟨x, m⟩ := x
-      have h0 : Fine S T k ρ { st with asked := none } := ⟨⟨hm.size, hm.first, hm.plain, hm.fits, hm.node, hm.text⟩, he, hg, .none⟩
+      have h0 : Fine S T k ρ { st with asked := none } := ⟨⟨hm.size, hm.first, hm.plain, hm.fits, hm.node, hm.text, hm.bare⟩, he, hg, .none⟩
       have key : ∀ {s1 : St} {U : Objs}, Objs.le T U → Mem S U s1 → s1.asked = st.asked → rest (.vars l ρ) s1 = .ok (v, st') → ∃ U, Objs.le T U ∧ Mem S U st' ∧ (isEv (.vars ((x, m) :: l) ρ) = false → st'.asked = st.asked) ∧ OutFit S U v (.vars ((x, m) :: l) ρ) := by
         intro s1 U h1 h2 h3 h4
         obtain ⟨V, k1, k2, k3, _⟩ := hr (.vars l ρ) s1 U v st' h2 (hg.le h1) ⟨k, he.le h1⟩ h4
@@ -467,9 +467,9 @@ theorem step_keeps (hp : Fit S pr seen) (hr : Keeps S pr seen rest) : Keeps S pr
           exact ⟨U, k1, k2, fun _ => k3, k4⟩
         · rename_i hd; simp only [Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
           exact ⟨T, .refl, hm, fun _ => rfl, hp.zero T hf hx hd⟩
-      · rename_i hx; exact (fun a b c => num a b c ok) ⟨hm.size, hm.first, hm.plain, hm.fits, hm.node, hm.text⟩ rfl (hp.prims hf (by simp [hx]) (by simp [hx]))
+      · rename_i hx; exact (fun a b c => num a b c ok) ⟨hm.size, hm.first, hm.plain, hm.fits, hm.node, hm.text, hm.bare⟩ rfl (hp.prims hf (by simp [hx]) (by simp [hx]))
       · rename_i hx; exact num (back_mem hm) rfl (hp.prims hf (by simp [hx]) (by simp [hx])) ok
-      · rename_i hx _; exact (fun a b c => num a b c ok) ⟨hm.size, hm.first, hm.plain, hm.fits, hm.node, hm.text⟩ rfl (hp.prims hf (by simp [hx]) (by simp [hx]))
+      · rename_i hx _; exact (fun a b c => num a b c ok) ⟨hm.size, hm.first, hm.plain, hm.fits, hm.node, hm.text, hm.bare⟩ rfl (hp.prims hf (by simp [hx]) (by simp [hx]))
       · simp at ok
       · rename_i hx
         split at ok
@@ -477,8 +477,8 @@ theorem step_keeps (hp : Fit S pr seen) (hr : Keeps S pr seen rest) : Keeps S pr
         simp only [bind] at ok; obtain ⟨⟨w, s1⟩, h3, ok⟩ := Got.bind_ok ok
         simp only [Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok
         obtain ⟨U, k1, k2, k3, k4, kk⟩ := params_env hm hg h2 (by rw [← hp.params hf]; exact h1)
-        obtain ⟨V, k5, k6, _, k7⟩ := (fun h1 h2 h4 => hr _ _ U w s1 h1 h2 h4 h3) ⟨k2.size, k2.first, k2.plain, k2.fits, k2.node, k2.text⟩ k3 ⟨hp.first hf hx, ⟨f, hf, hx⟩, k4, .none⟩
-        exact ⟨V, k1.trans k5, ⟨k6.size, k6.first, k6.plain, k6.fits, k6.node, k6.text⟩, fun _ => kk, k7⟩
+        obtain ⟨V, k5, k6, _, k7⟩ := (fun h1 h2 h4 => hr _ _ U w s1 h1 h2 h4 h3) ⟨k2.size, k2.first, k2.plain, k2.fits, k2.node, k2.text, k2.bare⟩ k3 ⟨hp.first hf hx, ⟨f, hf, hx⟩, k4, .none⟩
+        exact ⟨V, k1.trans k5, ⟨k6.size, k6.first, k6.plain, k6.fits, k6.node, k6.text, k6.bare⟩, fun _ => kk, k7⟩
 /-- **Whatever a program does whose events fit their types, all that is in memory stays of its type.** -/
 theorem run_keeps (hp : Fit S pr seen) : ∀ n, Keeps S pr seen (run pr n) := by
   intro n; induction n with

@@ -35,15 +35,15 @@ theorem spoilt_weak (h : Fit_ S T v t) : Fit_ S T v.spoilt t := by
   | none h => exact .none h
   | junk h => exact .junk h
   | own hk hl h ih => exact .own hk hl h
-  | mark h => exact .mark h
+  | mark h nb => exact .mark h nb
   | list hn hk h ih => exact .list hn hk h
   | alt h1 h2 h3 ih => exact .alt h1 h2 h3
   | lent h0 h1 h2 h3 => exact .lent h0 h1 h2 h3
-  | shared h0 h1 h2 => exact .shared h0 h1 h2
+  | shared h0 h1 h2 nb => exact .shared h0 h1 h2 nb
   | slice h0 h1 h2 h3 => exact .slice h0 h1 h2 h3
   | zero => exact .zero
-  | raw h1 h2 => exact .raw h1 h2
-  | code h1 h2 h3 h4 h5 => exact .code h1 h2 h3 h4 h5
+  | raw h1 h2 nb => exact .raw h1 h2 nb
+  | code h1 h2 h3 h4 h5 nb => exact .code h1 h2 h3 h4 h5 nb
 theorem set_get {l : List α} (h : (l.set i x)[n]? = some v) : n = i ∧ v = x ∨ l[n]? = some v := by
   rw [List.getElem?_set] at h; split at h
   · split at h
@@ -162,6 +162,7 @@ structure Mem (S : World) (T : Objs) (st : St) : Prop where
   fits : ∀ o b, st.objs[o]? = some b → Fit_ S T b.val (T o).ty
   node : ∀ o b, st.objs[o]? = some b → ((T o).node = true ↔ b.arena.isSome = true)
   text : ∀ o b, st.objs[o]? = some b → (T o).text = true → (∃ n, (T o).ty = .arr n .u8) ∧ (T o).node = false
+  bare : S.bare = true → ∀ o, o < T.n → (T o).node = false
 /-- The address of something of this type. -/
 def Adr (S : World) (T : Objs) (a : Base.At) (t : Ty) (bare : Bool) : Prop := a.o < T.n ∧ match bare, a.s with
   | false, none => tyAt S.D (T a.o).ty a.way = some t
@@ -253,7 +254,7 @@ theorem at_typed (hm : Mem S T st) (h : Adr S T a t b) (hu : Tx T a.o t b m) (hw
       intro y st1 hst hy hb hb1 hmu hu2 hok
       rw [hmu] at h2
       subst hb hb1
-      have hm1 : Mem S T st1 := ⟨by rw [hst.objs]; exact hm.size, hm.first, hm.plain, by rw [hst.objs]; exact hm.fits, by rw [hst.objs]; exact hm.node, by rw [hst.objs]; exact hm.text⟩
+      have hm1 : Mem S T st1 := ⟨by rw [hst.objs]; exact hm.size, hm.first, hm.plain, by rw [hst.objs]; exact hm.fits, by rw [hst.objs]; exact hm.node, by rw [hst.objs]; exact hm.text, hm.bare⟩
       have : Adr S T { a with way := a.way ++ [y], s := .none } t1 false := by
         refine ⟨h.1, ?_⟩
         have h3 := h.2
@@ -285,7 +286,7 @@ theorem at_typed (hm : Mem S T st) (h : Adr S T a t b) (hu : Tx T a.o t b m) (hw
         rintro rfl; cases b with
         | false => exact (plain rfl).1
         | true => simp [stepTy] at h1)
-      have hm1 : Mem S T st1 := ⟨by rw [hst.objs]; exact hm.size, hm.first, hm.plain, by rw [hst.objs]; exact hm.fits, by rw [hst.objs]; exact hm.node, by rw [hst.objs]; exact hm.text⟩
+      have hm1 : Mem S T st1 := ⟨by rw [hst.objs]; exact hm.size, hm.first, hm.plain, by rw [hst.objs]; exact hm.fits, by rw [hst.objs]; exact hm.node, by rw [hst.objs]; exact hm.text, hm.bare⟩
       have : b1 = false ∧ ∃ n, tyAt S.D (T a.o).ty a.way = some (.arr n t1) ∨ tyAt S.D (T a.o).ty a.way = some (.list n t1) := by
         cases b with
         | false =>
@@ -375,7 +376,7 @@ theorem mem_write (hm : Mem S T st) (ha : a.o < T.n → tyAt S.D (T a.o).ty a.wa
       refine ⟨d, h2, ?_, ?_⟩ <;> (split <;> assumption)
     · exact one c hc
   have hf : Fit_ S T v' (T a.o).ty := set_weak (hm.fits _ _ hb1) (ha (by rw [← hm.size]; exact hlt)) hx hv'
-  refine ⟨?_, hm.first, hm.plain, fun o c hc => ?_, fun o c hc => ?_, fun o c hc => ?_⟩
+  refine ⟨?_, hm.first, hm.plain, fun o c hc => ?_, fun o c hc => ?_, fun o c hc => ?_, hm.bare⟩
   · simp only [Got.ok.injEq] at ok; subst ok; dsimp only; split <;> simp [hm.size]
   · obtain ⟨d, h1, h2, h3 | ⟨rfl, h3⟩⟩ := each o c hc <;> rw [h3]
     · exact hm.fits o d h1
@@ -399,18 +400,18 @@ theorem fits_le (hl : Objs.le T U) (h : Fits S H T v t) : Fits S H U v t := by
   | junk h => exact .junk h
   | tup h1 h2 ih => exact .tup h1 ih
   | own h0 h1 h2 ih => exact .own h0 h1 ih
-  | mark h => exact .mark h
+  | mark h nb => exact .mark h nb
   | arr hn h ih => exact .arr hn ih
   | list hn h1 h2 ih => exact .list hn h1 ih
   | alt h1 h2 h3 ih => exact .alt h1 h2 ih
   | lent h0 h1 h2 h3 => exact .lent (Nat.lt_of_lt_of_le h0 hl.1) (by rw [hl.2 _ h0]; exact h1) h2 (by rw [hl.2 _ h0]; exact h3)
-  | shared h0 h1 h2 => exact .shared (Nat.lt_of_lt_of_le h0 hl.1) (by rw [hl.2 _ h0]; exact h1) (by rw [hl.2 _ h0]; exact h2)
-  | raw h0 h1 => exact .raw (Nat.lt_of_lt_of_le h0 hl.1) (by rw [hl.2 _ h0]; exact h1)
+  | shared h0 h1 h2 nb => exact .shared (Nat.lt_of_lt_of_le h0 hl.1) (by rw [hl.2 _ h0]; exact h1) (by rw [hl.2 _ h0]; exact h2) nb
+  | raw h0 h1 nb => exact .raw (Nat.lt_of_lt_of_le h0 hl.1) (by rw [hl.2 _ h0]; exact h1) nb
   | slice h0 h1 h2 h3 => exact .slice (Nat.lt_of_lt_of_le h0 hl.1) (by rw [hl.2 _ h0]; exact h1) h2 (by rw [hl.2 _ h0]; exact h3)
   | zero => exact .zero
-  | code h1 h2 h3 h4 h5 => exact .code h1 h2 h3 (fun x o ho => ⟨Nat.lt_of_lt_of_le (h4 x o ho).1 hl.1, by rw [hl.2 _ (h4 x o ho).1]; exact (h4 x o ho).2.1, by rw [hl.2 _ (h4 x o ho).1]; exact (h4 x o ho).2.2⟩) h5
+  | code h1 h2 h3 h4 h5 nb => exact .code h1 h2 h3 (fun x o ho => ⟨Nat.lt_of_lt_of_le (h4 x o ho).1 hl.1, by rw [hl.2 _ (h4 x o ho).1]; exact (h4 x o ho).2.1, by rw [hl.2 _ (h4 x o ho).1]; exact (h4 x o ho).2.2⟩) h5 nb
 /-- One more object, with something that fits. -/
-theorem mem_push (hm : Mem S T st) (h1 : Fit_ S (T.push i) b.val i.ty) (h2 : i.node = true ↔ b.arena.isSome = true) (h3 : i.text = true → (∃ n, i.ty = .arr n .u8) ∧ i.node = false) (h4 : st'.objs = st.objs ++ [b]) : Mem S (T.push i) st' := by
+theorem mem_push (hm : Mem S T st) (h1 : Fit_ S (T.push i) b.val i.ty) (h2 : i.node = true ↔ b.arena.isSome = true) (h3 : i.text = true → (∃ n, i.ty = .arr n .u8) ∧ i.node = false) (h4 : st'.objs = st.objs ++ [b]) (h5 : S.bare = true → i.node = false) : Mem S (T.push i) st' := by
   have here : (T.push i) T.n = i := by show (if T.n = T.n then i else T T.n) = i; rw [ite_eq_left rfl]
   have old : ∀ {o c}, st'.objs[o]? = some c → o < T.n ∧ st.objs[o]? = some c ∧ (T.push i) o = T o ∨ o = T.n ∧ c = b := by
     intro o c hc
@@ -423,7 +424,12 @@ theorem mem_push (hm : Mem S T st) (h1 : Fit_ S (T.push i) b.val i.ty) (h2 : i.n
         · rw [List.getElem?_eq_none (by simp; omega)] at hc; simp at hc
       rw [this] at hc; simp only [List.getElem?_cons_zero, Option.some.injEq] at hc
       exact .inr ⟨by rw [← hm.size]; omega, hc.symm⟩
-  refine ⟨by rw [h4]; simp [Objs.push, hm.size], Nat.succ_pos _, by rw [Objs.le_push.2 0 hm.first]; exact hm.plain, fun o c hc => ?_, fun o c hc => ?_, fun o c hc => ?_⟩
+  refine ⟨by rw [h4]; simp [Objs.push, hm.size], Nat.succ_pos _, by rw [Objs.le_push.2 0 hm.first]; exact hm.plain, fun o c hc => ?_, fun o c hc => ?_, fun o c hc => ?_, fun nb o ho => ?_⟩
+  rotate_right
+  · by_cases e : o = T.n
+    · rw [e, here]; exact h5 nb
+    · have lt : o < T.n := by have ho : o < T.n + 1 := ho; omega
+      rw [Objs.le_push.2 o lt]; exact hm.bare nb o lt
   · rcases old hc with ⟨_, h5, h6⟩ | ⟨rfl, rfl⟩
     · rw [h6]; exact fits_le Objs.le_push (hm.fits o c h5)
     · rw [here]; exact h1

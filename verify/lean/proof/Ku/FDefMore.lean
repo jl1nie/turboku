@@ -18,17 +18,17 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
 theorem new_part_fine_grown {g : Call} {k : Nat} {ρ : Env} {st : St} {t : Ty}
-    (fine : Fine g.S g.T k ρ st) :
+    (fine : Fine g.S g.T k ρ st) (nb : g.S.bare = false) :
     ∃ g', Grown g g' ∧ Fine g'.S g'.T k ρ (pendingSt st) ∧
       Fits g'.S false g'.T (pendingVal st) (.ref t) ∧ (g'.T st.objs.length).node = true := by
   have hg : Grows g.S g.T st (pendingSt st) fun T =>
       T.n > g.T.n ∧ T g.T.n = ⟨t,true,false⟩ :=
-    grows_push fine.mem ⟨t,true,false⟩ (.none rfl) (by simp) (by simp) rfl rfl
+    grows_push fine.mem ⟨t,true,false⟩ (.none rfl) (by simp) (by simp) rfl rfl (fun e => by rw [nb] at e; cases e)
       (fun U h1 h2 => ⟨by omega,h2⟩)
   obtain ⟨U,le,hf,hlt,he⟩ := fine.grows hg
   have hh : st.objs.length < U.n := by rw [fine.mem.size]; exact hlt
   have slot : U st.objs.length = ⟨t,true,false⟩ := by rw [fine.mem.size,he]
-  exact ⟨{g with T := U},⟨U,rfl,le⟩,hf,.shared hh (by rw [slot]) (by rw [slot]),by rw [slot]⟩
+  exact ⟨{g with T := U},⟨U,rfl,le⟩,hf,.shared hh (by rw [slot]) (by rw [slot]) nb,by rw [slot]⟩
 
 theorem carried_append {g : Call} {ρ : Env} {st : St} {l : List (Val × Ty × VF)} {v : Val} {t : Ty} {A : VF}
     (h : Carried g ρ st l) (fit : Fits g.S false g.T v t)
@@ -237,11 +237,11 @@ theorem part_take_move_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env}
     (said_after_move hsaid left (rule.lone o hl) h.tab rule.off) hfull⟩
 
 theorem dead_core_part_fn_rule {S : World} {c : Cx} {k j : Nat} {ρ : Env} {extra ptr : Bool} {d : List Nat} {p : List Ty} {r : Ty} {w : W} {prior : List Judge.Got}
-    (types : S.params j = p ∧ S.ret j = r) :
+    (types : S.params j = p ∧ S.ret j = r) (nb : S.bare = false) :
     DeadCorePartRule S c k extra ptr ρ (.fn j) (.fn p r) d w prior := by
   intro g st l plan h live carry _
   obtain ⟨hp,hr⟩ : g.S.params j = p ∧ g.S.ret j = r := by rw [live.world]; exact types
-  have fit : Fits g.S false g.T (.code j []) (.fn p r) := .code (.inl rfl) hp hr (by simp) (by simp)
+  have fit : Fits g.S false g.T (.code j []) (.fn p r) := .code (.inl rfl) hp hr (by simp) (by simp) (live.world ▸ nb)
   have said : Said g ρ st (.code j []) (.fn p r) {has := .full,codes := [j]} := by
     refine ⟨⟨by simp,by simp,by simp [refs],?_,by simp [refs]⟩,by simp [refs]⟩
     intro a ha

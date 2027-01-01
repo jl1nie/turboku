@@ -107,7 +107,7 @@ theorem Alike.cov (h : Alike st s) (hc : Cov g ρ st f) : Cov g ρ s f := by
     exact ⟨by simp only [hi]; exact hm.arena,by simp only [hl,ho]; exact hm.young,by simp only [hl,hn]; exact hm.sure⟩
   refine ⟨hc.size,?_,?_,by simp only [hl,hr,hn]; exact hc.outs,?_,by simp only [hl,hn]; exact hc.made,by simp only [hl,ho,hi]; exact hc.classes,?_,
     by simp only [hl,hr,hn]; exact hc.stale,?_,by simp only [hi,h.last]; exact hc.last,?_,
-    hc.since.keep (fun o b _ _ h1 h2 => by obtain ⟨b',e1,e2,e3,e4⟩ := h.symm.obj h2; exact ⟨b',e1,e4.trans h1,e3,e2⟩) (fun _ u hu => ⟨u,hu,fun _ h => h,fun w hw => ⟨w,hw⟩⟩) fun r _ _ _ => by simp only [Leads,h.read]; exact id⟩
+    hc.since.keep (fun o b _ _ h1 h2 => by obtain ⟨b',e1,e2,e3,e4⟩ := h.symm.obj h2; exact ⟨b',e1,e4.trans h1,e3,e2⟩) (fun _ u hu => ⟨u,hu,fun _ h => h,fun w hw => ⟨w,hw⟩⟩) fun r _ _ => by simp only [Leads,h.read]; exact id⟩
   · intro x hx
     obtain ⟨o,b,h1,h2,h3⟩ := hc.there x hx
     obtain ⟨b',e1,_,e3,_⟩ := h.symm.obj h2
@@ -136,7 +136,7 @@ theorem Alike.typed (h : Alike st s) (ht : Typed S T st) : Typed S T s := by
   · exact ht.text o b' e1
 
 theorem Alike.mem (h : Alike st s) (hm : Mem S T st) : Mem S T s := by
-  refine ⟨h.length.trans hm.size,hm.first,hm.plain,fun o b hb => ?_,fun o b hb => ?_,fun o b hb => ?_⟩ <;> obtain ⟨b',e1,e2,_,e4⟩ := h.obj hb
+  refine ⟨h.length.trans hm.size,hm.first,hm.plain,fun o b hb => ?_,fun o b hb => ?_,fun o b hb => ?_,hm.bare⟩ <;> obtain ⟨b',e1,e2,_,e4⟩ := h.obj hb
   · rw [← e2]; exact hm.fits o b' e1
   · rw [← e4]; exact hm.node o b' e1
   · exact hm.text o b' e1

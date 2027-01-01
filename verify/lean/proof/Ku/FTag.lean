@@ -90,7 +90,7 @@ theorem tag_record {g : Call} {ρ : Env} {st : St} {f : Fact}
     by simp only [hl]; exact hc.made, by simp only [hl, hi]; exact hc.classes,
     hc.flags, by simp only [hl, hr]; exact hc.stale, hc.nums,
     by simp only [hi]; exact hc.last, ⟨a, rfl, h, by simp⟩,
-    hc.since.keep (fun o b _ _ h1 h2 => ⟨b, h2, h1, rfl, rfl⟩) (fun _ u hu => ⟨u, hu, fun _ h => h, fun w hw => ⟨w, hw⟩⟩) fun _ _ _ _ h => h⟩
+    hc.since.keep (fun o b _ _ h1 h2 => ⟨b, h2, h1, rfl, rfl⟩) (fun _ u hu => ⟨u, hu, fun _ h => h, fun w hw => ⟨w, hw⟩⟩) fun _ _ _ h => h⟩
   intro l n v k a t e hl' hk
   obtain ⟨m, h1, h2, h3⟩ := hc.marks l n v k a t e ((hl _ _).mp hl') hk
   exact ⟨m, h1, h2, hm _ _ _ h3⟩
@@ -153,7 +153,7 @@ theorem Live.tag {S : World} {g : Call} {k : Nat} {ρ : Env} {st s : St}
   have h0 := h.same (place_same hs)
   have adr := place_adr h.fine.mem h.fine.env h.fine.glob shape hs
   have fine : Fine g.S g.T k ρ {s with asked := some (p,a)} :=
-    ⟨⟨h0.fine.mem.size,h0.fine.mem.first,h0.fine.mem.plain,h0.fine.mem.fits,h0.fine.mem.node,h0.fine.mem.text⟩,h0.fine.env,h0.fine.glob,by
+    ⟨⟨h0.fine.mem.size,h0.fine.mem.first,h0.fine.mem.plain,h0.fine.mem.fits,h0.fine.mem.node,h0.fine.mem.text,h0.fine.mem.bare⟩,h0.fine.env,h0.fine.glob,by
       intro p' a' he q' hq'
       simp only [Option.some.injEq,Prod.mk.injEq] at he
       obtain ⟨rfl,rfl⟩ := he

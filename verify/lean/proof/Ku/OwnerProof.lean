@@ -196,7 +196,7 @@ theorem ev_own (hh : Here S pr seen t rest k e B) (hs : Shape.ev S k e.what = no
     refine calm_place.bind fun (a, s1) h1 h2 => calm_read.bind fun v _ _ => ?_
     have k1 := hf.same (place_same h1)
     have k2 := h.same (place_same h1) h2
-    refine Aim.on .refl hlt (.objs (st' := { s1 with asked := some (p, a) }) (place_same h1).objs) (done ⟨⟨k1.mem.size, k1.mem.first, k1.mem.plain, k1.mem.fits, k1.mem.node, k1.mem.text⟩, k1.env, k1.glob, fun q b e r hr => by cases e; exact place_adr hf.mem hf.env hf.glob hr h1⟩ ⟨k2.lost, k2.out, k2.inj, k2.le, k2.sees⟩ he)
+    refine Aim.on .refl hlt (.objs (st' := { s1 with asked := some (p, a) }) (place_same h1).objs) (done ⟨⟨k1.mem.size, k1.mem.first, k1.mem.plain, k1.mem.fits, k1.mem.node, k1.mem.text, k1.mem.bare⟩, k1.env, k1.glob, fun q b e r hr => by cases e; exact place_adr hf.mem hf.env hf.glob hr h1⟩ ⟨k2.lost, k2.out, k2.inj, k2.le, k2.sees⟩ he)
   | check a n le sure =>
     refine calm_eval.bind fun (a, s1) h1 h2 => calm_eval.bind fun (n, s2) h3 h4 => ?_
     have k1 := (eval_same h1).trans (eval_same h3)

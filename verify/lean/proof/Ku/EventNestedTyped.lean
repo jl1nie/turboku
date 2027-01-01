@@ -18,15 +18,15 @@ theorem spoilt_strict (h : Fits S false T v t) : Fits S false T v.spoilt t := by
   | none h => exact .none h
   | junk h => exact .junk h
   | own hk hl h ih => exact .own hk hl h
-  | mark h => exact .mark h
+  | mark h nb => exact .mark h nb
   | list hn hk h ih => exact .list hn hk h
   | alt h1 h2 h3 ih => exact .alt h1 h2 h3
   | lent h0 h1 h2 h3 => exact .lent h0 h1 h2 h3
-  | shared h0 h1 h2 => exact .shared h0 h1 h2
+  | shared h0 h1 h2 nb => exact .shared h0 h1 h2 nb
   | slice h0 h1 h2 h3 => exact .slice h0 h1 h2 h3
   | zero => exact .zero
-  | raw ho ht => exact .raw ho ht
-  | code h1 h2 h3 h4 h5 => exact .code h1 h2 h3 h4 h5
+  | raw ho ht nb => exact .raw ho ht nb
+  | code h1 h2 h3 h4 h5 nb => exact .code h1 h2 h3 h4 h5 nb
 
 theorem set_strict (h : Fits S false T v t) (hs : tyAt S.D t w = some u) (hx : Fits S false T x u) (he : v.set w x = .ok v') : Fits S false T v' t := by
   induction w generalizing v t v' with

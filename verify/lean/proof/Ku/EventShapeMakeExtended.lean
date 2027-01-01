@@ -30,8 +30,8 @@ def makeShapeExtended (S : World) (k : Nat) (t : Ty) (how : Make) (l : List Part
   | .alt n => match Shape.variant S n t with | some ts => partsShapeExtended S k ts l | none => false
   | .wrap n => match Shape.variant S n t, Shape.variant S (1 - n) t, l with | some [u], some [], [p] => partShapeExtended S k u p | _, _, _ => false
   | .own j => (sameL (S.params j) [t] && S.D.isOwn t) && match Shape.fields S t with | some ts => partsShapeExtended S k ts l | none => false
-  | .mark .. => (Mean.isMark S.D t).isSome && match Shape.fields S t with | some ts => partsShapeExtended S k ts l | none => false
-  | .clo j xs => same t (.clo (S.params j) (S.ret j)) && (xs.all fun x => same (S.ty k x) (S.ty j x)) && l.all (partShapeExtended S k .u8)
+  | .mark .. => (!S.bare && (Mean.isMark S.D t).isSome) && match Shape.fields S t with | some ts => partsShapeExtended S k ts l | none => false
+  | .clo j xs => (!S.bare && same t (.clo (S.params j) (S.ret j))) && (xs.all fun x => same (S.ty k x) (S.ty j x)) && l.all (partShapeExtended S k .u8)
   | .bare _ => false
 
 theorem part_shape_extended_old {S : World} {k : Nat} {t : Ty} {p : Part}

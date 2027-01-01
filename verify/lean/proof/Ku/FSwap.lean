@@ -529,7 +529,7 @@ theorem swapGhost_write {st : St} {o : Nat} {b : Obj} {v : Val}
 theorem swapGhost_mem {S : World} {T : Objs} {st : St} {o : Nat} {b : Obj}
     (mem : Mem S T st) (hb : st.objs[o]? = some b) :
     Mem S T (swapGhost st o b) := by
-  refine ⟨by simp [swapGhost,mem.size],mem.first,mem.plain,?_,?_,?_⟩
+  refine ⟨by simp [swapGhost,mem.size],mem.first,mem.plain,?_,?_,?_,mem.bare⟩
   · intro i z hz
     by_cases h : i = o
     · subst i; rw [swapGhost_slot hb] at hz; cases hz; exact .none rfl

@@ -511,9 +511,10 @@ theorem Wr.since (W : Wr c g ρ st a x st' q tw) (hc : Since g ρ st O)
   have old : ∀ p r, RefAt b.val p r → (o = a.o → ¬ Covers a.way p) → RefAt b0.val p r ∨ PutIn g ρ st' O' o p r := by
     intro p r hr hp
     have hrt : RefT g.S g.T r := mem_reft W.mem h3 (have ⟨u, e1, _, e2⟩ := hr; refs_down e1 e2)
-    refine (h8 p r hr).imp id (.imp id (.imp id fun ⟨l, m, e1, e2, e3, e4, ⟨u, e5, e6⟩, e7⟩ => ?_))
+    have fast : Fast g st r → Fast g st' r := fun h => h.imp id fun ⟨h1, h2⟩ => ⟨h1, lead h2 hrt (safe_plain h1.2)⟩
+    refine (h8 p r hr).imp id (.imp (.imp id fast) fun ⟨l, m, e1, e2, e3, ⟨u, e5, e6⟩, e7⟩ => ?_)
     rcases ho l u e5 with ⟨u', g1, g2, g3⟩ | h
-    · refine ⟨l, m, e1, e2, e3, e4, ⟨u', g1, g2 m e6⟩, fun fine hot => ?_⟩
+    · refine ⟨l, m, e1, e2, e3, ⟨u', g1, g2 m e6⟩, e7.imp fast fun ⟨e4, e7⟩ => ⟨e4, fun fine hot => ?_⟩⟩
       have g4 := g3 fun w => fine u' w g1
       have base := e7 (fun v w hv hw => ?_) hot
       · refine lead base hrt ?_
