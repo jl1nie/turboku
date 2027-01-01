@@ -255,3 +255,5 @@ walker修正後、空の出力先から開始した再構築を20:27までの監
 EventOpenCached: cached root から1ステップの field/variant read を実際の St.find と Judge.find/there（names=true）で接続した。E の step_on を再利用し、Doomed は実際の touch から排除する。variant のタグ条件は Cov.asked の singleton tag から出し、root のオブジェクト番号も singleton root loan の Way/From から出した。OpenStartReady は root cache の way=[]、s=none、since=none のみ残る局所形条件（実番地の一致は仮定しない）。任意の projected root と複数名・印・所有は未完。標準公理のみ。
 
 EventOpenCached.cached_variant_preconditions: root enum の singleton tag/loan と cached root shape から、単一数値 variant open の OpenStartReady と OpenKnownRead の両方を導出。実際の there の read が Asked を保持する補題（tri_there_asked）も証明。先読みしたタグが実際のキャッシュと結び付いた場合の数値名に対する2つの接続条件が消えた。root cache shape はまだ保存不変式として繋いでいない。標準公理のみ。
+
+EventOpenCached.event_open_cached_variant_num_live: actual Base.step/Judge.does から数値1名の named enum root open の More/Live まで、前2つの stage assumption なしで直接接続した。singleton Asked と root cache shape、型・AssignDeadRule/掃除/辺のみ残る。任意の projected root、複数名、移動・印の open は未完。標準3公理のみ。

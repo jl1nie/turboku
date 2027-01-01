@@ -241,6 +241,43 @@ theorem cached_variant_preconditions {M : Form} {pr : Prog} {k i : Nat}
     exact open_known_root_variant ha.toAt root fieldTy asked cache (open_named_num_part_ok (lo := lo) (hi := hi) okPart)
   · exact False.elim (by simp at impossible)
 
+theorem event_open_cached_variant_num_live {M : Form} {pr : Prog} {rest : Rest} {n k i x : Nat}
+    {fn : Fun} {e : Ev} {ρ : Env} {st : St} {g : Call} {w : W}
+    {r : Root} {a : Base.At} {tag field : Nat} {lo hi : Int} {source : Ty}
+    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
+    (hw : e.what = .open_ ⟨r,[]⟩ [(x,.num (.cut lo hi (.at_ ⟨r,[.in_ tag field none]⟩)))] false)
+    (hj : ((M.cx k).f.evs.getD i default).what = .open_ ⟨r,[]⟩ [(x,.num (.cut lo hi (.at_ ⟨r,[.in_ tag field none]⟩)))] false)
+    (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
+    (h : AtMore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
+    (world : g.S.ty k x = handTy (M.cx k) x)
+    (scalar : (g.S.ty k x).int = true ∨ g.S.ty k x = .bool)
+    (plain : marky (M.cx k).D ((M.cx k).f.types.getD x .void) = false)
+    (type : ReadType (M.cx k) g ρ ⟨r,[]⟩ (rootTy (M.cx k) r) false)
+    (fieldTy : stepTy g.S.D (rootTy (M.cx k) r,false) (.in_ tag field none) = some (source,false))
+    (fact : w.f.asked = some (⟨r,[]⟩,[tag],[rootLoc r]))
+    (cache : st.asked = some (⟨r,[]⟩,a))
+    (shape : a.way = [] ∧ a.s = none ∧ a.since = none)
+    (okThere : Ok (M.cx k) (there ⟨r,[]⟩ false (M.cx k) (reset w i)).2)
+    (numTy : source.int = true)
+    (okPart : Ok (M.cx k) (openSinglePart (M.cx k) (reset w i) ⟨r,[]⟩ (.num (.cut lo hi (.at_ ⟨r,[.in_ tag field none]⟩)))).2)
+    (assign : ∀ a s v s', st.find ρ (knownE st ⟨r,[]⟩) ⟨r,[]⟩ = .ok (a,s) →
+      (Part.num (.cut lo hi (.at_ ⟨r,[.in_ tag field none]⟩))).make s ρ (some (⟨r,[]⟩,a)) = .ok (v,s') →
+      AssignDeadRule (M.cx k) g k ρ s' (openSinglePart (M.cx k) (reset w i) ⟨r,[]⟩ (.num (.cut lo hi (.at_ ⟨r,[.in_ tag field none]⟩)))).2
+        x v {} (M.dead k i))
+    (okGets : Ok (M.cx k) (openSingleStored (M.cx k) (reset w i) ⟨r,[]⟩ x (.num (.cut lo hi (.at_ ⟨r,[.in_ tag field none]⟩)))))
+    (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (openSingleStored (M.cx k) (reset w i) ⟨r,[]⟩ x (.num (.cut lo hi (.at_ ⟨r,[.in_ tag field none]⟩))))).2)
+    (clean : ∀ g' s ρ', MoreCleanRule M.S (M.cx k) k rest g' ρ' s
+      (openSingleStored (M.cx k) (reset w i) ⟨r,[]⟩ x (.num (.cut lo hi (.at_ ⟨r,[.in_ tag field none]⟩)))) e.gone (M.dead k i))
+    (dead : DeadEdges M k e (M.dead k i))
+    (guard : ∀ ρ', GuardRule (M.cx k) ρ' e (judgeAfter (M.cx k) i w).f)
+    (selected : ∀ ρ', SelectedRule (M.cx k) i w ρ' e)
+    (edge : ∀ ρ', MoreEdgeRule M rest k i w g ρ') :
+    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
+  obtain ⟨start,known⟩ := cached_variant_preconditions (pr := pr) (lo := lo) (hi := hi)
+    h live type fieldTy fact cache shape okThere okPart
+  exact event_open_single_num_live hf he hw hj gone h live world scalar plain type
+    okThere start known numTy okPart assign okGets okClean clean dead guard selected edge
+
 #print axioms cached_root_find
 #print axioms tri_find_cached_root_step
 #print axioms open_known_root_step
@@ -252,4 +289,5 @@ theorem cached_variant_preconditions {M : Form} {pr : Prog} {k i : Nat}
 #print axioms tri_there_asked
 #print axioms open_named_num_part_ok
 #print axioms cached_variant_preconditions
+#print axioms event_open_cached_variant_num_live
 end Ku.Event.Revised
