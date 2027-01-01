@@ -459,3 +459,6 @@ EventLiveChange: 任意の入れ子の list count の実際の書込みから Le
 
 ### 深い初期値の型
 EventZeroFit.lean: zero_fits_deep と globalSlots_fits は同じ燃料に沿った帰納法。zeroReady D Defs.deep t（hasArray のとき）と globalInputOk D Defs.deep t v を I の検査候補にする。zero が .none を返す参照などを無条件に strict Fits と言うのは偽。beginValue は実際の Mean.begin_ の値。EventLiveBegin は non-array の .none を Fits true として認め、非none の時だけ strict Fits を使い、実際の値の ScalarReady と参照/コードなしも導出。全160ファイル再構築+新 EventZeroFit/変更 EventLiveBegin の確認、合計161ファイル（Event113）、追加 axiom/sorry 0。表は f-events-ja.md。
+
+### more の意味（17:25 指示）
+EventMore.lean に More と AtMore (At + More) を追加。実際の場所、リストの k 番目の非none と型を記録し、同じ objs の状態に対する再評価の結果も要求。join/has、read の actOn 保存と非read の消去を示した。数だけ・0・縮小・len+1 の Fits の部品は通った。縮小は ListPlaceExact を I の添字と Live から導く仕事、伸長は put の実際の last 書込みから More を作って共通 At に移行する仕事が残る。まだ change/put の完全事象を済みに数えない。

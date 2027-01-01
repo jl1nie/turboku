@@ -10,7 +10,7 @@ for src in sys.argv[2:]:
  end=min(len(corpus),start+limit) if limit else len(corpus)
  for i in range(start,end,batch):
   if stop.exists():print('STOPPED',p.name,i,json.dumps(counts),flush=True);sys.exit(1)
-  sub=corpus[i:min(i+batch,end)];probe=root/f'probe-{runid}.txt';dump=root/f'dump-{runid}.txt';odump=root/f'old-dump-{runid}.txt'
+  sub=[f'@{i+j} '+v for j,v in enumerate(corpus[i:min(i+batch,end)])];probe=root/f'probe-{runid}.txt';dump=root/f'dump-{runid}.txt';odump=root/f'old-dump-{runid}.txt'
   probe.write_text(''.join('### '+s for s in sub));dump.unlink(missing_ok=True)
   r=subprocess.run([str(bin),'dump'],cwd=root/'ku',env={**os.environ,'PROBE':str(probe),'DUMP':str(dump)},capture_output=True)
   if r.returncode or not dump.exists():print('DUMP_FAIL',r.returncode,r.stderr[-1000:],flush=True);stop.touch();sys.exit(2)

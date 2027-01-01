@@ -1,0 +1,27 @@
+{
+  "groups": {
+    "c1_tab.txt.xz": {
+      "programs": 933,
+      "tag": 2999,
+      "tag_gone": 0,
+      "more": 178,
+      "more_random": 0,
+      "accepted_tag": 775,
+      "accepted_tag_gone": 0,
+      "accepted_more": 66,
+      "accepted_more_random": 0
+    },
+    "c1_ways.txt.xz": {
+      "programs": 1024,
+      "tag": 6468,
+      "tag_gone": 0,
+      "more": 0,
+      "more_random": 0,
+      "accepted_tag": 4068,
+      "accepted_tag_gone": 0,
+      "accepted_more": 0,
+      "accepted_more_random": 0
+    }
+  },
+  "failures": []
+}

@@ -331,3 +331,28 @@ theorem begin_value_scalar (D : Defs) (t : Ty) :
 #print axioms begin_value_refs_codes
 #print axioms begin_value_scalar
 end Ku.Cover
+
+namespace Ku.Cover
+open Ku.Base
+set_option autoImplicit true
+
+/-- The global table transformation in Loaded.runs. Object zero is the
+machine sentinel, never a declared global; actual globals use i-1. -/
+theorem load_global_fits {S : World} {H : Bool} {T : Objs}
+    {raw : List Val} {i : Nat} {v : Val}
+    (hi : i ≠ 0)
+    (hc : ∀ w, raw[i]? = some w →
+      globalInputOk S.D Defs.deep ((S.D.globals.getD (i-1) default).ty) w = true)
+    (hv : (raw.zipIdx.map fun (w,j) => if j = 0 then w else
+      Mean.globalSlots S.D Defs.deep ((S.D.globals.getD (j-1) default).ty) w)[i]? = some v) :
+    Fits S H T v ((S.D.globals.getD (i-1) default).ty) := by
+  simp only [List.getElem?_map,List.getElem?_zipIdx,Nat.zero_add] at hv
+  cases h : raw[i]? with
+  | none => simp [h] at hv
+  | some w =>
+    simp [h,hi] at hv
+    rw [← hv]
+    simpa [Array.getD_eq_getD_getElem?] using (globalSlots_fits (S := S) (H := H) (T := T) Defs.deep _ _ (hc w h))
+
+#print axioms load_global_fits
+end Ku.Cover

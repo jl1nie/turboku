@@ -19,7 +19,7 @@
 | tag | ○ | ○ | I: Shape.place、実際に読んだ enum tag と辺の対応、G/H: TagLiveClean |
 | check | ○ | ○ | I: numTy/Ok、fine/enabled、omitted 範囲、数: counts/valuation |
 | size | ○ | ○ | I: mine（unique は Live.inj から）、numTy/Ok、fine/enabled、数: counts、lenRange、H: NoArenaAt |
-| change | △ | △ | 実際のリスト長更新の Live 保存・型・フレーム、Judge の書込み列を証明。事象の最後の接続と f.more の新規有効要素の意味を At から出す（put/消去/合流/添字検査） |
+| change | △ | △ | 実際のリスト長更新の Live 保存・型・フレーム、Judge の書込み列を証明。AtMore を定義し、合流・has・read/非read、4分岐の値の Fits を証明。put の実書込みから More、場所の再評価、共通 At への移行と事象出口が残る |
 | open | — | — | EventOpen.open_known は既知の asked の場所だけ。At・Live、名前付けの ScalarReady と Kind.walks/.lent は未接続 |
 | call | — | — | G: CallFrameRule、caller の Settled/real 保存、外の関数は Promise.run の証明から OutsideSmall |
 | drop | ○ | ○ | G/H: DropLiveRule（実際の drop の掃除）、I: 辺・dead |
@@ -44,3 +44,6 @@ Form.S と LiveBase.world で g.S を固定し、Grown で保存する。def の
 
 ## zero の型
 EventZeroFit: zero_fits_deep、numerical_zero_fits、globalSlots_fits。zeroReady は燃料内で初期化可能な型の実行可能検査、globalInputOk は実際のダンプ値と型の再帰的な照合。ポインタや通常の参照など zero が .none を返す型では strict Fits を無条件に主張しない。event_begin_live で実際の beginValue から Fits true、非none時の strict Fits、ScalarReady、参照/コード無しを導出。全160ファイル（Event112）を空 out で再構築した上で EventZeroFit と EventLiveBegin をコンパイル（既存 EventLiveBegin を import するファイルなし）。合計161、Event113。sorry/追加 axiom 0。
+
+## more の意味の部品
+EventMore.lean の More は実際の p の場所と count k の非none の要素、型 Fits を持つ。AtMore は At の強化形で、まだ既存の全 At の使用箇所は移していない。More.has/join/actOn/same_objects、More.inc_fit（実際の len+1）、numeric_count_fit/zero_count_fit/exact_sub_fit が通る。exact_sub_fit は同じ場所の決定的な再評価 ListPlaceExact を前提にし、それを I の添字条件と Live から出す仕事は残る。put の末尾の実際の書込から More を作る段階は未完。tag の gone / more の .any,.near は tag-more-check.py で全集合検査中。
