@@ -90,6 +90,63 @@ theorem actual_variant_delayed_serial {c : Cx} {r : Root} {tag : Nat} {ls : List
   rw [actual_variant_reads lo hi (false,[]) readReady,
       actual_variant_gets lo hi getReady, ← variant_serial_delayed]
 
+
+theorem numGet_preserves_other_empty {c : Cx} {w : W} {x y : Nat}
+    (distinct : x ≠ y) (empty : (w.f.vs.getD y {}).has = .none) :
+    ((numGetState c x w).f.vs.getD y {}).has = .none := by
+  change ((w.f.vs.setIfInBounds x {has := .full}).getD y {}).has = .none
+  rw [getD_set]
+  simp only [distinct,false_and,ite_false]
+  exact empty
+
+/-- Empty distinct numeric destinations suffice for every delayed
+gets. There is no separate readiness assumption for each prefix. -/
+theorem variant_get_ready_of_distinct {c : Cx} {l : List (Nat × Nat)} {w : W}
+    (distinct : (l.map Prod.fst).Nodup)
+    (empty : ∀ p ∈ l, (w.f.vs.getD p.1 {}).has = .none)
+    (scalar : ∀ p ∈ l, (shares c.D (handTy c p.1) || views c.D (handTy c p.1)) = false) :
+    VariantGetReady c l w := by
+  induction l generalizing w with
+  | nil => trivial
+  | cons a tl ih =>
+    obtain ⟨x,f⟩ := a
+    simp only [List.map_cons,List.nodup_cons] at distinct
+    refine ⟨empty (x,f) (by simp),scalar (x,f) (by simp),?_⟩
+    apply ih distinct.2
+    · intro p hp
+      have ne : x ≠ p.1 := by
+        intro eq
+        apply distinct.1
+        exact eq ▸ List.mem_map_of_mem hp
+      exact numGet_preserves_other_empty ne (empty p (List.mem_cons_of_mem _ hp))
+    · intro p hp
+      exact scalar p (List.mem_cons_of_mem _ hp)
+
+
+theorem variant_reads_preserve_empty {c : Cx} {r : Root} {tag x : Nat}
+    {l : List (Nat × Nat)} {w : W} (empty : (w.f.vs.getD x {}).has = .none) :
+    ((variantReads c r tag l w).f.vs.getD x {}).has = .none := by
+  induction l generalizing w with
+  | nil => exact empty
+  | cons a tl ih =>
+    apply ih
+    unfold variantReadState
+    exact read_keeps_empty empty
+
+/-- The whole delayed gets readiness follows from the *initial*
+emptiness, distinct names and scalar types: reads preserve emptiness. -/
+theorem variant_get_ready_after_reads {c : Cx} {r : Root} {tag : Nat}
+    {l : List (Nat × Nat)} {w : W}
+    (distinct : (l.map Prod.fst).Nodup)
+    (empty : ∀ p ∈ l, (w.f.vs.getD p.1 {}).has = .none)
+    (scalar : ∀ p ∈ l, (shares c.D (handTy c p.1) || views c.D (handTy c p.1)) = false) :
+    VariantGetReady c l (variantReads c r tag l w) :=
+  variant_get_ready_of_distinct distinct (fun p hp => variant_reads_preserve_empty (empty p hp)) scalar
+
+#print axioms variant_reads_preserve_empty
+#print axioms variant_get_ready_after_reads
+#print axioms numGet_preserves_other_empty
+#print axioms variant_get_ready_of_distinct
 #print axioms actual_variant_delayed_serial
 #print axioms part_variant_num_state
 #print axioms actual_variant_reads
