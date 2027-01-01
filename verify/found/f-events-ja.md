@@ -378,3 +378,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 22:43: EventPastSizeMore は、size が More の根であるスライス自身を書き換える場合でも、.part の列と先頭 .to の実番地の物・道は変わらないため More が保存されることを証明。スライス型の物自身は list の番地ではないので他の場所の値は変わらない。EventPastSize は数式評価→実際の slice 長の write→LenFrameの型・Cov・Tab保存→Live→cleanupを新境界に接続。従来の SizeRules（lenRange はまだ Live へ統合前、arena は H の所属契約、数の一般 E 読取り）を区別して残す。標準3公理のみ。
 
 22:45: EventPastOpen/ EventPastOpenCached は single numeric open の実 starting address・known part・Base.set/Judge.gets・cleanup/edge を AtCore に移行。cached variant ではキャッシュの asked が singleton の tag と対応することを Cov から取り出し、step_on_no_to(names=true) により実機の cached field 読みの一致を導出（旧 Typ.outs 不使用）。uncached/一般の経路は E の ThereCoreFor または実キャッシュの局所対応、複数名の schedule・owner 等は未接続。open 部分移行。標準3公理のみ。
+
+22:49: EventPastMask/ EventPastNew の新しい静的 pending mode と MaskCoreEdgeRule/実 edge の対応を実装。new の fresh/既存スロットの両方で、実機の空node追加と型表拡張、Shared handle だけ mask、実 gets、cleanup→pending 次辺まで証明した。More は pending node が旧番地を変えないこと、実際の代入時に保持又は消去されることから導く。旧 Typ.outs/VarOutDisjoint は型保存から消えた。def の .new 分岐は新境界へ移行。pending 中の他の事象と根 fill の接続は別。標準3公理のみ。
