@@ -297,7 +297,7 @@ theorem LenFrame.asked_cov (h : LenFrame st st') {f : Fact}
     exact ⟨t,l',hu,hm⟩
 
 theorem LenFrame.tab (h : LenFrame st st') (ht : Tab c g ρ st) : Tab c g ρ st' := by
-  refine ⟨?_,?_,ht.only,ht.onlyN⟩
+  refine ⟨?_,?_,ht.only,ht.onlyN, ht.far⟩
   · intro n v' hv' r' hr'
     obtain ⟨v,hv,rel⟩ := h.lies hv'
     obtain ⟨r,hr,hn⟩ := rel.refs hr'

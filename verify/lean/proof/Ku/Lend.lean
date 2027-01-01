@@ -181,7 +181,7 @@ theorem tri_lendAt {w : Bool} {by_ : List Nat} {l : Loan} : Tri c (fun w => Lent
 theorem tri_insider {l : Loan} : Tri c (fun w => Lent f w.f) (insider l) fun _ w => Lent f w.f ∧ (mineB c l.loc = false → ∀ m ∈ insides l.way, (l.loc, m) ∈ c.said.inner) := by
   unfold insider
   refine by_mineB (tri_ite (fun _ => ?_) fun h => tri_pure fun _ hw => ⟨hw, fun e => absurd e (by simpa using h)⟩)
-  exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => mem_un.mpr (.inl h), fun _ h => h, fun _ h => h, fun _ h => h⟩) fun w h hu => ⟨h, fun _ m hm => hu.inner _ (mem_un.mpr (.inr (List.mem_map.mpr ⟨m, hm, rfl⟩)))⟩
+  exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => mem_un.mpr (.inl h), fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩) fun w h hu => ⟨h, fun _ m hm => hu.inner _ (mem_un.mpr (.inr (List.mem_map.mpr ⟨m, hm, rfl⟩)))⟩
 /-- **A reference is made**: what is told of it, and what is known behind it. -/
 theorem tri_lend {p : Place} {w : Bool} {as : View} {b : Bool} (hb : Tab c g ρ st) (ht : Typ c g ρ st) (hc : Cov g ρ st f) (hr : Rooted g ρ p.root) (hs : wayTy g.S.D (rootTy c p.root, false) p.way = some (t, b))
     (hi : ∀ i, .elem i ∈ p.way → okIdx c i) (hu : ∀ x, p.root = .var x → (f.vs.getD x {}).has = .full) :

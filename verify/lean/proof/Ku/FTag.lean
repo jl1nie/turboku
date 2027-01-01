@@ -127,7 +127,7 @@ set_option autoImplicit true
 
 theorem tab_asked {c : Cx} {g : Call} {ρ : Env} {st : St} {a : Option (Place × Base.At)}
     (h : Tab c g ρ st) : Tab c g ρ {st with asked := a} :=
-  ⟨h.globs,h.nodes,h.only,h.onlyN⟩
+  ⟨h.globs,h.nodes,h.only,h.onlyN, h.far⟩
 
 end Ku.Event.Revised
 namespace Ku.Event.Revised
@@ -172,7 +172,7 @@ set_option maxHeartbeats 1000000
 theorem typ_core_asked {c : Cx} {g : Call} {ρ : Env} {st : St}
     {a : Option (Place × Base.At)} (h : TypCore c g ρ st) :
     TypCore c g ρ {st with asked := a} :=
-  ⟨h.mine,h.inner,h.hot,h.D,⟨h.typed.fits,h.typed.node,h.typed.text⟩,
+  ⟨h.mine,h.inner,h.hot,h.asks,h.D,⟨h.typed.fits,h.typed.node,h.typed.text⟩,
    h.vars,h.full,h.first,h.globTy,h.text,h.globs,h.entry⟩
 
 theorem found_tag_bound {g : Call} {ρ : Env} {st : St} {a : Base.At}

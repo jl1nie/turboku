@@ -133,7 +133,7 @@ theorem pending_alloc_cov_marks {g : Call} {ρ : Env} {st : St} {f : Fact}
     exact pending_val_old (h.vars x o b ho hb hl)
   · intro x d v hx hv r hr
     obtain ⟨l,hl,ht,hg⟩ := h.outs x d v hx (pending_out_back bound hv) r hr
-    exact ⟨l,hl,ht,fun stale old safe hot => pending_there_old (hg stale (fun h hn => old h (pending_ofNode_old hn)) safe hot)⟩
+    exact ⟨l,hl,ht,fun stale old hot => pending_there_old (hg stale (fun h hn => old h (pending_ofNode_old hn)) hot)⟩
   · intro x l hx
     have hh := h.flags x l hx
     simpa only [Flag,pending_var_eq bound] using hh
@@ -294,9 +294,9 @@ theorem fresh_gets_cov_mask {c : Cx} {g : Call} {ρ : Env} {st : St}
       · exact .inl h
       · obtain ⟨B',hB',hLess⟩ := weak.outs _ _ hB
         exact .inr ⟨B',by rw [got1.outs]; exact hB',by rw [hLess.1]; exact hL⟩
-    · intro stale old safe hg'
+    · intro stale old hg'
       apply new_there
-      refine hg (by rw [← r1,← s1]; exact stale) ?_ ?_ hg'
+      refine hg (by rw [← r1,← s1]; exact stale) ?_ (hg'.imp (fun ⟨safe,hq⟩ => ⟨?_,hq⟩) id)
       · intro hOld hNode
         rw [← r3,← s3]
         exact old (by rw [s2,r2]; exact hOld) (by obtain ⟨b,hb,hn⟩ := hNode; exact ⟨b,new_obj_forward hb,hn⟩)
@@ -320,7 +320,7 @@ theorem fresh_gets_cov_mask {c : Cx} {g : Call} {ρ : Env} {st : St}
       exact ⟨u,new_var_forward fresh hu,hne⟩
   · intro l u n h hlu hot stale r hur renew
     apply new_there
-    refine hc.stale l u n h (new_glob_back bound hlu) hot (by rw [← r1,← s1]; exact stale) r hur ?_
+    refine hc.stale l u n (by rw [← r4,← s4]; exact h) (new_glob_back bound hlu) hot (by rw [← r1,← s1]; exact stale) r hur ?_
     intro old node
     have hN : OfNode (newSt st v) r := by obtain ⟨b,hb,hn⟩ := node; exact ⟨b,new_obj_forward hb,hn⟩
     rw [← r3,← r4,← s3,← s4]

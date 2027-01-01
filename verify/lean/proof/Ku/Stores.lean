@@ -34,9 +34,10 @@ structure Acts (c : Cx) (L : List Loan) (es : List Nat) (f f' : Fact) : Prop whe
   flags : ∀ p ∈ f'.flags, p ∈ f.flags ∧ ∀ q ∈ L, ∀ x, q.loc = .var x → p.1 ≠ x
   rest : f'.stale = f.stale ∧ f'.old = f.old ∧ f'.renew = f.renew ∧ f'.fresh = f.fresh
   asked : f'.asked = none ∨ f'.asked = f.asked ∧ ∀ q ∈ L, ∃ x, q.loc = .var x ∧ ∀ p l v, f.asked = some (p, l, v) → .var x ∉ v
-theorem Acts.nil : Acts c [] es f f := ⟨rfl, fun _ => ⟨LessV.refl, by simp⟩, fun _ u h => ⟨u, h, LessV.refl, by simp⟩, fun _ h => ⟨h, by simp⟩, ⟨rfl, rfl, rfl, rfl⟩, .inr ⟨rfl, by simp⟩⟩
+  told : ∀ q ∈ L, Listed c q
+theorem Acts.nil : Acts c [] es f f := ⟨rfl, fun _ => ⟨LessV.refl, by simp⟩, fun _ u h => ⟨u, h, LessV.refl, by simp⟩, fun _ h => ⟨h, by simp⟩, ⟨rfl, rfl, rfl, rfl⟩, .inr ⟨rfl, by simp⟩, by simp⟩
 theorem Acts.cons (h : Acts c [q] es f f1) (k : Acts c L es f1 f2) : Acts c (q :: L) es f f2 := by
-  refine ⟨k.size.trans h.size, fun y => ⟨(h.vs y).1.trans (k.vs y).1, fun e => ?_⟩, fun l u hu => ?_, fun p hp => ?_, ?_, ?_⟩
+  refine ⟨k.size.trans h.size, fun y => ⟨(h.vs y).1.trans (k.vs y).1, fun e => ?_⟩, fun l u hu => ?_, fun p hp => ?_, ?_, ?_, fun q hq => (List.mem_cons.mp hq).elim (fun e => e ▸ h.told _ (List.mem_singleton.mpr rfl)) (k.told q)⟩
   · have e1 : (f1.vs.getD y {}).has = .full ∨ (f1.vs.getD y {}).has = .maybe := by
       rcases (k.vs y).1.2.2 with h1 | ⟨w, h1⟩
       · rw [← h1]; exact e
@@ -68,8 +69,8 @@ theorem Acts.cons (h : Acts c [q] es f f1) (k : Acts c L es f1 f2) : Acts c (q :
       rcases List.mem_cons.mp hp with rfl | hp
       · exact h2 _ (List.mem_singleton.mpr rfl)
       · rw [e'] at h1; exact h1 p hp
-theorem Acted.one (h : Acted c q es f f') : Acts c [q] es f f' := by
-  refine ⟨h.size, fun y => ⟨(h.vs y).1, fun e p hp => ?_⟩, fun l u hu => ?_, fun p hp => ⟨(h.flags p hp).1, fun p hp' => ?_⟩, ⟨h.rest.1, h.rest.2.1, h.rest.2.2.1, h.rest.2.2.2.1⟩, ?_⟩
+theorem Acted.one (h : Acted c q es f f') (t : Listed c q) : Acts c [q] es f f' := by
+  refine ⟨h.size, fun y => ⟨(h.vs y).1, fun e p hp => ?_⟩, fun l u hu => ?_, fun p hp => ⟨(h.flags p hp).1, fun p hp' => ?_⟩, ⟨h.rest.1, h.rest.2.1, h.rest.2.2.1, h.rest.2.2.2.1⟩, ?_, fun p hp => List.mem_singleton.mp hp ▸ t⟩
   · cases List.mem_singleton.mp hp; have := (h.vs y).2 e; rw [(h.vs y).1.1] at this; exact this
   · obtain ⟨u', h1, h2, h3⟩ := h.outs l u hu
     refine ⟨u', h1, h2, fun e p hp => ?_⟩
@@ -88,7 +89,7 @@ theorem tri_writes {by_ : List Nat} {H : List VF} : Tri c (fun w => w.f = f ∧ 
       · exact h.2.2 _ (List.mem_singleton.mpr rfl)
       · have := k.2.2 q hq; rw [h.2.1] at this; exact this⟩)
     (fun a _ _ w1 => tri_bind ((tri_write (f := w1.f) (H := w1.held)).pre fun w h => by rw [h]; exact ⟨rfl, rfl⟩) fun _ => tri_pure fun w h =>
-      ⟨⟨h.1.one, h.2.1, fun q hq v hv => by cases List.mem_singleton.mp hq; exact h.2.2.2 v hv⟩, h.2.2.1, _, rfl⟩) PUnit.unit w0
+      ⟨⟨h.1.one (.inl ⟨_, h.2.2.1⟩), h.2.1, fun q hq v hv => by cases List.mem_singleton.mp hq; exact h.2.2.2 v hv⟩, h.2.2.1, _, rfl⟩) PUnit.unit w0
   refine ⟨(k default).mono, fun w hp he => ?_⟩
   obtain ⟨h1, h2⟩ := (k w).spec w rfl he
   rw [← hp.1]
@@ -169,7 +170,7 @@ theorem join_bad {u x : VF} (h : ∀ w, (u.join x).has ≠ .bad w) : ∀ w, u.ha
 theorem tri_toldIn {l : Loc} {F : Fact → Prop} : Tri c (fun w => F w.f) (toldIn l A) fun _ w => F w.f ∧ ∀ m ∈ A.loans, (l, m) ∈ c.said.stores := by
   unfold toldIn
   refine by_seq (tri_passed_loans_f F) fun _ => ?_
-  exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => mem_un.mpr (.inl h), fun _ h => h⟩) fun w h hu => ⟨h, fun m hm => hu.stores _ (mem_un.mpr (.inr (List.mem_map.mpr ⟨m, hm, rfl⟩)))⟩
+  exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => mem_un.mpr (.inl h), fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩) fun w h hu => ⟨h, fun m hm => hu.stores _ (mem_un.mpr (.inr (List.mem_map.mpr ⟨m, hm, rfl⟩)))⟩
 theorem tri_stays {l : Loc} {F : Fact → Prop} : Tri c (fun w => F w.f) (Judge.stays l what A) fun r w => F w.f ∧ ∀ m ∈ A.loans, (l, m) ∈ c.said.stores ∨ m ∈ r := by
   unfold Judge.stays
   refine by_seq (tri_passed_loans_f F) fun _ => ?_
@@ -177,7 +178,7 @@ theorem tri_stays {l : Loc} {F : Fact → Prop} : Tri c (fun w => F w.f) (Judge.
   · cases e : m.loc <;> dsimp only <;> first
       | exact tri_err
       | exact tri_pure fun _ h => ⟨h, by simp, .inr (by simp)⟩
-      | exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => mem_un.mpr (.inl h), fun _ h => h⟩) fun w h hu => ⟨h, by simp, .inl (hu.stores _ (mem_un.mpr (.inr (List.mem_singleton.mpr rfl))))⟩
+      | exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => mem_un.mpr (.inl h), fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩) fun w h hu => ⟨h, by simp, .inl (hu.stores _ (mem_un.mpr (.inr (List.mem_singleton.mpr rfl))))⟩
   · obtain ⟨h1, h2⟩ := h.2 m hm
     rcases h2 with h2 | h2
     · exact .inl h2
@@ -199,7 +200,7 @@ theorem tri_agedIn {F : Fact → Prop} (hF : ∀ f m, F f → F { f with marks :
 theorem tri_olden {F : Fact → Prop} : Tri c (fun w => F w.f) (olden l g r s b) fun _ w => F w.f := by
   unfold olden
   refine tri_ite (fun _ => tri_ite (fun _ => tri_modify (fun _ h => h) fun _ h => h) fun _ => ?_) fun _ => tri_pure fun _ h => h
-  have T : Tri c (fun w => F w.f) (tell fun s => { s with olds := un s.olds [if l == .node then b.loc else l] }) fun _ w => F w.f := tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩) fun _ h _ => h
+  have T : Tri c (fun w => F w.f) (tell fun s => { s with olds := un s.olds [if l == .node then b.loc else l] }) fun _ w => F w.f := tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩) fun _ h _ => h
   by_cases h1 : l != .text && l != .raw
   · simp only [h1, ite_true]
     exact by_mineB (tri_ite (fun _ => by_read (tri_ite (fun _ => tri_bind (Q := fun _ _ => False) tri_err fun _ => T.no) fun _ => T)) fun _ => tri_pure fun _ h => h)

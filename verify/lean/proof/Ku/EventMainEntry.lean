@@ -65,8 +65,9 @@ theorem plain_cov {g : Call} {ρ : Env} {st : St} {f : Fact}
 
 theorem plain_tab {c : Cx} {g : Call} {ρ : Env} {st : St} (hp : PlainSt st)
     (only : ∀ n l, l ∈ (c.t.globs.getD n {}).loans → Still l.loc)
-    (onlyN : ∀ l, l ∈ c.t.nodes.loans → Still l.loc) : Ku.Cover.Tab c g ρ st :=
-  ⟨fun _ _ h r hr => by (rw [hp.lies h] at hr; cases hr),fun _ h r hr => by (rw [hp.lies h] at hr; cases hr),only,onlyN⟩
+    (onlyN : ∀ l, l ∈ c.t.nodes.loans → Still l.loc)
+    (far : ∀ x d k l, g.firm x d k → On c k l → g.firm x (min (d + 1) 3) l) : Ku.Cover.Tab c g ρ st :=
+  ⟨fun _ _ h r hr => by (rw [hp.lies h] at hr; cases hr),fun _ h r hr => by (rw [hp.lies h] at hr; cases hr),only,onlyN,far⟩
 
 /-- object 0 of a loaded program (`BaseRead`): the raw memory in front of the globals -/
 def rawObj : Val := .tup (List.replicate 256 .junk)
@@ -78,8 +79,8 @@ def mainSt (orc : List Nat) : St := {objs := [{val := rawObj}],orc}
 
 /-- The call that nobody made. -/
 def mainCall (S : World) (c : Cx) : Call :=
-  {start := 1,globs := 1,outs := fun _ _ _ => False,firm := fun _ => False,mine := fun x => c.f.mine.getD x true,
-    hot := fun _ => True,inner := [],S,T := {n := 1,of := fun _ => ⟨rawTy,false,false⟩}}
+  {start := 1,globs := 1,outs := fun _ _ _ => False,firm := fun _ _ _ => False,mine := fun x => c.f.mine.getD x true,
+    hot := fun _ => True,asks := fun _ => True,inner := [],S,T := {n := 1,of := fun _ => ⟨rawTy,false,false⟩}}
 
 theorem main_obj {orc : List Nat} {o : Nat} {b : Obj} (h : (mainSt orc).objs[o]? = some b) : o = 0 ∧ b = {val := rawObj} := by
   cases o with
@@ -130,7 +131,7 @@ theorem main_entry {S : World} {c : Cx} {f : Fact} (h : MainFact S c f) (hD : S.
       · intro x o w wr i n b node h; obtain ⟨o',b',ho,_⟩ := Ku.Cover.var_ok [] (mainSt orc) h; cases ho
       · intro p hp; rw [span] at hp; cases hp
       · intro p hp; rw [gap] at hp; cases hp
-  · refine ⟨fun _ => rfl,inner.symm,fun _ _ => trivial,hD,typed,?_,?_,?_,?_,?_,?_,?_⟩
+  · refine ⟨fun _ => rfl,inner.symm,fun _ _ => trivial,fun _ _ => trivial,hD,typed,?_,?_,?_,?_,?_,?_,?_⟩
     · intro x o h; cases h
     · intro n hn
       have : n = 0 := by simp only [mainCall] at hn; omega
@@ -140,7 +141,7 @@ theorem main_entry {S : World} {c : Cx} {f : Fact} (h : MainFact S c f) (hD : S.
     · intro _ h; cases h
     · intro n _; rfl
     · intro _ _ _ _ h; exact h.elim
-  · refine plain_tab (main_plain orc) ?_ ?_
+  · refine plain_tab (main_plain orc) ?_ ?_ fun _ _ _ _ h => h.elim
     · intro n l h
       rw [Array.getD_eq_getD_getElem?] at h
       cases e : c.t.globs[n]? with

@@ -41,7 +41,7 @@ theorem Less.cov (h : Less f f') (hc : Cov g ρ st f) : Cov g ρ st f' := by
       · exact .inl h1
       · obtain ⟨u', hu', h3⟩ := h.outs _ _ hu
         exact .inr ⟨u', hu', by rw [h3.1]; exact ha⟩
-    refine ⟨a, w1, h2, fun q2 q3 q4 => h3 (by rw [← r1]; exact q2) (by rw [← r2, ← r3]; exact q3) fun u w hu hw => ?_⟩
+    refine ⟨a, w1, h2, fun q2 q3 q4 => h3 (by rw [← r1]; exact q2) (by rw [← r2, ← r3]; exact q3) (q4.imp (fun ⟨q4,hq⟩ => ⟨fun u w hu hw => ?_,hq⟩) id)⟩
     obtain ⟨u', hu', h3⟩ := h.outs _ _ hu
     rcases h3.2.2 with e | ⟨w', e⟩
     · exact q4 u' w hu' (e.trans hw)
@@ -75,6 +75,8 @@ theorem less_read {c : Cx} : Less f (c.actOn now a .read by_ busy f) := by
 /-- What is changed is told, unless it is of this call alone. -/
 def Told (c : Cx) (a : Loan) (how : Hit) : Prop := how = .read ∨ mineB c a.loc = true ∨ cloB c a.loc = true ∨
   (a.loc, if c.exact a.loc then a.way else [], match how with | .turn es => es | _ => []) ∈ c.said.writes
+/-- This way is one of those that are told when something is put there, or it leads to where the tables tell all. -/
+def Listed (c : Cx) (q : Loan) : Prop := (∃ es, Told c q (.of es)) ∨ q.loc = .node ∨ q.loc = .raw
 theorem tri_told' {F : W → Prop} (hF : ∀ w s, F w → F { w with sum := s }) : Tri c F (told a how) fun _ w => F w ∧ Told c a how := by
   unfold told
   refine by_mineB (by_cloB (by_read (tri_ite (fun h => tri_pure fun _ hw => ⟨hw, ?_⟩) fun _ => ?_)))
@@ -83,7 +85,7 @@ theorem tri_told' {F : W → Prop} (hF : ∀ w s, F w → F { w with sum := s })
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr (.inl h))
-  · exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => mem_un.mpr (.inl h), fun _ h => h, fun _ h => h⟩) fun w h hu => ⟨hF _ _ h, .inr (.inr (.inr (hu.writes _ (mem_un.mpr (.inr (List.mem_singleton.mpr rfl))))))⟩
+  · exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => mem_un.mpr (.inl h), fun _ h => h, fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩) fun w h hu => ⟨hF _ _ h, .inr (.inr (.inr (hu.writes _ (mem_un.mpr (.inr (List.mem_singleton.mpr rfl))))))⟩
 theorem tri_told {F : Fact → Prop} : Tri c (fun w => F w.f) (told a how) fun _ w => F w.f := (tri_told' (F := fun w => F w.f) fun _ _ h => h).post fun _ _ h => h.1
 theorem tri_holders {P : W → Prop} : Tri c P (holders a how) fun _ w => P w :=
   tri_holders_checked.post fun _ _ h => h.1

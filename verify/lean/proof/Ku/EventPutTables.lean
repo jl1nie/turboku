@@ -43,7 +43,7 @@ not assume post-Typ or any property of unchanged references. -/
 structure WriteOutSafe (c : Cx) (g : Call) (st : St) (a : Base.At) (v : Val) : Prop where
   direct : ∀ x d k, g.outs x d k → k.o = a.o → Over a.way k.way →
     toNode c.D 20 (c.f.types.getD x .void) = false → ∀ r ∈ refs v, ¬ OfNode st r
-  firm : ∀ x, g.firm x → a.o < g.globs →
+  firm : ∀ x, (∃ d l, g.firm x d l) → a.o < g.globs →
     toNode c.D 20 (c.f.types.getD x .void) = false → ∀ r ∈ refs v, ¬ OfNode st r
 
 theorem nested_set_nonempty {v v' x : Val} {w : List Sel}
@@ -95,6 +95,6 @@ theorem nested_write_typ {c : Cx} {g : Call} {ρ : Env} {st s : St}
         · exact h.outs x d _ old ht r hr hn0
         · obtain ⟨rfl,hj⟩ := hi
           cases e
-          exact safe.firm x hf (ej ▸ hj) ht r hr hn0
+          exact safe.firm x ⟨_,_,hf⟩ (ej ▸ hj) ht r hr hn0
 
 end Ku.Event.Revised

@@ -13,8 +13,9 @@ structure Up (s s' : Sum) : Prop where
   writes : ∀ l ∈ s.writes, l ∈ s'.writes
   stores : ∀ l ∈ s.stores, l ∈ s'.stores
   past : ∀ l ∈ s.past, l ∈ s'.past
-theorem Up.refl : Up s s := ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩
-theorem Up.trans (h : Up a b) (k : Up b c) : Up a c := ⟨fun _ x => k.touch _ (h.touch _ x), fun _ x => k.inner _ (h.inner _ x), fun _ x => k.writes _ (h.writes _ x), fun _ x => k.stores _ (h.stores _ x), fun _ x => k.past _ (h.past _ x)⟩
+  needs : ∀ n ∈ s.needs, n ∈ s'.needs
+theorem Up.refl : Up s s := ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩
+theorem Up.trans (h : Up a b) (k : Up b c) : Up a c := ⟨fun _ x => k.touch _ (h.touch _ x), fun _ x => k.inner _ (h.inner _ x), fun _ x => k.writes _ (h.writes _ x), fun _ x => k.stores _ (h.stores _ x), fun _ x => k.past _ (h.past _ x), fun _ x => k.needs _ (h.needs _ x)⟩
 /-- What the table says of this function. -/
 def _root_.Ku.Judge.Cx.said (c : Cx) : Sum := c.t.sums.getD c.me {}
 /-- So far nothing was said against it, and all that it does is in the table: that was made in rounds until nothing was new. -/
@@ -157,9 +158,16 @@ def PastExempt (f : Fact) (y d : Nat) : Prop :=
 def PastRecorded (c : Cx) (f : Fact) (l : Loc) : Prop :=
   f.old = true → ∀ y d, l = .out y d → PastExempt f y d ∨ l ∈ c.said.past
 
+theorem needs_add (s : Sum) (g : Nat) : Up s {s with needs := un s.needs [g]} := by
+  refine ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, ?_⟩
+  intro x hx
+  simp only [un,List.foldl_cons,List.foldl_nil]
+  split
+  · exact hx
+  · simp [hx]
 theorem past_add (s : Sum) (l : Loc) :
     Up s {s with past := un s.past [l]} := by
-  refine ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, ?_⟩
+  refine ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, ?_, fun _ h => h⟩
   intro x hx
   simp only [un,List.foldl_cons,List.foldl_nil]
   split
@@ -315,7 +323,7 @@ theorem tri_looks_past :
   cases l with
   | glob g =>
     refine by_get fun k => ?_
-    exact tri_ite (fun _ => tri_tell (fun _ => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩) fun w h _ => h.2) (fun _ => tri_pure fun w h => h.2)
+    exact tri_ite (fun _ => tri_tell (fun s => needs_add s _) fun w h _ => h.2) (fun _ => tri_pure fun w h => h.2)
   | _ => exact tri_pure fun w h => h
 
 #print axioms tri_stales_past

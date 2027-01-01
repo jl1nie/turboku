@@ -83,9 +83,9 @@ theorem fresh_gets_cov {c : Cx} {g : Call} {ρ : Env} {st : St}
       · exact .inl h
       · obtain ⟨B',hB',hLess⟩ := weak.outs _ _ hB
         exact .inr ⟨B',by rw [got1.outs]; exact hB',by rw [hLess.1]; exact hL⟩
-    · intro stale old safe hg'
+    · intro stale old hg'
       apply new_there
-      refine hg (by rw [← r1,← s1]; exact stale) ?_ ?_ hg'
+      refine hg (by rw [← r1,← s1]; exact stale) ?_ (hg'.imp (fun ⟨safe,hq⟩ => ⟨?_,hq⟩) id)
       · intro hOld hNode
         rw [← r3,← s3]
         exact old (by rw [s2,r2]; exact hOld) (by obtain ⟨b,hb,hn⟩ := hNode; exact ⟨b,new_obj_forward hb,hn⟩)
@@ -109,7 +109,7 @@ theorem fresh_gets_cov {c : Cx} {g : Call} {ρ : Env} {st : St}
       exact ⟨u,new_var_forward fresh hu,hne⟩
   · intro l u n h hlu hot stale r hur renew
     apply new_there
-    refine hc.stale l u n h (new_glob_back bound hlu) hot (by rw [← r1,← s1]; exact stale) r hur ?_
+    refine hc.stale l u n (by rw [← r4,← s4]; exact h) (new_glob_back bound hlu) hot (by rw [← r1,← s1]; exact stale) r hur ?_
     intro old node
     have hN : OfNode (newSt st v) r := by obtain ⟨b,hb,hn⟩ := node; exact ⟨b,new_obj_forward hb,hn⟩
     rw [← r3,← r4,← s3,← s4]

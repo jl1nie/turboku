@@ -240,8 +240,8 @@ theorem absent_went_cov {g : Call} {ρ : Env} {st : St} {x : Nat}
       · exact .inl h
       · obtain ⟨u',hu',hLess,_⟩ := hw.outs _ _ hu
         exact .inr ⟨u',hu',by rw [hLess.1]; exact ha⟩
-    · intro stale old safe
-      refine h3 (by rw [← r1]; exact stale) (by rw [← r2,← r3]; exact old) ?_
+    · intro stale old hg
+      refine h3 (by rw [← r1]; exact stale) (by rw [← r2,← r3]; exact old) (hg.imp (fun ⟨safe,hq⟩ => ⟨?_,hq⟩) id)
       intro u w hu hbad
       obtain ⟨u',hu',hLess,_⟩ := hw.outs _ _ hu
       rcases hLess.2.2 with h | ⟨w',h⟩
@@ -352,7 +352,7 @@ def EndLocal (g : Call) (ρ : Env) (l : List Nat) : Prop :=
 theorem ends_tab {c : Cx} {g : Call} {ρ : Env} {st : St} {l : List Nat}
     (ht : Tab c g ρ st) : Tab c g ρ (ρ.ends st l) :=
   ⟨fun n v h r hr => ht.globs n v (ends_lies_back h) r hr,
-    fun v h r hr => ht.nodes v (ends_lies_back h) r hr,ht.only,ht.onlyN⟩
+    fun v h r hr => ht.nodes v (ends_lies_back h) r hr,ht.only,ht.onlyN, ht.far⟩
 
 theorem end_after {c : Cx} {i : Nat} {w : W} {e : Ev} {l : List Nat}
     (hj : (c.f.evs.getD i default).what = .end_ l)
@@ -420,7 +420,7 @@ theorem endRun_more_none {c : Cx} {l : List Nat} {w : W}
 
 theorem ends_typ_core {c : Cx} {g : Call} {ρ : Env} {st : St} {l : List Nat}
     (ht : TypCore c g ρ st) (local_ : EndLocal g ρ l) : TypCore c g ρ (ρ.ends st l) := by
-  refine ⟨ht.mine,ht.inner,ht.hot,ht.D,?_,ht.vars,?_,?_,ht.globTy,ht.text,ht.globs,ht.entry⟩
+  refine ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,?_,ht.vars,?_,?_,ht.globTy,ht.text,ht.globs,ht.entry⟩
   · refine ⟨?_,?_,?_⟩
     · intro o b hb
       obtain ⟨a,ha,_,hv,_⟩ := ends_back hb

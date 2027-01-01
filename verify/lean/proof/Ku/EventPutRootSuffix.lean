@@ -45,7 +45,7 @@ theorem root_write_typ {c : Cx} {g : Call} {ρ : Env} {st s : St}
         · exact h.outs x d _ old ht r hr hn0
         · obtain ⟨rfl,hj⟩ := hi
           cases e
-          exact safe.firm x hf (ej ▸ hj) ht r hr hn0
+          exact safe.firm x ⟨_,_,hf⟩ (ej ▸ hj) ht r hr hn0
 
 theorem put_root_suffix {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env}
     {st : St} {a : Base.At} {d : List Nat} {t : Ty} {v u : Val} {q : Loan} {r : Found}

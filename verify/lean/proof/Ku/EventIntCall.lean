@@ -188,7 +188,7 @@ theorem call_back {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st s : S
     · intro l v n _ h _ _ r hr; rw [(seen (by simp) h).1] at hr; cases hr
     · obtain ⟨ν,h1,h2⟩ := nums_keep ha.cov.nums nums; exact ⟨ν,numS ν h1,h2⟩
   · have ht := ha.typ
-    refine ⟨ht.mine,ht.inner,ht.hot,ht.D,typed,?_,?_,?_,?_,?_,?_,?_⟩
+    refine ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,typed,?_,?_,?_,?_,?_,?_,?_⟩
     · intro x o h
       show ((extend g.T s.objs.length) o).ty = _ ∧ ((extend g.T s.objs.length) o).node = false
       rw [le.2 o (varLow h)]; exact ht.vars x o h
@@ -207,7 +207,7 @@ theorem call_back {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st s : S
       show ((extend g.T s.objs.length) n).node = false
       rw [le.2 n (globLow hn)]; exact ht.globs n hn
     · intro _ _ _ _ h; exact (outs _ _ _ h).elim
-  · refine ⟨fun n v h r hr => by (rw [(seen (by simp) h).1] at hr; cases hr),fun v h r hr => by (rw [(seen (by simp) h).1] at hr; cases hr),?_,?_⟩
+  · refine ⟨fun n v h r hr => by (rw [(seen (by simp) h).1] at hr; cases hr),fun v h r hr => by (rw [(seen (by simp) h).1] at hr; cases hr),?_,?_,ha.tab.far⟩
     · intro n l h; rw [none_.glob n] at h; cases h
     · intro l h; rw [none_.2] at h; cases h
   · intro p h; rw [more] at h; cases h

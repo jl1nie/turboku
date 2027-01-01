@@ -5,6 +5,9 @@ namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
+theorem grown_spot {g : Call} {U : Objs} {l : Loc} {k : Ref} (key : U k.o = g.T k.o) (h : Spot g l k) : Spot {g with T := U} l k := by
+  cases l <;> simpa only [Spot,key] using h
+
 theorem grown_tells {g : Call} {ρ : Env} {U : Objs} {r : Ref} {l : Loan}
     (le : Objs.le g.T U) (bound : r.o < g.T.n) (h : Tells g ρ l r) :
     Tells {g with T := U} ρ l r := by
@@ -12,7 +15,8 @@ theorem grown_tells {g : Call} {ρ : Env} {U : Objs} {r : Ref} {l : Loan}
   have key : U k.o = g.T k.o := le.2 _ (by rwa [ho])
   have key' := le.2 _ bound
   have hfrom : From {g with T := U} ρ l.loc k := by
-    cases hloc : l.loc <;> simp only [From,hloc,Firm,key] at hf ⊢ <;> exact hf
+    cases hloc : l.loc <;> simp only [From,hloc,Firm,key] at hf ⊢ <;>
+      first | exact hf | exact hf.imp id fun ⟨l,a,b,s,d⟩ => ⟨l,a,b,grown_spot key s,d⟩
   exact ⟨⟨k,t,rest,hfrom,ho,hw,hs,by simpa only [key'] using ht,ha⟩,h2,h3⟩
 
 theorem grown_firm {g : Call} {U : Objs} {r : Ref}
@@ -74,7 +78,8 @@ theorem grown_way {g : Call} {ρ : Env} {U : Objs} {l : Loan} {b : Bool} {o : Na
   have key : U k.o = g.T k.o := le.2 _ (by rwa [ho])
   have key' := le.2 _ bound
   have hfrom : From {g with T := U} ρ l.loc k := by
-    cases hloc : l.loc <;> simp only [From,hloc,Firm,key] at hf ⊢ <;> exact hf
+    cases hloc : l.loc <;> simp only [From,hloc,Firm,key] at hf ⊢ <;>
+      first | exact hf | exact hf.imp id fun ⟨l,a,b,s,d⟩ => ⟨l,a,b,grown_spot key s,d⟩
   exact ⟨k,t,rest,hfrom,ho,hw,hs,by simpa only [key'] using ht,ha⟩
 
 theorem grown_cov {g : Call} {U : Objs} {ρ : Env} {st : St} {f : Fact}
@@ -88,7 +93,7 @@ theorem grown_cov {g : Call} {U : Objs} {ρ : Env} {st : St} {f : Fact}
     obtain ⟨k,b,hk,hb,hl,hv'⟩ := hv
     have bound := fits_refs_bounds (mem.fits k.o b hb) (refs_of hv' _ hr)
     have ⟨a,ha,ht,hg⟩ := h.outs x d v hx ⟨k,b,hk,hb,hl,hv'⟩ r hr
-    exact ⟨a,ha,grown_tells le bound ht,fun stale old safe hot => hg stale old safe (hot.imp id (grown_firm le bound).mp)⟩
+    exact ⟨a,ha,grown_tells le bound ht,fun stale old hot => hg stale old (hot.imp id (grown_firm le bound).mp)⟩
   · have hh := h.asked
     cases hf : f.asked with
     | none => trivial
@@ -103,7 +108,7 @@ theorem grown_typ {c : Cx} {g : Call} {U : Objs} {ρ : Env} {st : St}
     (bound : NewBoundary g ρ st)
     (kinds : ∀ o, (U o).text = true → (U o).node = false) :
     Typ c {g with T := U} ρ st := by
-  refine ⟨h.mine,h.inner,h.hot,h.D,?_,?_,h.full,h.first,?_,kinds,?_,h.outs⟩
+  refine ⟨h.mine,h.inner,h.hot,h.asks,h.D,?_,?_,h.full,h.first,?_,kinds,?_,h.outs⟩
   · refine ⟨?_,?_,?_⟩
     · intro o b hb
       rcases h.typed.fits o b hb with hv | hv
@@ -140,7 +145,7 @@ theorem grown_typ {c : Cx} {g : Call} {U : Objs} {ρ : Env} {st : St}
 theorem grown_tab {c : Cx} {g : Call} {U : Objs} {ρ : Env} {st : St}
     (le : Objs.le g.T U) (mem : Mem g.S g.T st) (h : Tab c g ρ st) :
     Tab c {g with T := U} ρ st := by
-  refine ⟨?_,?_,h.only,h.onlyN⟩
+  refine ⟨?_,?_,h.only,h.onlyN, h.far⟩
   · intro n v hv r hr
     obtain ⟨o,b,hi,hb,hl,rfl⟩ := hv
     obtain ⟨l,hl',ht⟩ := h.globs n b.val ⟨o,b,hi,hb,hl,rfl⟩ r hr

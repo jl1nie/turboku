@@ -55,7 +55,7 @@ theorem append_plain_cov {g : Call} {ρ : Env} {st : St} {u : Val} {f : Fact}
     exact append_val_old (h.vars x o b ho hb hl)
   · intro x d v hx hv r hr
     obtain ⟨l,hl,ht,hg⟩ := h.outs x d v hx (append_out_back bound hv) r hr
-    exact ⟨l,hl,ht,fun stale old safe hot => new_there (hg stale (fun h hn => old h (append_ofNode_old hn)) safe hot)⟩
+    exact ⟨l,hl,ht,fun stale old hot => new_there (hg stale (fun h hn => old h (append_ofNode_old hn)) hot)⟩
   · intro x l hx
     have hh := h.flags x l hx
     simpa only [Flag,append_var_eq bound] using hh

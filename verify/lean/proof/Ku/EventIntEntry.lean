@@ -93,8 +93,8 @@ theorem params_look : ∀ (l : List Nat) (vs : List Val) (st : St) (ρ : Env), l
 
 /-- A call from a memory of numbers, which gets numbers. -/
 def intCall (S : World) (c : Cx) (k : Nat) (T0 : Objs) : Call :=
-  {start := T0.n,globs := 1,outs := fun _ _ _ => False,firm := fun _ => False,mine := fun x => c.f.mine.getD x true,
-    hot := fun _ => True,inner := [],S,
+  {start := T0.n,globs := 1,outs := fun _ _ _ => False,firm := fun _ _ _ => False,mine := fun x => c.f.mine.getD x true,
+    hot := fun _ => True,asks := fun _ => True,inner := [],S,
     T := {n := T0.n + (S.params k).length,of := fun o => if o < T0.n then T0 o else ⟨(S.params k).getD (o - T0.n) .i32,false,false⟩}}
 
 /-- A number that is known of at the start is one of a parameter, and no more is said of it than its type says. -/
@@ -290,7 +290,7 @@ theorem int_entry {S : World} {c : Cx} {f : Fact} {k : Nat} {l : List Nat} {vs :
           dsimp only
           exact ⟨Int.le_trans h1 h4,Int.le_trans h5 h2⟩
       · intro q hq; rw [gap] at hq; cases hq
-  · refine ⟨fun _ => rfl,inner.symm,fun _ _ => trivial,hD,typed,?_,?_,?_,?_,?_,?_,?_⟩
+  · refine ⟨fun _ => rfl,inner.symm,fun _ _ => trivial,fun _ _ => trivial,hD,typed,?_,?_,?_,?_,?_,?_,?_⟩
     · intro x o h; obtain ⟨j,hj,rfl⟩ := name h; rw [tyNew hj]; exact ⟨hS x,rfl⟩
     · intro n hn
       have : n = 0 := by simp only [intCall] at hn; omega
@@ -305,7 +305,7 @@ theorem int_entry {S : World} {c : Cx} {f : Fact} {k : Nat} {l : List Nat} {vs :
       have : n = 0 := by simp only [intCall] at hn; omega
       subst this; rw [le.2 0 pos]; exact good.zero
     · intro _ _ _ _ h; exact h.elim
-  · refine ⟨fun n v h r hr => by (rw [seen (by simp) h] at hr; cases hr),fun v h r hr => by (rw [seen (by simp) h] at hr; cases hr),?_,?_⟩
+  · refine ⟨fun n v h r hr => by (rw [seen (by simp) h] at hr; cases hr),fun v h r hr => by (rw [seen (by simp) h] at hr; cases hr),?_,?_,fun _ _ _ _ h => h.elim⟩
     · intro n l h
       rw [Array.getD_eq_getD_getElem?] at h
       cases e : c.t.globs[n]? with

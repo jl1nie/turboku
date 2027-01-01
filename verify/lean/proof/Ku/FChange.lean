@@ -299,7 +299,7 @@ theorem LenFrame.acts_cov {st s : St} {c : Cx} {L : List Loan} {es : List Nat} {
       · exact .inl h
       · obtain ⟨u',hu',hless,_⟩ := act.outs _ _ hu
         exact .inr ⟨u',hu',by rwa [hless.1]⟩
-    refine ⟨a,hm',hn.tells ht,fun hs ho hf hhot => frame.there hn (hgood (by rwa [← r1]) ?_ ?_ (hhot.imp id hn.firm.mp))⟩
+    refine ⟨a,hm',hn.tells ht,fun hs ho hhot => frame.there hn (hgood (by rwa [← r1]) ?_ (hhot.imp (fun ⟨hf,hq⟩ => ⟨?_,hq⟩) hn.firm.mp))⟩
     · intro old node
       rw [← r3]
       exact ho (by rwa [r2]) ((frame.ofNode hn).mpr node)
@@ -313,7 +313,7 @@ theorem LenFrame.acts_cov {st s : St} {c : Cx} {L : List Loan} {es : List Nat} {
   · intro l v' n he hv' hot stale r' hr' old
     obtain ⟨v,hv,rel⟩ := frame.lies hv'
     obtain ⟨r,hr,hn⟩ := rel.refs hr'
-    exact frame.there hn (hc.stale l v n he hv hot (by rwa [← r1]) r hr (fun o node => by rw [← r3,← r4]; exact old (by rwa [r2]) ((frame.ofNode hn).mpr node)))
+    exact frame.there hn (hc.stale l v n (by rw [← r4]; exact he) hv hot (by rwa [← r1]) r hr (fun o node => by rw [← r3,← r4]; exact old (by rwa [r2]) ((frame.ofNode hn).mpr node)))
   · rcases act.asked with he | ⟨he,_⟩
     · rw [he]; trivial
     · rw [he]; exact frame.asked_cov hc.asked

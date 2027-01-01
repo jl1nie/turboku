@@ -120,7 +120,7 @@ theorem Left.else_ (S : Left o st st') (h : i ≠ o) : st'.objs[i]? = st.objs[i]
 theorem Left.is (S : Left o st st') : Is g ρ st l i → Is g ρ st' l i := by
   cases l <;> try exact id
   rintro ⟨b, h1, h2⟩; obtain ⟨b', h3, h4, _⟩ := S.objs i b h1; exact ⟨b', h3, by rw [h4]; exact h2⟩
-theorem Left.ofNode (S : Left o st st') : OfNode st r → OfNode st' r := S.is (l := .node) (g := ⟨0, 0, fun _ _ _ => False, fun _ => False, fun _ => false, fun _ => False, [], ⟨default, fun _ _ => .void, fun _ => [], fun _ => .void, 0, fun _ => .void⟩, ⟨0, fun _ => ⟨.void, false, false⟩⟩⟩) (ρ := [])
+theorem Left.ofNode (S : Left o st st') : OfNode st r → OfNode st' r := S.is (l := .node) (g := ⟨0, 0, fun _ _ _ => False, fun _ _ _ => False, fun _ => false, fun _ => False, fun _ => False, [], ⟨default, fun _ _ => .void, fun _ => [], fun _ => .void, 0, fun _ => .void⟩, ⟨0, fun _ => ⟨.void, false, false⟩⟩⟩) (ρ := [])
 /-- What this variable is, it is by no other name. -/
 structure Lone (g : Call) (ρ : Env) (y o : Nat) : Prop where
   at_ : ρ.lookup y = some o
@@ -184,7 +184,8 @@ theorem gone_cov (hc : Cov g ρ st f) (S : Left o st st') (N : Lone g ρ y o) (h
     have hne : k.o ≠ o := fun e => by have := N.hot (.out x d) k (.inl hot) (.inl h1) e; cases this
     rw [S.else_ hne] at h2
     obtain ⟨a, e1, e2, e3⟩ := hc.outs x d v hot ⟨k, b, h1, h2, h3, h4⟩ r hr
-    refine ⟨a, ?_, e2, fun q2 q3 q4 => S.good N hb e2 (e3 (by rw [← r1]; exact q2) (fun e on => by rw [← r3]; exact q3 (by rw [r2]; exact e) (S.ofNode on)) fun u w hu hw => ?_) ?_⟩
+    have base := fun (q2 : Loc.out x d ∉ f'.stale) (q3 : f'.old = true → OfNode st' r → Loc.out x d ∈ f'.renew) => e3 (by rw [← r1]; exact q2) (fun e on => by rw [← r3]; exact q3 (by rw [r2]; exact e) (S.ofNode on))
+    refine ⟨a, ?_, e2, fun q2 q3 q4 => q4.elim (fun ⟨q4, q5⟩ => S.good N hb e2 (fun hp => base q2 q3 (hp.imp (fun hq => ⟨fun u w hu hw => ?_, hq⟩) id)) ?_ (.inl q5)) fun q5 => S.there N hb (base q2 q3 (.inr q5)) (N.firm r q5)⟩
     · rcases e1 with e1 | ⟨u, hu, hl⟩
       · exact .inl e1
       · obtain ⟨u', hu', h5, _⟩ := h.outs _ u hu; exact .inr ⟨u', hu', by rw [h5.1]; exact hl⟩
@@ -208,7 +209,7 @@ theorem gone_cov (hc : Cov g ρ st f) (S : Left o st st') (N : Lone g ρ y o) (h
     rw [S.else_ hne] at h7
     have hl : Lies g ρ st (.glob n) b.val := ⟨i, b, h6, h7, h8, rfl⟩
     obtain ⟨z, e1, e2⟩ := hb.globs n _ hl r hr
-    refine S.there N hb (hc.stale l _ n h1 hl h3 (by rw [← r1]; exact h4) r hr fun e on => ?_) (N.firm r (firm_of_still e2 (hb.only n z e1)))
+    refine S.there N hb (hc.stale l _ n (by rw [← r4]; exact h1) hl h3 (by rw [← r1]; exact h4) r hr fun e on => ?_) (N.firm r (firm_of_still e2 (hb.only n z e1)))
     rw [← r3, ← r4]; exact h5 (by rw [r2]; exact e) (S.ofNode on)
   · rcases h.asked with e | ⟨e, h5⟩
     · rw [e]; trivial

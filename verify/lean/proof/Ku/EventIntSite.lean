@@ -19,8 +19,8 @@ set_option autoImplicit true
 
 instance : Decidable (Up s s') :=
   decidable_of_iff ((∀ l ∈ s.touch, l ∈ s'.touch) ∧ (∀ l ∈ s.inner, l ∈ s'.inner) ∧ (∀ l ∈ s.writes, l ∈ s'.writes) ∧
-      (∀ l ∈ s.stores, l ∈ s'.stores) ∧ ∀ l ∈ s.past, l ∈ s'.past)
-    ⟨fun ⟨a,b,c,d,e⟩ => ⟨a,b,c,d,e⟩,fun ⟨a,b,c,d,e⟩ => ⟨a,b,c,d,e⟩⟩
+      (∀ l ∈ s.stores, l ∈ s'.stores) ∧ (∀ l ∈ s.past, l ∈ s'.past) ∧ ∀ n ∈ s.needs, n ∈ s'.needs)
+    ⟨fun ⟨a,b,c,d,e,f⟩ => ⟨a,b,c,d,e,f⟩,fun ⟨a,b,c,d,e,f⟩ => ⟨a,b,c,d,e,f⟩⟩
 
 instance (c : Cx) (w : W) : Decidable (Ok c w) :=
   decidable_of_iff (w.errs = [] ∧ Up w.sum c.said ∧ (∀ p ∈ w.globs, ∀ l ∈ p.2.loans, l ∈ (c.t.globs.getD p.1 {}).loans) ∧

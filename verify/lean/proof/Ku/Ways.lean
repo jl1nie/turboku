@@ -212,6 +212,18 @@ theorem firm_of_still (h : Tells g ρ l k) (hs : Still l.loc) : Firm g k := by
   obtain ⟨r, t, w, h1, h2, h3⟩ := h.1
   have := still_plain h1 hs
   refine ⟨by rw [← h2]; exact this.1, plain_of h.1 (h.2.1 hs) fun r hr e => by rw [← e]; exact (still_plain hr hs).2⟩
+theorem here_of_still (h : Tells g ρ l k) (hs : Still l.loc) : Spot g l.loc k := by
+  obtain ⟨r, t, w, h1, h2, h3⟩ := h.1
+  cases e : l.loc <;> rw [e] at h1 hs <;> simp only [Still] at hs
+  · exact ⟨h2.symm.trans h1.1, h1.2.1⟩
+  · show (g.T k.o).node = true; rw [← h2]; exact h1.1
+  · show (g.T k.o).text = true; rw [← h2]; exact h1.1
+theorem here_cases (h : Spot g l k) : (l = .glob k.o ∧ k.o < g.globs) ∨ (l = .text ∧ (g.T k.o).text = true) ∨ (l = .node ∧ (g.T k.o).node = true) := by
+  cases l with
+  | glob n => exact .inl ⟨by rw [h.1], by rw [h.1]; exact h.2⟩
+  | text => exact .inr (.inl ⟨rfl, h⟩)
+  | node => exact .inr (.inr ⟨rfl, h⟩)
+  | _ => exact h.elim
 theorem refs_one (h : r ∈ refs (.ref o w wr s b n)) : r = ⟨o, w, wr, s, b, n⟩ := by
   by_cases hz : (o = 0 ∧ w = [] ∧ s = some (0, 0))
   · obtain ⟨rfl, rfl, rfl⟩ := hz

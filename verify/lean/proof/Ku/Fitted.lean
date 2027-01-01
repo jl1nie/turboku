@@ -130,6 +130,6 @@ theorem fit_said {c : Cx} {g : Call} (hD : g.S.D = c.D) (hf : Fits g.S false g.T
     exact ⟨{ l with way := [], w := true }, mem (List.mem_filterMap.mpr ⟨l, h1, by simp [F, hv, hs, h2]⟩), h2⟩
 /-- The same, without a word on the judge. -/
 theorem said_fit {c : Cx} {g : Call} {G : Got} (hD : g.S.D = c.D) (hf : Fits g.S false g.T v t) (h : Said g ρ st v t G.v) : Said g ρ st v t (fitG c.D t G).v ∧ (fitG c.D t G).v.has = G.v.has :=
-  have := (fit_said (P := fun _ => True) hD hf h).spec { f := default } trivial ⟨rfl, ⟨fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h)⟩, fun _ _ h => (nomatch h), fun _ h => (nomatch h)⟩
+  have := (fit_said (P := fun _ => True) hD hf h).spec { f := default } trivial ⟨rfl, ⟨fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩, fun _ _ h => (nomatch h), fun _ h => (nomatch h)⟩
   ⟨this.2.1, this.2.2.1⟩
 end Ku.Cover

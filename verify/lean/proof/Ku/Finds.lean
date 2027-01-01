@@ -31,6 +31,7 @@ structure Typ (c : Cx) (g : Call) (ρ : Env) (st : St) : Prop where
   inner : g.inner = c.said.inner
   /-- who is asked for is told -/
   hot : ∀ l, Seen c l → g.hot l
+  asks : ∀ n ∈ c.said.needs, g.asks n
   D : g.S.D = c.D
   typed : Typed g.S g.T st
   vars : ∀ x o, ρ.lookup x = some o → (g.T o).ty = c.f.types.getD x .void ∧ (g.T o).node = false
@@ -43,12 +44,19 @@ structure Typ (c : Cx) (g : Call) (ρ : Env) (st : St) : Prop where
   globs : ∀ n, n < g.globs → (g.T n).node = false
   /-- behind what is of a type that leads to no node there is none -/
   outs : ∀ x d v, Lies' g ρ st (.out x d) v → toNode c.D 20 (c.f.types.getD x .void) = false → ∀ r ∈ refs v, ¬ OfNode st r
+/-- From this place the tables lead to that one. -/
+def On (c : Cx) : Loc → Loc → Prop
+  | .glob n, l => ∃ a ∈ (c.t.globs.getD n {}).loans, a.loc = l
+  | .node, l => ∃ a ∈ c.t.nodes.loans, a.loc = l
+  | _, _ => False
 /-- The tables are right: what a global variable, or a node, leads to. -/
 structure Tab (c : Cx) (g : Call) (ρ : Env) (st : St) : Prop where
   globs : ∀ n v, Lies g ρ st (.glob n) v → ∀ r ∈ refs v, ∃ l ∈ (c.t.globs.getD n {}).loans, Tells g ρ l r
   nodes : ∀ v, Lies g ρ st .node v → ∀ r ∈ refs v, ∃ l ∈ c.t.nodes.loans, Tells g ρ l r
   only : ∀ n l, l ∈ (c.t.globs.getD n {}).loans → Still l.loc
   onlyN : ∀ l, l ∈ c.t.nodes.loans → Still l.loc
+  /-- what the tables lead to is also where somebody else may have led to -/
+  far : ∀ x d k l, g.firm x d k → On c k l → g.firm x (min (d + 1) 3) l
 theorem refs_junk (z : Shp) : refs z.junk = [] := by
   induction z with
   | num => rfl
@@ -90,7 +98,7 @@ theorem by_ofClo {k : Bool → J β} (h : ∀ b, Tri c P (k b) Z) : Tri c P (ofC
 /-- Nothing but what is told changes. -/
 theorem tri_touch (F : Fact → Prop) : Tri c (fun w => F w.f) (touch l) (fun _ w => F w.f ∧ Seen c l) := by
   refine by_mineB (by_cloB (tri_ite (fun _ => ?_) fun h => tri_pure fun w hw => ⟨hw, ?_⟩))
-  · exact tri_tell (fun s => ⟨fun _ h => mem_un.mpr (.inl h), fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩) fun w h hu => ⟨h, .inr (.inr (hu.touch _ (mem_un.mpr (.inr (List.mem_singleton.mpr rfl)))))⟩
+  · exact tri_tell (fun s => ⟨fun _ h => mem_un.mpr (.inl h), fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩) fun w h hu => ⟨h, .inr (.inr (hu.touch _ (mem_un.mpr (.inr (List.mem_singleton.mpr rfl)))))⟩
   · unfold Seen; cases h1 : mineB c l <;> cases h2 : cloB c l <;> simp_all
 theorem tri_touch' (F : Fact → Prop) : Tri c (fun w => F w.f) (touch l) (fun _ w => F w.f) := (tri_touch F).post fun _ _ h => h.1
 /-- Legacy static acceptance condition, not a semantic no-node guarantee.
@@ -112,7 +120,7 @@ theorem tri_looks_legacy : Tri c (fun w => w.f = f) (looks l) (fun _ w => w.f = 
   unfold looks
   refine tri_bind tri_stales_legacy fun _ => ?_
   cases l with
-  | glob g => exact by_get fun k => tri_ite (fun _ => tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩) fun w h _ => h.2) fun _ => tri_pure fun w h => h.2
+  | glob g => exact by_get fun k => tri_ite (fun _ => tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩) fun w h _ => h.2) fun _ => tri_pure fun w h => h.2
   | _ => exact tri_pure fun _ h => h
 theorem by_behind {k : List Nat → J β} (h : Tri c P (k (((c.t.gets.getD c.me []).lookup (FUNS x)).getD [])) Z) : Tri c P (behind x >>= k) Z := ⟨h.mono, h.spec⟩
 theorem text_refs {s : World} (h : Fits s false T v (.arr n .u8)) : refs v = [] := by
@@ -131,6 +139,23 @@ theorem tri_looks' : Tri c (fun w => w.f = f ∧ Seen c l) (looks l) (fun _ w =>
   (tri_pull (Q0 := fun _ _ => True) (tri_looks.post fun _ _ _ => trivial) fun h => tri_looks.post fun _ _ hw => ⟨hw.1, hw.2, h⟩)
 theorem tri_looks_legacy' : Tri c (fun w => w.f = f ∧ Seen c l) (looks l) (fun _ w => w.f = f ∧ LegacyClean c f l ∧ Seen c l) :=
   (tri_pull (Q0 := fun _ _ => True) (tri_looks_legacy.post fun _ _ _ => trivial) fun h => tri_looks_legacy.post fun _ _ hw => ⟨hw.1, hw.2, h⟩)
+/-- It was set here, or it is said that its value from before is asked for. -/
+def AsksFor (c : Cx) (f : Fact) (l : Loc) : Prop := ∀ n, l = .glob n → n ∈ f.fresh ∨ n ∈ c.said.needs
+theorem tri_looks_asks : Tri c (fun w => w.f = f) (looks l) (fun _ w => w.f = f ∧ AsksFor c f l) := by
+  unfold looks
+  refine tri_bind (tri_stales_past.post fun _ _ h => h.1) fun _ => ?_
+  cases l with
+  | glob g =>
+    refine by_get fun k => tri_ite (fun _ => tri_tell (fun _ => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => mem_un.mpr (.inl h)⟩) fun w h hu =>
+      ⟨h.2, fun n e => by cases e; exact .inr (hu.needs _ (mem_un.mpr (.inr (List.mem_singleton.mpr rfl))))⟩) fun hn => tri_pure fun w h => ⟨h.2, fun n e => by
+        cases e; obtain ⟨rfl, hf⟩ := h; rw [hf] at hn; exact .inl (by simpa using hn)⟩
+  | _ => exact tri_pure fun w h => ⟨h, fun _ e => by cases e⟩
+theorem tri_looks_all : Tri c (fun w => w.f = f ∧ Seen c l) (looks l) (fun _ w => w.f = f ∧ Clean c f l ∧ Seen c l ∧ AsksFor c f l) :=
+  have a := tri_looks' (c := c) (f := f) (l := l); have b := tri_looks_asks (c := c) (f := f) (l := l)
+  ⟨a.mono, fun w h he => have x := a.spec w h he; ⟨x.1, x.2.1, x.2.2, (b.spec w h.1 he).2⟩⟩
+theorem tri_looks_legacy_all : Tri c (fun w => w.f = f ∧ Seen c l) (looks l) (fun _ w => w.f = f ∧ LegacyClean c f l ∧ Seen c l ∧ AsksFor c f l) :=
+  have a := tri_looks_legacy' (c := c) (f := f) (l := l); have b := tri_looks_asks (c := c) (f := f) (l := l)
+  ⟨a.mono, fun w h he => have x := a.spec w h he; ⟨x.1, x.2.1, x.2.2, (b.spec w h.1 he).2⟩⟩
 /-- Legacy conditional inLoc: still relies on Typ.outs, under migration.
 The current F proof must not count this condition as established. -/
 theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (hw : ∃ q : Loan, q.loc = l ∧ Way g ρ q false o way) (ho : st.objs[o]? = some b) (hl : b.live = true)
@@ -169,7 +194,7 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
       obtain ⟨⟨hk0, _, hcl, hsn⟩, hbad⟩ := hw
       have h1 := hcl (by simp) (by simp) (by simp)
       obtain ⟨a, h2, h3, h4⟩ := hc.outs x d _ (ht.hot _ hsn) hlies k hk
-      refine ⟨a, ?_, h3, h4 h1.1 (fun hold hnode => ?_) fun u w hu hw => ?_⟩
+      refine ⟨a, ?_, h3, fun hh => h4 h1.1 (fun hold hnode => ?_) (hh.imp (fun hq => ⟨fun u w hu hw => ?_, hq⟩) id)⟩
       · rcases h2 with rfl | ⟨u, hu, ha⟩
         · exact loans_un.mpr (.inl (List.mem_singleton.mpr rfl))
         · refine loans_un.mpr (.inr ⟨u, ?_, ha⟩)
@@ -190,7 +215,7 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
     have := hc.vars x _ b h1.1 ho hl
     exact ⟨rfl, fun k hk => this.good (.inl hu) k (refs_of hg k hk)⟩
   | glob n =>
-    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks_legacy' fun _ => ?_
+    refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks_legacy_all fun _ => ?_
     rw [e] at h1
     have hlies : Lies g ρ st (.glob n) b.val := ⟨r0.o, b, ⟨h1.1, h1.2.1⟩, ho, hl, rfl⟩
     refine by_read (tri_pure fun w hw => ⟨hw.1, fun k hk => ?_⟩)
@@ -198,7 +223,7 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
     obtain ⟨a, ha, ht1⟩ := hb.globs n _ hlies k hk
     refine ⟨_, List.mem_map_of_mem ha, tells_far ht1, fun _ => ?_⟩
     have h1 := hw.2.1 (by simp) (by simp) (by simp)
-    refine hc.stale (.glob n) _ n (.inl rfl) hlies (ht.hot _ hw.2.2) h1.1 k hk fun hold hnode => ?_
+    refine hc.stale (.glob n) _ n (.inl ⟨rfl, (hw.2.2.2 n rfl).imp id (ht.asks n)⟩) hlies (ht.hot _ hw.2.2.1) h1.1 k hk fun hold hnode => ?_
     rcases h1.2 hold with h2 | h2
     · exfalso
       obtain ⟨b', hb1, hb2⟩ := hnode
@@ -212,7 +237,7 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
     · exact .inl ⟨rfl, h2⟩
   | out x d =>
     rw [e] at h1
-    rcases h1 with h1 | ⟨hf, hd, hfirm⟩
+    rcases h1 with h1 | ⟨hp, hf, hd, hh, hfirm⟩
     · have := H x d e h1; rw [e] at this; exact this
     refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks_legacy' fun _ => ?_
     refine by_get fun k0 => tri_bind (Q := fun _ w => (k0.f = f ∧ w.f = f ∧ LegacyClean c f (.out x d) ∧ Seen c (.out x d)) ∧ ∀ v ∈ (k0.f.outs.filter (·.1 == Loc.out x d)).map (·.2), ∀ w, v.has ≠ .bad w) ?_ fun _ => ?_
@@ -224,22 +249,22 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
       have hk := refs_of hg k hk
       have hcl := hw.1.2.2.1 (by simp) (by simp) (by simp)
       -- What lies in such a place leads to such a place.
-      have fin : (∃ L : List Loan, ∃ a ∈ L, Still a.loc ∧ Tells g ρ a k) → There st k → ∃ a ∈ (k0.f.outs.filter (·.1 == Loc.out x d)).map (·.2) |>.foldl (fun l v => un l v.loans) [loan (.out x (min (d + 1) 3)) true], Tells g ρ a k ∧ (g.hot a.loc ∨ Firm g k → There st k) := by
-        rintro ⟨_, a, _, h4, h5⟩ h6
+      have fin : (∃ L : List Loan, ∃ a ∈ L, Still a.loc ∧ On c hp a.loc ∧ Tells g ρ a k) → There st k → ∃ a ∈ (k0.f.outs.filter (·.1 == Loc.out x d)).map (·.2) |>.foldl (fun l v => un l v.loans) [loan (.out x (min (d + 1) 3)) true], Tells g ρ a k ∧ (g.hot a.loc ∨ Firm g k → There st k) := by
+        rintro ⟨_, a, _, h4, hon, h5⟩ h6
         obtain ⟨u, hu⟩ := sees k hk
-        exact ⟨_, loans_un.mpr (.inl (List.mem_singleton.mpr rfl)), tells_out (l := loan (.out x (min (d + 1) 3)) true) (.inr ⟨hf, by omega, firm_of_still h5 h4⟩) hu rfl (fun h => h), fun _ => h6⟩
-      rcases hfirm.1 with h4 | h4 | h4
+        exact ⟨_, loans_un.mpr (.inl (List.mem_singleton.mpr rfl)), tells_out (l := loan (.out x (min (d + 1) 3)) true) (.inr ⟨a.loc, hb.far _ _ _ _ hf hon, by omega, here_of_still h5 h4, firm_of_still h5 h4⟩) hu rfl (fun h => h), fun _ => h6⟩
+      rcases here_cases hh with ⟨e, h4⟩ | ⟨e, h4⟩ | ⟨e, h4⟩
       · have hlies : Lies g ρ st (.glob r0.o) b.val := ⟨r0.o, b, ⟨rfl, h4⟩, ho, hl, rfl⟩
         obtain ⟨a, ha, ht1⟩ := hb.globs _ _ hlies k hk
-        refine fin ⟨_, a, ha, hb.only _ a ha, ht1⟩ (hc.stale (.out x d) _ r0.o (.inr ⟨x, d, rfl, hf, hd⟩) hlies (ht.hot _ hw.1.2.2.2) hcl.1 k hk fun hold hnode => ?_)
+        refine fin ⟨_, a, ha, hb.only _ a ha, by rw [e]; exact ⟨a, ha, rfl⟩, ht1⟩ (hc.stale (.out x d) _ r0.o (.inr ⟨x, d, rfl, e ▸ hf, hd⟩) hlies (ht.hot _ hw.1.2.2.2) hcl.1 k hk fun hold hnode => ?_)
         rcases hcl.2 hold with h2 | h2
         · exact .inr h2
-        · exact absurd hnode (ht.outs x d _ (.inr ⟨x, d, _, rfl, hf, hlies⟩) h2 k hk)
+        · exact absurd hnode (ht.outs x d _ (.inr ⟨x, d, _, rfl, e ▸ hf, hlies⟩) h2 k hk)
       · rw [text h4] at hk; simp at hk
       · have h5 := (ht.typed.node _ _ ho).mp h4
         have hlies : Lies g ρ st .node b.val := ⟨r0.o, b, ⟨b, ho, h5⟩, ho, hl, rfl⟩
         obtain ⟨a, ha, ht1⟩ := hb.nodes _ hlies k hk
-        exact fin ⟨_, a, ha, hb.onlyN a ha, ht1⟩ (hn h5 k hk)
+        exact fin ⟨_, a, ha, hb.onlyN a ha, by rw [e]; exact ⟨a, ha, rfl⟩, ht1⟩ (hn h5 k hk)
   | node =>
     refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks_legacy' fun _ => ?_
     rw [e] at h1
@@ -506,10 +531,10 @@ theorem step_on {names : Bool} (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : C
             | on _ h6 h7 h8 ih => exact .on ih h6 h7 h8
           exact hth k' (this k' hk')
 theorem Same.typ (h : Same st st') (ht : Typ c g ρ st) : Typ c g ρ st' := by
-  exact ⟨ht.mine, ht.inner, ht.hot, ht.D, h.typed ht.typed, ht.vars, by simp only [h.objs]; exact ht.full, by simp only [h.objs]; exact ht.first, ht.globTy, ht.text, ht.globs, by simp only [h.lies', OfNode, h.objs]; exact ht.outs⟩
+  exact ⟨ht.mine, ht.inner, ht.hot, ht.asks, ht.D, h.typed ht.typed, ht.vars, by simp only [h.objs]; exact ht.full, by simp only [h.objs]; exact ht.first, ht.globTy, ht.text, ht.globs, by simp only [h.lies', OfNode, h.objs]; exact ht.outs⟩
 theorem Same.tab (h : Same st st') (ht : Tab c g ρ st) : Tab c g ρ st' := by
   have hl : ∀ l v, Lies g ρ st' l v ↔ Lies g ρ st l v := by intro l v; exact h.lies
-  exact ⟨by simp only [hl]; exact ht.globs, by simp only [hl]; exact ht.nodes, ht.only, ht.onlyN⟩
+  exact ⟨by simp only [hl]; exact ht.globs, by simp only [hl]; exact ht.nodes, ht.only, ht.onlyN, ht.far⟩
 /-- There is no element where nothing is. -/
 theorem step_zero {names : Bool} (ht : Typ c g ρ st) (hc : Cov g ρ st f) (h : Zero a) (hs : stepTy g.S.D (t, true) s = some (u, b')) (hi : ∀ i, s = .elem i → okIdx c i) :
     Tri c (fun w => w.f = f) (stepOn p names k r s) fun r' w => w.f = f ∧ Both g ρ st a s r' u b' := by

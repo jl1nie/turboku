@@ -12,6 +12,6 @@ theorem tri_insider_more {c : Cx} {m : Option Place} {q : Loan} :
     Tri c (fun w => MoreFrame m w.f) (insider q) fun _ w => MoreFrame m w.f := by
   unfold insider
   refine by_mineB (tri_ite (fun _ => ?_) (fun _ => tri_pure fun _ h => h))
-  exact tri_tell (fun s => ⟨fun _ h => h,fun _ h => mem_un.mpr (.inl h),fun _ h => h,fun _ h => h,fun _ h => h⟩) fun _ h _ => h
+  exact tri_tell (fun s => ⟨fun _ h => h,fun _ h => mem_un.mpr (.inl h),fun _ h => h,fun _ h => h,fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩) fun _ h _ => h
 
 end Ku.Event.Revised

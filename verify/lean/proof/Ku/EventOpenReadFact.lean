@@ -10,7 +10,7 @@ theorem tri_touch_fact_now {c : Cx} {l : Loc} {f : Fact} {now : Nat} :
   unfold touch
   refine by_mineB (by_cloB (tri_ite (fun _ => ?_) fun _ => tri_pure fun _ h => h))
   exact tri_tell (fun s => ⟨fun _ h => mem_un.mpr (.inl h), fun _ h => h,
-    fun _ h => h, fun _ h => h, fun _ h => h⟩) fun _ h _ => h
+    fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩) fun _ h _ => h
 
 theorem tri_act_read_exact {c : Cx} {a : Loan} {by_ : List Nat} {f : Fact} {now : Nat} :
     Tri c (fun w => w.f = f ∧ w.now = now) (act a .read by_)

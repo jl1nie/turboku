@@ -910,7 +910,7 @@ theorem variantReadSum_up (c : Cx) (r : Root) (s : Sum) :
   unfold variantReadSum
   split
   · exact Up.refl
-  · exact ⟨fun _ h => mem_un.mpr (.inl h),fun _ h => h,fun _ h => h,fun _ h => h, fun _ h => h⟩
+  · exact ⟨fun _ h => mem_un.mpr (.inl h),fun _ h => h,fun _ h => h,fun _ h => h, fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩
 
 theorem variant_read_ok_back (c : Cx) (r : Root) (tag field : Nat) (w : W)
     (ok : Ok c (variantReadState c r tag field w)) : Ok c w :=

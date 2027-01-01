@@ -12,6 +12,7 @@ structure TypCore (c : Cx) (g : Call) (ρ : Env) (st : St) : Prop where
   mine : ∀ x, g.mine x = c.f.mine.getD x true
   inner : g.inner = c.said.inner
   hot : ∀ l, Seen c l → g.hot l
+  asks : ∀ n ∈ c.said.needs, g.asks n
   D : g.S.D = c.D
   typed : Typed g.S g.T st
   vars : ∀ x o, ρ.lookup x = some o → (g.T o).ty = c.f.types.getD x .void ∧ (g.T o).node = false
@@ -26,7 +27,7 @@ structure TypCore (c : Cx) (g : Call) (ρ : Env) (st : St) : Prop where
 accessed. New code constructs TypCore directly instead. -/
 theorem Typ.core {c : Cx} {g : Call} {ρ : Env} {st : St}
     (ht : Typ c g ρ st) (entry : EntryPast c g) : TypCore c g ρ st :=
-  ⟨ht.mine,ht.inner,ht.hot,ht.D,ht.typed,ht.vars,ht.full,ht.first,ht.globTy,ht.text,ht.globs,entry⟩
+  ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,ht.typed,ht.vars,ht.full,ht.first,ht.globTy,ht.text,ht.globs,entry⟩
 
 theorem TypCore.same {c : Cx} {g : Call} {ρ : Env} {st s : St}
     (h : TypCore c g ρ st) (hs : Same st s) : TypCore c g ρ s := by
@@ -111,7 +112,7 @@ theorem TypCore.grow {c : Cx} {g : Call} {U : Objs} {ρ : Env} {st : St}
     (globBound : g.globs ≤ g.T.n)
     (kinds : ∀ o, (U o).text = true → (U o).node = false) :
     TypCore c {g with T := U} ρ st := by
-  refine ⟨h.mine,h.inner,h.hot,h.D,?_,?_,h.full,h.first,?_,kinds,?_,h.entry.grow le outsBound⟩
+  refine ⟨h.mine,h.inner,h.hot,h.asks,h.D,?_,?_,h.full,h.first,?_,kinds,?_,h.entry.grow le outsBound⟩
   · refine ⟨?_,?_,?_⟩
     · intro o b hb
       rcases h.typed.fits o b hb with hv | hv

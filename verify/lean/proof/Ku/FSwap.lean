@@ -636,7 +636,7 @@ theorem tri_touch_held {c : Cx} {l : Loc} {H : List VF} :
     Tri c (fun w => w.held = H) (touch l) fun _ w => w.held = H := by
   unfold touch
   refine by_mine fun b => by_ofClo fun b' => tri_ite (fun _ => ?_) fun _ => tri_pure fun _ h => h
-  exact tri_tell (fun s => ⟨fun _ h => mem_un.mpr (.inl h),fun _ h => h,fun _ h => h,fun _ h => h, fun _ h => h⟩) fun _ h _ => h
+  exact tri_tell (fun s => ⟨fun _ h => mem_un.mpr (.inl h),fun _ h => h,fun _ h => h,fun _ h => h, fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩) fun _ h _ => h
 
 theorem tri_act_held {c : Cx} {q : Loan} {how : Hit} {by_ : List Nat} {H : List VF} :
     Tri c (fun w => w.held = H) (act q how by_) fun _ w => w.held = H := by

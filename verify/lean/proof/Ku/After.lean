@@ -418,11 +418,11 @@ theorem Wr.cov (W : Wr c g ρ st a x st' q tw) (hc : Cov g ρ st f) (P : Puts c 
     · exact P.here y b' hy hb'
   · rcases P.outs y d with hw | ⟨po, ps, pr⟩
     · obtain ⟨l, e1, e2, e3⟩ := hw hot v' hl r hr
-      exact ⟨l, e1, e2, fun _ _ _ => e3⟩
+      exact ⟨l, e1, e2, fun _ _ h => e3 (h.imp And.right id)⟩
     obtain ⟨k, b', h1, h2, h3, h4⟩ := hl
     obtain ⟨b, g1, _, g2, g3⟩ := W.back h2
     have old : ∀ v, b.val.get k.way = .ok v → r ∈ refs v → ∃ a, (a = loan (.out y (min (d + 1) 3)) true ∨ ∃ u, (Loc.out y d, u) ∈ f'.outs ∧ a ∈ u.loans) ∧ Tells g ρ a r ∧
-        (.out y d ∉ f'.stale → (f'.old = true → OfNode st' r → .out y d ∈ f'.renew) → (∀ u w, (Loc.out y d, u) ∈ f'.outs → u.has ≠ .bad w) → g.hot a.loc ∨ Firm g r → There st' r) := by
+        (.out y d ∉ f'.stale → (f'.old = true → OfNode st' r → .out y d ∈ f'.renew) → (∀ u w, (Loc.out y d, u) ∈ f'.outs → u.has ≠ .bad w) ∧ g.hot a.loc ∨ Firm g r → There st' r) := by
       intro v hv hr
       obtain ⟨l, e1, e2, e3⟩ := hc.outs y d v hot ⟨k, b, h1, g1, by rw [← g2]; exact h3, hv⟩ r hr
       have hrt := mem_reft W.mem g1 (coll_refs.get hv hr)
@@ -431,18 +431,21 @@ theorem Wr.cov (W : Wr c g ρ st a x st' q tw) (hc : Cov g ρ st f) (P : Puts c 
         · exact .inl e1
         · obtain ⟨u', hu', h5, _⟩ := po _ hu; exact .inr ⟨u', hu', h5 _ hl⟩
       refine ⟨l, w1, e2, fun q2 q3 q4 => ?_⟩
-      · have hG : Good g ρ st r l := ⟨e2, e3 (fun e => q2 (ps e)) (fun e o => pr (q3 (by rw [r2]; exact e) (W.ofNode.mpr o))) fun u w hu => by
-          obtain ⟨u', hu', _, h5⟩ := po _ hu; exact (h5 fun w => q4 u' w hu').1 w⟩
-        refine (W.good hG hrt ?_).2
+      have base := e3 (fun e => q2 (ps e)) (fun e o => pr (q3 (by rw [r2]; exact e) (W.ofNode.mpr o)))
+      rcases q4 with ⟨q4, q5⟩ | q5
+      · have hG : Good g ρ st r l := ⟨e2, fun h => base (h.imp (fun h => ⟨fun u w hu => by
+          obtain ⟨u', hu', _, h5⟩ := po _ hu; exact (h5 fun w => q4 u' w hu').1 w, h⟩) id)⟩
+        refine (W.good hG hrt ?_).2 (.inl q5)
         rcases e1 with rfl | ⟨u, hu, hl⟩
         · exact .inr fun _ _ _ => nohit_nil rfl
         · obtain ⟨u', hu', _, h5⟩ := po _ hu; exact (h5 fun w => q4 u' w hu').2.imp id fun h => h l hl
+      · exact W.there (base (.inr q5)) hrt (safe_plain q5.2)
     rcases g3 with ⟨_, g4⟩ | ⟨g3, _, g4⟩
     · exact old v' (by rw [← g4]; exact h4) hr
     · rcases coll_refs.get_set g4 h4 hr with ⟨v, h5, h6⟩ | ⟨h5, h6⟩
       · exact old v h5 h6
       · obtain ⟨l, e1, e2, e3⟩ := P.newOuts y d k hot h1 g3 h5 r h6
-        exact ⟨l, e1, e2, fun _ _ _ => e3⟩
+        exact ⟨l, e1, e2, fun _ _ h => e3 (h.imp And.right id)⟩
   · obtain ⟨h1, h2⟩ := P.flags _ h
     have h3 := hc.flags y l h1
     cases l with
@@ -463,12 +466,12 @@ theorem Wr.cov (W : Wr c g ρ st a x st' q tw) (hc : Cov g ρ st f) (P : Puts c 
       intro hne hr
       obtain ⟨z, e1, e2⟩ := W.tab.globs n _ hl r hr
       have kp : (l ∈ f.stale → l ∈ f'.stale) ∧ (l ∈ f'.renew → l ∈ f.renew) ∧ (l = .glob n → n ∈ f'.fresh → n ∈ f.fresh) := by
-        rcases h1 with rfl | ⟨y, d, rfl, _, hd⟩
+        rcases h1 with ⟨rfl, _⟩ | ⟨y, d, rfl, _, hd⟩
         · rcases P.glob n with ⟨e, e'⟩ | h
           · exact absurd ⟨e, e', rfl⟩ hne
           · exact ⟨h.1, h.2.1, fun _ => h.2.2⟩
         · exact ⟨(P.far y d hd).1, (P.far y d hd).2, fun e => by cases e⟩
-      refine W.there (hc.stale l _ n h1 hl h3 (fun e => h4 (kp.1 e)) r hr fun e o => ?_) (mem_reft W.mem g1 hr) (safe_plain (firm_of_still e2 (W.tab.only n z e1)).2)
+      refine W.there (hc.stale l _ n (h1.imp (fun h => ⟨h.1, h.2.imp (kp.2.2 h.1) id⟩) id) hl h3 (fun e => h4 (kp.1 e)) r hr fun e o => ?_) (mem_reft W.mem g1 hr) (safe_plain (firm_of_still e2 (W.tab.only n z e1)).2)
       exact (h5 (by rw [r2]; exact e) (W.ofNode.mpr o)).imp (fun h => ⟨h.1, kp.2.2 h.1 h.2⟩) kp.2.1
     rcases g3 with ⟨g3, g4⟩ | ⟨g3, _, g4⟩
     · exact old (fun h => g3 (h6.1.trans h.1)) (by rw [← g4]; exact hr)

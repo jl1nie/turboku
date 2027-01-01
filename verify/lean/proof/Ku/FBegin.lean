@@ -170,9 +170,9 @@ theorem new_begin_rebind {g : Call} {ρ : Env} {st : St} {x : Nat} {v : Val}
       · exact .inl h
       · obtain ⟨B,hB,hLess,_⟩ := hw.outs _ _ hA
         exact .inr ⟨B,hB,by rw [hLess.1]; exact hL⟩
-    · intro stale old safe hg'
+    · intro stale old hg'
       apply new_there
-      refine hg (by rw [← r1]; exact stale) ?_ ?_ hg'
+      refine hg (by rw [← r1]; exact stale) ?_ (hg'.imp (fun ⟨safe,hq⟩ => ⟨?_,hq⟩) id)
       · intro hOld hNode
         rw [← r3]
         exact old (by rw [r2]; exact hOld) (by obtain ⟨b,hb,hn⟩ := hNode; exact ⟨b,new_obj_forward hb,hn⟩)
@@ -194,7 +194,7 @@ theorem new_begin_rebind {g : Call} {ρ : Env} {st : St} {x : Nat} {v : Val}
       exact hf n hn hn0 z hz'
   · intro l u n h hlu hot stale r hur renew
     apply new_there
-    refine hc.stale l u n h (new_glob_back bound hlu) hot (by rw [← r1]; exact stale) r hur ?_
+    refine hc.stale l u n (by rw [← r4]; exact h) (new_glob_back bound hlu) hot (by rw [← r1]; exact stale) r hur ?_
     intro old node
     have hN : OfNode (newSt st v) r := by obtain ⟨b,hb,hn⟩ := node; exact ⟨b,new_obj_forward hb,hn⟩
     rw [← r3, ← r4]

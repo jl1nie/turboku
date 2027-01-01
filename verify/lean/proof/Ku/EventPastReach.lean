@@ -52,9 +52,9 @@ theorem out_read_direct_live {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact}
     (hot : g.hot a.loc ∨ Firm g r)
     (covThere : Loc.out y e ∉ f.stale →
         (f.old = true → OfNode st r → Loc.out y e ∈ f.renew) →
-        (∀ u w, (Loc.out y e, u) ∈ f.outs → u.has ≠ .bad w) →
+        (∀ u w, (Loc.out y e, u) ∈ f.outs → u.has ≠ .bad w) ∧
         g.hot a.loc ∨ Firm g r → There st r) : There st r := by
-  apply covThere known ?_ notBad hot
+  apply covThere known ?_ (hot.imp (fun h => ⟨notBad,h⟩) id)
   intro old node
   exact (direct_out_recorded direct ht.entry ht.typed used old notExempt node).elim
 
@@ -66,8 +66,8 @@ theorem out_read_renew_live {g : Call} {st : St} {f : Fact} {y e : Nat} {a : Loa
     (hot : g.hot a.loc ∨ Firm g r)
     (covThere : Loc.out y e ∉ f.stale →
         (f.old = true → OfNode st r → Loc.out y e ∈ f.renew) →
-        (∀ u w, (Loc.out y e, u) ∈ f.outs → u.has ≠ .bad w) →
+        (∀ u w, (Loc.out y e, u) ∈ f.outs → u.has ≠ .bad w) ∧
         g.hot a.loc ∨ Firm g r → There st r) : There st r :=
-  covThere known (fun _ _ => renew) notBad hot
+  covThere known (fun _ _ => renew) (hot.imp (fun h => ⟨notBad,h⟩) id)
 
 end Ku.Cover

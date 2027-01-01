@@ -933,8 +933,8 @@ theorem weak_store_cov {c : Cx} {g : Call} {ρ : Env} {st : St} {L : List Loan}
       · exact .inl e
       · obtain ⟨u',hu',hlo,_⟩ := out _ _ hu
         exact .inr ⟨u',hu',hlo _ hl⟩
-    · intro ns old good hot'
-      apply hgood (fun hs => ns (stale _ hs)) ?_ ?_ hot'
+    · intro ns old hg
+      refine hgood (fun hs => ns (stale _ hs)) ?_ (hg.imp (fun ⟨good,hq⟩ => ⟨?_,hq⟩) id)
       · intro ho hn
         exact renew _ (old (sto.old.trans ho) hn)
       · intro u w hu hb
@@ -942,7 +942,7 @@ theorem weak_store_cov {c : Cx} {g : Call} {ρ : Env} {st : St} {L : List Loan}
         exact hgood' (fun w => good _ w hu') w hb
   · intro x l hx; exact h.flags x l (sto.flags ▸ hx)
   · intro l v n e hl hot ns r hr premise
-    apply h.stale l v n e hl hot (fun hs => ns (stale _ hs)) r hr
+    apply h.stale l v n (e.imp (fun h => ⟨h.1,h.2.imp (fresh _) id⟩) id) hl hot (fun hs => ns (stale _ hs)) r hr
     intro ho hn
     rcases premise (sto.old.trans ho) hn with h1 | h2
     · exact .inl ⟨h1.1,fresh _ h1.2⟩
@@ -982,7 +982,7 @@ theorem captureStore_relation {c : Cx} {w : W} {y : Nat} {G : Judge.Got}
       (captureStoreJ c y G c w).2.f.more = w.f.more := by
   have tellW : Tri c (fun s => s.f = w.f) (tell fun s => {s with writes := un s.writes [(.var y,[],turns c.D (handTy c y))]}) fun _ s => s.f = w.f := by
     apply tri_tell
-    · intro s; exact ⟨fun _ h => h,fun _ h => h,fun _ h => mem_un.mpr (.inl h),fun _ h => h, fun _ h => h⟩
+    · intro s; exact ⟨fun _ h => h,fun _ h => h,fun _ h => mem_un.mpr (.inl h),fun _ h => h, fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩
     · intro s h _; exact h
   let q : Loan := {loc := .var y}
   have hstore : Tri c (fun s => s.f = w.f) (store q G (handTy c y) false false) fun _ s =>
@@ -995,7 +995,7 @@ theorem captureStore_relation {c : Cx} {w : W} {y : Nat} {G : Judge.Got}
       Sto c [q] (fitG c.D (handTy c y) G).v false w.f s.f ∧ s.f.more = w.f.more := by
     unfold captureStoreJ
     exact by_seq tellW fun _ =>
-      tri_ite (fun _ => by_seq (tri_tell (fun _ => ⟨fun _ h => h,fun _ h => h,fun _ h => h,fun _ h => h, fun _ h => h⟩) fun _ h _ => h) fun _ => hstore)
+      tri_ite (fun _ => by_seq (tri_tell (fun _ => ⟨fun _ h => h,fun _ h => h,fun _ h => h,fun _ h => h, fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩) fun _ h _ => h) fun _ => hstore)
         fun _ => hstore
   exact hk.spec w rfl ok
 

@@ -279,7 +279,7 @@ theorem callStep (h : p.Checked) : p.B.KeepsCall p.pr := by
   have pre : p.B.inv.Pre (.ev k 0 (params (p.fn k).params args {st with asked := none} []).2)
       (params (p.fn k).params args {st with asked := none} []).1 := by
     refine ⟨List.mem_range.mpr hk,⟨fun x hx => ?_,fun x n hx => by rw [lit] at hx; cases hx⟩,_,⟨h1,h2,fun _ h => by cases h⟩,
-      ⟨⟨fun _ _ _ _ _ h => h.elim,fun _ _ _ h => h.elim⟩,fun _ _ _ h => h⟩⟩
+      ⟨⟨fun _ _ _ _ _ h => h.elim,fun _ _ _ _ h => h.elim⟩,fun _ _ _ h => h⟩⟩
     obtain ⟨j,hj⟩ := List.getElem?_of_mem (bound x hx)
     exact ⟨_,(params_look (p.fn k).params args {st with asked := none} [] nodup given.size).1 j x hj⟩
   have hh := ih _ _ pre
@@ -313,7 +313,7 @@ theorem callStep (h : p.Checked) : p.B.KeepsCall p.pr := by
   | ok out =>
     obtain ⟨v,s⟩ := out
     rw [hr] at hh
-    exact hh _ ⟨h1,h2,fun _ h => by cases h⟩ ⟨⟨fun _ _ _ _ _ h => h.elim,fun _ _ _ h => h.elim⟩,fun _ _ _ h => h⟩
+    exact hh _ ⟨h1,h2,fun _ h => by cases h⟩ ⟨⟨fun _ _ _ _ _ h => h.elim,fun _ _ _ _ h => h.elim⟩,fun _ _ _ h => h⟩
 
 theorem cleanStep : p.B.KeepsClean p.pr := by
   intro rest n _ _ st

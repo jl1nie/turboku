@@ -47,7 +47,7 @@ theorem tri_looks_recorded {c : Cx} {f : Fact} {l : Loc} :
   cases l with
   | glob n =>
     refine by_get fun k => ?_
-    exact tri_ite (fun _ => tri_tell (fun _ => ⟨fun _ h => h,fun _ h => h,fun _ h => h,fun _ h => h,fun _ h => h⟩) fun w h _ => h.2) fun _ => tri_pure fun _ h => h.2
+    exact tri_ite (fun _ => tri_tell (fun _ => ⟨fun _ h => h,fun _ h => h,fun _ h => h,fun _ h => h,fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩) fun w h _ => h.2) fun _ => tri_pure fun _ h => h.2
   | _ => exact tri_pure fun _ h => h
 
 theorem tri_inLoc_recorded {c : Cx} {f : Fact} {l : Loc} :

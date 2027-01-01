@@ -23,7 +23,7 @@
 | `ScopedCallCoreRule` | FCall | 呼んだ関数の実際の実行が、要約 `calls` の言う通りになる。`Grown`・`AtCore`・`Live`・`Called` を返す | `CallSite` |  |
 | `CallFrameRule` | FCall | 呼び出しのあとも、呼ぶ側の変数が指す生きた物は生きている | `CallSite` | `call_frame_rule`(GCallFrame), `call_frame_args`(GCallFrame) |
 | `Called` | FCall | 呼び出しのあとの状態と戻り値が、要約の言う通り(`ScopedCallCoreRule` の結論) | `CallSite` |  |
-| `ApartEntry` | EventMineApart | `one`:正確な外の場所の実体は1つで、深さは2未満。`noin`:firm の場所は inner に無い。Gの側で firm に深さを付ける変更が予定されている | `AssignAfterContracts` |  |
+| `ApartEntry` | EventMineApart | `one`:正確な外の場所の実体は1つで、深さは2未満。`noin`:firm の場所は、同じ深さでは inner に無い（`firm_noin`、GNoin） | `AssignAfterContracts` |  |
 | `ArgsLiveRules` | FCall | 引数を左から1つずつ渡す間の条件。動かした引数は、もう渡した値から指されていない | `CallSite` |  |
 | `CoreCleanRule` | EventPastControl | `e.gone` の片付けが、判定の `clean` の言う通りになる。中で呼ばれるのは使う人の `.own`。アリーナの分はH | 20個の Site | `clean_none`(EventIntSite) |
 | `PendingCoreCleanRule` | FDef | 上と同じ。作りかけのノードを1つ持ったまま | `ExistingNodeDefSite`, `FreshNodeDefSite` |  |
@@ -35,7 +35,7 @@
 | `SwapOldCodes` | EventSwapWas | swap で出て来る古い値の関数とクロージャが、判定の集めた物に入っている | `OtherSwapSite` |  |
 | `SwapGatherReady` | EventPastSwapOther | swap で出て来る古い値のノードの参照は、アリーナを作り直したあとなら、新しくした場所から読んだ物だけ | `OtherSwapSite` | `swap_gather_before_reset`(EventPastSwapOther) |
 | `Apart` | Writes | 別の名前で届く物を、この書き込みが壊さない。自分の変数なら `apart_mine` が `ApartEntry` から出す。外と、捕捉した変数は残り | `PendingFillSite`, `BaseExistingSlot`, `ExistingSlot`, `FillNestedCoreSide` | `apart_mine`(EventMineApart) |
-| `Rely` | Put | 呼ぶ側に言った `stores` が、外の場所・大域変数・ノードに入れた物を覆う。`shown` は `ApartEntry.noin` と両立しないとGの側で分かり、firm の深さで直す予定 | `PendingFillSite`, `FillNestedCoreSide`, `PutArenaRootCoreSide`, `PutElemCoreSide`, `PutLastCoreSide`, `PutOrdinaryRootCoreSide`, `SwapOtherCoreSide` |  |
+| `Rely` | Put | 呼ぶ側に言った `stores` が、外の場所・大域変数・ノードに入れた物を覆う。`shown` は firm の深さで、`over` は `writes` に載る道だけ（`Listed`）に直した（entry-conditions-ja.md） | `PendingFillSite`, `FillNestedCoreSide`, `PutArenaRootCoreSide`, `PutElemCoreSide`, `PutLastCoreSide`, `PutOrdinaryRootCoreSide`, `SwapOtherCoreSide` |  |
 | `EntryPast` | EventPastContract | 入口で、作り直しより前の参照に使う物が無い | 間接 | `grow`(EventPastContract) |
 | `Lone` | Gone | この変数の物を、ほかの誰も指していない | `HandMoveRule`, `MaskMoveRule`, `SwapGhostRule` | `int_lone`(EventIntSwap) |
 | `There` | Cover | 値の参照の先が生きている。ノードに入れる値に要る | `FillNestedCoreSide`, `PutElemCoreSide`, `PutLastCoreSide`, `PutOrdinaryRootCoreSide`, `SwapOtherCoreSide` | `new_there`(EventNew), `text_there`(EventDefText), `filled_there`(FFill), `there`(EventLengthFrame), `pending_there_old`(FDef) ほか7 |

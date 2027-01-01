@@ -38,7 +38,7 @@ theorem mine_from_unique {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {s
     rw [same,node] at hn
     cases hn
   | out y e =>
-    rcases other with direct | ⟨_,_,firm⟩
+    rcases other with direct | ⟨_,_,_,_,firm⟩
     · have before := live.outs_before y e b direct
       omega
     · rcases firm.1 with global | isText | isNode
@@ -52,7 +52,7 @@ written variable or event. They belong to G, not a per-write Apart
 assumption. -/
 structure ApartEntry (c : Cx) (g : Call) : Prop where
   one : ∀ x d k k', c.exact (.out x d) = true → g.outs x d k → g.outs x d k' → k = k' ∧ d < 2
-  noin : ∀ x d m, g.firm x → (.out x d, m) ∉ g.inner
+  noin : ∀ x d l m, g.firm x d l → (.out x d, m) ∉ g.inner
 
 theorem apart_mine {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {d : List Nat}
     {x : Nat} {es : List Nat} (ht : TypCore c g ρ st) (live : Live S g k ρ st d)

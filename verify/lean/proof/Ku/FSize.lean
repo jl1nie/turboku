@@ -64,7 +64,7 @@ theorem LenFrame.cov (h : LenFrame st st') {f : Fact} {ns : Num.State}
     obtain ⟨v,hv,rel⟩ := h.lies hv'
     obtain ⟨r,hr,hn⟩ := rel.refs hr'
     obtain ⟨a,hm,ht,hgood⟩ := hc.outs x d v hot hv r hr
-    refine ⟨a,hm,hn.tells ht,fun hs ho hf hhot => h.there hn (hgood hs ?_ hf (hhot.imp id hn.firm.mp))⟩
+    refine ⟨a,hm,hn.tells ht,fun hs ho hhot => h.there hn (hgood hs ?_ (hhot.imp id hn.firm.mp))⟩
     exact fun old node => ho old ((h.ofNode hn).mpr node)
   · intro x l hx
     exact h.flag (hc.flags x l hx)

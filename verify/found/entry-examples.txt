@@ -1,0 +1,52 @@
+### Cov.stale: a global variable is set first and then looked at
+use arena
+struct N { v: u8, t: []u8 } new unsafe tree
+var room: [200]u8
+var trees: arena.Arena
+var p: Option<Shared<N>>
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { p = Some(new N(4, "cd"))
+ if let Some(q) = p { print("{q.v} ") } }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ p = Some(new N(3, "ab"))
+ if let Some(q) = p { print("{q.v} ") }
+ trees = unsafe { arena.new(&mut room) }
+ again() }
+### refused, and rightly: it is looked at first
+use arena
+struct N { v: u8, t: []u8 } new unsafe tree
+var room: [200]u8
+var trees: arena.Arena
+var p: Option<Shared<N>>
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { if let Some(q) = p { print("{q.v} ") } }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ p = Some(new N(3, "ab"))
+ if let Some(q) = p { print("{q.v} ") }
+ trees = unsafe { arena.new(&mut room) }
+ again() }
+### Cov.outs: one of what may lie behind a parameter went bad
+struct H { r: []u8, n: u8, l: &mut [..3][3]u8 }
+var g: [3]u8
+fn look(p: &H) { let q = p.r
+ print("{p.n} ") }
+fn two(p: &mut H, m: &mut [..3][3]u8, c: bool) {
+ if c { p.r = g[..] } else { p.r = p.l[0][..] }
+ p.l.clear()
+ look(p)
+ p.* = H(g[..], 4, m) }
+fn main() { var b: [3]u8
+ var l: [..3][3]u8 = []
+ var m: [..3][3]u8 = []
+ l.push(b)
+ var h = H("ab", 3, &mut l)
+ two(&mut h, &mut m, true) }
+### Rely.over: what is written is beside what the other one leads to
+struct H { r: &u8, n: u8 }
+fn two(p: &mut H, q: &u8, z: &u8) { p.r = z
+ print("{q.*} ") }
+fn main() { var b: u8 = 5
+ var c: u8 = 6
+ var h = H(&c, 3)
+ two(&mut h, &h.n, &b)
+ print("{h.r.*} ") }

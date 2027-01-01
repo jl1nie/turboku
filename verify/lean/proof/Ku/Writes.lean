@@ -742,7 +742,7 @@ structure Apart (c : Cx) (g : Call) (ρ : Env) (q : Loan) (es : List Nat) : Prop
   /-- and nobody who is asked for here leads into such a variable by another name while it is written -/
   alone : ∀ x k, q.loc = .var x → From g ρ (.var x) k → ∀ l k', g.hot l ∨ Still l → From g ρ l k' → k'.o = k.o → l = .var x
   one : ∀ x d k k', c.exact (.out x d) = true → g.outs x d k → g.outs x d k' → k = k' ∧ d < 2
-  noin : ∀ x d m, g.firm x → (.out x d, m) ∉ g.inner
+  noin : ∀ x d l m, g.firm x d l → (.out x d, m) ∉ g.inner
   /-- what lies before where a parameter leads is no other variant then -/
   base : mineOf g q.loc = false → ∀ a : Base.At, Way g ρ q false a.o a.way → ∀ x d k0, g.hot (.out x d) → g.outs x d k0 → k0.o = a.o → ¬(q.loc = .out x d ∧ c.exact q.loc = true) →
     ∀ e k1 rb tw, (e = [] ∨ k0.s.isSome = true ∧ ∃ i, e = [.idx i]) → Und a.way (k0.way ++ e) rb → k0.way ++ e = k1 ++ rb → tyAt g.S.D (g.T k0.o).ty k1 = some tw → ∀ m ∈ marksOf g.S.D tw rb, m ∉ es
@@ -762,12 +762,12 @@ theorem tells_safe {c : Cx} {q l : Loan} (hA : Apart c g ρ q (turns g.S.D tw)) 
   have strict : (∃ x, l.loc = .var x) ∨ (∃ x d, l.loc = .out x d ∧ g.outs x d k0) ∨ Safe g.S g.T tw a k := by
     cases e : l.loc <;> rw [e] at hs h1 <;> simp only [Still, not_true_eq_false] at hs
     · exact .inl ⟨_, rfl⟩
-    · rcases h1 with h1 | ⟨h1, _, h7⟩
+    · rcases h1 with h1 | ⟨_, h1, _, _, h7⟩
       · exact .inr (.inl ⟨_, _, rfl, h1⟩)
       · refine .inr (.inr (safe_plain (plain_from h3 h4 h5 h6 ?_ (by rw [← h2]; exact h7.2))))
         apply List.eq_nil_iff_forall_not_mem.mpr; intro m hm
         have := i2 (by rw [e]; rfl) m hm; rw [e] at this
-        exact hA.noin _ _ m h1 this
+        exact hA.noin _ _ _ m h1 this
     · exact h1.elim
   have h1' := h1
   obtain ⟨k0', t', ra, q1, q2, q3, q4, q5, q6⟩ := hq
@@ -786,7 +786,7 @@ theorem tells_safe {c : Cx} {q l : Loan} (hA : Apart c g ρ q (turns g.S.D tw)) 
         rcases strict with ⟨x, e⟩ | ⟨x, d, e, h7⟩ | h7
         · rw [e] at h1; rw [← heq, e] at q1; exact ⟨q1.2.1.trans h1.2.1.symm, q1.2.2.trans h1.2.2.symm⟩
         · rw [← heq, e] at q1; rw [e] at hx
-          rcases q1 with q1 | ⟨_, q1, _⟩
+          rcases q1 with q1 | ⟨_, _, q1, _⟩
           · have := hA.one _ _ _ _ hx q1 h7; rw [this.1]; exact ⟨rfl, rfl⟩
           · have := (hA.one _ _ _ _ hx h7 h7).2; omega
         · exact absurd hin (h7 eo e he k1 r hu hk1 htw m hm)

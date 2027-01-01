@@ -9,7 +9,7 @@ This is why the caller contract must distinguish actual reachability
 or refine the firm branch; the theorem assumes neither is already done. -/
 theorem past_all_from_firm_conflict {c : Cx} {g : Call} {ρ : Env} {x d o : Nat}
     (recorded : Loc.out x d ∈ c.said.past)
-    (firm : g.firm x) (depth : 2 ≤ d)
+    (firm : g.firm x d .node) (depth : 2 ≤ d)
     (node : (g.T o).node = true)
     (contract : ∀ y e r, Loc.out y e ∈ c.said.past →
       From g ρ (.out y e) r → (g.T r.o).node = false) : False := by
@@ -20,7 +20,7 @@ theorem past_all_from_firm_conflict {c : Cx} {g : Call} {ρ : Env} {x d o : Nat}
     · subst e; simp [q, marksOf]
     · simp [q] at h
   have qfirm : Firm g q := ⟨Or.inr (Or.inr node), qplain⟩
-  have qfrom : From g ρ (.out x d) q := Or.inr ⟨firm, depth, qfirm⟩
+  have qfrom : From g ρ (.out x d) q := Or.inr ⟨.node, firm, depth, node, qfirm⟩
   have no := contract x d q recorded qfrom
   simp [q, node] at no
 
@@ -290,17 +290,17 @@ theorem mapped_way_cases {c : Cx} {g : Call} {ρ : Env} {st : St}
     (glob : ∀ o, o < g.globs → (g.T o).node = false)
     (text : ∀ o, (g.T o).text = true → (g.T o).node = false) :
     (g.T o).node = false ∨
-      ∃ x d k, a.loc = .out x d ∧ g.firm x ∧ 2 ≤ d ∧ Firm g k ∧ k.o = o :=
+      ∃ x d k, a.loc = .out x d ∧ (∃ l, g.firm x d l ∧ Spot g l k) ∧ 2 ≤ d ∧ Firm g k ∧ k.o = o :=
   by
     obtain ⟨k,_,_,from_,eq,_,_,_,_⟩ := way
     cases e : a.loc with
     | out x d =>
       rw [e] at from_
-      rcases from_ with direct | ⟨hf,hd,hk⟩
+      rcases from_ with direct | ⟨l,hf,hd,hs,hk⟩
       · left
         have origin : Is g ρ st a.loc o := by rw [e]; exact ⟨k,direct,eq⟩
         exact mapped_is_nonnode check entry origin vars glob text
-      · exact .inr ⟨x,d,k,rfl,hf,hd,hk,eq⟩
+      · exact .inr ⟨x,d,k,rfl,⟨l,hf,hs⟩,hd,hk,eq⟩
     | var x =>
       rw [e] at from_
       exact .inl (vars x o (eq ▸ from_.1))

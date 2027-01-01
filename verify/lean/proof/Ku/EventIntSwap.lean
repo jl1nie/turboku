@@ -50,7 +50,7 @@ theorem int_lone {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} 
   | glob n => obtain ⟨h1,h2,_⟩ := hf; omega
   | text => have := hf.1; rw [e,text] at this; cases this
   | out x d =>
-    rcases hf with h | ⟨_,_,h⟩
+    rcases hf with h | ⟨_,_,_,_,h⟩
     · exact (outs _ _ _ h).elim
     · exact (firm r h e).elim
   | node => have := hf.1; rw [e,node] at this; cases this

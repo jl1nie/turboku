@@ -78,12 +78,13 @@ structure FillFree (c : Cx) (L : List Loan) (es : List Nat) (f : Fact) : Prop wh
   flags : ∀ p ∈ f.flags, ∀ q ∈ L, ∀ x, q.loc = .var x → p.1 ≠ x
   asked : f.asked = none ∨ ∀ q ∈ L, ∃ x, q.loc = .var x ∧
     ∀ p l v, f.asked = some (p,l,v) → .var x ∉ v
+  told : ∀ q ∈ L, Listed c q
 
 theorem fill_acts {c : Cx} {L : List Loan} {es : List Nat} {f : Fact}
     (h : FillFree c L es f) : Acts c L es f f := by
   refine ⟨rfl, fun y => ⟨LessV.refl,h.vars y⟩,
     fun l u hu => ⟨u,hu,LessV.refl,h.outs l u hu⟩,
-    fun p hp => ⟨hp,h.flags p hp⟩,⟨rfl,rfl,rfl,rfl⟩,?_⟩
+    fun p hp => ⟨hp,h.flags p hp⟩,⟨rfl,rfl,rfl,rfl⟩,?_,h.told⟩
   rcases h.asked with h | h
   · exact .inl h
   · exact .inr ⟨rfl,h⟩
@@ -320,11 +321,13 @@ theorem put_cov_node_or_nested (hc : Cov g ρ st f) (W : Wr c g ρ st a x st' q 
     · right
       exact ⟨fun h => by rw [← h1.rest.1] at h; exact (h2.stale _ h).resolve_left hw, fun h => by rw [← h1.rest.2.2.1]; exact (h2.renew _ h).resolve_left hw, fun h => by rw [← h1.rest.2.2.2]; exact (h2.fresh _ h).resolve_left hw⟩
   · obtain ⟨m, g4, g5⟩ := good r hr
-    have far : Firm g r ∧ g.firm y ∧ 1 ≤ d → ∃ l, (l = loan (.out y (min (d + 1) 3)) true ∨ ∃ u, (Loc.out y d, u) ∈ f2.outs ∧ l ∈ u.loans) ∧ Good g ρ st' r l := by
-      rintro ⟨e1, e2, e3⟩
+    have far : Firm g r ∧ 1 ≤ d ∧ (∃ l, g.firm y (min (d + 1) 3) l ∧ Spot g l r) → ∃ l, (l = loan (.out y (min (d + 1) 3)) true ∨ ∃ u, (Loc.out y d, u) ∈ f2.outs ∧ l ∈ u.loans) ∧ Good g ρ st' r l := by
+      rintro ⟨e1, e3, n, e2, e4⟩
       obtain ⟨u, hu⟩ := refs_sees W.new hr
-      exact ⟨_, .inl rfl, tells_out (l := loan (.out y (min (d + 1) 3)) true) (.inr ⟨e2, by omega, e1⟩) hu rfl (fun h => h), fun _ => g5.2 (.inr e1)⟩
-    have still : a.o < g.globs ∨ (g.T a.o).node = true → Firm g r ∧ g.firm y ∧ 1 ≤ d := fun h => ⟨Y.firm W.tab h hr, R.shown y d k hk (by rw [ho]; exact h)⟩
+      exact ⟨_, .inl rfl, tells_out (l := loan (.out y (min (d + 1) 3)) true) (.inr ⟨n, e2, by omega, e4, e1⟩) hu rfl (fun h => h), fun _ => g5.2 (.inr e1)⟩
+    have still : a.o < g.globs ∨ (g.T a.o).node = true → Firm g r ∧ 1 ≤ d ∧ (∃ l, g.firm y (min (d + 1) 3) l ∧ Spot g l r) := fun h => by
+      have ⟨n, i1, i2⟩ := Y.led W.tab h hr; have ⟨j1, j2⟩ := R.shown y d k hk (by rw [ho]; exact h)
+      exact ⟨Y.firm W.tab h hr, j1, n, j2 n (by rw [ho]; exact i1), i2⟩
     unfold Kept at hK
     cases e : q.loc with
     | var z =>
@@ -337,7 +340,7 @@ theorem put_cov_node_or_nested (hc : Cov g ρ st f) (W : Wr c g ρ st a x st' q 
       by_cases hsame : Loc.out y' d' = .out y d
       · obtain ⟨u, g6, g7⟩ := h2.out q hq y' d' e
         exact ⟨m, .inr ⟨u, by rw [← hsame, ← e]; exact g6, g7 m g4⟩, g5⟩
-      · exact far (R.over _ m (hK m g4) q a e W.way y d k hot hk ho hov hsame r g5.1)
+      · exact far (R.over _ m (hK m g4) q a e (h1.told q hq) W.way y d k hot hk ho hov hsame r g5.1)
     | text => rw [e] at hK; exact hK.elim
     | raw => rw [e] at w1; exact w1.elim
   · obtain ⟨m, _, g5⟩ := good r hr; exact g5.2 (.inr (Y.firm W.tab (.inl hg) hr))
@@ -539,7 +542,7 @@ theorem node_fill_free {c : Cx} {L : List Loan} {es : List Nat} {f : Fact}
     rcases kind q hq with e | e
     · rw [eq,e] at ns; exact (ns trivial).elim
     · rw [eq,e] at nr; exact (nr rfl).elim
-  refine ⟨fun _ _ q hq => free q hq _,fun _ _ _ _ q hq => free q hq _,?_,.inl asked⟩
+  refine ⟨fun _ _ q hq => free q hq _,fun _ _ _ _ q hq => free q hq _,?_,.inl asked,fun q hq => .inr (kind q hq)⟩
   intro p hp q hq x eq
   rcases kind q hq with e | e <;> rw [e] at eq <;> cases eq
 
