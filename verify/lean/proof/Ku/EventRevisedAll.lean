@@ -7,6 +7,7 @@ import Ku.EventPastChange
 import Ku.EventPastCheck
 import Ku.EventPastContract
 import Ku.EventPastControl
+import Ku.EventPastDeepClosure
 import Ku.EventPastDeepNoView
 import Ku.EventPastDef
 import Ku.EventPastDefClosure
