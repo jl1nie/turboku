@@ -40,6 +40,8 @@ structure Typ (c : Cx) (g : Call) (ρ : Env) (st : St) : Prop where
   /-- the first one is there for what leads nowhere -/
   first : ∃ b, st.objs[0]? = some b ∧ b.live = true
   globTy : ∀ n, 0 < n → n < g.globs → (g.T n).ty = (c.D.globals.getD (n - 1) default).ty
+  /-- every global variable of the program is one of the call's -/
+  rooms : c.D.globals.size < g.globs
   text : ∀ o, (g.T o).text = true → (g.T o).node = false
   globs : ∀ n, n < g.globs → (g.T n).node = false
   /-- behind what is of a type that leads to no node there is none -/
@@ -538,7 +540,7 @@ theorem step_on {names : Bool} (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : C
             | on _ h6 h7 h8 ih => exact .on ih h6 h7 h8
           exact hth k' (this k' hk')
 theorem Same.typ (h : Same st st') (ht : Typ c g ρ st) : Typ c g ρ st' := by
-  exact ⟨ht.mine, ht.inner, ht.hot, ht.asks, ht.D, h.typed ht.typed, ht.vars, by simp only [h.objs]; exact ht.full, by simp only [h.objs]; exact ht.first, ht.globTy, ht.text, ht.globs, by simp only [h.lies', OfNode, h.objs]; exact ht.outs⟩
+  exact ⟨ht.mine, ht.inner, ht.hot, ht.asks, ht.D, h.typed ht.typed, ht.vars, by simp only [h.objs]; exact ht.full, by simp only [h.objs]; exact ht.first, ht.globTy, ht.rooms, ht.text, ht.globs, by simp only [h.lies', OfNode, h.objs]; exact ht.outs⟩
 theorem Same.tab (h : Same st st') (ht : Tab c g ρ st) : Tab c g ρ st' := by
   have hl : ∀ l v, Lies g ρ st' l v ↔ Lies g ρ st l v := by intro l v; exact h.lies
   exact ⟨by simp only [hl]; exact ht.globs, by simp only [hl]; exact ht.nodes, ht.only, ht.onlyN, ht.far⟩

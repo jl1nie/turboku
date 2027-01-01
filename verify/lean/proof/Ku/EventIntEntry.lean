@@ -110,14 +110,14 @@ abbrev EntryFact (S : World) (c : Cx) (l : List Nat) (f : Fact) : Prop :=
   (∀ x ∈ l, x < f.vs.size ∧ c.f.mine.getD x true = true) ∧
   (∃ m ∈ f.marks, m.var = START) ∧ f.flags = [] ∧ f.last = [] ∧ f.asked = none ∧ f.more = none ∧
   f.nums.gap = [] ∧ (∀ p ∈ f.nums.span, startSpan c l p) ∧
-  c.said.inner = [] ∧ S.globs = 1 ∧ (∀ v ∈ c.t.globs.toList, v.loans = []) ∧ c.t.nodes.loans = []
+  c.said.inner = [] ∧ (S.globs = 1 ∧ c.D.globals.size = 0) ∧ (∀ v ∈ c.t.globs.toList, v.loans = []) ∧ c.t.nodes.loans = []
 
 theorem int_entry {S : World} {c : Cx} {f : Fact} {k : Nat} {l : List Nat} {vs : List Val} {st : St} {T0 : Objs}
     (h : EntryFact S c l f) (hD : S.D = c.D) (hS : ∀ x, S.ty k x = c.f.types.getD x .void)
     (hp : S.params k = l.map (S.ty k)) (good : GoodMem S T0 st) (args : Args l (S.ty k) vs) (d : List Nat) :
     let p := params l vs {st with asked := none} []
     AtCore c (intCall S c k T0) p.2 p.1 f ∧ Live S (intCall S c k T0) k p.2 p.1 d := by
-  obtain ⟨has,inl,made,flags,last,asked,more,gap,span,inner,globs,tab,nodes⟩ := h
+  obtain ⟨has,inl,made,flags,last,asked,more,gap,span,inner,⟨globs,gsize⟩,tab,nodes⟩ := h
   intro p
   have size0 := good.mem.size
   have pos := good.mem.first
@@ -290,7 +290,7 @@ theorem int_entry {S : World} {c : Cx} {f : Fact} {k : Nat} {l : List Nat} {vs :
           dsimp only
           exact ⟨Int.le_trans h1 h4,Int.le_trans h5 h2⟩
       · intro q hq; rw [gap] at hq; cases hq
-  · refine ⟨fun _ => rfl,inner.symm,fun _ _ => trivial,fun _ _ => trivial,hD,typed,?_,?_,?_,?_,?_,?_,?_⟩
+  · refine ⟨fun _ => rfl,inner.symm,fun _ _ => trivial,fun _ _ => trivial,hD,typed,?_,?_,?_,?_,(by rw [gsize]; exact Nat.one_pos),?_,?_,?_⟩
     · intro x o h; obtain ⟨j,hj,rfl⟩ := name h; rw [tyNew hj]; exact ⟨hS x,rfl⟩
     · intro n hn
       have : n = 0 := by simp only [intCall] at hn; omega

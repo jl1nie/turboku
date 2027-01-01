@@ -188,7 +188,7 @@ theorem call_back {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st s : S
     · intro l v n _ h _ _ r hr; rw [(seen (by simp) h).1] at hr; cases hr
     · obtain ⟨ν,h1,h2⟩ := nums_keep ha.cov.nums nums; exact ⟨ν,numS ν h1,h2⟩
   · have ht := ha.typ
-    refine ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,typed,?_,?_,?_,?_,?_,?_,?_⟩
+    refine ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,typed,?_,?_,?_,?_,ht.rooms,?_,?_,?_⟩
     · intro x o h
       show ((extend g.T s.objs.length) o).ty = _ ∧ ((extend g.T s.objs.length) o).node = false
       rw [le.2 o (varLow h)]; exact ht.vars x o h

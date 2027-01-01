@@ -173,7 +173,7 @@ theorem typ_core_asked {c : Cx} {g : Call} {ρ : Env} {st : St}
     {a : Option (Place × Base.At)} (h : TypCore c g ρ st) :
     TypCore c g ρ {st with asked := a} :=
   ⟨h.mine,h.inner,h.hot,h.asks,h.D,⟨h.typed.fits,h.typed.node,h.typed.text⟩,
-   h.vars,h.full,h.first,h.globTy,h.text,h.globs,h.entry⟩
+   h.vars,h.full,h.first,h.globTy,h.rooms,h.text,h.globs,h.entry⟩
 
 theorem found_tag_bound {g : Call} {ρ : Env} {st : St} {a : Base.At}
     {r : Found} {i : Nat} {ts : List Ty} {t : Nat} {l : List Val}
@@ -232,7 +232,7 @@ Live are preserved independently from the actual selected edge. -/
 def TagSelectedCoreRule (c : Cx) (i : Nat) (w : W) (ρ : Env)
     (e : Ev) (p : Place) (ls : List (List Nat)) : Prop :=
   ∀ g st a t l j, AtCore c g ρ st (judgeAfter c i w).f →
-    Settled g ρ st → st.asked = some (p,a) → st.read a = .ok (.alt t l) →
+    Settled g ρ st → st.asked = some (p,a) → st.read a = .ok (.alt t l) → t < (judgeAfter c i w).many →
     e.to[(ls.findIdx? (·.contains t)).getD ls.length]? = some j →
     ∃ f, (j,f) ∈ (goes c i w).2 ∧ Cov g ρ st f
 
@@ -240,7 +240,7 @@ theorem tag_select_core {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Ca
     {ρ : Env} {st : St} {w : W} {p : Place} {a : Base.At}
     {ls : List (List Nat)} {t : Nat} {l : List Val} {d : List Nat}
     (hw : e.what = .tag p) (hb : e.by_ = .tag ls)
-    (ha : st.asked = some (p,a)) (hr : st.read a = .ok (.alt t l))
+    (ha : st.asked = some (p,a)) (hr : st.read a = .ok (.alt t l)) (many : t < (judgeAfter (M.cx k) i w).many)
     (grown : Grown g g') (h : AtCore (M.cx k) g' ρ st (judgeAfter (M.cx k) i w).f)
     (live : Live M.S g' k ρ st d) (dead : DeadEdges M k e d)
     (selected : TagSelectedCoreRule (M.cx k) i w ρ e p ls)
@@ -253,13 +253,13 @@ theorem tag_select_core {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Ca
   | none => simp only [goE,he,Safe]
   | some j =>
     simp only [goE,he]
-    obtain ⟨f,hm,hf⟩ := selected g' st a t l j h live.settled ha hr he
+    obtain ⟨f,hm,hf⟩ := selected g' st a t l j h live.settled ha hr many he
     have more : More g' ρ st f := fun p hp => h.more p ((goes_more hm).symm.trans hp)
     exact edge g' st j f grown hm ⟨hf,h.typ,h.tab,more⟩ (live.weaken (dead j (List.mem_of_getElem? he)))
 
-/-- Base.step directly gives this for the empty cleanup task. -/
+/-- Cleaning up nothing changes nothing. A run that is out of steps stops there, so no more is said. -/
 def EmptyVarsRule (rest : Rest) : Prop :=
-  ∀ ρ st, rest (.vars [] ρ) st = .ok (.int 0,st)
+  ∀ ρ st, Safe (rest (.vars [] ρ) st) fun (_,s) => s = st
 
 theorem event_tag_core_of {pr : Prog} {rest : Rest} {n k i : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {p : Place}
@@ -287,13 +287,18 @@ theorem event_tag_core_of {pr : Prog} {rest : Rest} {n k i : Nat}
   have hl := live.tag (readP_place hs) (by rw [live.world]; exact shape)
   unfold doneE
   dsimp only
-  rw [empty,restEmpty]
-  simp only [Got.bind,bind]
+  rw [empty]
+  refine Safe.bind (restEmpty ρ _) fun (_,s') _ same => ?_
+  cases same
   have after : ((tagJ p (M.cx k)) (reset w i)).2.f = (judgeAfter (M.cx k) i w).f := by
     unfold judgeAfter
     rw [gone,tag_judge hjNode,empty]
     rfl
-  exact tag_select_core hw hb rfl hr (.refl _) (after ▸ hc) hl dead selected edge
+  have many : ((tagJ p (M.cx k)) (reset w i)).2.many = (judgeAfter (M.cx k) i w).many := by
+    unfold judgeAfter
+    rw [gone,tag_judge hjNode,empty]
+    rfl
+  exact tag_select_core hw hb rfl hr (many ▸ hbound) (.refl _) (after ▸ hc) hl dead selected edge
 
 end Ku.Event.Revised
 namespace Ku.Event.Revised

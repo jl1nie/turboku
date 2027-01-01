@@ -6,11 +6,10 @@ on:
       - '.github/workflows/first-scope.yml'
       - 'verify/found/first-scope-scan.lean'
       - 'verify/found/first-accept-scan.lean'
+      - 'verify/found/first-fit-scan.lean'
       - 'verify/found/first-real-ci.sh'
       - 'verify/lean/patterns/gen/realprograms.py'
-      - 'verify/lean/proof/Ku/First.lean'
-      - 'verify/lean/proof/Ku/FirstCertify.lean'
-      - 'verify/lean/proof/Ku/FirstScope.lean'
+      - 'verify/lean/proof/Ku/First*.lean'
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scan: [first-scope, first-accept]
+        scan: [first-scope, first-accept, first-fit]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4

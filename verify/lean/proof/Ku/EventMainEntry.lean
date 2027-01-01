@@ -98,13 +98,13 @@ theorem raw_fits (S : World) (H : Bool) (T : Objs) : Fits S H T rawObj rawTy :=
 /-- What the judge has to begin with. -/
 abbrev MainFact (S : World) (c : Cx) (f : Fact) : Prop :=
   (∀ v ∈ f.vs.toList, v.has = .none) ∧ (∃ m ∈ f.marks, m.var = START) ∧ f.flags = [] ∧ f.last = [] ∧ f.asked = none ∧
-  f.more = none ∧ f.nums.span = [] ∧ f.nums.gap = [] ∧ c.said.inner = [] ∧ S.globs = 1 ∧
+  f.more = none ∧ f.nums.span = [] ∧ f.nums.gap = [] ∧ c.said.inner = [] ∧ (S.globs = 1 ∧ c.D.globals.size = 0) ∧
   (∀ v ∈ c.t.globs.toList, v.loans = []) ∧ c.t.nodes.loans = []
 
 theorem main_entry {S : World} {c : Cx} {f : Fact} (h : MainFact S c f) (hD : S.D = c.D) (hT : S.glob 0 = rawTy)
     (k : Nat) (orc : List Nat) (d : List Nat) :
     AtCore c (mainCall S c) [] (mainSt orc) f ∧ Live S (mainCall S c) k [] (mainSt orc) d := by
-  obtain ⟨vs,made,flags,last,asked,more,span,gap,inner,globs,tab,nodes⟩ := h
+  obtain ⟨vs,made,flags,last,asked,more,span,gap,inner,⟨globs,gsize⟩,tab,nodes⟩ := h
   have none_ : ∀ x, (f.vs.getD x {}).has = .none := by
     intro x
     rw [Array.getD_eq_getD_getElem?]
@@ -131,7 +131,7 @@ theorem main_entry {S : World} {c : Cx} {f : Fact} (h : MainFact S c f) (hD : S.
       · intro x o w wr i n b node h; obtain ⟨o',b',ho,_⟩ := Ku.Cover.var_ok [] (mainSt orc) h; cases ho
       · intro p hp; rw [span] at hp; cases hp
       · intro p hp; rw [gap] at hp; cases hp
-  · refine ⟨fun _ => rfl,inner.symm,fun _ _ => trivial,fun _ _ => trivial,hD,typed,?_,?_,?_,?_,?_,?_,?_⟩
+  · refine ⟨fun _ => rfl,inner.symm,fun _ _ => trivial,fun _ _ => trivial,hD,typed,?_,?_,?_,?_,(by rw [gsize]; exact Nat.one_pos),?_,?_,?_⟩
     · intro x o h; cases h
     · intro n hn
       have : n = 0 := by simp only [mainCall] at hn; omega

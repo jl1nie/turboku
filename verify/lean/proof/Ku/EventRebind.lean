@@ -49,7 +49,7 @@ theorem new_obj_cases {st : St} {v : Val} {o : Nat} {b : Obj}
 theorem new_typ {c : Cx} {g : Call} {ρ : Env} {st : St} {x : Nat} {v : Val}
     (ht : Typ c g ρ st) (bound : NewBoundary g ρ st) (slot : NewSlot c g st x v) :
     Typ c g (newEnv ρ st x) (newSt st v) := by
-  refine ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,?_,?_,?_,?_,ht.globTy,ht.text,ht.globs,?_⟩
+  refine ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,?_,?_,?_,?_,ht.globTy,ht.rooms,ht.text,ht.globs,?_⟩
   · refine ⟨?_,?_,?_⟩
     · intro o b hb
       rcases new_obj_cases hb with ⟨_,hb0⟩ | ⟨rfl,rfl⟩

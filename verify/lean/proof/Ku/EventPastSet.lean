@@ -62,7 +62,7 @@ theorem existing_set_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env}
 theorem new_typ_core {c : Cx} {g : Call} {ρ : Env} {st : St} {x : Nat} {v : Val}
     (ht : TypCore c g ρ st) (slot : NewSlot c g st x v) :
     TypCore c g (newEnv ρ st x) (newSt st v) := by
-  refine ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,?_,?_,?_,?_,ht.globTy,ht.text,ht.globs,ht.entry⟩
+  refine ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,?_,?_,?_,?_,ht.globTy,ht.rooms,ht.text,ht.globs,ht.entry⟩
   · refine ⟨?_,?_,?_⟩
     · intro o b hb
       rcases new_obj_cases hb with ⟨_,hb0⟩ | ⟨rfl,rfl⟩

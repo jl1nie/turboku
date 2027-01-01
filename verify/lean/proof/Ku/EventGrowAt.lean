@@ -117,7 +117,7 @@ theorem grown_typ {c : Cx} {g : Call} {U : Objs} {ρ : Env} {st : St}
     (bound : NewBoundary g ρ st)
     (kinds : ∀ o, (U o).text = true → (U o).node = false) :
     Typ c {g with T := U} ρ st := by
-  refine ⟨h.mine,h.inner,h.hot,h.asks,h.D,?_,?_,h.full,h.first,?_,kinds,?_,h.outs⟩
+  refine ⟨h.mine,h.inner,h.hot,h.asks,h.D,?_,?_,h.full,h.first,?_,h.rooms,kinds,?_,h.outs⟩
   · refine ⟨?_,?_,?_⟩
     · intro o b hb
       rcases h.typed.fits o b hb with hv | hv

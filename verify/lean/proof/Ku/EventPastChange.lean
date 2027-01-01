@@ -10,7 +10,7 @@ variable {st st' : St}
 theorem LenFrame.typ_core (h : LenFrame st st') (ht : TypCore c g ρ st)
     (fit : ∀ o b', st'.objs[o]? = some b' → b'.val ≠ .none → Fits g.S false g.T b'.val (g.T o).ty) :
     TypCore c g ρ st' := by
-  refine ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,?_,ht.vars,?_,?_,ht.globTy,ht.text,ht.globs,ht.entry⟩
+  refine ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,?_,ht.vars,?_,?_,ht.globTy,ht.rooms,ht.text,ht.globs,ht.entry⟩
   · refine ⟨fun o b hb => by by_cases hn : b.val = .none; exact .inl hn; exact .inr (fit o b hb hn),?_,?_⟩
     · intro o b' hb'
       obtain ⟨b,hb,_,ha,_⟩ := h.back o b' hb'

@@ -86,6 +86,9 @@ def certify (p : Loaded) : Cert := Id.run do
     let c : Cx := { D := p.D, fs := p.fs, code := p.code, t := r.t, me := k, f := { f with gone := some (r.gone.getD k #[]) }, o := {atUse := true}, nums := true }
     if f.prim != .no || f.evs.isEmpty then return ({} : FnCert)
     let (facts, mixed) := factsOf c
+    -- How many are in an array or a list that a variable has is not kept from one event to the next: that is not in what the proof says of numbers.
+    let kept (k : Num.Key) : Bool := match k with | .var _ => true | .len x => match f.types.getD x .void with | .slice .. => true | _ => false
+    let facts := facts.map (·.map fun g => { g with nums := { span := g.nums.span.filter (kept ·.1), gap := g.nums.gap.filter fun q => kept q.1.1 && kept q.1.2 } })
     let what (i : Nat) : Do := (f.evs.getD i default).what
     let gone (i : Nat) := (r.gone.getD k #[]).getD i []
     let lits : Array (Option (Nat × Int)) := (Array.range f.evs.size).map fun t => Id.run do

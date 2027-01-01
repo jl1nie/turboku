@@ -285,7 +285,7 @@ theorem Enters.core (h : Enters c c' g k ρ st f d k' l vs used B) (past : Entry
   have gl : g.globs ≤ st.objs.length := by have := h.live.globals_le; have := h.live.base_le; omega
   have high : ∀ o, ¬ o < st.objs.length → ((g').T o).text = false ∧ ((g').T o).node = false := fun o ho => entryT_high (size ▸ ho)
   have more := (begins_starts c').rest.2.2.2.1
-  refine ⟨cov, ⟨fun _ => rfl, rfl, fun _ h => h, fun _ h => h, h.typ.D.trans h.D.symm, entry_typed size h.typ.typed h.gives, fun x o ho => ?_, fun n hn => ?_, ?_, fun n h0 hn => ?_, fun o ho => ?_, fun n hn => ?_, past⟩,
+  refine ⟨cov, ⟨fun _ => rfl, rfl, fun _ h => h, fun _ h => h, h.typ.D.trans h.D.symm, entry_typed size h.typ.typed h.gives, fun x o ho => ?_, fun n hn => ?_, ?_, fun n h0 hn => ?_, h.D ▸ h.typ.rooms, fun o ho => ?_, fun n hn => ?_, past⟩,
     ⟨fun n v hl r hr => ?_, fun v hl r hr => ?_, fun n a => by rw [h.t]; exact h.tab.only n a, fun a => by rw [h.t]; exact h.tab.onlyN a, fun x d k0 l0 h1 h2 => ?_⟩, More.none more⟩
   · obtain ⟨j, hj, rfl⟩ := names.2.2 x o ho
     rw [show (g').T (st.objs.length + j) = _ from size ▸ entryT_new hj]; exact ⟨rfl, rfl⟩

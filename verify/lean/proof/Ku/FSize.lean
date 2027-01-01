@@ -339,7 +339,7 @@ structure SizeRules (c : Cx) (g : Call) (ρ : Env) (st : St) (w : W)
   enabled : c.nums = true
   numOk : Ok c (sizeMid c w n)
   usableOk : Ok c (usable x c (sizeMid c w n)).2
-  counts : ∀ ν, numOf ρ st ν → Num.Holds (sizeMid c w n).f.nums ν → Counts ρ st ν
+  counts : ∃ ν, numOf ρ st ν ∧ Num.Holds (sizeMid c w n).f.nums ν ∧ Counts ρ st ν
   lenRange : ∀ o way wr i k born node, st.var ρ x = .ok (.ref o way wr (some (i,k)) born node) → k ≤ 65535
   arena : ∀ a, ρ.lookup x = some a → NoArenaAt st a
   mine : g.mine x = true
@@ -552,8 +552,8 @@ theorem event_size_core {pr : Prog} {rest : Rest} {fuel k i x : Nat}
         intro o b hb
         rw [hs.objs] at hb
         exact rules.arena a ha o b hb
-      obtain ⟨ν,hν,hholds⟩ := num.1.nums
-      have ev := hev ν hν (rules.counts ν hν hholds)
+      obtain ⟨ν,hν,hholds,hcounts⟩ := rules.counts
+      have ev := hev ν hν hcounts
       have hn : numOf ρ s ν := by simpa only [numOf,hs.var] using hν
       have unique : ∀ y, ρ.lookup y = some a → y = x := by
         intro y hy

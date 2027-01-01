@@ -420,7 +420,7 @@ theorem endRun_more_none {c : Cx} {l : List Nat} {w : W}
 
 theorem ends_typ_core {c : Cx} {g : Call} {ρ : Env} {st : St} {l : List Nat}
     (ht : TypCore c g ρ st) (local_ : EndLocal g ρ l) : TypCore c g ρ (ρ.ends st l) := by
-  refine ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,?_,ht.vars,?_,?_,ht.globTy,ht.text,ht.globs,ht.entry⟩
+  refine ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,?_,ht.vars,?_,?_,ht.globTy,ht.rooms,ht.text,ht.globs,ht.entry⟩
   · refine ⟨?_,?_,?_⟩
     · intro o b hb
       obtain ⟨a,ha,_,hv,_⟩ := ends_back hb

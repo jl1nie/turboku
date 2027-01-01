@@ -19,6 +19,8 @@ structure TypCore (c : Cx) (g : Call) (ρ : Env) (st : St) : Prop where
   full : ∀ n, n < g.globs → ∃ b, st.objs[n]? = some b ∧ b.live = true ∧ b.val ≠ .none
   first : ∃ b, st.objs[0]? = some b ∧ b.live = true
   globTy : ∀ n, 0 < n → n < g.globs → (g.T n).ty = (c.D.globals.getD (n - 1) default).ty
+  /-- every global variable of the program is one of the call's -/
+  rooms : c.D.globals.size < g.globs
   text : ∀ o, (g.T o).text = true → (g.T o).node = false
   globs : ∀ n, n < g.globs → (g.T n).node = false
   entry : EntryPast c g
@@ -27,7 +29,7 @@ structure TypCore (c : Cx) (g : Call) (ρ : Env) (st : St) : Prop where
 accessed. New code constructs TypCore directly instead. -/
 theorem Typ.core {c : Cx} {g : Call} {ρ : Env} {st : St}
     (ht : Typ c g ρ st) (entry : EntryPast c g) : TypCore c g ρ st :=
-  ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,ht.typed,ht.vars,ht.full,ht.first,ht.globTy,ht.text,ht.globs,entry⟩
+  ⟨ht.mine,ht.inner,ht.hot,ht.asks,ht.D,ht.typed,ht.vars,ht.full,ht.first,ht.globTy,ht.rooms,ht.text,ht.globs,entry⟩
 
 theorem TypCore.same {c : Cx} {g : Call} {ρ : Env} {st s : St}
     (h : TypCore c g ρ st) (hs : Same st s) : TypCore c g ρ s := by
@@ -112,7 +114,7 @@ theorem TypCore.grow {c : Cx} {g : Call} {U : Objs} {ρ : Env} {st : St}
     (globBound : g.globs ≤ g.T.n)
     (kinds : ∀ o, (U o).text = true → (U o).node = false) :
     TypCore c {g with T := U} ρ st := by
-  refine ⟨h.mine,h.inner,h.hot,h.asks,h.D,?_,?_,h.full,h.first,?_,kinds,?_,h.entry.grow le outsBound⟩
+  refine ⟨h.mine,h.inner,h.hot,h.asks,h.D,?_,?_,h.full,h.first,?_,h.rooms,kinds,?_,h.entry.grow le outsBound⟩
   · refine ⟨?_,?_,?_⟩
     · intro o b hb
       rcases h.typed.fits o b hb with hv | hv
