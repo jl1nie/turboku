@@ -21,9 +21,10 @@
 - look: 浅い/深い読み出しでAtをSameにより保存。Lean 4.37.1 通過。Revisedの局所本体に接続。
 - check: 数評価のSameからTyp/Tabを保持し、check_seqと実際のgoesを接続。Revisedの局所本体をLean 4.37.1で検証。
 - drop: CarryCleanRuleで運搬中の事実も保持可能な共通cleanup契約にまとめ、Grownを合成。Revisedの局所本体をLean 4.37.1で検証。
-- tag: 記憶した場所と判別値をCarryCleanRuleで保持、実際に選んだtag辺だけにAtを渡す（TagSelectedRuleのI証明は残る）。Revisedの局所本体をLean 4.37.1で検証。
+- tag: 記憶した場所と判別値をCarryCleanRuleで保持、実際に選んだtag辺だけにAtを渡す（TagSelectedRuleは後続のtag辺証明で縮小）。Revisedの局所本体をLean 4.37.1で検証。
 - ret: 運搬値を保持する共通cleanup、GrownとRetの逆向き輸送、実際の判定tailの等式。Revisedの局所本体をLean 4.37.1で検証。
 - call: 入れ子CallRuleをAt/Grown化、set後のTyp/TabはsetStateというI/G境界、実際の判定後FactとRetへ接続。Revisedの局所本体をLean 4.37.1で検証。
+- tag の辺の追加証明: EventTagEdges.lean の goes_tag / selected_tag は実際の判定のfree/asked更新を構成し、選ばれた辺が除去されないことも示した。Iには読んだ判別値がjudgeAfter.many未満であることと、実際のnode/to/by_の一致・ends=falseだけが残る。Cov/Typ/Tabをそのまま仮定しない。Lean 4.37.1通過。
 - end も EventEndFrame.lean の `ends_back/ends_keep/ends_typ/ends_tab/ends_at` で Cov に加え Typ と Tab の保持を実証し、`end_after` で判定の実際の goes 前処理に接続、`Revised.event_end` が Lean 4.37.1 で通った。`EndLocal` (I: 終了対象はグローバルと object zero ではない) を追加。端の選択は共通の SelectedRule を使用。旧形の15件は移行済みとは数えない。全体の Theorems.event/Parts の完成数は0のまま。新しい基準の Val' が verify-lean に入るまで再束縛と new/fill には着手しない。
 
 ## 共通の文の形のレビュー依頼（過去の記録）
