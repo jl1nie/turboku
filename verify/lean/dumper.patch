@@ -607,6 +607,15 @@ diff -ruN ku19/src/safe/trace.rs ku21d/src/safe/trace.rs
                  vec![]
              }
              // A number, or a pointer and how far to go from there.
+@@ -441,7 +520,7 @@
+                 if writes {
+                     if let Some(&g) = self.f.cx.global_ids.get("fmt.room") {
+                         let t = self.f.cx.globals[g].1.clone();
+-                        let p = Place { root: Root::Global(g), way: vec![], ty: t }.then(Step::Elem, &Ty::U8);
++                        let p = Place { ix: vec![], root: Root::Global(g), way: vec![], ty: t }.then(Step::Elem, &Ty::U8);
+                         let b = self.named(Ty::U8, vec![], line);
+                         self.ev(Do::Put(p, b), line);
+                     }
 @@ -602,6 +681,7 @@
                  let p = self.place(l);
                  self.ev(Do::Look(p.clone(), true), l.line);
