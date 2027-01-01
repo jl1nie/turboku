@@ -81,3 +81,7 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 ## tag の再試行（進展）
 - find/there の Tri に Seen を残す補題を追加。Typ.hot と Found'.loan から Asked の hot/Way を組み立て、enum の Fits から .alt を得た。tag_record で asked の変更以外の Cov を運び、tag_prefix は実際の readP と tagJ の後の Cov を示した。
 - event_tag は実際の Base.step の tag 分岐（Pick.tag の型付き場合）を示す。clean 後に remembered address と discriminant が同じであることは名前付き TagCleanRule（G/H/I の cleanup による保持）とした。型付きイベントと辺の接続を I が供給することが必要。共通・名前付き仮定下の本体は8/23（tag を加える）。全体の Parts への接続は未完。sorryAx なし。
+
+## check の再試行（進展）
+- check_judge が通った（継続を引数とする checkThen で Judge.does の等式）。event_check は実際の二つの eval、検査成功時の Num.behind_right/Cov と cleanup/edge、検査失敗時に sure=true なら矛盾、false なら stop を結合。
+- I: CheckNumbers の value, counts, holds, outA/outN, fineA/fineN, omitted, update が必要。update は判定の数処理が他の事実まで弱めない場合の等式であり、実際の num に伴う弱化がある場合はより一般的な中間 Cov へ直す必要がある。checkThen の継続と checkThen pure → cleanJ の接続も統合時に確認する。局所の数の検査本体は9/23（強い I 仮定付きの check を含む）。全体は未完。
