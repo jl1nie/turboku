@@ -1,0 +1,1 @@
+look の浅い・深い、aim の no-to・old=false を Site の分岐にして帰納へ接続。f_scoped_run_read は20/23名を実際の局所定理から結合する条件付き帰納。残り全事象条件は put/swap/open の3名。aim の old=true かつ .to、deep look の DeepRule 等は Site の網羅性や局所条件として未証明。Lean 4.37.1 で8追加定理、標準3公理のみ。
