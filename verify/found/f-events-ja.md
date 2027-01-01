@@ -364,3 +364,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 22:35: EventPastHand.lean。実際の Judge.hand の there/inLoc/fitG/moveOut を新 TypCore だけで接続し、実機 St.hand の copy/move 両方で AtCore/Live/Said/strict Fits を返す `hand_live_core`。元を空にする書込みの型保存・Tab は move_typ_tab_core で旧 Typ.outs 完全不使用、More は copy 保存/move 消去を導出。既存の移動条件 Lone/NoArenaAt/Off/Aside（G/H/I）は残る。退避されていた複数事象の前半を共通化できた。Lean4.37.1、標準3公理以内。
 
 22:35: ret の両分岐（none/一変数返却）を新 AtCore/Live へ移行。`ret_hand_core` は手放す実値と retResult の Said、used の数の更新、More を保存し、RetCoreCleanRule で本物の掃除、RetCoreFrameRule で Env.ends の後の呼出し契約を接続した。旧 Typ.outs/WriteOutSafe 不使用、G の frame と搬送中の掃除契約/H/I は未証明と区別。標準3公理のみ。全形局所接続11/23、残り12（部分移行含む）。
+
+22:36: call の実引数列（args_live_core：前の payload を後の hand が壊さないことを Off から示す）、実機 whoE の関数/クロージャ選択（who_safe_core）、実再帰 call、Live.call_frame と実際の Base.set/Judge.gets、cleanup/edge を新 AtCore に接続。CallCoreRule の前後は実際の呼出しだけに限定し、TypCore と More（呼出しで残る場合の実位置保存）を返す。Gでこれと CallFrameRule を示す必要がある。戻り先の割当で旧 Typ.outs/WriteOutSafe や f.more=none を仮定しない。全形局所接続12/23、残り11（部分移行含む）。標準3公理のみ。
