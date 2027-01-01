@@ -12,6 +12,8 @@ EventFillNodeCov.lean / EventFillCompleteNode.lean: E の put_cov_nested の空�
 
 EventAllocatePending.lean: 実際の Part.new が末尾に追加する空のアリーナ節点を対象に、既存の read / var / There / Val' が保存されることを証明した。新節点の refs は空なので Reach の逆向き移送ができる。pending_alloc_at は Cov・Typ・Tab をそれぞれ導き、既存参照の番地範囲 OldRefBounds も旧 Mem から fits_refs_bounds の帰納法で証明する。新節点を予約済みの型表、旧変数・外の番地・Aside が条件。次は実際の Judge.part .new と Base.set、mask 付きの gets の接続。new 全体は未完。標準3公理のみ。
 
+EventGetMask.lean: 実際の gets の構造を値の Said から独立させた tri_get_shape、mask_got1 を証明。E の gets_cov と fresh_gets_cov の値側を Val' に一般化し、full ではまだ説明できない節点ハンドルにも mask_val_bad を用いて代入できる。set_fresh_pending_cov と set_existing_pending_cov は実際の gets と Base.set に対応し、既存変数の場合も read_write_exists から書込み成功を構成する。いずれも mask 後の Cov を導く。次は C の set_keeps / mem_write から Typ の型部分を導出し、Grown で表を接続、Tab の導出と後段を合わせる。sorry なし・標準公理のみ。
+
 ## NoVarOuts は I の表の性質
 
 EventInitOut.lean: 実際の Judge.begins を開き、数の入口の二重ループと引数・捕捉変数の初期化ループに対して forIn_id_inv を適用し、begins_noVar を証明した。TableNoVar は Form.F の全 Fact に対する性質であり At には加えない。table_outOff は各出来事で必要な OutOff を直接導く。tableFact_noVar は入口・保存する辺・Fact.join による生成の帰納法。残る I の仕事は実際の flow の表（meet を含む）と受理された goes の保存則をこの帰納法につなげること。ここも sorry / 新しい公理なし。
