@@ -111,13 +111,21 @@ theorem event_call_scoped_core {pr : Prog} {rest : Rest} {fuel k i r : Nat}
     (scopeCheck : whoScopeCheck xs (argsRun (M.cx k) args (reset w i)).2 f = true)
     (frame : ∀ vs s j vars, args.foldlM (argE (pr.solo k) ρ) ([],st) = .ok (vs,s) →
       whoE s ρ f = .ok (j,vars) → CallFrameRule rest g ρ s j vs vars)
-    (assign : ∀ g' v s, Grown g g' → Called (M.cx k) g' ρ s (reset w i) f args r v →
+    (assign : ∀ g' vs s0 j vars v s, Grown g g' →
+      args.foldlM (argE (pr.solo k) ρ) ([],st) = .ok (vs,s0) →
+      whoE s0 ρ f = .ok (j,vars) → rest (.call j vs vars) s0 = .ok (v,s) →
+      AtCore (M.cx k) g' ρ s (callCleared (M.cx k) (reset w i) f args).f →
+      Live M.S g' k ρ s (M.dead k i) → Called (M.cx k) g' ρ s (reset w i) f args r v →
       AssignAfterContracts (M.cx k) g' k ρ s (callCleared (M.cx k) (reset w i) f args) r v
         (callG (M.cx k) (reset w i) f args))
     (check : assignSiteCheck (M.cx k).f fn e (M.dead k i)
       (callCleared (M.cx k) (reset w i) f args).f = true ∧
       arenaNamesCheck (callCleared (M.cx k) (reset w i) f args).f = true)
-    (ready : ∀ g' v s, Grown g g' → Called (M.cx k) g' ρ s (reset w i) f args r v →
+    (ready : ∀ g' vs s0 j vars v s, Grown g g' →
+      args.foldlM (argE (pr.solo k) ρ) ([],st) = .ok (vs,s0) →
+      whoE s0 ρ f = .ok (j,vars) → rest (.call j vs vars) s0 = .ok (v,s) →
+      AtCore (M.cx k) g' ρ s (callCleared (M.cx k) (reset w i) f args).f →
+      Live M.S g' k ρ s (M.dead k i) → Called (M.cx k) g' ρ s (reset w i) f args r v →
       ScalarReady (g'.S.ty k r) v)
     (okGets : callComes (M.cx k) (reset w i) f args = true → Ok (M.cx k) (callStored (M.cx k) (reset w i) f args r))
     (okClean : callComes (M.cx k) (reset w i) f args = true →
@@ -141,8 +149,8 @@ theorem event_call_scoped_core {pr : Prog} {rest : Rest} {fuel k i r : Nat}
     obtain ⟨U,rfl,_⟩ := hg; exact world
   have at' : AtCore (M.cx k) g' ρ s' (callCleared (M.cx k) (reset w i) f args).f :=
     ⟨clear_asked_cov hcalled.cov,ht',hb',hmore⟩
-  have hs := assign_checked_grow_core at' hl' (world'.symm ▸ hcalled.fits) (ready g' v s' hg hcalled) world'
-    hcalled.said hcalled.full (List.mem_of_getElem? he) (by simp [writesSlot,hw]) check (assign g' v s' hg hcalled) (okGets hcalled.comes)
+  have hs := assign_checked_grow_core at' hl' (world'.symm ▸ hcalled.fits) (ready g' vs s j vars v s' hg hargs' hwho hrun at' hl' hcalled) world'
+    hcalled.said hcalled.full (List.mem_of_getElem? he) (by simp [writesSlot,hw]) check (assign g' vs s j vars v s' hg hargs' hwho hrun at' hl' hcalled) (okGets hcalled.comes)
   exact Safe.bind hs fun (s'',ρ') _ ⟨g'',grow,_,hat,hl''⟩ => by
     have after := (call_after (w := w) hj gone).trans (call_fact_true (gone := e.gone) hcalled.comes)
     exact done_core_live_dead (w := w) (i := i) (mid := callStored (M.cx k) (reset w i) f args r)

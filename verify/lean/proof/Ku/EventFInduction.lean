@@ -399,13 +399,21 @@ structure CallSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   scopeCheck : whoScopeCheck B.scope (argsRun (B.M.cx k) args (reset w i)).2 f = true
   frame : ∀ vs s j vars, args.foldlM (argE (pr.solo k) ρ) ([],st) = .ok (vs,s) →
         whoE s ρ f = .ok (j,vars) → CallFrameRule rest g ρ s j vs vars
-  assign : ∀ g' v s, Grown g g' → Called (B.M.cx k) g' ρ s (reset w i) f args r v →
+  assign : ∀ g' vs s0 j vars v s, Grown g g' →
+        args.foldlM (argE (pr.solo k) ρ) ([],st) = .ok (vs,s0) →
+        whoE s0 ρ f = .ok (j,vars) → rest (.call j vs vars) s0 = .ok (v,s) →
+        AtCore (B.M.cx k) g' ρ s (callCleared (B.M.cx k) (reset w i) f args).f →
+        Live B.M.S g' k ρ s (B.M.dead k i) → Called (B.M.cx k) g' ρ s (reset w i) f args r v →
         AssignAfterContracts (B.M.cx k) g' k ρ s (callCleared (B.M.cx k) (reset w i) f args) r v
           (callG (B.M.cx k) (reset w i) f args)
   check : assignSiteCheck (B.M.cx k).f fn e (B.M.dead k i)
         (callCleared (B.M.cx k) (reset w i) f args).f = true ∧
         arenaNamesCheck (callCleared (B.M.cx k) (reset w i) f args).f = true
-  ready : ∀ g' v s, Grown g g' → Called (B.M.cx k) g' ρ s (reset w i) f args r v →
+  ready : ∀ g' vs s0 j vars v s, Grown g g' →
+        args.foldlM (argE (pr.solo k) ρ) ([],st) = .ok (vs,s0) →
+        whoE s0 ρ f = .ok (j,vars) → rest (.call j vs vars) s0 = .ok (v,s) →
+        AtCore (B.M.cx k) g' ρ s (callCleared (B.M.cx k) (reset w i) f args).f →
+        Live B.M.S g' k ρ s (B.M.dead k i) → Called (B.M.cx k) g' ρ s (reset w i) f args r v →
         ScalarReady (g'.S.ty k r) v
   okGets : callComes (B.M.cx k) (reset w i) f args = true → Ok (B.M.cx k) (callStored (B.M.cx k) (reset w i) f args r)
   okClean : callComes (B.M.cx k) (reset w i) f args = true →
