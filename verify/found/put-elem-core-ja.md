@@ -1,0 +1,1 @@
+put の elem 非last・非near の実事象を AtCore/Live で接続。実際の手渡し・掃除の戻り・Said/Fits と AtCore/Live に限定した side を使用。Lean 4.37.1、標準3公理のみ、sorryなし。既存 EventFInductionWrite / PutSite / FLocalContracts は変更せず、新ファイルだけ。Claude側の後続整理で PutSite に加える候補。
