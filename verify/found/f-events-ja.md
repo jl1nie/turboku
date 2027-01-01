@@ -302,3 +302,5 @@ SelectedRule と TagSelectedRule の入口に Settled を追加し、Live/LiveBa
 
 ### past の E 側の復旧（21:33）
 `Logic.Up` に past の包含を足し、実際の `passed` を `tri_passed` で証明。Fact をそのまま保存し、old=true の out に対して「d=2 かつ out1 が renew」または固定点の `c.said.past` の要素であることを出す。例外は `PastExempt` として明示し、勝手に無視しない。`tri_passed_f` は Fact 保存だけが必要な act/stays/toldIn の修正用。Lean 4.37.1、sorryなし、標準3公理のみ。依存元の修正を続ける。
+
+21:37: `tri_passed_frame`（sum に依存しない状態述語保存）、`tri_passed_loans_f`（stores/retへの準備）、`tri_stales_past` と `tri_looks_past` が通った。実際の stales を rfl で passed と残りの試験に分解し、後者の終了条件を示した上で `PastClean` の out 分岐を `l∈renew ∨ PastExempt f x d ∨ l∈c.said.past` にした。PastExempt は Judge の d=2・out1 renew 時の記録省略そのもの。静的 toNode は後半の既存の判定受理条件を示す中間述語だけに残り、新 PastClean の非ノード保証には使っていない。まだ Finds.Clean/Typ の新契約への接続は未完。

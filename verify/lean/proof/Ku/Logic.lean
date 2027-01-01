@@ -198,6 +198,26 @@ theorem tri_passed_f (F : Fact → Prop) :
     Tri c (fun w => F w.f) (passed l) (fun _ w => F w.f) :=
   (tri_passed F).post fun _ _ h => h.1
 
+/-- passed changes only the summary, so every frame invariant
+independent of it is preserved (including held values and time). -/
+theorem tri_passed_frame {P : W → Prop}
+    (frame : ∀ w s, P w → P {w with sum := s}) :
+    Tri c P (passed l) (fun _ w => P w) := by
+  unfold passed
+  refine by_get fun w0 => tri_ite (fun _ => ?_) fun _ => tri_pure fun _ h => h.2
+  cases l with
+  | out y d =>
+    exact tri_ite (fun _ => tri_tell (fun s => past_add s (.out y d))
+      fun w h _ => frame w _ h.2) fun _ => tri_pure fun _ h => h.2
+  | _ => exact tri_pure fun _ h => h.2
+
+theorem tri_passed_loans_f (F : Fact → Prop) {ls : List Loan} :
+    Tri c (fun w => F w.f) (ls.forM fun m => passed m.loc) (fun _ w => F w.f) :=
+  (tri_forM (Z := fun _ => True) fun m _ =>
+    (tri_passed_f F (l := m.loc)).post fun _ _ h => ⟨h, trivial⟩).post fun _ _ h => h.1
+
+#print axioms tri_passed_frame
+#print axioms tri_passed_loans_f
 #print axioms tri_passed
 #print axioms tri_passed_f
 theorem tri_ty : Tri c P (Judge.ty x) (fun t w => t = c.f.types.getD x .void ∧ P w) := ⟨fun _ h => h, fun _ hp _ => ⟨rfl, hp⟩⟩
@@ -209,4 +229,96 @@ theorem tri_usable : Tri c P (Judge.usable x) (fun _ w => P w ∧ (w.f.vs.getD x
   split
   · rename_i e; exact tri_pure fun w h => ⟨h.2, by rw [← h.1]; exact e⟩
   all_goals exact tri_err
+
+/-- The test after recording passed, separated here only to prove
+its exact effects; the actual Judge action is definitionally equal. -/
+def stalesCheck (l : Loc) : J Unit := do
+  if (← read).among (← get).f.stale l then match l with
+    | .glob g => err s!"R5 global {g} is looked at, and may lead to a node that went with a mark"
+    | .node => err "R5 what an older node leads to may have gone with a mark"
+    | .out y _ => err s!"R5 what {y} leads to may lead to a node that went with a mark"
+    | _ => pure ()
+  else if (← get).f.old then
+    -- What lay there when the function began, and still does.
+    let c ← read
+    match l with
+      | .glob g => if (c.t.globs.getD g {}).loans.any (·.loc == .node) && !(← get).f.fresh.contains g then err s!"R5 global {g} is looked at, and its node may have gone when an arena began again"
+      | .out y d => if !(← get).f.renew.contains l && (let _ := d; toNode c.D 20 (c.f.types.getD y .void)) then err s!"R5 what {y} leads to is looked at, and its node may have gone when an arena began again"
+      | _ => pure ()
+
+theorem stales_split (l : Loc) :
+    stales l = (passed l >>= fun _ => stalesCheck l) := rfl
+
+def StalesStatic (c : Cx) (f : Fact) (l : Loc) : Prop :=
+  (∀ x, l ≠ .var x) → l ≠ .text → l ≠ .raw → l ∉ f.stale ∧ (f.old = true → match l with
+    | .glob n => (∀ a ∈ (c.t.globs.getD n {}).loans, a.loc ≠ .node) ∨ n ∈ f.fresh
+    | .out x _ => l ∈ f.renew ∨ toNode c.D 20 (c.f.types.getD x .void) = false
+    | _ => True)
+theorem tri_stales_check : Tri c (fun w => w.f = f) (stalesCheck l) (fun _ w => w.f = f ∧ StalesStatic c f l) := by
+  unfold stalesCheck
+  refine by_read (by_get fun k => tri_ite (fun h => ?_) fun h => by_get fun k' => ?_)
+  · cases l <;> first | exact tri_err | exact tri_pure fun w h => ⟨h.2, fun h1 h2 h3 => by simp at h1 h2 h3⟩
+  · have base : ∀ w : W, (w = k' ∧ w = k ∧ w.f = f) → l ∉ f.stale := by
+      rintro w ⟨rfl, rfl, e⟩ he; apply h; rw [e]; simp [Cx.among, he]
+    refine tri_ite (fun ho => by_read ?_) fun ho => tri_pure fun w hw => ⟨hw.2.2, fun _ _ _ => ⟨base w hw, fun e => absurd (by rw [← hw.1, hw.2.2]; exact e) ho⟩⟩
+    cases l with
+    | glob g =>
+      refine by_get fun k2 => tri_ite (fun _ => tri_err) fun h1 => tri_pure fun w hw => ⟨hw.2.2.2, fun _ _ _ => ⟨base w hw.2, fun _ => ?_⟩⟩
+      obtain ⟨rfl, rfl, rfl, e⟩ := hw
+      rw [e] at h1
+      simp only [Bool.and_eq_true, List.any_eq_true, beq_iff_eq, Bool.not_eq_true', not_and, List.contains_eq_mem, decide_eq_false_iff_not, Classical.not_not] at h1
+      by_cases h2 : ∃ a ∈ (c.t.globs.getD g {}).loans, a.loc = .node
+      · exact .inr (h1 h2)
+      · exact .inl fun a ha e => h2 ⟨a, ha, e⟩
+    | out y d =>
+      refine by_get fun k2 => tri_ite (fun _ => tri_err) fun h1 => tri_pure fun w hw => ⟨hw.2.2.2, fun _ _ _ => ⟨base w hw.2, fun _ => ?_⟩⟩
+      obtain ⟨rfl, rfl, rfl, e⟩ := hw
+      rw [e] at h1
+      simp only [Bool.and_eq_true, Bool.not_eq_true', not_and, List.contains_eq_mem, decide_eq_false_iff_not, Bool.not_eq_true] at h1
+      by_cases h2 : Loc.out y d ∈ f.renew
+      · exact .inl h2
+      · exact .inr (h1 h2)
+    | _ => exact tri_pure fun w hw => ⟨hw.2.2, fun _ _ _ => ⟨base w hw, fun _ => trivial⟩⟩
+
+/-- New Clean condition at an arena reset. Unlike StalesStatic, the
+out branch is a summary obligation, not a conclusion about the type.
+The explicit renewal exception is exactly that of passed. -/
+def PastClean (c : Cx) (f : Fact) (l : Loc) : Prop :=
+  (∀ x, l ≠ .var x) → l ≠ .text → l ≠ .raw → l ∉ f.stale ∧ (f.old = true → match l with
+    | .glob n => (∀ a ∈ (c.t.globs.getD n {}).loans, a.loc ≠ .node) ∨ n ∈ f.fresh
+    | .out x d => l ∈ f.renew ∨ PastExempt f x d ∨ l ∈ c.said.past
+    | _ => True)
+
+theorem past_clean_of (h : StalesStatic c f l) (hp : PastRecorded c f l) :
+    PastClean c f l := by
+  intro hv ht hr
+  obtain ⟨hs,ho⟩ := h hv ht hr
+  refine ⟨hs, fun old => ?_⟩
+  cases e : l with
+  | out x d =>
+    exact .inr (by simpa only [e] using hp old x d e)
+  | _ => simpa only [e] using ho old
+
+theorem tri_stales_past :
+    Tri c (fun w => w.f = f) (stales l) (fun _ w => w.f = f ∧ PastClean c f l) := by
+  rw [stales_split]
+  have hrecord : Tri c (fun w => w.f = f) (passed l) (fun _ w => w.f = f ∧ PastRecorded c f l) :=
+    (tri_passed (c := c) (l := l) (· = f)).post fun _ w h => ⟨h.1, by rw [← h.1]; exact h.2⟩
+  refine tri_bind hrecord fun _ => ?_
+  exact tri_pull (tri_stales_check (c := c) (f := f) (l := l))
+    fun h => tri_stales_check.post fun _ _ hw => ⟨hw.1, past_clean_of hw.2 h⟩
+
+theorem tri_looks_past :
+    Tri c (fun w => w.f = f) (looks l) (fun _ w => w.f = f ∧ PastClean c f l) := by
+  unfold looks
+  refine tri_bind tri_stales_past fun _ => ?_
+  cases l with
+  | glob g =>
+    refine by_get fun k => ?_
+    exact tri_ite (fun _ => tri_tell (fun _ => ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩) fun w h _ => h.2) (fun _ => tri_pure fun w h => h.2)
+  | _ => exact tri_pure fun w h => h
+
+#print axioms tri_stales_past
+#print axioms tri_looks_past
+
 end Ku.Cover
