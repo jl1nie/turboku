@@ -1,0 +1,41 @@
+name: Holders corpus audit (5c7bbf0)
+on:
+  push:
+    branches: [verify-codex-proof]
+    paths:
+      - '.github/workflows/holders-corpus.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    strategy:
+      fail-fast: true
+      matrix:
+        group: [near, wrap, c1a, c1b, added]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install specified Lean and Rust
+        shell: bash
+        run: |
+          curl --fail --location --retry 3 https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+          rustup toolchain install 1.95.0 --profile minimal
+          echo "RUSTUP_TOOLCHAIN=1.95.0" >> "$GITHUB_ENV"
+      - name: Verify corpus partition
+        shell: bash
+        run: bash verify/found/holders-ci.sh ${{ matrix.group }}
+      - name: Preserve checkpoint and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: holders-${{ matrix.group }}
+          path: ${{ runner.temp }}/holders/results/
+          retention-days: 7
+          if-no-files-found: warn
