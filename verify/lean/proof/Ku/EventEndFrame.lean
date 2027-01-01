@@ -121,7 +121,7 @@ theorem event_end {pr : Prog} {rest : Rest} {n k i : Nat}
       EndRules (M.cx k) g' ρ l s ((cleanJ e.gone (M.cx k)) (reset w i)).2)
     (local_ : ∀ g', Grown g g' → EndLocal g' ρ l)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
-    (selected : SelectedRule (M.cx k) i w ρ e)
+    (selected : SelectedAtRule (M.cx k) i w ρ e)
     (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [end_machine hf he (Or.inl hw)]

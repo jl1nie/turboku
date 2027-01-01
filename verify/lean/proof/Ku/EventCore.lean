@@ -363,12 +363,23 @@ theorem goes_first (c : Cx) (i : Nat) (w : W) : (goes c i w).1 = judgeAfter c i 
   dsimp only
   split <;> rfl
 
-/-- Only the selected edge needs a proof. I supplies the correspondence of
-the compiled selector with the judge and its branch-specific facts. -/
-def SelectedRule (c : Cx) (i : Nat) (w : W) (ρ : Env) (e : Ev) : Prop :=
+/-- Earlier At-only local lemmas use this stronger legacy contract.
+The Live interfaces below use SelectedRule, with explicit Settled. -/
+def SelectedAtRule (c : Cx) (i : Nat) (w : W) (ρ : Env) (e : Ev) : Prop :=
   ∀ g st j s t, At c g ρ st (judgeAfter c i w).f →
     pick e ρ st = .ok (j,s) → e.to[j]? = some t →
     ∃ f, (t,f) ∈ (goes c i w).2 ∧ At c g ρ s f
+
+/-- I supplies the correspondence of the actual selector and its branch facts.
+The scalar readiness is supplied by Live. -/
+def SelectedRule (c : Cx) (i : Nat) (w : W) (ρ : Env) (e : Ev) : Prop :=
+  ∀ g st j s t, At c g ρ st (judgeAfter c i w).f →
+    Settled g ρ st → pick e ρ st = .ok (j,s) → e.to[j]? = some t →
+    ∃ f, (t,f) ∈ (goes c i w).2 ∧ At c g ρ s f
+
+theorem SelectedAtRule.live (h : SelectedAtRule c i w ρ e) : SelectedRule c i w ρ e := by
+  intro g st j s t ha _ hp ht
+  exact h g st j s t ha hp ht
 
 /-- For an unconditional selector, the exact judge edges all carry the
 unchanged fact. No selected-edge premise is needed. -/
@@ -383,10 +394,10 @@ theorem goes_any {c : Cx} {i : Nat} {w : W}
   simp only [h0,Bool.false_eq_true,ite_false,hb]
   cases (c.f.evs.getD i default).what <;> rfl
 
-theorem selected_any {c : Cx} {i : Nat} {w : W} {ρ : Env} {e : Ev}
+theorem selected_any_at {c : Cx} {i : Nat} {w : W} {ρ : Env} {e : Ev}
     (hb : e.by_ = .any) (hj : (c.f.evs.getD i default).by_ = .any)
     (ht : (c.f.evs.getD i default).to = e.to)
-    (he : (judgeAfter c i w).ends = false) : SelectedRule c i w ρ e := by
+    (he : (judgeAfter c i w).ends = false) : SelectedAtRule c i w ρ e := by
   intro g st j s t h hp hm
   have hs : Same st s := by
     simp only [pick,hb] at hp
@@ -397,11 +408,17 @@ theorem selected_any {c : Cx} {i : Nat} {w : W} {ρ : Env} {e : Ev}
   rw [goes_any hj he,ht]
   exact List.mem_map.mpr ⟨t,List.mem_of_getElem? hm,rfl⟩
 
+theorem selected_any {c : Cx} {i : Nat} {w : W} {ρ : Env} {e : Ev}
+    (hb : e.by_ = .any) (hj : (c.f.evs.getD i default).by_ = .any)
+    (ht : (c.f.evs.getD i default).to = e.to)
+    (he : (judgeAfter c i w).ends = false) : SelectedRule c i w ρ e :=
+  (selected_any_at hb hj ht he).live
+
 theorem on_cov {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}
     {ρ : Env} {st : St} {w : W}
     (grown : Grown g g') (h : At (M.cx k) g' ρ st (judgeAfter (M.cx k) i w).f)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
-    (selected : SelectedRule (M.cx k) i w ρ e)
+    (selected : SelectedAtRule (M.cx k) i w ρ e)
     (edge : LocalEdgeRule M rest k i w g ρ) (notTag : ∀ p, e.what ≠ .tag p) :
     Safe (onE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
   rw [on_pick notTag]
@@ -420,7 +437,7 @@ theorem done_cov {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g : Call}
     (clean : LocalCleanRule (M.cx k) rest g ρ st w0 e.gone)
     (after : ((cleanJ e.gone (M.cx k)) w0).2.f = (judgeAfter (M.cx k) i w).f)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
-    (selected : SelectedRule (M.cx k) i w ρ e)
+    (selected : SelectedAtRule (M.cx k) i w ρ e)
     (edge : LocalEdgeRule M rest k i w g ρ)
     (notTag : ∀ p, e.what ≠ .tag p) :
     Safe (doneE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
@@ -439,6 +456,8 @@ theorem done_cov {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g : Call}
 #print axioms goes_first
 #print axioms goes_any
 #print axioms selected_any
+#print axioms selected_any_at
+#print axioms SelectedAtRule.live
 #print axioms on_cov
 #print axioms done_cov
 end Ku.Event.Revised

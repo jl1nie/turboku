@@ -272,7 +272,7 @@ theorem event_begin {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (okClean : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) ((beginJ x v (M.cx k)) (reset w i)).2).2)
     (clean : LocalCleanRule (M.cx k) rest g0 (newEnv ρ st x) (newSt st v) ((beginJ x v (M.cx k)) (reset w i)).2 e.gone)
     (guard : GuardRule (M.cx k) (newEnv ρ st x) e (judgeAfter (M.cx k) i w).f)
-    (selected : SelectedRule (M.cx k) i w (newEnv ρ st x) e)
+    (selected : SelectedAtRule (M.cx k) i w (newEnv ρ st x) e)
     (edge : LocalEdgeRule M rest k i w g (newEnv ρ st x)) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [begin_machine hf he hw]

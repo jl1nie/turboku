@@ -237,10 +237,17 @@ theorem tag_prefix_at {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
 
 /-- The tag selection's I obligation only: actual discriminant and actual
 edge in goes, including refinement of asked and the free field. -/
-def TagSelectedRule (c : Cx) (i : Nat) (w : W) (ρ : Env)
+def TagSelectedAtRule (c : Cx) (i : Nat) (w : W) (ρ : Env)
     (e : Ev) (p : Place) (ls : List (List Nat)) : Prop :=
   ∀ g st a t l j, At c g ρ st (judgeAfter c i w).f →
     st.asked = some (p,a) → st.read a = .ok (.alt t l) →
+    e.to[(ls.findIdx? (·.contains t)).getD ls.length]? = some j →
+    ∃ f, (j,f) ∈ (goes c i w).2 ∧ At c g ρ st f
+
+def TagSelectedRule (c : Cx) (i : Nat) (w : W) (ρ : Env)
+    (e : Ev) (p : Place) (ls : List (List Nat)) : Prop :=
+  ∀ g st a t l j, At c g ρ st (judgeAfter c i w).f →
+    Settled g ρ st → st.asked = some (p,a) → st.read a = .ok (.alt t l) →
     e.to[(ls.findIdx? (·.contains t)).getD ls.length]? = some j →
     ∃ f, (j,f) ∈ (goes c i w).2 ∧ At c g ρ st f
 
@@ -250,7 +257,7 @@ theorem tag_select {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}
     (hw : e.what = .tag p) (hb : e.by_ = .tag ls)
     (ha : st.asked = some (p,a)) (hr : st.read a = .ok (.alt t l))
     (grown : Grown g g') (h : At (M.cx k) g' ρ st (judgeAfter (M.cx k) i w).f)
-    (selected : TagSelectedRule (M.cx k) i w ρ e p ls)
+    (selected : TagSelectedAtRule (M.cx k) i w ρ e p ls)
     (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (onE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
   simp only [onE, hw, hb, ha, St.find]
@@ -279,7 +286,7 @@ theorem event_tag {pr : Prog} {rest : Rest} {n k i : Nat}
       CarryCleanRule c rest g ρ {s with asked := some (p,a)} e.gone ((tagJ p c) w0).2.f
         ((cleanJ e.gone c) ((tagJ p c) w0).2).2
         (fun _ st => st.asked = some (p,a) ∧ st.read a = .ok (.alt t l)))
-    (selected : TagSelectedRule c i w ρ e p ls)
+    (selected : TagSelectedAtRule c i w ρ e p ls)
     (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   subst c

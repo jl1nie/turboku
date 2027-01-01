@@ -245,11 +245,11 @@ theorem selected_when {c : Cx} {i : Nat} {w : W} {ρ : Env} {e : Ev} {l : List (
     (he : (judgeAfter c i w).ends = false)
     (fine : Num.fine n = true)
     (guard : GuardRule c ρ e (judgeAfter c i w).f)
-    (typed : ∀ g st, At c g ρ st (judgeAfter c i w).f →
+    (typed : ∀ g st, At c g ρ st (judgeAfter c i w).f → Settled g ρ st →
       FlagTyped ρ st (judgeAfter c i w).f l)
     (numbers : PickNumber c ρ e (judgeAfter c i w).f l n) :
     SelectedRule c i w ρ e := by
-  intro g st j s t h hp hm
+  intro g st j s t h settled hp hm
   have hs := pick_safe h guard
   rw [hp] at hs
   have hfact : ∃ f, whenFact c (judgeAfter c i w).f l n j = some f ∧ At c g ρ st f := by
@@ -257,8 +257,8 @@ theorem selected_when {c : Cx} {i : Nat} {w : W} {ρ : Env} {e : Ev} {l : List (
     by_cases hj0 : j = 0
     · subst j
       have hp0 := pick_zero_pass hb hp
-      have hn := flags_never_false h.cov hp0 (typed g st h)
-      have hprom := flag_fact_at h hp0 (typed g st h)
+      have hn := flags_never_false h.cov hp0 (typed g st h settled)
+      have hprom := flag_fact_at h hp0 (typed g st h settled)
       simp only [Nat.lt_irrefl,ite_false,hn,Bool.false_eq_true]
       cases hc : c.nums with
       | false =>
@@ -323,6 +323,25 @@ theorem flag_typed_of {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact}
     simp only [hv] at hp
     refine ⟨n,hv,?_⟩
     simpa using hp
+
+
+/-- For the actual selected edge, the flag shape follows from its
+static numeric/bool type and the Settled supplied by Live. -/
+theorem selected_when_of_types {c : Cx} {i : Nat} {w : W} {ρ : Env} {e : Ev}
+    {l : List (Nat × Bool)} {all : Bool} {n : NumE}
+    (hb : e.by_ = .when l all n)
+    (hj : (c.f.evs.getD i default).by_ = .when l all n)
+    (ht : (c.f.evs.getD i default).to = e.to)
+    (he : (judgeAfter c i w).ends = false)
+    (fine : Num.fine n = true)
+    (guard : GuardRule c ρ e (judgeAfter c i w).f)
+    (types : ∀ x m, (x,true) ∈ l → (judgeAfter c i w).f.flags.lookup x = some m →
+      (c.f.types.getD x .void).int = true ∨ c.f.types.getD x .void = .bool)
+    (numbers : PickNumber c ρ e (judgeAfter c i w).f l n) :
+    SelectedRule c i w ρ e :=
+  selected_when hb hj ht he fine guard (fun _ _ h settled => flag_typed_of h settled types) numbers
+
+#print axioms selected_when_of_types
 
 /-- Actual evaluation when a numerical guard is used, even in the
 presence of flags. If the false edge was selected by a failed flag, the

@@ -24,7 +24,7 @@ theorem done_cov_from {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g0 : Call
     (clean : LocalCleanRule (M.cx k) rest g0 ρ st w0 e.gone)
     (after : ((cleanJ e.gone (M.cx k)) w0).2.f = (judgeAfter (M.cx k) i w).f)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
-    (selected : SelectedRule (M.cx k) i w ρ e)
+    (selected : SelectedAtRule (M.cx k) i w ρ e)
     (edge : LocalEdgeRule M rest k i w g ρ) (notTag : ∀ p, e.what ≠ .tag p) :
     Safe (doneE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
   unfold doneE

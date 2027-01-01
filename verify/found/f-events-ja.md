@@ -289,3 +289,7 @@ EventOpenReadOk.actual_variant_early_ok: actual there (root variant、singleton 
 - Base の .some_/.other のゼロ分岐変更に伴う既存 EventSmall.part_small の分岐だけを調整。成功時の small 保存、step_small、run_small、run_real を再確認、全7項目標準3公理のみ。後続の再構築は継続。
 
 - 再構築で OwnerParts.part_light の既存の proof script がゼロ分岐の新しい Got に合わないことを確認し、.some_ の stop と .other の outside（Calm は twice/again のみを排除）だけを場合分けした。定理の文、判定、所有権の条件は変更していない。part_light 再コンパイル・#print axioms 標準3公理のみ。
+
+### 21:14 レビュー対応（past 判定変更の前の確認）
+
+SelectedRule と TagSelectedRule の入口に Settled を追加し、Live/LiveBase の実際の .settled から供給。selected_when の FlagTyped 条件にも Settled を渡し、selected_when_of_types は flag_typed_of を使って変数型の事実から導出する。At だけの過去の局所定理は SelectedAtRule/TagSelectedAtRule と改名し、F の Live 経路と区別する。実際の Live 呼出しと旧局所定理を含む変更25ファイルを、新 Base・past追加前の Judge で再コンパイル済み（標準3公理以内）。Typ.outs を使う追加の接続は保留。

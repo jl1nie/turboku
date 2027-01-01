@@ -134,7 +134,7 @@ theorem event_aim {pr : Prog} {rest : Rest} {n k i : Nat}
     (okClean : Ok c ((cleanJ e.gone c) (aimJ p c w0).2).2)
     (clean : ∀ s, LocalCleanRule c rest g ρ s (aimJ p c w0).2 e.gone)
     (guard : GuardRule c ρ e (judgeAfter c i w).f)
-    (selected : SelectedRule c i w ρ e)
+    (selected : SelectedAtRule c i w ρ e)
     (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   subst c

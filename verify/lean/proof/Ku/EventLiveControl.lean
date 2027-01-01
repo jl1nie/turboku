@@ -19,7 +19,7 @@ theorem on_live_dead {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}
   | none => simp [goE,ht,Safe]
   | some t =>
     simp only [goE,ht]
-    obtain ⟨f,hm,hf⟩ := selected g' st j s t h hp ht
+    obtain ⟨f,hm,hf⟩ := selected g' st j s t h live.settled hp ht
     exact edge g' s t f grow hm hf ((live.same hs).weaken (dead t (List.mem_of_getElem? ht)))
 
 theorem done_live_dead {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}

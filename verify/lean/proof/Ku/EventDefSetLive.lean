@@ -138,7 +138,7 @@ theorem done_live {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}
   | none => simp [goE,ht,Safe]
   | some t =>
     simp only [goE,ht]
-    obtain ⟨f,hf,hf'⟩ := selected g'' s j s' t ha' hp ht
+    obtain ⟨f,hf,hf'⟩ := selected g'' s j s' t ha' hl.settled hp ht
     exact edge g'' s' t f (grow.trans hg) hf hf' (hl.same hs)
 
 theorem event_def_literal_live {pr : Prog} {rest : Rest} {fuel k i x : Nat}

@@ -57,7 +57,7 @@ theorem event_join {pr : Prog} {rest : Rest} {n k i : Nat}
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) (reset w i)).2)
     (clean : LocalCleanRule (M.cx k) rest g ρ st (reset w i) e.gone)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
-    (selected : SelectedRule (M.cx k) i w ρ e)
+    (selected : SelectedAtRule (M.cx k) i w ρ e)
     (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [step_ev hf he]
@@ -93,7 +93,7 @@ theorem join_any_of_IH {pr : Prog} {rest : Rest} {n k i : Nat}
     (flow : EdgeFacts M k i w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   refine event_join hf he hw hj gone h ok clean ?_
-    (selected_any hb hjb ht active) (local_edge_of hI pre post flow)
+    (selected_any_at hb hjb ht active) (local_edge_of hI pre post flow)
   intro _ _ _ l all ne h
   rw [hb] at h
   cases h

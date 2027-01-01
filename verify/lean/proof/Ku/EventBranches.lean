@@ -40,7 +40,7 @@ theorem selected_when_empty {c : Cx} {i : Nat} {w : W} {ρ : Env} {e : Ev} {n : 
     (counts : ∀ g st ν, At c g ρ st (judgeAfter c i w).f →
       numOf ρ st ν → Num.Holds (judgeAfter c i w).f.nums ν → Counts ρ st ν) :
     SelectedRule c i w ρ e := by
-  intro g st j s t h hp hm
+  intro g st j s t h _ hp hm
   rcases guard g st h [] false n hb with hs | ⟨v,s',hs,hev,hn⟩
   · have ee : pick e ρ st = .stop := by cases n <;> simp_all [pick,bind,Got.bind]
     rw [ee] at hp; cases hp

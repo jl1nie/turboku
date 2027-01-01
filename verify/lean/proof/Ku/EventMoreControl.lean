@@ -97,7 +97,7 @@ theorem on_more_live_dead {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : 
   | none => simp [goE,ht,Safe]
   | some t =>
     simp only [goE,ht]
-    obtain ⟨f,hm,hf⟩ := selected g' st j s t h.toAt hp ht
+    obtain ⟨f,hm,hf⟩ := selected g' st j s t h.toAt live.settled hp ht
     have more : More g' ρ s f := by
       intro p hfp
       exact h.more.same hs p ((goes_more hm).symm.trans hfp)

@@ -124,7 +124,7 @@ theorem look_shallow {pr : Prog} {rest : Rest} {n k i : Nat}
     (okClean : Ok c ((cleanJ e.gone c) ((there p false c) w0).2).2)
     (clean : ∀ (a : Base.At) (s : St), LocalCleanRule c rest g ρ (s.saw a) ((there p false c) w0).2 e.gone)
     (guard : GuardRule c ρ e (judgeAfter c i w).f)
-    (selected : SelectedRule c i w ρ e)
+    (selected : SelectedAtRule c i w ρ e)
     (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   subst c

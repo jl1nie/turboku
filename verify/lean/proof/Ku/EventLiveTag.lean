@@ -62,7 +62,7 @@ theorem tag_select_live {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Ca
   | none => simp only [goE,he,Safe]
   | some j =>
     simp only [goE,he]
-    obtain ⟨f,hm,hf⟩ := selected g' st a t l j h ha hr he
+    obtain ⟨f,hm,hf⟩ := selected g' st a t l j h live.settled ha hr he
     exact edge g' st j f grown hm hf (live.weaken (dead j (List.mem_of_getElem? he)))
 
 theorem event_tag_live {pr : Prog} {rest : Rest} {n k i : Nat}
