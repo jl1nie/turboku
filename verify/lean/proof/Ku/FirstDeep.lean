@@ -32,9 +32,9 @@ theorem refs_typed {S : World} {H : Bool} {T : Objs} {v : Val} {t : Ty} {r : Ref
   | lent h1 h2 h3 h4 =>
     rw [refs_ref (by simp)] at hr; rw [List.mem_singleton.mp hr]
     exact ⟨_, fun p d hp => (some_false hp).1, .inr (.inl ⟨_, _, rfl, rfl⟩), .lent h1 h2 h3 h4⟩
-  | raw h1 h2 =>
+  | raw h1 h2 nb =>
     rw [refs_ref (by simp)] at hr; rw [List.mem_singleton.mp hr]
-    exact ⟨_, fun p d hp => (some_false hp).1, .inr (.inr ⟨_, rfl⟩), .raw h1 h2⟩
+    exact ⟨_, fun p d hp => (some_false hp).1, .inr (.inr ⟨_, rfl⟩), .raw h1 h2 nb⟩
   | shared =>
     rw [refs_ref (by simp)] at hr
     rw [List.mem_singleton.mp hr] at hn
