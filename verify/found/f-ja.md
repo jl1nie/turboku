@@ -135,3 +135,8 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 - EventWrite: get_set_exists、read_write_exists、nested_write_lasts、nested_write_wr。読み出しが成功したネスト先（末端 .none を含む）への書込みが実際に成功し、アリーナに属する他オブジェクトを無効にしないことを証明。Wr を後結果の仮定にせず構成できる。
 - EventFillStep.fill_place_write は E の tri_find による実際の place とこの書込みを組み合わせて Cov を構成。EventHandPlain.hand_plain_exact と結合した event_fill_plain まで通った。通常のコピー・ネスト先・E の型付き find が適用できる場合の条件付き本体。所有権の移動と空の場所を E が発見する一般の場合は未完なので、fill 全体の済み数にはまだ入れない。
 - 追加された条件は FillFree、I の型・Mem・rootFull とネストした経路、G の Apart/Rely、H/I の Aside・cleanup。既存定義は不変。新規12定理も sorryAx なし。
+
+### end / turn / fail の本体
+EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実際の判定ループの各 endOneJ について Went を得た。存在しない変数の場合も absent_went_cov で Cov を保つ。ends_cons_same で複数変数の一括 kill と単独 kill の列を結んだ。ends_loop_cov は帰納法で実際の Env.ends と endsJ の Cov を示す。event_ends が共通の cleanup と successor の帰納仮定へ接続する。
+
+- end: event_end の局所本体を証明、共通仮定下 10/23。sorryAx なし。
