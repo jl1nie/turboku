@@ -1,0 +1,38 @@
+### direct
+use fmt
+fn main() {
+ let a = fmt.digits(12, 0)
+ print("{5} ")
+ print("{a}")
+}
+### direct_hex
+use fmt
+fn main() {
+ let a = fmt.digits(12, 0)
+ print("{5:x} ")
+ print("{a}")
+}
+### safe
+use fmt
+fn main() {
+ let a = fmt.digits(12, 0)
+ print("{a}")
+ print("{5:x} ")
+}
+### unsigned
+use fmt
+fn main() {
+ let a = fmt.digits(12, 0)
+ let n: u16 = 5
+ print("{n} ")
+ print("{a}")
+}
+### indirect
+use fmt
+fn show(s: []u8) {
+ print("{7} ")
+ print("{s}")
+}
+fn main() {
+ show(fmt.digits(12, 0))
+}
