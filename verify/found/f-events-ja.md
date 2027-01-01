@@ -143,3 +143,5 @@ EventSwapWas.swapWas_other_actual は非whole の旧値生成の実際の inLoc 
 EventSwapWrites.swap_writes_relation は非whole swap の実際の bringing [G.v,was.v] と write の列から Acts、Told、新値（fit後）の Free、旧値の Free の両方を導出。swap_old_after_write は実際の E の Wr とこれらから、旧値の Said が機械の書込をまたいで保たれることを示す。標準3公理のみ。次は weak store と old への Base.set/gets の接続。
 
 EventSwapNested.swap_nested_write: 非空の実番地への actual swap write/store を証明。store は putStoresJ r G {} と同一で、strong の条件も実際の単一loan/空wayから導出。AtMore/Live/Said（旧値）を同時に返す。more=none は actual write/store から出す。残るのは H の mark 変更と old の Base.set/gets、続く掃除、辺の接続。標準3公理のみ。
+
+EventSwapRoot.swap_root_write は非whole分岐の実番地が空の場合（global、捕捉変数、deref先など）も、実際の root write/store で AtMore/Live と旧値 Said を保存。NoArenaAt と ScalarReady は root 用 H/I 条件として残る。標準3公理のみ。
