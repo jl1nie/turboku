@@ -21,6 +21,7 @@ def NumOpenCoreRules (S : World) (c : Cx) (g : Call) (k : Nat)
           (g'.S.ty k x = handTy c x) ∧
           ((handTy c x).int = true ∨ handTy c x = .bool) ∧
           ∀ v s, (Part.num (.cut (lo f) (hi f) (.at_ ⟨r,[.in_ tag f none]⟩))).make st ρ (some (⟨r,[]⟩,a)) = .ok (v,s) →
+            AtCore c g' ρ s (there ⟨r,[.in_ tag f none]⟩ true c w).2.f → Live S g' k ρ s d →
             AssignDeadRule c g' k ρ s (there ⟨r,[.in_ tag f none]⟩ true c w).2 x v {} d) ∧
       NumOpenCoreRules S c g k d r tag a lo hi tl (numGetState c x (variantReadState c r tag f w))
 
@@ -70,7 +71,7 @@ theorem open_many_numeric_core {S : World} {c : Cx} {g g' : Call} {k : Nat}
     rw [eq]
     refine Safe.bind hp fun (v,s) hv ⟨ha,hl,hs,hfit,⟨z,hz⟩⟩ => ?_
     have ha' : AtCore c g' ρ s w1.f := (congrArg W.f fact) ▸ ha
-    have set := assign_core ha' hl (world.symm ▸ hfit) (hz.symm ▸ scalar_ready_int _) world hs rfl (assign v s hv) ok1
+    have set := assign_core ha' hl (world.symm ▸ hfit) (hz.symm ▸ scalar_ready_int _) world hs rfl (assign v s hv ha' hl) ok1
     refine Safe.bind set fun (s',ρ') _ ⟨g'',gg,_,ha'',hl''⟩ => ?_
     exact ih (grow.trans gg) ((congrArg W.f hnext) ▸ ha'') hl'' tail more ok
 

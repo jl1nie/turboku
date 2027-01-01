@@ -47,7 +47,7 @@ theorem event_ends_core {pr : Prog} {rest : Rest} {n k i : Nat}
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) (reset w i)).2)
     (okEnd : Ok (M.cx k) (judgeAfter (M.cx k) i w))
     (clean : CoreCleanRule M.S (M.cx k) k rest g ρ st (reset w i) e.gone (M.dead k i))
-    (rules : ∀ g' s, Grown g g' → AtCore (M.cx k) g' ρ s ((cleanJ e.gone (M.cx k)) (reset w i)).2.f →
+    (rules : ∀ g' v s, Grown g g' → rest (.vars e.gone ρ) st = .ok (v,s) → AtCore (M.cx k) g' ρ s ((cleanJ e.gone (M.cx k)) (reset w i)).2.f → Live M.S g' k ρ s (M.dead k i) →
       EndRules (M.cx k) g' ρ l s ((cleanJ e.gone (M.cx k)) (reset w i)).2)
     (local_ : ∀ g', Grown g g' → EndLocal g' ρ l)
     (dead : DeadEdges M k e (M.dead k i ++ l))
@@ -66,9 +66,9 @@ theorem event_ends_core {pr : Prog} {rest : Rest} {n k i : Nat}
     · exact turn_after h.2 gone
     · exact fail_after h.2 gone
   rw [end_machine hf he hw]
-  refine Safe.bind (clean h live ok) fun (_,s) _ ⟨g',hg,ha,hl⟩ => ?_
+  refine Safe.bind (clean h live ok) fun (v,s) actual ⟨g',hg,ha,hl⟩ => ?_
   have eq := after.trans (endsJ_fact (M.cx k) (reset w i) l e.gone)
-  have hr := rules g' s hg ha
+  have hr := rules g' v s hg actual ha hl
   have hcov := ends_loop_cov ha.cov (eq ▸ okEnd) hr
   have htyp := ends_typ_core ha.typ (local_ g' hg)
   have htab := ends_tab (l := l) ha.tab

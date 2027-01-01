@@ -172,6 +172,7 @@ theorem event_open_single_num_checked_core {P : Place → Prop} {M : Form} {pr :
     (okPart : Ok (M.cx k) (openSinglePart (M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2)
     (assign : ∀ a s v s', st.find ρ (knownE st p) p = .ok (a,s) →
       (Part.num (.cut lo hi (.at_ q))).make s ρ (some (p,a)) = .ok (v,s') →
+      AtCore (M.cx k) g ρ s' (openSinglePart (M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2.f → Live M.S g k ρ s' (M.dead k i) →
       AssignAfterContracts (M.cx k) g k ρ s' (openSinglePart (M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2
         x v {})
     (check : assignSiteCheck (M.cx k).f fn e (M.dead k i)
@@ -204,7 +205,7 @@ theorem event_open_single_num_checked_core {P : Place → Prop} {M : Form} {pr :
     rw [open_num_got]
   have ready : ScalarReady (g.S.ty k x) v := hz.symm ▸ scalar_ready_int _
   have hs := assign_checked_grow_core ha' hl' (world.symm ▸ fit) ready world said rfl
-    (List.mem_of_getElem? he) (by simp [writesSlot,hw]) check (assign a s v s' hp hmk) (stored ▸ okGets)
+    (List.mem_of_getElem? he) (by simp [writesSlot,hw]) check (assign a s v s' hp hmk ha' hl') (stored ▸ okGets)
   refine Safe.bind hs fun (s'',ρ') _ ⟨g',hg,_,hat,hlt⟩ => ?_
   have after := open_single_judge (w := w) (e := e) hj gone plain rfl
   exact done_core_live_dead (w := w) (i := i) (mid := openSingleStored (M.cx k) (reset w i) p x (.num (.cut lo hi (.at_ q))))

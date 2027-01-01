@@ -191,12 +191,12 @@ theorem swap_other_event_core {P : Place → Prop} {pr : Prog} {rest : Rest} {fu
     (typeRead : ReadType (M.cx k) g ρ p t false)
     (okThere : Ok (M.cx k) (swapThereW (M.cx k) (reset w i) x p).2)
     (okWas : Ok (M.cx k) (swapWasW (M.cx k) (reset w i) x p).2)
-    (codes : ∀ a s u, Found' g ρ s a (swapThereW (M.cx k) (reset w i) x p).1 t false →
+    (codes : ∀ a s0 s v u, st.hand ρ x (pr.solo k x) = .ok (v,s0) → readP s0 ρ p = .ok (a,s,u) → Found' g ρ s a (swapThereW (M.cx k) (reset w i) x p).1 t false →
       s.read a = .ok u →
       SwapOldCodes g ρ s u
         (gatherJ (swapThereW (M.cx k) (reset w i) x p).1.at_ ([],[]) (M.cx k)
           (swapThereW (M.cx k) (reset w i) x p).2).1)
-    (gatherReady : ∀ a s u, Found' g ρ s a (swapThereW (M.cx k) (reset w i) x p).1 t false →
+    (gatherReady : ∀ a s0 s v u, st.hand ρ x (pr.solo k x) = .ok (v,s0) → readP s0 ρ p = .ok (a,s,u) → Found' g ρ s a (swapThereW (M.cx k) (reset w i) x p).1 t false →
       s.read a = .ok u → SwapGatherReady g ρ s (swapThereW (M.cx k) (reset w i) x p).2.f
         (swapThereW (M.cx k) (reset w i) x p).1 a u)
     (okWrite : Ok (M.cx k) (swapWritten (M.cx k) (swapThereW (M.cx k) (reset w i) x p).1
@@ -237,7 +237,7 @@ theorem swap_other_event_core {P : Place → Prop} {pr : Prog} {rest : Rest} {fu
   refine Safe.bind (swap_read_prefix_core hat hlive hT hP typeRead okThere) fun (a,s',u) hr ⟨same,hat',hlive',found,read,hnone,atNone,ty,oldfit⟩ => ?_
   have nb : u.isNone = false := by cases u <;> simp_all [Val.isNone]
   simp only [nb,Bool.false_eq_true,ite_false]
-  obtain ⟨feq,oldsaid,oldfull⟩ := swapWas_other_said_core hat' found read hnone oldfit (codes a s' u found read) (gatherReady a s' u found read) okWas
+  obtain ⟨feq,oldsaid,oldfull⟩ := swapWas_other_said_core hat' found read hnone oldfit (codes a s s' v u hh hr found read) (gatherReady a s s' v u hh hr found read) okWas
   have hat'' : AtCore c g ρ s' was.2.f := feq.symm ▸ hat'
   let ss := side a s s' v u hh hr read found hat'' hlive' (sameTy ▸ Ku.Event.same_said same hsaid) (sameTy ▸ hfit) oldsaid oldfit
   obtain ⟨q,hq,way⟩ := found.loan

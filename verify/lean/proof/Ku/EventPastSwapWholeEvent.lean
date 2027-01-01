@@ -20,7 +20,7 @@ theorem swap_whole_event_core {pr : Prog} {rest : Rest} {fuel k i x old y : Nat}
     (typeRead : ReadType (M.cx k) g ρ ⟨.var y,[]⟩ (handTy (M.cx k) y) false)
     (okThere : Ok (M.cx k) (swapThereW (M.cx k) (reset w i) x ⟨.var y,[]⟩).2)
     (okWas : Ok (M.cx k) (swapWasWholeW (M.cx k) (reset w i) x y).2)
-    (ghostRule : ∀ s, AtCore (M.cx k) g ρ s (swapThereW (M.cx k) (reset w i) x ⟨.var y,[]⟩).2.f →
+    (ghostRule : ∀ s0 s v u a, st.hand ρ x (pr.solo k x) = .ok (v,s0) → readP s0 ρ ⟨.var y,[]⟩ = .ok (a,s,u) → AtCore (M.cx k) g ρ s (swapThereW (M.cx k) (reset w i) x ⟨.var y,[]⟩).2.f →
       Live M.S g k ρ s (M.dead k i) →
       SwapGhostRule (M.cx k) g ρ s (swapThereW (M.cx k) (reset w i) x ⟨.var y,[]⟩).2 y
         (swapHandW (M.cx k) (reset w i) x).1)
@@ -59,7 +59,7 @@ theorem swap_whole_event_core {pr : Prog} {rest : Rest} {fuel k i x old y : Nat}
   obtain ⟨rfl,rfl,oldRead⟩ := readP_var_success ho hr
   have nb : u.isNone = false := by cases u <;> first | rfl | exact (hnone rfl).elim
   simp only [nb,Bool.false_eq_true,ite_false]
-  let gr := ghostRule s' hat' hlive'
+  let gr := ghostRule s' s' v u {o := o} hh hr hat' hlive'
   have mine' : g.mine y = true := (hat'.typ.mine y).trans mine
   have newReady : ScalarReady (handTy c y) v := sameTy ▸ hand_scalar_ready_core h live hh
   have wr := swap_whole_after_read_core (S := M.S) (c := c) (g := g) (k := k) (ρ := ρ) (st := s')

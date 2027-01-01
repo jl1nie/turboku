@@ -67,16 +67,16 @@ theorem event_ret_core {pr : Prog} {rest : Rest} {n k i : Nat}
     (handRule : ∀ y, x = some y → RetHandRule pr k (M.cx k) g ρ st (reset w i) y)
     (okClean : Ok (M.cx k) (retCleanW (M.cx k) (reset w i) x e.gone))
     (okTail : Ok (M.cx k) (judgeAfter (M.cx k) i w))
-    (clean : ∀ v s, RetCoreCleanRule M.S (M.cx k) k rest g ρ s (reset w i) x e.gone v (M.dead k i))
-    (post : ∀ g' v s, RetCoreFrameRule M k g' ρ s (reset w i) x e.gone fn.mine (M.dead k i) v) :
+    (clean : ∀ v s, retHand pr k ρ st x = .ok (v,s) → RetCoreCleanRule M.S (M.cx k) k rest g ρ s (reset w i) x e.gone v (M.dead k i))
+    (post : ∀ g' v s0 z s, Grown g g' → retHand pr k ρ st x = .ok (v,s0) → rest (.vars e.gone ρ) s0 = .ok (z,s) → RetCoreFrameRule M k g' ρ s (reset w i) x e.gone fn.mine (M.dead k i) v) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [ret_machine hf he hw]
   have hsafe : Safe ((retHand pr k ρ st x).bind fun (v,s) =>
       (rest (.vars e.gone ρ) s).bind fun (_,s) => .ok (v,ρ.ends s fn.mine))
       (fun (v,s) => M.Ret k g v s) := by
-    refine Safe.bind (ret_hand_core (w := reset w i) h live handRule) fun (v,s) _ ⟨ha,hl,hv⟩ => ?_
-    exact Safe.bind (clean v s ha hl hv okClean) fun (_,s') _ ⟨g',hg,ha',hl',hv'⟩ =>
-      M.ret hg (post g' v s' ha' (hl'.ends (l := fn.mine)) hv' ((ret_after hj gone) ▸ okTail))
+    refine Safe.bind (ret_hand_core (w := reset w i) h live handRule) fun (v,s) actual ⟨ha,hl,hv⟩ => ?_
+    exact Safe.bind (clean v s actual ha hl hv okClean) fun (z,s') cleaned ⟨g',hg,ha',hl',hv'⟩ =>
+      M.ret hg (post g' v s z s' hg actual cleaned ha' (hl'.ends (l := fn.mine)) hv' ((ret_after hj gone) ▸ okTail))
   cases x <;> exact hsafe
 
 #print axioms ret_hand_core

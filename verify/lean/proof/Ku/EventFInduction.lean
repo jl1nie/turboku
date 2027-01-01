@@ -174,7 +174,7 @@ structure EndSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   ok : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) (reset w i)).2
   okEnd : Ok (B.M.cx k) (judgeAfter (B.M.cx k) i w)
   clean : CoreCleanRule B.M.S (B.M.cx k) k rest g ρ st (reset w i) e.gone (B.M.dead k i)
-  rules : ∀ g' s, Grown g g' → AtCore (B.M.cx k) g' ρ s ((cleanJ e.gone (B.M.cx k)) (reset w i)).2.f →
+  rules : ∀ g' v s, Grown g g' → rest (.vars e.gone ρ) st = .ok (v,s) → AtCore (B.M.cx k) g' ρ s ((cleanJ e.gone (B.M.cx k)) (reset w i)).2.f → Live B.M.S g' k ρ s (B.M.dead k i) →
     EndRules (B.M.cx k) g' ρ l s ((cleanJ e.gone (B.M.cx k)) (reset w i)).2
   local_ : ∀ g', Grown g g' → EndLocal g' ρ l
   dead : DeadEdges B.M.toForm k e (B.M.dead k i ++ l)
@@ -317,8 +317,8 @@ structure RetSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   handRule : ∀ y, x = some y → RetHandRule pr k (B.M.cx k) g ρ st (reset w i) y
   okClean : Ok (B.M.cx k) (retCleanW (B.M.cx k) (reset w i) x e.gone)
   okTail : Ok (B.M.cx k) (judgeAfter (B.M.cx k) i w)
-  clean : ∀ v s, RetCoreCleanRule B.M.S (B.M.cx k) k rest g ρ s (reset w i) x e.gone v (B.M.dead k i)
-  post : ∀ g' v s, RetCoreFrameRule B.M.toForm k g' ρ s (reset w i) x e.gone fn.mine (B.M.dead k i) v
+  clean : ∀ v s, retHand pr k ρ st x = .ok (v,s) → RetCoreCleanRule B.M.S (B.M.cx k) k rest g ρ s (reset w i) x e.gone v (B.M.dead k i)
+  post : ∀ g' v s0 z s, Grown g g' → retHand pr k ρ st x = .ok (v,s0) → rest (.vars e.gone ρ) s0 = .ok (z,s) → RetCoreFrameRule B.M.toForm k g' ρ s (reset w i) x e.gone fn.mine (B.M.dead k i) v
 
 theorem ret_name_event {B : ScopedBoundary} {pr : Prog}
     (sites : EventSites B pr .ret (RetSite B pr)) : Theorems.event pr B.inv .ret := by

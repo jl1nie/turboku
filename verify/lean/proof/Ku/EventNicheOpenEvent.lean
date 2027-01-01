@@ -34,6 +34,7 @@ theorem event_open_single_copy_checked_core {P : Place → Prop} {M : Form} {pr 
     (okPart : Ok (M.cx k) (openSinglePart (M.cx k) (reset w i) p (.take q false)).2)
     (assign : ∀ a s v s', st.find ρ (knownE st p) p = .ok (a,s) →
       (Part.take q false).make s ρ (some (p,a)) = .ok (v,s') →
+      AtCore (M.cx k) g ρ s' (openSinglePart (M.cx k) (reset w i) p (.take q false)).2.f → Live M.S g k ρ s' (M.dead k i) →
       AssignAfterContracts (M.cx k) g k ρ s' (openSinglePart (M.cx k) (reset w i) p (.take q false)).2
         x v { (openSinglePart (M.cx k) (reset w i) p (.take q false)).1 with marks := [] })
     (check : assignSiteCheck (M.cx k).f fn e (M.dead k i)
@@ -65,7 +66,7 @@ theorem event_open_single_copy_checked_core {P : Place → Prop} {M : Form} {pr 
   have hs := assign_checked_grow_core (G := G) ha' hl'
     (by rw [world, ← dest]; exact fit) ready world
     (by rw [← dest]; exact said) full
-    (List.mem_of_getElem? he) (by simp [writesSlot,hw]) check (assign a s v s' hp hmk) okGets
+    (List.mem_of_getElem? he) (by simp [writesSlot,hw]) check (assign a s v s' hp hmk ha' hl') okGets
   refine Safe.bind hs fun (s'',ρ') _ ⟨g',hg,_,hat,hlt⟩ => ?_
   have after := open_single_judge (w := w) (e := e) hj gone plain rfl
   exact done_core_live_dead (w := w) (i := i) (mid := openSingleStored (M.cx k) (reset w i) p x (.take q false))

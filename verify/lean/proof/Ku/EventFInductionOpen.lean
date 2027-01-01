@@ -41,6 +41,7 @@ structure SingleNumOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okPart : Ok (B.M.cx k) (openSinglePart (B.M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2
   assign : ∀ a s v s', st.find ρ (knownE st p) p = .ok (a,s) →
         (Part.num (.cut lo hi (.at_ q))).make s ρ (some (p,a)) = .ok (v,s') →
+        AtCore (B.M.cx k) g ρ s' (openSinglePart (B.M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2.f → Live B.M.S g k ρ s' (B.M.dead k i) →
         AssignAfterContracts (B.M.cx k) g k ρ s' (openSinglePart (B.M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2
           x v {}
   check : assignSiteCheck (B.M.cx k).f fn e (B.M.dead k i)
@@ -169,6 +170,7 @@ structure CopyOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okPart : Ok (B.M.cx k) (openSinglePart (B.M.cx k) (reset w i) p (.take q false)).2
   assign : ∀ a s v s', st.find ρ (knownE st p) p = .ok (a,s) →
         (Part.take q false).make s ρ (some (p,a)) = .ok (v,s') →
+        AtCore (B.M.cx k) g ρ s' (openSinglePart (B.M.cx k) (reset w i) p (.take q false)).2.f → Live B.M.S g k ρ s' (B.M.dead k i) →
         AssignAfterContracts (B.M.cx k) g k ρ s' (openSinglePart (B.M.cx k) (reset w i) p (.take q false)).2
           x v { (openSinglePart (B.M.cx k) (reset w i) p (.take q false)).1 with marks := [] }
   check : assignSiteCheck (B.M.cx k).f fn e (B.M.dead k i)

@@ -144,12 +144,12 @@ structure OtherSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   typeRead : ReadType (B.M.cx k) g ρ p t false
   okThere : Ok (B.M.cx k) (swapThereW (B.M.cx k) (reset w i) x p).2
   okWas : Ok (B.M.cx k) (swapWasW (B.M.cx k) (reset w i) x p).2
-  codes : ∀ a s u, Found' g ρ s a (swapThereW (B.M.cx k) (reset w i) x p).1 t false →
+  codes : ∀ a s0 s v u, st.hand ρ x (pr.solo k x) = .ok (v,s0) → readP s0 ρ p = .ok (a,s,u) → Found' g ρ s a (swapThereW (B.M.cx k) (reset w i) x p).1 t false →
         s.read a = .ok u →
         SwapOldCodes g ρ s u
           (gatherJ (swapThereW (B.M.cx k) (reset w i) x p).1.at_ ([],[]) (B.M.cx k)
             (swapThereW (B.M.cx k) (reset w i) x p).2).1
-  gatherReady : ∀ a s u, Found' g ρ s a (swapThereW (B.M.cx k) (reset w i) x p).1 t false →
+  gatherReady : ∀ a s0 s v u, st.hand ρ x (pr.solo k x) = .ok (v,s0) → readP s0 ρ p = .ok (a,s,u) → Found' g ρ s a (swapThereW (B.M.cx k) (reset w i) x p).1 t false →
         s.read a = .ok u → SwapGatherReady g ρ s (swapThereW (B.M.cx k) (reset w i) x p).2.f
           (swapThereW (B.M.cx k) (reset w i) x p).1 a u
   okWrite : Ok (B.M.cx k) (swapWritten (B.M.cx k) (swapThereW (B.M.cx k) (reset w i) x p).1
@@ -217,7 +217,7 @@ structure WholeSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   typeRead : ReadType (B.M.cx k) g ρ ⟨.var y,[]⟩ (handTy (B.M.cx k) y) false
   okThere : Ok (B.M.cx k) (swapThereW (B.M.cx k) (reset w i) x ⟨.var y,[]⟩).2
   okWas : Ok (B.M.cx k) (swapWasWholeW (B.M.cx k) (reset w i) x y).2
-  ghostRule : ∀ s, AtCore (B.M.cx k) g ρ s (swapThereW (B.M.cx k) (reset w i) x ⟨.var y,[]⟩).2.f →
+  ghostRule : ∀ s0 s v u a, st.hand ρ x (pr.solo k x) = .ok (v,s0) → readP s0 ρ ⟨.var y,[]⟩ = .ok (a,s,u) → AtCore (B.M.cx k) g ρ s (swapThereW (B.M.cx k) (reset w i) x ⟨.var y,[]⟩).2.f →
         Live B.M.S g k ρ s (B.M.dead k i) →
         SwapGhostRule (B.M.cx k) g ρ s (swapThereW (B.M.cx k) (reset w i) x ⟨.var y,[]⟩).2 y
           (swapHandW (B.M.cx k) (reset w i) x).1
