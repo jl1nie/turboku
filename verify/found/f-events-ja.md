@@ -133,3 +133,5 @@ EventPutArenaSuffix.put_root_suffix_dead: reset 後の NoLiveArenaAt を使っ�
 EventPutCapturedLive.put_whole_capture_event_live は裸の捕捉変数の非arena put を実際の Base.step と Judge.does から次の辺まで接続。capture_kept は旧値の実在を Cov と実際の keptFull 条件から導く。G の生きた slot、既存の掃除契約、OutSafe、H/I の局所条件は残す。AtMore と Live の両方を返し、標準3公理のみ。裸変数の mine/捕捉の両方が接続済み。
 
 EventSwapJudge.swap_judge は実際の does の swap 分岐を単独の J と同定。EventSwapRead.swap_read_prefix は Shape の非bare-slice の条件のもと、実際の there と Base.place/read を接続し、旧値が none でなく strict Fits、実番地に slice view が付かないこと、型一致、AtMore/Live の保持を導出した。stop は許す。標準3公理のみ。次は旧値の loans/codes を actual was から出す部分と、書込中の2つの値の保持、oldへの束縛。swap 全体はまだ未完。
+
+EventSwapGather.tri_swap_gather: swap の非whole旧値に使う inLoc の union ループを Gathered の forIn として取り出し、Fact が変わらず、既に集めた loans/codes が保持され、Found' の実際の loan が示す旧値の全参照について Tells/There の証拠が集まることを証明。コード・closure捕捉の適合性は次の部品に残す。標準3公理のみ。
