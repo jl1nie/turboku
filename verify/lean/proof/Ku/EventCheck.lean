@@ -219,10 +219,10 @@ theorem event_check {pr : Prog} {rest : Rest} {fuel k i : Nat}
     (gone : c.f.gone.map (·.getD i []) = some e.gone)
     (num : CheckNumbers c g ρ st w0 a n le sure ν)
     (okClean : Ok c ((cleanJ e.gone c) ((checkThen a n le sure (pure ()) c) w0).2).2)
-    (clean : ∀ s, CleanRule c rest g ρ s ((checkThen a n le sure (pure ()) c) w0).2 e.gone)
+    (clean : ∀ s, LocalCleanRule c rest g ρ s ((checkThen a n le sure (pure ()) c) w0).2 e.gone)
     (guard : GuardRule c ρ e (judgeAfter c i w).f)
     (selected : SelectedRule c i w ρ e)
-    (edge : EdgeRule M rest k i w g ρ) :
+    (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   subst c
   subst w0

@@ -113,11 +113,34 @@ def MaskedAt (c : Cx) (g : Call) (ρ : Env) (st : St) (f : Fact) : Option Nat �
 structure MaskForm extends Form where
   pending : Nat → Nat → Option Nat
 
-def MaskForm.pre (M : MaskForm) (k i : Nat) (ρ : Env) (st : St) : Prop :=
+def MaskForm.localPre (M : MaskForm) (k i : Nat) (ρ : Env) (st : St) : Prop :=
   ∃ g, MaskedAt (M.cx k) g ρ st (M.F k i) (M.pending k i)
 
-def MaskForm.post (M : MaskForm) (k i : Nat) (ρ : Env) (st : St) (v : Val) (s : St) : Prop :=
+def MaskForm.localPost (M : MaskForm) (k i : Nat) (ρ : Env) (st : St) (v : Val) (s : St) : Prop :=
   ∀ g, MaskedAt (M.cx k) g ρ st (M.F k i) (M.pending k i) → M.Ret k g v s
+
+/-- The waiting node is allocated during the present call, unlike an
+outer node reached via a captured reference. -/
+def PendingFresh (g : Call) (ρ : Env) (st : St) (x : Nat) : Prop :=
+  ∃ o born, st.var ρ x = .ok (.ref o [] true none born true) ∧ g.start ≤ o
+
+def LiveMaskedAt (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St) (f : Fact) (mode : Option Nat) : Prop :=
+  MaskedAt c g ρ st f mode ∧ Live g k ρ st ∧
+    (∀ x, mode = some x → PendingFresh g ρ st x)
+
+def MaskForm.pre (M : MaskForm) (k i : Nat) (ρ : Env) (st : St) : Prop :=
+  ∃ g, LiveMaskedAt (M.cx k) g k ρ st (M.F k i) (M.pending k i)
+
+def MaskForm.post (M : MaskForm) (k i : Nat) (ρ : Env) (st : St) (v : Val) (st' : St) : Prop :=
+  ∀ g, LiveMaskedAt (M.cx k) g k ρ st (M.F k i) (M.pending k i) → M.Ret k g v st'
+
+def PendingCleanRule (c : Cx) (k : Nat) (rest : Rest) (g : Call) (ρ : Env)
+    (st : St) (w : W) (l : List (Nat × Bool)) (x : Nat) : Prop :=
+  PendingAt c g ρ st w.f x → Live g k ρ st → PendingFresh g ρ st x →
+  Ok c ((cleanJ l c) w).2 →
+  Safe (rest (.vars l ρ) st) fun (_,s') =>
+    ∃ g', Grown g g' ∧ PendingAt c g' ρ s' ((cleanJ l c) w).2.f x ∧
+      Live g' k ρ s' ∧ PendingFresh g' ρ s' x
 
 /-- The masked edge still uses precisely the actual judge edge. The
 pending handle remains exactly the same through intermediate events. -/
@@ -140,15 +163,15 @@ def MaskEdgeFacts (M : MaskForm) (k i : Nat) (w : W) : Prop :=
       | some x => (mask x (M.F k t)).has (mask x f) = true) ∧
     (∀ x, M.pending k t = some x → ((M.F k t).vs.getD x {}).has = .full)
 
-def MaskEdgeRule (M : MaskForm) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
+def LocalMaskEdgeRule (M : MaskForm) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
   ∀ g' s t f, Grown g g' → (t,f) ∈ (goes (M.cx k) i w).2 →
     MaskedAt (M.cx k) g' ρ s f (M.pending k t) →
     Safe (rest (.ev k t ρ) s) (fun (v,s') => M.Ret k g v s')
 
-theorem masked_edge_of {M : MaskForm} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
-    (pre : ∀ k i ρ st, M.pre k i ρ st → I.Pre (.ev k i ρ) st)
-    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.post k i ρ st v st')
-    (flow : MaskEdgeFacts M k i w) : MaskEdgeRule M rest k i w g ρ := by
+theorem local_masked_edge_of {M : MaskForm} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
+    (pre : ∀ k i ρ st, M.localPre k i ρ st → I.Pre (.ev k i ρ) st)
+    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.localPost k i ρ st v st')
+    (flow : MaskEdgeFacts M k i w) : LocalMaskEdgeRule M rest k i w g ρ := by
   intro g' s t f grown actual h
   obtain ⟨size,weak,full⟩ := flow t f actual
   have ready : MaskedAt (M.cx k) g' ρ s (M.F k t) (M.pending k t) := by
@@ -164,8 +187,35 @@ theorem masked_edge_of {M : MaskForm} {rest : Rest} {I : Theorems.Inv} (hI : I.d
   split at hh <;> simp_all
   exact M.ret grown (post k t ρ s _ _ hh g' ready)
 
+def MaskEdgeRule (M : MaskForm) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
+  ∀ g' s t f, Grown g g' → (t,f) ∈ (goes (M.cx k) i w).2 →
+    LiveMaskedAt (M.cx k) g' k ρ s f (M.pending k t) →
+    Safe (rest (.ev k t ρ) s) (fun (v,s') => M.Ret k g v s')
+
+theorem masked_edge_of {M : MaskForm} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
+    (pre : ∀ k i ρ st, M.pre k i ρ st → I.Pre (.ev k i ρ) st)
+    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.post k i ρ st v st')
+    (flow : MaskEdgeFacts M k i w) : MaskEdgeRule M rest k i w g ρ := by
+  intro g' s t f grown actual ⟨h,live,fresh⟩
+  obtain ⟨size,weak,full⟩ := flow t f actual
+  have ready : MaskedAt (M.cx k) g' ρ s (M.F k t) (M.pending k t) := by
+    cases hm : M.pending k t with
+    | none =>
+      rw [hm] at h weak full
+      exact masked_has (f' := M.F k t) h weak size full
+    | some x =>
+      rw [hm] at h weak full
+      exact masked_has (f' := M.F k t) h weak size full
+  have hready : LiveMaskedAt (M.cx k) g' k ρ s (M.F k t) (M.pending k t) :=
+    ⟨ready,live,fresh⟩
+  have hh := hI (.ev k t ρ) s (pre k t ρ s ⟨g',hready⟩)
+  unfold Safe
+  split at hh <;> simp_all
+  exact M.ret grown (post k t ρ s _ _ hh g' hready)
+
 #print axioms mask_cov
 #print axioms unmask_at
 #print axioms mask_val_bad
+#print axioms local_masked_edge_of
 #print axioms masked_edge_of
 end Ku.Event.Revised

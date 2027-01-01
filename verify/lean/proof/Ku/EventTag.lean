@@ -251,7 +251,7 @@ theorem tag_select {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}
     (ha : st.asked = some (p,a)) (hr : st.read a = .ok (.alt t l))
     (grown : Grown g g') (h : At (M.cx k) g' ρ st (judgeAfter (M.cx k) i w).f)
     (selected : TagSelectedRule (M.cx k) i w ρ e p ls)
-    (edge : EdgeRule M rest k i w g ρ) :
+    (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (onE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
   simp only [onE, hw, hb, ha, St.find]
   simp [St.at_, bind, Base.Got.bind, hr]
@@ -280,7 +280,7 @@ theorem event_tag {pr : Prog} {rest : Rest} {n k i : Nat}
         ((cleanJ e.gone c) ((tagJ p c) w0).2).2
         (fun _ st => st.asked = some (p,a) ∧ st.read a = .ok (.alt t l)))
     (selected : TagSelectedRule c i w ρ e p ls)
-    (edge : EdgeRule M rest k i w g ρ) :
+    (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   subst c
   subst w0

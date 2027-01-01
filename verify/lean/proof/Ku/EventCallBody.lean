@@ -160,10 +160,10 @@ theorem event_call {pr : Prog} {rest : Rest} {fuel k i r : Nat}
       Typ c g' ρ' s' ∧ Tab c g' ρ' s')
     (okGets : callComes c w0 f args = true → Ok c (callStored c w0 f args r))
     (okClean : callComes c w0 f args = true → Ok c (cleanJ e.gone c (callStored c w0 f args r)).2)
-    (clean : ∀ g' s ρ', CleanRule c rest g' ρ' s (callStored c w0 f args r) e.gone)
+    (clean : ∀ g' s ρ', LocalCleanRule c rest g' ρ' s (callStored c w0 f args r) e.gone)
     (guard : ∀ ρ', GuardRule c ρ' e (judgeAfter c i w).f)
     (selected : ∀ ρ', SelectedRule c i w ρ' e)
-    (edge : ∀ ρ', EdgeRule M rest k i w g ρ') :
+    (edge : ∀ ρ', LocalEdgeRule M rest k i w g ρ') :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   subst c
   subst w0

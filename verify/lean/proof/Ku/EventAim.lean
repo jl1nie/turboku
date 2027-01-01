@@ -132,10 +132,10 @@ theorem event_aim {pr : Prog} {rest : Rest} {n k i : Nat}
     (h : At c g ρ st w0.f) (ty : ReadType c g ρ p t b)
     (ok : Ok c (aimJ p c w0).2)
     (okClean : Ok c ((cleanJ e.gone c) (aimJ p c w0).2).2)
-    (clean : ∀ s, CleanRule c rest g ρ s (aimJ p c w0).2 e.gone)
+    (clean : ∀ s, LocalCleanRule c rest g ρ s (aimJ p c w0).2 e.gone)
     (guard : GuardRule c ρ e (judgeAfter c i w).f)
     (selected : SelectedRule c i w ρ e)
-    (edge : EdgeRule M rest k i w g ρ) :
+    (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   subst c
   subst w0

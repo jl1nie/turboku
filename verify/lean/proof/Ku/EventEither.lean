@@ -53,10 +53,10 @@ theorem event_either {pr : Prog} {rest : Rest} {n k i : Nat}
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : At (M.cx k) g ρ st w.f)
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) (reset w i)).2)
-    (clean : CleanRule (M.cx k) rest g ρ st (reset w i) e.gone)
+    (clean : LocalCleanRule (M.cx k) rest g ρ st (reset w i) e.gone)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
     (selected : SelectedRule (M.cx k) i w ρ e)
-    (edge : EdgeRule M rest k i w g ρ) :
+    (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [step_ev hf he]
   simp only [evE,hw]

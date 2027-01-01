@@ -270,10 +270,10 @@ theorem event_begin {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (ok : Ok (M.cx k) ((beginJ x v (M.cx k)) (reset w i)).2)
     (aside : Aside g0 (newEnv ρ st x) (newSt st v) ((beginJ x v (M.cx k)) (reset w i)).2.f)
     (okClean : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) ((beginJ x v (M.cx k)) (reset w i)).2).2)
-    (clean : CleanRule (M.cx k) rest g0 (newEnv ρ st x) (newSt st v) ((beginJ x v (M.cx k)) (reset w i)).2 e.gone)
+    (clean : LocalCleanRule (M.cx k) rest g0 (newEnv ρ st x) (newSt st v) ((beginJ x v (M.cx k)) (reset w i)).2 e.gone)
     (guard : GuardRule (M.cx k) (newEnv ρ st x) e (judgeAfter (M.cx k) i w).f)
     (selected : SelectedRule (M.cx k) i w (newEnv ρ st x) e)
-    (edge : EdgeRule M rest k i w g (newEnv ρ st x)) :
+    (edge : LocalEdgeRule M rest k i w g (newEnv ρ st x)) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [begin_machine hf he hw]
   have begun := (tri_begin (c := M.cx k) (f := w.f) (H := w.held) (x := x) (v := v)).spec (reset w i) ⟨rfl,rfl⟩ ok

@@ -204,10 +204,10 @@ theorem event_size {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (h : At (M.cx k) g ρ st w.f)
     (rules : SizeRules (M.cx k) g ρ st (reset w i) x n)
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (sizeW (M.cx k) (reset w i) x n)).2)
-    (clean : ∀ s, CleanRule (M.cx k) rest g ρ s (sizeW (M.cx k) (reset w i) x n) e.gone)
+    (clean : ∀ s, LocalCleanRule (M.cx k) rest g ρ s (sizeW (M.cx k) (reset w i) x n) e.gone)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
     (selected : SelectedRule (M.cx k) i w ρ e)
-    (edge : EdgeRule M rest k i w g ρ) :
+    (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [size_machine hf he hw]
   have num := (tri_num h.tab h.typ rules.settled rules.numTy).spec (reset w i) h.cov rules.numOk

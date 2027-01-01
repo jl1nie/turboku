@@ -2,6 +2,7 @@ import Ku.NumLink
 import Ku.Lend
 import Ku.Steps
 import Ku.Theorems
+import Ku.Kept
 
 /-! F: the local boundary between the judge and the machine.
 The continuation is an induction hypothesis, not a proof that an arbitrary rest is safe.
@@ -153,31 +154,87 @@ theorem Grown.trans (h : Grown g h') (j : Grown h' g') : Grown g g' := by
   obtain ⟨U,rfl,hu⟩ := j
   exact ⟨U,rfl,Objs.le_trans ht hu⟩
 
+/-- C and G/I memory/name invariants. The call's base is g.start.
+Captured variables can be below base, but never global slots. -/
+structure Live (g : Call) (k : Nat) (ρ : Env) (st : St) : Prop where
+  fine : Fine g.S g.T k ρ st
+  base_le : g.start ≤ g.T.n
+  globals_le : g.globs ≤ g.start
+  outs_before : ∀ x d r, g.outs x d r → r.o < g.start
+  locals : ∀ x o, ρ.lookup x = some o →
+    if g.mine x then g.start ≤ o else g.globs ≤ o ∧ o < g.start
+  asked_shape : ∀ p a, st.asked = some (p,a) → ∃ q, Shape.place g.S k p = some q
+
+theorem Live.var_bound (h : Live g k ρ st) (hx : ρ.lookup x = some o) : o < st.objs.length := by
+  rw [h.fine.mem.size]; exact (h.fine.env x o hx).1
+
+theorem Live.out_bound (h : Live g k ρ st) (hx : g.outs x d r) : r.o < st.objs.length := by
+  rw [h.fine.mem.size]; exact Nat.lt_of_lt_of_le (h.outs_before x d r hx) h.base_le
+
+theorem Live.glob_bound (h : Live g k ρ st) : g.globs ≤ st.objs.length := by
+  rw [h.fine.mem.size]; exact Nat.le_trans h.globals_le h.base_le
+
+theorem Live.asked_bound (h : Live g k ρ st) (hp : st.asked = some (p,a)) : a.o < g.T.n := by
+  obtain ⟨q,hq⟩ := h.asked_shape p a hp
+  exact (h.fine.ask p a hp q hq).1.1
+
+theorem Live.local_bound (h : Live g k ρ st) (hx : ρ.lookup x = some o) : g.globs ≤ o := by
+  have hb := h.locals x o hx
+  split at hb
+  · exact Nat.le_trans h.globals_le hb
+  · exact hb.1
+
+theorem Live.mine_after (h : Live g k ρ st) (hx : ρ.lookup x = some o) (mine : g.mine x = true) : g.start ≤ o := by
+  simpa [mine] using h.locals x o hx
+
+theorem Live.same (h : Live g k ρ st) (hs : Same st s) : Live g k ρ s :=
+  {h with fine := h.fine.same hs,asked_shape := fun p a hp => h.asked_shape p a (hs.asked ▸ hp)}
+
 structure Form where
   cx : Nat → Cx
   F : Nat → Nat → Fact
   Ret : Nat → Call → Val → St → Prop
   ret : Grown g g' → Ret k g' v st → Ret k g v st
 
-def Form.pre (M : Form) (k i : Nat) (ρ : Env) (st : St) : Prop :=
+def Form.localPre (M : Form) (k i : Nat) (ρ : Env) (st : St) : Prop :=
   ∃ g, At (M.cx k) g ρ st (M.F k i)
 
-def Form.post (M : Form) (k i : Nat) (ρ : Env) (st : St) (v : Val) (st' : St) : Prop :=
+def Form.localPost (M : Form) (k i : Nat) (ρ : Env) (st : St) (v : Val) (st' : St) : Prop :=
   ∀ g, At (M.cx k) g ρ st (M.F k i) → M.Ret k g v st'
+
+def LocalEdgeRule (M : Form) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
+  ∀ g' s t f, Grown g g' → (t,f) ∈ (goes (M.cx k) i w).2 →
+    At (M.cx k) g' ρ s f → Safe (rest (.ev k t ρ) s) (fun (v,s') => M.Ret k g v s')
+
+/-- The full induction interface carries both the semantic fact and
+the C/G/I state invariant. The local proofs above remain individually
+checkable while their event bodies are migrated. -/
+def Form.pre (M : Form) (k i : Nat) (ρ : Env) (st : St) : Prop :=
+  ∃ g, At (M.cx k) g ρ st (M.F k i) ∧ Live g k ρ st
+
+def Form.post (M : Form) (k i : Nat) (ρ : Env) (st : St) (v : Val) (st' : St) : Prop :=
+  ∀ g, At (M.cx k) g ρ st (M.F k i) → Live g k ρ st → M.Ret k g v st'
 
 def EdgeRule (M : Form) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
   ∀ g' s t f, Grown g g' → (t,f) ∈ (goes (M.cx k) i w).2 →
-    At (M.cx k) g' ρ s f → Safe (rest (.ev k t ρ) s) (fun (v,s') => M.Ret k g v s')
+    At (M.cx k) g' ρ s f → Live g' k ρ s →
+    Safe (rest (.ev k t ρ) s) (fun (v,s') => M.Ret k g v s')
+
+def CleanRule (c : Cx) (k : Nat) (rest : Rest) (g : Call) (ρ : Env)
+    (st : St) (w : W) (l : List (Nat × Bool)) : Prop :=
+  At c g ρ st w.f → Live g k ρ st → Ok c ((cleanJ l c) w).2 →
+  Safe (rest (.vars l ρ) st) fun (_,st') =>
+    ∃ g', Grown g g' ∧ At c g' ρ st' ((cleanJ l c) w).2.f ∧ Live g' k ρ st'
 
 /-- I's flow invariant: the fact at the target weakens each actual edge. -/
 def EdgeFacts (M : Form) (k i : Nat) (w : W) : Prop :=
   ∀ t f, (t,f) ∈ (goes (M.cx k) i w).2 →
     (M.F k t).vs.size = f.vs.size ∧ (M.F k t).has f = true
 
-theorem edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
-    (pre : ∀ k i ρ st, M.pre k i ρ st → I.Pre (.ev k i ρ) st)
-    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.post k i ρ st v st')
-    (flow : EdgeFacts M k i w) : EdgeRule M rest k i w g ρ := by
+theorem local_edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
+    (pre : ∀ k i ρ st, M.localPre k i ρ st → I.Pre (.ev k i ρ) st)
+    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.localPost k i ρ st v st')
+    (flow : EdgeFacts M k i w) : LocalEdgeRule M rest k i w g ρ := by
   intro g' s t f grown mem h
   obtain ⟨hs,hh⟩ := flow t f mem
   have a := h.has hh hs
@@ -186,8 +243,20 @@ theorem edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
   split at this <;> simp_all
   exact M.ret grown (post k t ρ s _ _ this g' a)
 
+theorem edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
+    (pre : ∀ k i ρ st, M.pre k i ρ st → I.Pre (.ev k i ρ) st)
+    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.post k i ρ st v st')
+    (flow : EdgeFacts M k i w) : EdgeRule M rest k i w g ρ := by
+  intro g' s t f grow hm h live
+  obtain ⟨hs,hh⟩ := flow t f hm
+  have a := h.has hh hs
+  have := hI (.ev k t ρ) s (pre k t ρ s ⟨g',a,live⟩)
+  unfold Safe
+  split at this <;> simp_all
+  exact M.ret grow (post k t ρ s _ _ this g' a live)
+
 /-- G/H/I: cleanup may only grow the current call's object table. -/
-def CleanRule (c : Cx) (rest : Rest) (g : Call) (ρ : Env)
+def LocalCleanRule (c : Cx) (rest : Rest) (g : Call) (ρ : Env)
     (st : St) (w : W) (l : List (Nat × Bool)) : Prop :=
   At c g ρ st w.f → Ok c ((cleanJ l c) w).2 →
   Safe (rest (.vars l ρ) st) fun (_,st') =>
@@ -327,7 +396,7 @@ theorem on_cov {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}
     (grown : Grown g g') (h : At (M.cx k) g' ρ st (judgeAfter (M.cx k) i w).f)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
     (selected : SelectedRule (M.cx k) i w ρ e)
-    (edge : EdgeRule M rest k i w g ρ) (notTag : ∀ p, e.what ≠ .tag p) :
+    (edge : LocalEdgeRule M rest k i w g ρ) (notTag : ∀ p, e.what ≠ .tag p) :
     Safe (onE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
   rw [on_pick notTag]
   refine Safe.bind (pick_safe h guard) fun (j,s) hp _ => ?_
@@ -342,11 +411,11 @@ theorem done_cov {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g : Call}
     {ρ : Env} {st : St} {w w0 : W}
     (h : At (M.cx k) g ρ st w0.f)
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) w0).2)
-    (clean : CleanRule (M.cx k) rest g ρ st w0 e.gone)
+    (clean : LocalCleanRule (M.cx k) rest g ρ st w0 e.gone)
     (after : ((cleanJ e.gone (M.cx k)) w0).2.f = (judgeAfter (M.cx k) i w).f)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
     (selected : SelectedRule (M.cx k) i w ρ e)
-    (edge : EdgeRule M rest k i w g ρ)
+    (edge : LocalEdgeRule M rest k i w g ρ)
     (notTag : ∀ p, e.what ≠ .tag p) :
     Safe (doneE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
   unfold doneE
@@ -356,7 +425,9 @@ theorem done_cov {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g : Call}
 #print axioms At.has
 #print axioms At.same
 #print axioms Grown.trans
+#print axioms local_edge_of
 #print axioms edge_of
+#print axioms Live.asked_bound
 #print axioms on_pick
 #print axioms pick_safe
 #print axioms goes_first

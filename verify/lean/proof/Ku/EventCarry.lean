@@ -13,7 +13,7 @@ def CarryCleanRule (c : Cx) (rest : Rest) (g : Call) (ρ : Env)
 
 theorem plain_clean {c : Cx} {rest : Rest} {g : Call} {ρ : Env} {st : St} {w : W} {l : List (Nat × Bool)}
     (h : CarryCleanRule c rest g ρ st l w.f ((cleanJ l c) w).2 (fun _ _ => True)) :
-    CleanRule c rest g ρ st w l := by
+    LocalCleanRule c rest g ρ st w l := by
   intro ha ok
   exact (h ha trivial ok).map fun (_,s) ⟨g',hg,ht,_⟩ => ⟨g',hg,ht⟩
 
@@ -21,11 +21,11 @@ theorem done_cov_from {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g0 : Call
     {ρ : Env} {st : St} {w w0 : W}
     (grown : Grown g g0) (h : At (M.cx k) g0 ρ st w0.f)
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) w0).2)
-    (clean : CleanRule (M.cx k) rest g0 ρ st w0 e.gone)
+    (clean : LocalCleanRule (M.cx k) rest g0 ρ st w0 e.gone)
     (after : ((cleanJ e.gone (M.cx k)) w0).2.f = (judgeAfter (M.cx k) i w).f)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
     (selected : SelectedRule (M.cx k) i w ρ e)
-    (edge : EdgeRule M rest k i w g ρ) (notTag : ∀ p, e.what ≠ .tag p) :
+    (edge : LocalEdgeRule M rest k i w g ρ) (notTag : ∀ p, e.what ≠ .tag p) :
     Safe (doneE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
   unfold doneE
   exact Safe.bind (clean h ok) fun (_,s) _ ⟨g',hg,ha⟩ =>

@@ -1,0 +1,15 @@
+use arena
+struct Node { v: u16 } new unsafe tree
+var trees: Option<arena.Arena>
+var room: [6000]u8
+fn tree(n: usize) -> *u8 {
+    if let Some(ref mut a) = trees { return arena.take(a, n) }
+    panic("no room yet")
+}
+fn do_one(f: &fn(u16)) { f(2) }
+fn main() {
+    unsafe { trees = Some(arena.new(&mut room)) }
+    var x = new Node(1)
+    do_one(|n| { x = new Node(n) })
+    print("{x.v}\n")
+}

@@ -55,10 +55,10 @@ theorem event_join {pr : Prog} {rest : Rest} {n k i : Nat}
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : At (M.cx k) g ρ st w.f)
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) (reset w i)).2)
-    (clean : CleanRule (M.cx k) rest g ρ st (reset w i) e.gone)
+    (clean : LocalCleanRule (M.cx k) rest g ρ st (reset w i) e.gone)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
     (selected : SelectedRule (M.cx k) i w ρ e)
-    (edge : EdgeRule M rest k i w g ρ) :
+    (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [step_ev hf he]
   simp only [evE,hw]
@@ -73,7 +73,7 @@ namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
-/-- A complete unconditional join case at the reviewed interface. EdgeRule
+/-- A complete unconditional join case at the reviewed interface. LocalEdgeRule
 is derived, rather than assumed, from the induction hypothesis. -/
 theorem join_any_of_IH {pr : Prog} {rest : Rest} {n k i : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {M : Form} {g : Call} {w : W}
@@ -83,17 +83,17 @@ theorem join_any_of_IH {pr : Prog} {rest : Rest} {n k i : Nat}
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : At (M.cx k) g ρ st w.f)
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) (reset w i)).2)
-    (clean : CleanRule (M.cx k) rest g ρ st (reset w i) e.gone)
+    (clean : LocalCleanRule (M.cx k) rest g ρ st (reset w i) e.gone)
     (hb : e.by_ = .any) (hjb : ((M.cx k).f.evs.getD i default).by_ = .any)
     (ht : ((M.cx k).f.evs.getD i default).to = e.to)
     (active : (judgeAfter (M.cx k) i w).ends = false)
     (hI : I.does rest)
-    (pre : ∀ k i ρ st, M.pre k i ρ st → I.Pre (.ev k i ρ) st)
-    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.post k i ρ st v st')
+    (pre : ∀ k i ρ st, M.localPre k i ρ st → I.Pre (.ev k i ρ) st)
+    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.localPost k i ρ st v st')
     (flow : EdgeFacts M k i w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   refine event_join hf he hw hj gone h ok clean ?_
-    (selected_any hb hjb ht active) (edge_of hI pre post flow)
+    (selected_any hb hjb ht active) (local_edge_of hI pre post flow)
   intro _ _ _ l all ne h
   rw [hb] at h
   cases h

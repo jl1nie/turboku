@@ -55,10 +55,10 @@ theorem event_drop {pr : Prog} {rest : Rest} {n k i x : Nat}
     (ok : Ok c ((Ku.Judge.clean x true c) w0).2)
     (hj : Ok c ((cleanJ e.gone c) ((Ku.Judge.clean x true c) w0).2).2)
     (one : CarryCleanRule c rest g ρ st [(x,true)] w0.f ((Ku.Judge.clean x true c) w0).2 (fun _ _ => True))
-    (clean : ∀ g' s, CleanRule c rest g' ρ s ((Ku.Judge.clean x true c) w0).2 e.gone)
+    (clean : ∀ g' s, LocalCleanRule c rest g' ρ s ((Ku.Judge.clean x true c) w0).2 e.gone)
     (guard : GuardRule c ρ e (judgeAfter c i w).f)
     (selected : SelectedRule c i w ρ e)
-    (edge : EdgeRule M rest k i w g ρ) :
+    (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   subst c
   subst w0

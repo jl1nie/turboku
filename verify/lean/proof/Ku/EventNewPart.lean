@@ -100,7 +100,7 @@ theorem PendingAt.same {c : Cx} {g : Call} {ρ : Env} {st s : St} {f : Fact} {x 
     (h : PendingAt c g ρ st f x) (hs : Same st s) : PendingAt c g ρ s f x :=
   ⟨h.at_.same hs,h.pending.same hs,h.full⟩
 
-def PendingCleanRule (c : Cx) (rest : Rest) (g : Call) (ρ : Env)
+def LocalPendingCleanRule (c : Cx) (rest : Rest) (g : Call) (ρ : Env)
     (st : St) (w : W) (l : List (Nat × Bool)) (x : Nat) : Prop :=
   PendingAt c g ρ st w.f x → Ok c ((cleanJ l c) w).2 →
     Safe (rest (.vars l ρ) st) fun (_,s') =>
@@ -114,12 +114,12 @@ theorem pending_done_any {M : MaskForm} {rest : Rest} {k i x : Nat} {e : Ev}
     (grown : Grown g g') (h : PendingAt (M.cx k) g' ρ st mid.f x)
     (eq : judgeAfter (M.cx k) i w = (cleanJ e.gone (M.cx k) mid).2)
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k) mid).2))
-    (clean : PendingCleanRule (M.cx k) rest g' ρ st mid e.gone x)
+    (clean : LocalPendingCleanRule (M.cx k) rest g' ρ st mid e.gone x)
     (hb : e.by_ = .any) (hj : ((M.cx k).f.evs.getD i default).by_ = .any)
     (ht : ((M.cx k).f.evs.getD i default).to = e.to)
     (ends : (judgeAfter (M.cx k) i w).ends = false)
     (plan : ∀ t ∈ e.to, M.pending k t = some x)
-    (edge : MaskEdgeRule M rest k i w g ρ)
+    (edge : LocalMaskEdgeRule M rest k i w g ρ)
     (notTag : ∀ p, e.what ≠ .tag p) :
     Safe (doneE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
   unfold doneE

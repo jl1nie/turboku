@@ -168,7 +168,7 @@ theorem existing_set_pending_at {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : S
     (aside : ∀ s, Base.set st ρ x (.ref o [] true none born true) = .ok (s,ρ) →
       Aside g ρ s (mask x (gets x G c w).2.f)) :
     Safe (Base.set st ρ x (.ref o [] true none born true)) fun (s,r) =>
-      r = ρ ∧ Fine g.S g.T k r s ∧ PendingAt c g r s (gets x G c w).2.f x := by
+      r = ρ ∧ s.var r x = .ok (.ref o [] true none born true) ∧ Fine g.S g.T k r s ∧ PendingAt c g r s (gets x G c w).2.f x := by
   obtain ⟨d,b,hl,hb,hbl⟩ := dest.place
   let v := Val.ref o [] true none born true
   have hr : st.var ρ x = .ok b.val := by
@@ -214,7 +214,7 @@ theorem existing_set_pending_at {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : S
   have size : U.n = g.T.n := by
     rw [← keep.mem.size, (write_objs wr.ok).1,same.objs,fine.mem.size]
   have ul : Objs.le U g.T := ⟨Nat.le_of_eq size,fun o ho => (le.2 o (by rwa [← size])).symm⟩
-  exact ⟨rfl,fine_le_same_size keep ul size,⟨⟨cov,typ,tab⟩,hp,full⟩⟩
+  exact ⟨rfl,hvar,fine_le_same_size keep ul size,⟨⟨cov,typ,tab⟩,hp,full⟩⟩
 
 #print axioms var_root_typ
 #print axioms var_root_tab

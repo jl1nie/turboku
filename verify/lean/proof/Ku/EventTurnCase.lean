@@ -40,13 +40,13 @@ theorem event_turn {pr : Prog} {rest : Rest} {n k i : Nat}
     (h : At (M.cx k) g ρ st w.f)
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) (reset w i)).2)
     (okEnd : Ok (M.cx k) (judgeAfter (M.cx k) i w))
-    (clean : CleanRule (M.cx k) rest g ρ st (reset w i) e.gone)
+    (clean : LocalCleanRule (M.cx k) rest g ρ st (reset w i) e.gone)
     (rules : ∀ g' s, Grown g g' → At (M.cx k) g' ρ s ((cleanJ e.gone (M.cx k)) (reset w i)).2.f →
       EndRules (M.cx k) g' ρ l s ((cleanJ e.gone (M.cx k)) (reset w i)).2)
     (local_ : ∀ g', Grown g g' → EndLocal g' ρ l)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
     (selected : SelectedRule (M.cx k) i w ρ e)
-    (edge : EdgeRule M rest k i w g ρ) :
+    (edge : LocalEdgeRule M rest k i w g ρ) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [end_machine hf he (Or.inr (Or.inl hw))]
   refine Safe.bind (clean h ok) fun (_,s) _ ⟨g',hg,ha⟩ => ?_

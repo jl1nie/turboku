@@ -43,14 +43,14 @@ theorem event_new_fresh {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i x : N
       (mask x (newDefGets (M.cx k) x (reset w i)).f))
     (okGets : Ok (M.cx k) (newDefGets (M.cx k) x (reset w i)))
     (okClean : Ok (M.cx k) ((cleanJ e.gone (M.cx k) (newTailW (M.cx k) k i x w)).2))
-    (clean : PendingCleanRule (M.cx k) rest (newVarG (newG g t) k x)
+    (clean : LocalPendingCleanRule (M.cx k) rest (newVarG (newG g t) k x)
       (newEnv ρ (pendingSt st) x) (newSt (pendingSt st) (pendingVal st))
       (newTailW (M.cx k) k i x w) e.gone x)
     (hb : e.by_ = .any) (hjb : ((M.cx k).f.evs.getD i default).by_ = .any)
     (ht : ((M.cx k).f.evs.getD i default).to = e.to)
     (ends : (judgeAfter (M.cx k) i w).ends = false)
     (plan : ∀ u ∈ e.to, M.pending k u = some x)
-    (edge : MaskEdgeRule M rest k i w g (newEnv ρ (pendingSt st) x)) :
+    (edge : LocalMaskEdgeRule M rest k i w g (newEnv ρ (pendingSt st) x)) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   obtain ⟨grow1,at1,fine1,fit1⟩ := new_part_grown_at (w := reset w i) h fine bound asked aside0 aside1
   have hx1 : x < (newPartW (M.cx k) i w).f.vs.size := by
@@ -84,13 +84,13 @@ theorem event_new_existing {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i x 
       Aside (newG g t) ρ s (mask x (newDefGets (M.cx k) x (reset w i)).f))
     (okGets : Ok (M.cx k) (newDefGets (M.cx k) x (reset w i)))
     (okClean : Ok (M.cx k) ((cleanJ e.gone (M.cx k) (newTailW (M.cx k) k i x w)).2))
-    (clean : ∀ s, PendingCleanRule (M.cx k) rest (newG g t) ρ s
+    (clean : ∀ s, LocalPendingCleanRule (M.cx k) rest (newG g t) ρ s
       (newTailW (M.cx k) k i x w) e.gone x)
     (hb : e.by_ = .any) (hjb : ((M.cx k).f.evs.getD i default).by_ = .any)
     (ht : ((M.cx k).f.evs.getD i default).to = e.to)
     (ends : (judgeAfter (M.cx k) i w).ends = false)
     (plan : ∀ u ∈ e.to, M.pending k u = some x)
-    (edge : MaskEdgeRule M rest k i w g ρ) :
+    (edge : LocalMaskEdgeRule M rest k i w g ρ) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   obtain ⟨grow1,at1,fine1,fit1⟩ := new_part_grown_at (w := reset w i) h fine bound asked aside0 aside1
   have hp : ∃ b, (pendingSt st).objs[st.objs.length]? = some b ∧ b.live = true ∧ b.val = .none ∧ b.arena.isSome = true :=
@@ -99,7 +99,7 @@ theorem event_new_existing {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i x 
     (ty.symm ▸ fit1) world dest local_ disjoint hp okGets asideSet
   have after := new_def_after (w := w) hj gone
   rw [new_def_machine hf he hw]
-  refine Safe.bind assign fun (s,r) _ ⟨rfl,_,hp⟩ => ?_
+  refine Safe.bind assign fun (s,r) _ ⟨rfl,_,_,hp⟩ => ?_
   exact pending_done_any grow1 (new_tail_pending hp) after okClean (clean s) hb hjb ht ends plan edge
     (by intro p hp; rw [hw] at hp; cases hp)
 

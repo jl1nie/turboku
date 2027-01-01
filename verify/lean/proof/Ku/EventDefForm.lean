@@ -171,10 +171,10 @@ theorem event_def_literal {pr : Prog} {rest : Rest} {fuel k i x : Nat}
       ∃ ν, Num.Holds w.f.nums ν ∧ numOf ρ' s (Num.upd ν (.var x) n) ∧
         ∀ f, fullOf (M.cx k).f.types (.var x) = some f → f.1 ≤ n ∧ n ≤ f.2)
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (defAfter (M.cx k) (gets x {} (M.cx k) (reset w i)).2 x n w.f.nums)).2)
-    (clean : ∀ s ρ', CleanRule (M.cx k) rest g ρ' s (defAfter (M.cx k) (gets x {} (M.cx k) (reset w i)).2 x n w.f.nums) e.gone)
+    (clean : ∀ s ρ', LocalCleanRule (M.cx k) rest g ρ' s (defAfter (M.cx k) (gets x {} (M.cx k) (reset w i)).2 x n w.f.nums) e.gone)
     (guard : ∀ ρ', GuardRule (M.cx k) ρ' e (judgeAfter (M.cx k) i w).f)
     (selected : ∀ ρ', SelectedRule (M.cx k) i w ρ' e)
-    (edge : ∀ ρ', EdgeRule M rest k i w g ρ') :
+    (edge : ∀ ρ', LocalEdgeRule M rest k i w g ρ') :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [def_literal_machine hf he hw]
   have hh := def_assign_at (w := reset w i) h rule (.int (.inl ty)) literal_said rfl ok state

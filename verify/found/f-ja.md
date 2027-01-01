@@ -26,6 +26,16 @@ EventSetType.lean: fresh_set_fine_push は実際の set_keeps が返す U を、
 
 EventNewComplete.lean: **new（def x same [new]）の直進辺の局所本体** を fresh／existing 両方で証明した。event_new_fresh / event_new_existing は実際の Base.step、Judge.does / goes、node の C/E 型表成長、Base.set と gets、mask 付き PendingAt、flags/lit、cleanup と静的予定の辺を一つに接続する。新しい変数の場合 T.push を2回、既存変数の場合1回。後段は PendingCleanRule と MaskEdgeRule を G/H/I の名前付き帰納条件として受ける。post Typ/Tab や Cov の仮定はない。直進 (.any) を I が保証する必要がある。new の局所本体はここまで通ったが、F の全体定理と一般 def/fill は未完。#print axioms は標準3個のみ。
 
+## Live を共通 pre に追加（new 2本の移行）
+
+EventCore.lean の Live は C の Fine と、Call.start = base、外の参照先 < base、mine の変数は base 以上、捕捉変数は global の外かつ base 未満、asked の Shape.place が存在することを保持する。変数の番地上限は Fine.env/mem、asked の番地上限は Fine.ask、外・global の上限は base と Mem.size から導出するので重複させない。Form.pre/post、MaskForm.pre/post、EdgeRule / MaskEdgeRule、CleanRule / PendingCleanRule を Live を渡す形に強化した。PendingFresh は初期化待ち node が今回の call の base 以上であることも保持。既存局所証明は LocalCleanRule / LocalEdgeRule / localPre 等の旧形を明示して保存し、後で順に移行する。
+
+EventLiveState.lean: Live.boundary / Live.var_disjoint / Live.node_disjoint は名前付き状態不変条件から導出。Live.grown_same_env / Live.grown_new_env は C の Fine と Grown、asked の保存を合わせて Live を更新する。EventLiveNew.lean の event_new_fresh_live / event_new_existing_live は new の2本を新共通形へ移行。実際の後段 clean と辺に PendingAt・Live・PendingFresh を全部渡す。Aside は従来の H/I 条件。VarOutDisjoint は mine なら自動導出（捕捉だけ CapturedOutTypes を G の別条件として残す）。
+
+捕捉の調査: captured-new.ku を実際の Rust dump と Lean JudgeRun に通すと taken (rounds 2)。クロージャ内で x = new Node(n) の代入は E begin 4, E def 4 same 1 new, E fill v 4 1 to, E def 9 same take v 4, E put v 1 0 9 となり、捕捉変数 1 へは new の def でなく put で代入される。src/safe/trace.rs の TS::Set → set → whole → named → Do::Put に対応する。new の実際の生成先が常に mine であることは I の lowering 条件として残す。捕捉の put については base だけで VarOutDisjoint を出せないので、G の引数・捕捉・外の番地の型対応を別途検討する必要がある。今回の受理例は免除を一般に証明したことにはならない。
+
+全 Event 71 ファイルを Lean 4.37.1 で個別再コンパイル、sorryAx なし、集約 import 成功。新しい証明の #print axioms は標準のみ。旧局所本体は失わず、Live への移行はまず new 2本のみ（他は Local* として未移行）。
+
 ## NoVarOuts は I の表の性質
 
 EventInitOut.lean: 実際の Judge.begins を開き、数の入口の二重ループと引数・捕捉変数の初期化ループに対して forIn_id_inv を適用し、begins_noVar を証明した。TableNoVar は Form.F の全 Fact に対する性質であり At には加えない。table_outOff は各出来事で必要な OutOff を直接導く。tableFact_noVar は入口・保存する辺・Fact.join による生成の帰納法。残る I の仕事は実際の flow の表（meet を含む）と受理された goes の保存則をこの帰納法につなげること。ここも sorry / 新しい公理なし。
