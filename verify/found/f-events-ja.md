@@ -277,3 +277,5 @@ EventOpenReadOk.actual_variant_early_ok: actual there (root variant、singleton 
 - EventOpenScheduleActual の `actual_variant_delayed_serial` は、上の交換則を実際の `openPartsFromJ` と `numOpenGets` の合成へ接続。各 part の Asked 再設定、cut の there、実際の gets を含む W 全体の等式。残る条件は、各読みの root usable/asked/held の `VariantReadReady` と、遅延代入ごとの空・数値型の `VariantGetReady`。今後それらを静的条件と前の状態から導出し、機械の逐次処理を AtMore/Live に接続する。4定理を Lean 4.37.1 で確認、標準3公理のみ。
 
 - `variant_get_ready_after_reads`：各 delayed gets の readiness を、最初の状態で名前が相異なり、空、かつ数・bool 等の views/shares のない型であることから導出。全 read が空の名前を空のまま保ち、gets が別の名前を変えないことを使うので、prefix ごとの仮定は不要。残る `VariantReadReady` の導出と機械への接続へ進む。4補題追加、Lean 4.37.1、標準3公理以内。
+
+- EventOpenReadReady の `variant_read_ready_of_off`：各 read の root usable、asked、held を、最初の root usable・asked・held と `RootNoWriteBack`（root の VF には自分自身へ書き込む loan が無い）から帰納的に導出した。global root では RootNoWriteBack は自明。実際の read の Cx.hits/left/actOn を用いて root の VF 全体が変わらないことを示す。root の個別prefix条件を消したが、初期の RootNoWriteBack の導出または I 条件の分類と機械への接続が残る。5定理、Lean 4.37.1、標準3公理以内。
