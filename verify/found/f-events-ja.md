@@ -167,3 +167,5 @@ EventSwapTake.swapTake_eval: whole の actual take p true false は通常 hand �
 EventSwapHeld.handMeta_held は裸変数の actual there/inLoc/metadata が held を保存することを Tri の部品（touch/act/holders/usable/looks）から証明。whole swap の新値を held に積んだ状態の moveOut から Off を導くために使う。標準3公理のみ。
 
 EventSwapWholeGhost.swap_whole_ghost: whole の actual take（新値を held に追加→旧値を強制 take/moveOut→held 復元）と証明専用空スロットを接続。旧値の Fits/Said と full、新値の Said、AtMore/Live を同時に返す。新値の Off は actual moveOut が held をチェックすることから導出し、仮定から消した。旧値自身の self-borrow の Off、Lone/Aside は名前付き条件。標準3公理のみ。
+
+EventSwapWholeSet.swap_whole_set: ghost の Base.set/actual Judge bringing [was.v] (gets y G) を元の物への1回の実 write と完全一致させる。AtMore/Live を証明し、旧値の Said も Off から Free を出して書込み後に保存。mark rename が不要な場合は SwapRenameRule を証明し、必要なら H の mark 段にだけ残す。標準3公理のみ。
