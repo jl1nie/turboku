@@ -393,3 +393,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 23:04: EventPastOpenMany（14d7860）、EventPastOpenManyEventで任意個の数値名の実foldlMを帰納し、逐次のread/getsが判定の遅延順の状態と一致する補題に結合、実stepからcleanup/edgeまで接続。各名前には特定のJudge prefixに限定した実アドレス・代入条件を渡す。owner/apart、一般borrow/take名は残件。旧OpenReadFact/ReadOk/SerialReadyのpassed/Up修正も標準公理確認済。
 
 23:04: 深いlook修正版の全例再比較 7429例のチェックポイント（新受理2641、拒否4562、木なし226、受理bad/lost=0/0、判定差0、受理ok0=27）。比較継続。
+
+23:06: EventLendCore と EventPastDefLend に .lend .one の実 find・lendAt・insider・機械Part.make を新AtCoreで証明（no-to又は reset前）、Moreは実 read で保持／valueで消去する補題を一般Viewについて証明。Partの帰納列DeadCorePartRuleへ接続、標準3公理のみ。all/cut/rest/some_/otherとold=trueの一般.toは残件。
