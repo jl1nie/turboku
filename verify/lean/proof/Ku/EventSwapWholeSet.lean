@@ -95,6 +95,15 @@ theorem swap_whole_set {S : World} {c : Cx} {g : Call} {k : Nat}
   have oldAfter := said_after_write wr oldfit oldsaid (off_free oldOff)
   exact ⟨s,machine,feq.symm ▸ AtMore.no_more after hm,later,oldAfter⟩
 
+theorem swap_whole_gets_more_none {c : Cx} {w : W} {y : Nat} {G was : Judge.Got}
+    (more : w.f.more = none) (ok : Ok c (swapWholeGetsJ y G was c w).2) :
+    (swapWholeGetsJ y G was c w).2.f.more = none := by
+  rw [swapWholeGets_eq] at ok ⊢
+  have ok' : Ok c (gets y G c (swapHeldW w was)).2 := ok
+  change (gets y G c (swapHeldW w was)).2.f.more = _
+  rw [gets_more_fact ok']; unfold getsMore; split <;> simp [swapHeldW,more]
+
+#print axioms swap_whole_gets_more_none
 #print axioms swapWholeGets_eq
 #print axioms swapGhost_set
 #print axioms swapRename_plain

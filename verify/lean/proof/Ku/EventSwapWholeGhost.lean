@@ -69,6 +69,17 @@ theorem swap_whole_ghost {S : World} {c : Cx} {g : Call} {k : Nat}
   exact ⟨o,b,ho,hb,hl,hr,hn,hfit,AtMore.no_more ⟨cov,typ,tab⟩ more,swapGhost_live live hb,
     oldGhost,Aeq.symm ▸ hfull,Ku.Event.said_after_move newSaid left (rule.lone o ho) at_.tab offNew⟩
 
+theorem swap_whole_more_none {c : Cx} {w : W} {y : Nat} {G : Judge.Got}
+    (ok : Ok c (swapWasWholeJ ⟨.var y,[]⟩ G c w).2) :
+    (swapWasWholeJ ⟨.var y,[]⟩ G c w).2.f.more = none := by
+  rw [swapWasWhole_eq] at ok ⊢
+  have ht : Ok c (take ⟨.var y,[]⟩ true false c (swapHeldW w G)).2 := ok
+  rw [swapTake_state] at ht
+  change (take ⟨.var y,[]⟩ true false c (swapHeldW w G)).2.f.more = _
+  rw [swapTake_state]
+  exact (tri_move_more_none (c := c) (x := y) (over := false)).spec _ trivial ht
+
+#print axioms swap_whole_more_none
 #print axioms swapWasWhole_eq
 #print axioms swap_whole_ghost
 end Ku.Event.Revised

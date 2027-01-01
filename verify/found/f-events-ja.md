@@ -177,3 +177,5 @@ EventSwapWholeTail.swap_after_whole: 非arena の actual Judge.does の whole �
 この形式証明を処理系設計へつなげる方針と具体例は [f-theory-process-ja.md](f-theory-process-ja.md) に整理した。
 
 EventSwapWholeReady.hand_read_value / hand_scalar_ready: actual St.hand が返す値は元の変数を読んだものと同一であり、scalar なら元の Live.Settled から ScalarReady が成り立つ。whole swap の新値の条件も仮定せず導出できる。標準公理のみ。
+
+swap_whole_more_none と swap_whole_gets_more_none: whole の実際の moveOut が more を消し、続く gets でも空のままとなることを段階の補題として分離した。標準公理のみ。
