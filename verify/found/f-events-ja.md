@@ -335,3 +335,6 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 - drop（CoreCleanRule と同型の DropCoreRule を使用）：Lean4.37.1 で再検証、sorry なし、標準3公理以内。AtCore/Live の事象境界へ移行済み。
 - fillの旧条件付き証明のheartbeatのみ増やし再コンパイル成功：Lean4.37.1 で再検証、sorry なし、標準3公理以内。新契約への移行は別。
 - end/turn/fail：EventPastEnds.lean の ends_typ_core は実際の kill の生存ビット変化から型Coreを保存。EndRules（個別の alias/Tab と H/I の Aside）、EndLocal の既存条件で新 AtCore/Live に完全接続（9/23事象が新境界へ移行）。旧 Typ.outs は使わない。Lean4.37.1、標準3公理のみ。
+- EventFindCore：.to を含まない道の実際の find/there を新 TypCore だけで証明（part・elem・in_ と zero、idx、doomed、根、反復を含む）。旧 Typ.outs の仮定は不要。参照を辿る .to は別の残件。
+- EventNumCore：数式に含まれる全ての place の読取り定理をパラメータとして tri_num_core_of を証明し、no-to の具体的な実例 tri_num_core_no_to を閉じた。
+- EventPastCheck：実際の check の Base.step/Judge.does を新 AtCore/Live に接続。数式中の全 place が no-to なら E 側も済み、一般の .to は ThereCoreFor の証明が残る。More は判定の num loop が保存することから渡し、改めて仮定しない。check は部分移行として数える（9/23全形、checkはno-to形）。全補題標準3公理以内。
