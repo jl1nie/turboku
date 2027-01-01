@@ -116,3 +116,9 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 
 ### check の I 仮定を小さくした
 次の再試行で CheckNumbers.update / outA / outN は不要になった。check_seq で継続の等式、check_num_fact で実際の判定の num 更新、check_reads で tri_num を2回結合し、弱化を含む実際の中間 Fact の Cov と2回の数式評価を示した。CheckNumbers は I の実際の型・数の整合（Settled、NumTy、Counts、Num.Holds、fine、inside、nums 有効）と Ok の証拠だけに縮小した。event_check をこの形で再検証した。
+
+## 第2巡: new と hand の共通補題
+
+- EventNew: fresh な変数の new を実際のリスト追加・環境への先頭追加として扱い、旧アドレスの read、Is/From/Way/Tells、Reach/There、Val' を輸送。new_begin_cov は実際の Judge の Begun/Went に従い、Cov の各欄を構成した。event_begin_fresh まで通った。条件は fresh（既存の名前を上書きしない）、初期値の refs/codesOf が空、NewBoundary（G/I: 旧環境・呼出し表・グローバルのアドレスが既存メモリの範囲内）、Aside (H/I)。同じ変数を再び begin する場合と型表の更新・全体への接続は残るため、begin 全体はまだ済みに数えない。
+- EventHand: hand_source、hand_copy、hand_write、hand_safe が通った。Cov で full の変数は必ず読め、値なしではなく、コピーまたは none の書込みが成功する。hand_write_lasts は NoArenaAt (H: 他のオブジェクトがその変数のアリーナに属さない) の下で生存を保持する。hand_move_cov はこれを E の write_left/gone_cov と合成した。Judge.take/hand が返す Got（運搬中の値の事実）との接続は次の義務。
+- 既存定義は変更していない。今回追加した28個の #print axioms は sorryAx なし（Lean 4.37.1）。
