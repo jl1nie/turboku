@@ -8,9 +8,9 @@ set_option autoImplicit true
 live slot. Fine.env and Mem supply the actual object in the new memory. -/
 theorem Live.grown_same_env {g g' : Call} {k : Nat} {ρ : Env} {st s : St} {d : List Nat}
     (h : Live g k ρ st d) (grow : Grown g g') (fine : Fine g'.S g'.T k ρ s)
-    (asked : s.asked = st.asked) (lasts : Lasts st s) : Live g' k ρ s d := by
+    (asked : s.asked = st.asked) (small : s.small = st.small) (lasts : Lasts st s) : Live g' k ρ s d := by
   obtain ⟨U,rfl,le⟩ := grow
-  refine ⟨h.toLiveBase.grown_same_env ⟨U,rfl,le⟩ fine asked,h.inj,?_⟩
+  refine ⟨h.toLiveBase.grown_same_env ⟨U,rfl,le⟩ fine asked small,h.inj,?_⟩
   intro x o mine hx ho
   obtain ⟨b,hb,hl⟩ := h.alive x o mine hx ho
   have bound : o < s.objs.length := by rw [fine.mem.size]; exact (fine.env x o ho).1
@@ -24,7 +24,7 @@ theorem Live.new_env {g g' : Call} {k x : Nat} {ρ : Env} {st : St} {d : List Na
     (fine : Fine g'.S g'.T k (newEnv ρ st x) (newSt st v))
     (mine : g.mine x = true) : Live g' k (newEnv ρ st x) (newSt st v) (d.filter (· != x)) := by
   obtain ⟨U,rfl,le⟩ := grow
-  refine ⟨h.toLiveBase.grown_new_env ⟨U,rfl,le⟩ fine mine rfl,?_,?_⟩
+  refine ⟨h.toLiveBase.grown_new_env ⟨U,rfl,le⟩ fine mine rfl rfl,?_,?_⟩
   · intro a b o ma mb ha hb
     by_cases ea : a = x
     · subst a

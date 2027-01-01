@@ -81,7 +81,7 @@ theorem part_take_move_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     exact gone_cov hcov left (rule.lone o hl) h.tab hj.1 (by rw [← he]; exact rule.aside o s hl hw)
   have ⟨typ,tab⟩ := move_typ_tab h.typ h.tab live.fine.mem hl (live.toLiveBase.local_bound hl) hw last
   have fine := live.fine.write (live.fine.var_ty hl) (.none rfl) hw
-  have hlive' := live.grown_same_env (Grown.refl _) fine (write_asked hw) last
+  have hlive' := live.grown_same_env (Grown.refl _) fine (write_asked hw) (write_small hw) last
   have carry' : Carried g ρ s l := fun v t A hm =>
     let ⟨fit,said,full⟩ := carry v t A hm
     ⟨fit,said_after_move said left (rule.lone o hl) h.tab (prior v t A hm),full⟩

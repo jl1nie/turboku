@@ -44,7 +44,7 @@ theorem fresh_set_at_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
   have typ := new_typ old.typ bound' slot
   have tab := new_tab (x := x) (v := v) old.tab bound'
   have grow : Grown g (newVarG g k x) := ⟨U,rfl,le⟩
-  exact ⟨grow,live.grown_new_env grow (fresh_set_fine_push live.fine fit fresh) mine rfl,⟨cov,typ,tab⟩⟩
+  exact ⟨grow,live.grown_new_env grow (fresh_set_fine_push live.fine fit fresh) mine rfl rfl,⟨cov,typ,tab⟩⟩
 
 theorem existing_set_at_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x : Nat} {v : Val} {G : Judge.Got}
@@ -85,7 +85,7 @@ theorem existing_set_at_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
   have size : U.n = g.T.n := by
     rw [← keep.mem.size,(write_objs wr.ok).1,same.objs,live.fine.mem.size]
   have ul : Objs.le U g.T := ⟨Nat.le_of_eq size,fun o ho => (le.2 o (by rwa [← size])).symm⟩
-  have live' := live.grown_same_env (Grown.refl _) (fine_le_same_size keep ul size) (set_asked_same he)
+  have live' := live.grown_same_env (Grown.refl _) (fine_le_same_size keep ul size) (set_asked_same he) (set_small he)
   rw [he]
   exact ⟨rfl,hvar,live',⟨cov,typ,tab⟩⟩
 

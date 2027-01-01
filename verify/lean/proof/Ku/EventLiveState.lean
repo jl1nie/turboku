@@ -38,18 +38,18 @@ theorem LiveBase.assignment_disjoint {c : Cx} {g : Call} {k : Nat} {ρ : Env} {s
 
 theorem LiveBase.grown_same_env {g g' : Call} {k : Nat} {ρ : Env} {st s : St}
     (h : LiveBase g k ρ st) (grow : Grown g g') (fine : Fine g'.S g'.T k ρ s)
-    (asked : s.asked = st.asked) : LiveBase g' k ρ s := by
+    (asked : s.asked = st.asked) (small : s.small = st.small) : LiveBase g' k ρ s := by
   obtain ⟨U,rfl,le⟩ := grow
   exact ⟨fine,Nat.le_trans h.base_le le.1,h.globals_le,h.outs_before,h.locals,
-    fun p a hp => h.asked_shape p a (by rwa [asked] at hp)⟩
+    fun p a hp => h.asked_shape p a (by rwa [asked] at hp), small.trans h.real⟩
 
 theorem LiveBase.grown_new_env {g g' : Call} {k x : Nat} {ρ : Env} {st s : St}
     (h : LiveBase g k ρ st) (grow : Grown g g')
     (fine : Fine g'.S g'.T k (newEnv ρ st x) s)
-    (mine : g.mine x = true) (asked : s.asked = st.asked) : LiveBase g' k (newEnv ρ st x) s := by
+    (mine : g.mine x = true) (asked : s.asked = st.asked) (small : s.small = st.small) : LiveBase g' k (newEnv ρ st x) s := by
   obtain ⟨U,rfl,le⟩ := grow
   refine ⟨fine,Nat.le_trans h.base_le le.1,h.globals_le,h.outs_before,?_,
-    fun p a hp => h.asked_shape p a (by rwa [asked] at hp)⟩
+    fun p a hp => h.asked_shape p a (by rwa [asked] at hp), small.trans h.real⟩
   intro y o ho
   by_cases e : y = x
   · subst y

@@ -17,9 +17,9 @@ def CallFrameRule (rest : Rest) (g : Call) (ρ : Env) (st : St)
 
 theorem Live.call_frame {g g' : Call} {k : Nat} {ρ : Env} {st s : St} {d : List Nat}
     (h : Live g k ρ st d) (gr : Grown g g') (fine : Fine g'.S g'.T k ρ s)
-    (asked : s.asked = st.asked) (keeps : KeepsCallerSlots g ρ st s) : Live g' k ρ s d := by
+    (asked : s.asked = st.asked) (small : s.small = st.small) (keeps : KeepsCallerSlots g ρ st s) : Live g' k ρ s d := by
   obtain ⟨U,rfl,le⟩ := gr
-  refine ⟨h.toLiveBase.grown_same_env ⟨U,rfl,le⟩ fine asked,h.inj,?_⟩
+  refine ⟨h.toLiveBase.grown_same_env ⟨U,rfl,le⟩ fine asked small,h.inj,?_⟩
   intro x o mx hd ho
   obtain ⟨b,hb,hl⟩ := h.alive x o mx hd ho
   exact keeps x o b mx ho hb hl

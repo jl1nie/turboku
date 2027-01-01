@@ -138,7 +138,7 @@ theorem eval_same {e : NumE} (h : e.eval st ρ = .ok (n, st')) : Same st st' := 
            | exact s1.trans (ihb h)
            | (obtain ⟨⟨y, s2⟩, h2, h⟩ := Got.bind_ok h; simp only [Got.ok.injEq] at h; rw [← (Prod.mk.inj h).2]; exact s1.trans (ihb h2)))
       | (obtain ⟨⟨y, s2⟩, h2, h⟩ := Got.bind_ok h; simp only [Got.ok.injEq] at h; exact (s1.trans (ihb h2)).trans (ops_same h))
-theorem same_loses : Same st (st.loses v) := by unfold St.loses; split <;> exact ⟨rfl, rfl, rfl, rfl⟩
+theorem same_loses : Same st (st.loses v) := by unfold St.loses; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 theorem same_sees : Same st (st.sees a v) := by unfold St.sees; split; exact same_saw.trans same_saw; exact same_saw
 /-! ## Variables and global variables -/
 /-- Each variable is an object of its type. -/

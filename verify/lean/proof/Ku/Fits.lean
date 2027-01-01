@@ -153,12 +153,13 @@ structure Same (st st' : St) : Prop where
   now : st'.now = st.now
   last : st'.last = st.last
   asked : st'.asked = st.asked
-theorem Same.rfl_ : Same st st := ⟨rfl, rfl, rfl, rfl⟩
-theorem Same.trans (h : Same s1 s2) (k : Same s2 s3) : Same s1 s3 := ⟨k.objs.trans h.objs, k.now.trans h.now, k.last.trans h.last, k.asked.trans h.asked⟩
-theorem same_coin : Same st st.coin.2 := by unfold St.coin; split <;> exact ⟨rfl, rfl, rfl, rfl⟩
+  small : st'.small = st.small
+theorem Same.rfl_ : Same st st := ⟨rfl, rfl, rfl, rfl, rfl⟩
+theorem Same.trans (h : Same s1 s2) (k : Same s2 s3) : Same s1 s3 := ⟨k.objs.trans h.objs, k.now.trans h.now, k.last.trans h.last, k.asked.trans h.asked, k.small.trans h.small⟩
+theorem same_coin : Same st st.coin.2 := by unfold St.coin; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 theorem same_any : Same st st.any.2 := by unfold St.any; exact same_coin
 theorem same_saw : Same st (st.saw a) := by unfold St.saw; repeat' split
-                                            all_goals exact ⟨rfl, rfl, rfl, rfl⟩
+                                            all_goals exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 theorem Same.read (h : Same st st') : st'.read a = st.read a := by simp only [St.read, St.obj, h.objs]
 theorem Same.var (h : Same st st') : st'.var ρ x = st.var ρ x := by simp only [St.var, h.read]
 theorem Same.typed (h : Same st st') (ht : Typed S T st) : Typed S T st' := ⟨by rw [h.objs]; exact ht.fits, by rw [h.objs]; exact ht.node, by rw [h.objs]; exact ht.text⟩

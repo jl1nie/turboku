@@ -26,7 +26,7 @@ theorem ends_losses_same (st : St) (l : List Nat) :
 
 theorem same_kill {s s' : St} (h : Same s s') (p : Nat → Obj → Bool) :
     Same (s.kill p) (s'.kill p) :=
-  ⟨by simp [St.kill,h.objs],h.now,h.last,h.asked⟩
+  ⟨by simp [St.kill,h.objs],h.now,h.last,h.asked,h.small⟩
 
 def endKill (st : St) (ρ : Env) (l : List Nat) : St :=
   st.kill fun i _ => (l.filterMap fun x => ρ.lookup x).contains i
@@ -38,7 +38,7 @@ theorem ends_same_kill (st : St) (ρ : Env) (l : List Nat) :
 theorem kill_union (st : St) (a b : Nat → Bool) :
     Same (st.kill fun i _ => a i || b i)
       ((st.kill fun i _ => a i).kill fun i _ => b i) := by
-  refine ⟨?_,rfl,rfl,rfl⟩
+  refine ⟨?_,rfl,rfl,rfl,rfl⟩
   apply List.ext_getElem?
   intro n
   simp only [St.kill,List.getElem?_mapIdx]
@@ -64,7 +64,7 @@ theorem ends_cons_same (st : St) (ρ : Env) (x : Nat) (l : List Nat) :
 theorem ends_absent_same {st : St} {ρ : Env} {x : Nat} (h : ρ.lookup x = none) :
     Same st (ρ.ends st [x]) := by
   have h1 : Same st (endKill st ρ [x]) := by
-    refine ⟨?_,rfl,rfl,rfl⟩
+    refine ⟨?_,rfl,rfl,rfl,rfl⟩
     apply List.ext_getElem?
     intro i
     simp [endKill,St.kill,h,List.getElem?_mapIdx]
@@ -264,7 +264,7 @@ theorem ends_loop_cov {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W} {l : List
   induction l generalizing st w with
   | nil =>
     have h : Same st (ρ.ends st []) := by
-      refine ⟨?_,rfl,rfl,rfl⟩
+      refine ⟨?_,rfl,rfl,rfl,rfl⟩
       apply List.ext_getElem?
       intro i
       simp [Env.ends,St.kill,List.getElem?_mapIdx]

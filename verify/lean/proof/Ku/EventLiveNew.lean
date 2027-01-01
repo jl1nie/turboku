@@ -72,10 +72,10 @@ theorem event_new_fresh_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i 
     rw [(judge_new_fact (c := M.cx k) (w := reset w i)).1]; exact hx
   have hp : ∃ b, (pendingSt st).objs[st.objs.length]? = some b ∧ b.live = true ∧ b.val = .none ∧ b.arena.isSome = true :=
     ⟨_,pending_obj_new st,rfl,rfl,rfl⟩
-  have live1 := live.grown_same_env grow1 fine1 rfl
+  have live1 := live.grown_same_env grow1 fine1 rfl rfl
   obtain ⟨grow2,fine2,at2⟩ := fresh_set_pending_at (G := newPartGot (M.cx k) i w) at1 fine1
     (ty.symm ▸ fit1) world fresh hx1 live1.boundary (fun p a h => live1.asked_bound h) hp okGets aside2 aside3
-  have live2 := live1.grown_new_env grow2 fine2 mine rfl
+  have live2 := live1.grown_new_env grow2 fine2 mine rfl rfl
   have base : g.start ≤ st.objs.length := by rw [live.fine.mem.size]; exact live.base_le
   have pendingFresh : PendingFresh (newVarG (newG g t) k x) (newEnv ρ (pendingSt st) x)
       (newSt (pendingSt st) (pendingVal st)) x :=
@@ -113,14 +113,14 @@ theorem event_new_existing_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k
   obtain ⟨grow1,at1,fine1,fit1⟩ := new_part_grown_at (w := reset w i) h live.fine live.boundary (fun p a h => live.asked_bound h) aside0 aside1
   have hp : ∃ b, (pendingSt st).objs[st.objs.length]? = some b ∧ b.live = true ∧ b.val = .none ∧ b.arena.isSome = true :=
     ⟨_,pending_obj_new st,rfl,rfl,rfl⟩
-  have live1 := live.grown_same_env grow1 fine1 rfl
+  have live1 := live.grown_same_env grow1 fine1 rfl rfl
   have assign := existing_set_pending_at (G := newPartGot (M.cx k) i w) at1 fine1
     (ty.symm ▸ fit1) world ⟨dest.place,fine1.mem,at1.typ,at1.tab,dest.arena,dest.apart⟩ (fun _ ho => live1.local_bound ho) (live1.assignment_disjoint capture) hp okGets asideSet
   have after := new_def_after (w := w) hj gone
   rw [new_def_machine hf he hw]
   refine Safe.bind assign fun (s,r) hset ⟨hr,hvar,fine2,hp⟩ => ?_
   subst r
-  have live2 := live1.grown_same_env (Grown.refl _) fine2 (set_asked_same hset)
+  have live2 := live1.grown_same_env (Grown.refl _) fine2 (set_asked_same hset) (set_small hset)
   have base : g.start ≤ st.objs.length := by rw [live.fine.mem.size]; exact live.base_le
   have fresh : PendingFresh (newG g t) ρ s x := ⟨st.objs.length,st.now,hvar,base⟩
   exact pending_done_live_any grow1 (new_tail_pending hp) live2 fresh after okClean (clean s) hb hjb ht ends plan edge

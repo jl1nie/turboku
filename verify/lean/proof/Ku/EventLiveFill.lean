@@ -54,7 +54,7 @@ theorem fill_root_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
   have cov := fill_node_unmask_keeps h hsize handle h.at_.typ.D wr rely hq rfl kind said full
     (node_fill_free kindLoans asked) free ok (aside s write) (live.node_disjoint base) loan_mem
   have fine' := live.fine.write wr.ty (fits_relax fit) write
-  have live' := live.grown_same_env (Grown.refl _) fine' (write_asked write)
+  have live' := live.grown_same_env (Grown.refl _) fine' (write_asked write) (write_small write)
   rw [write]
   exact ⟨cov,live'⟩
 

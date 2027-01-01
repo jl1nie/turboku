@@ -3,6 +3,7 @@ import Ku.Lend
 import Ku.Steps
 import Ku.Theorems
 import Ku.Kept
+import Ku.EventSmall
 
 /-! F: the local boundary between the judge and the machine.
 The continuation is an induction hypothesis, not a proof that an arbitrary rest is safe.
@@ -164,6 +165,7 @@ structure LiveBase (g : Call) (k : Nat) (ρ : Env) (st : St) : Prop where
   locals : ∀ x o, ρ.lookup x = some o →
     if g.mine x then g.start ≤ o else g.globs ≤ o ∧ o < g.start
   asked_shape : ∀ p a, st.asked = some (p,a) → ∃ q, Shape.place g.S k p = some q
+  real : st.small = false
 
 theorem LiveBase.var_bound (h : LiveBase g k ρ st) (hx : ρ.lookup x = some o) : o < st.objs.length := by
   rw [h.fine.mem.size]; exact (h.fine.env x o hx).1
@@ -188,7 +190,7 @@ theorem LiveBase.mine_after (h : LiveBase g k ρ st) (hx : ρ.lookup x = some o)
   simpa [mine] using h.locals x o hx
 
 theorem LiveBase.same (h : LiveBase g k ρ st) (hs : Same st s) : LiveBase g k ρ s :=
-  {h with fine := h.fine.same hs,asked_shape := fun p a hp => h.asked_shape p a (hs.asked ▸ hp)}
+  {h with fine := h.fine.same hs,asked_shape := fun p a hp => h.asked_shape p a (hs.asked ▸ hp), real := hs.small.trans h.real}
 
 structure Form where
   cx : Nat → Cx

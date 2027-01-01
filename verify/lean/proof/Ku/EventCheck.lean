@@ -214,6 +214,7 @@ theorem event_check {pr : Prog} {rest : Rest} {fuel k i : Nat}
     {c : Cx} {g : Call} {w w0 : W} {ν : Num.Key → Int} {M : Form}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
     (hw : e.what = .check a n le sure) (haAt : At c g ρ st w0.f)
+    (live : Live g k ρ st (M.dead k i))
     (ctx : c = M.cx k) (start : w0 = reset w i)
     (hjNode : (c.f.evs.getD i default).what = .check a n le sure)
     (gone : c.f.gone.map (·.getD i []) = some e.gone)
@@ -253,7 +254,7 @@ theorem event_check {pr : Prog} {rest : Rest} {fuel k i : Nat}
       exact done_cov (w := w) (i := i) ⟨hcov',hs.typ haAt.typ,hs.tab haAt.tab⟩ okClean (clean s)
         (by unfold judgeAfter; rw [gone,check_judge hjNode,check_seq a n le sure (cleanJ e.gone)]; rfl)
         guard selected edge (by intro p hp; rw [hw] at hp; cases hp)
-    · rw [ite_eq_right h]
+    · rw [ite_eq_right h, hs.small, live.real]
       rcases check_guard num.holds num.fineA num.fineN num.omitted hx hy with he | he
       · exact (h he).elim
       · simp [he, Safe]

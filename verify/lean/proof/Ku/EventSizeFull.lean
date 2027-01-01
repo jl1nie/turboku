@@ -182,7 +182,6 @@ structure SizeRules (c : Cx) (g : Call) (ρ : Env) (st : St) (w : W)
   numOk : Ok c (sizeMid c w n)
   usableOk : Ok c (usable x c (sizeMid c w n)).2
   counts : ∀ ν, numOf ρ st ν → Num.Holds (sizeMid c w n).f.nums ν → Counts ρ st ν
-  real : ∀ z s, n.eval st ρ = .ok (z,s) → s.small = false
   lenRange : ∀ o way wr i k born node, st.var ρ x = .ok (.ref o way wr (some (i,k)) born node) → k ≤ 65535
   arena : ∀ a, ρ.lookup x = some a → NoArenaAt st a
   unique : ∀ a y, ρ.lookup x = some a → ρ.lookup y = some a → y = x
@@ -201,7 +200,7 @@ theorem event_size {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
     (hw : e.what = .size x n) (hj : ((M.cx k).f.evs.getD i default).what = .size x n)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : At (M.cx k) g ρ st w.f)
+    (h : At (M.cx k) g ρ st w.f) (live : Live g k ρ st (M.dead k i))
     (rules : SizeRules (M.cx k) g ρ st (reset w i) x n)
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (sizeW (M.cx k) (reset w i) x n)).2)
     (clean : ∀ s, LocalCleanRule (M.cx k) rest g ρ s (sizeW (M.cx k) (reset w i) x n) e.gone)
@@ -244,7 +243,7 @@ theorem event_size {pr : Prog} {rest : Rest} {fuel k i x : Nat}
         (congrArg W.f (size_after hj gone).symm) guard selected edge
         (by intro p hp; rw [hw] at hp; cases hp)
     · rw [ite_eq_right bound]
-      simp [rules.real z s hz,Safe]
+      simp [(eval_small hz).trans live.real,Safe]
 
 #print axioms usable_fact
 #print axioms usable_full

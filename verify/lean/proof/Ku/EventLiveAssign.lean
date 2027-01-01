@@ -50,7 +50,7 @@ theorem write_plain_live {st s : St} {a : Base.At} {v : Val} {i : Nat} {b : Obj}
 theorem Live.write {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st s : St} {d : List Nat}
     (h : Live g k ρ st d) (at_ : At c g ρ st f)
     (fine : Fine g.S g.T k ρ s) (ok : st.write a v = .ok s) : Live g k ρ s d := by
-  refine ⟨h.toLiveBase.grown_same_env (Grown.refl _) fine (write_asked ok),h.inj,?_⟩
+  refine ⟨h.toLiveBase.grown_same_env (Grown.refl _) fine (write_asked ok) (write_small ok),h.inj,?_⟩
   intro x o mine hd ho
   obtain ⟨b,hb,hl⟩ := h.alive x o mine hd ho
   exact write_plain_live ok hb (var_no_arena at_ h ho hb) hl
@@ -59,7 +59,7 @@ theorem Live.arena_back {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {d : 
     (h : Live g k ρ st d) (at_ : At c g ρ st f) : Live g k ρ (st.back a since) d := by
   have fine : Fine g.S g.T k ρ (st.back a since) :=
     ⟨back_mem h.fine.mem,h.fine.env,h.fine.glob,h.fine.ask⟩
-  refine ⟨h.toLiveBase.grown_same_env (Grown.refl _) fine rfl,h.inj,?_⟩
+  refine ⟨h.toLiveBase.grown_same_env (Grown.refl _) fine rfl rfl,h.inj,?_⟩
   intro x o mx hd ho
   obtain ⟨b,hb,hl⟩ := h.alive x o mx hd ho
   refine ⟨b,?_,hl⟩

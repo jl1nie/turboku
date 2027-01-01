@@ -94,7 +94,7 @@ theorem fresh_set_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
   have wait' : PendingFresh (newVarG g k x) (newEnv ρ st x) (newSt st v) y :=
     ⟨o',born',new_var_forward fresh he',base⟩
   have grow : Grown g (newVarG g k x) := ⟨U,rfl,le⟩
-  exact ⟨grow,live.grown_new_env grow (fresh_set_fine_push live.fine fit fresh) mine rfl,
+  exact ⟨grow,live.grown_new_env grow (fresh_set_fine_push live.fine fit fresh) mine rfl rfl,
     ⟨⟨cov,typ,tab⟩,hp,pendingFull⟩,wait'⟩
 
 theorem existing_set_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
@@ -136,7 +136,7 @@ theorem existing_set_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : S
   have size : U.n = g.T.n := by
     rw [← keep.mem.size,(write_objs wr.ok).1,same.objs,live.fine.mem.size]
   have ul : Objs.le U g.T := ⟨Nat.le_of_eq size,fun o ho => (le.2 o (by rwa [← size])).symm⟩
-  have live' := live.grown_same_env (Grown.refl _) (fine_le_same_size keep ul size) (set_asked_same he)
+  have live' := live.grown_same_env (Grown.refl _) (fine_le_same_size keep ul size) (set_asked_same he) (set_small he)
   obtain ⟨d,b0,born,handle,hb0,hl0,hv0,ha0⟩ := h.pending.node
   obtain ⟨d0,bb,hd,hbb,hbl,hv⟩ := var_ok ρ st handle
   have hdne : d0 ≠ o := by

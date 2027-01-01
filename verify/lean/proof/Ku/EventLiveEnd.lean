@@ -38,7 +38,7 @@ theorem Live.ends {g : Call} {k : Nat} {ρ : Env} {st : St}
     {l d : List Nat} (h : Live g k ρ st d) :
     Live g k ρ (ρ.ends st l) (d ++ l) := by
   have hs := ends_same_kill st ρ l
-  refine ⟨{h.toLiveBase with fine := Fine.ends h.fine,asked_shape := ?_},h.inj,?_⟩
+  refine ⟨{h.toLiveBase with fine := Fine.ends h.fine,asked_shape := ?_, real := (ends_small st ρ l).trans h.real},h.inj,?_⟩
   · intro p a hp; rw [hs.asked] at hp; exact h.asked_shape p a hp
   · intro x o mine hx ho
     have hd : x ∉ d := fun hm => hx (List.mem_append_left _ hm)

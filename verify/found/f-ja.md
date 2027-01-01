@@ -444,3 +444,9 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 bool の global 全体読みを lone に統一。Mean の3コピー同一、Load の .empty/begin list 変換を Mean.machineWhat に一元化。take-mv は型が付く場合だけ、型が付かない数は別計数。empty-room は機械列で検査。新旧 native runner で判定を比較した。
 2,318例は受理・拒絶が同じで新検査も通過。c2_near の271例目の mkc/mkd、要素が [3]u8 の [..2][3]u8 の空リストで停止。D.numbers は真、isNum は偽、machineWhat の ps は [] のまま。元の例は別理由で両方拒絶。全件検査と Settled/Live の新しい証明は未完。未検証の証明変更は含めない。詳細は [第2回報告](mean-check-v2-ja.md)。
 Kind.walks の隠れた q$p (.ptr) を .lent として扱う検討は後続課題、現在は変更しない。
+
+## small の保存と実機の Live（2027-01-01）
+
+EventSmall.lean: Same に small の一致を足し、num/eval/place/part/makes・書き込み/掃除/変数作成・全 evE の保存を示した。step_small は rest の保存を帰納仮定として全 Todo に対して成り立ち、run_small、run_real で実行の最初が false なら最後も false。Base.Fun.does は任意のコールバックを表せるので、ここだけ OutsideSmall（G の契約）が要る。Promise.run は fills と Out.make の相互帰納法により promise_small が成り立ち、G がライブラリの Promise.run への対応を示せば outside_small_of_promises で出る。
+LiveBase に real : st.small = false を足したので、Live と mask の pre/clean/edge に同じ条件が入る。Same、実際の write/set/new/ends、arena_back から保たれる。呼び出しのフレームには small の保存が要るが、CallFrameRule と同じく G の帰納法で出す。EventSizeFull の SizeRules.real は削除し Live.real と eval_small から導出。EventCheck の改訂版は Live.real を使い、sure なら範囲内を示す I の omitted 条件から .bad に行かない。
+空の out から156ファイル（Event108個）を Lean 4.37.1 で再構築、すべて通過。sorryAx 0、標準公理のみ。f-small-build.log。旧ファイルの判定・機械は変更していない。

@@ -24,7 +24,7 @@ def NumTy (c : Cx) (g : Call) (ρ : Env) : NumE → Prop
 /-- What comes out: nothing, for the program stops; or a number, and it is the one that is reasoned about. -/
 def Out (ρ : Env) (st : St) (e : NumE) : Prop :=
   e.eval st ρ = .stop ∨ ∃ n st', Same st st' ∧ e.eval st ρ = .ok (n, st') ∧ ∀ ν, numOf ρ st ν → Counts ρ st ν → Num.Ev ν e n
-theorem Same.symm (h : Same st st') : Same st' st := ⟨h.objs.symm, h.now.symm, h.last.symm, h.asked.symm⟩
+theorem Same.symm (h : Same st st') : Same st' st := ⟨h.objs.symm, h.now.symm, h.last.symm, h.asked.symm, h.small.symm⟩
 theorem place_var {st : St} {ρ : Env} : st.place ρ ⟨.var x, []⟩ = (ρ.obj x).bind fun o => .ok ({ o := o }, st) := by
   simp only [St.place, St.at_, bind]
 theorem and_le {a : Int} (k : Nat) (h : 0 ≤ a) : (0 : Int) ≤ (a.toNat &&& k : Nat) ∧ ((a.toNat &&& k : Nat) : Int) ≤ a := by
