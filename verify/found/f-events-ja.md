@@ -149,3 +149,5 @@ EventSwapRoot.swap_root_write は非whole分岐の実番地が空の場合（glo
 EventSwapBind.swap_bind_old: 非whole の旧値への代入 gets は Base.set と C の assign_dead により Grown・AtMore・Live を返す。write が消した more を gets が復活させないことも actual gets_more_fact から導出。旧値 scalar の ScalarReady は I、slot/数/印の Aside は従来の局所契約。標準3公理のみ。
 
 EventSwapMarks.swap_marks_plain / swap_mark_rule_plain: 実際の非whole swap の mark 付け替え段は marky=false の時、Judge の W を変えず、AtMore・旧値の Said をそのまま保存する。marky=true の場合だけ SwapMarkRule を H の局所契約として残す（機械を書かず、この段の Fact と元の旧値を対応させる条件）。標準公理のみ。
+
+EventSwapAfterRead.swap_other_after_read: 非whole の旧値読取・Said 取得後から、実際の write/store、mark 段（通常型は証明済み、marky は H）、old の Base.set/gets を1つの Safe と Grown/AtMore/Live に接続した。実番地の root/nested の両方を扱う。掃除・辺と、先行 hand/there/旧値の read からの全事象結合は次段。標準3公理のみ。
