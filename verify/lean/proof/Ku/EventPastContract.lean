@@ -129,6 +129,98 @@ theorem tri_past_mapped_all {c : Cx} {F : Fact → Prop}
   exact ⟨fun w he => H.mono w (by rw [E] at he; exact he),
     fun w hp he => by rw [E] at he ⊢; exact H.spec w hp he⟩
 
+/-- An origin actually represented in the call's entry map. This excludes
+the arbitrary Firm alternative only for out; the broader From remains
+available for normal post-entry writes and their abstract loans. -/
+def EntryFrom (g : Call) (ρ : Env) (l : Loc) (r : Ref) : Prop :=
+  match l with
+  | .out x d => g.outs x d r
+  | _ => From g ρ l r
+
+/-- A path into an actual entry origin cannot change the object number.
+The caller's translated past check plus ordinary non-node roots is
+enough for such an origin. We explicitly do not claim this for From's
+unrestricted firm alternative. -/
+theorem mapped_entry_nonnode {c : Cx} {g : Call} {ρ : Env}
+    {a : Loan} {r k : Ref} (h : pastMapped c a)
+    (entry : EntryPast c g) (origin : EntryFrom g ρ a.loc k)
+    (same : k.o = r.o)
+    (vars : ∀ x o, ρ.lookup x = some o → (g.T o).node = false)
+    (glob : ∀ o, o < g.globs → (g.T o).node = false)
+    (text : ∀ o, (g.T o).text = true → (g.T o).node = false) :
+    (g.T r.o).node = false := by
+  rw [← same]
+  cases e : a.loc with
+  | var x =>
+    rw [e] at origin
+    exact vars _ _ origin.1
+  | glob n =>
+    rw [e] at origin
+    exact glob _ (origin.1 ▸ origin.2.1)
+  | out x d =>
+    rw [e] at origin
+    have hp : a.loc ∈ c.said.past := h.2 (by rw [e])
+    rw [e] at hp
+    exact entry x d k hp origin
+  | node => exact (h.1 e).elim
+  | text =>
+    rw [e] at origin
+    exact text _ origin.1
+  | raw =>
+    rw [e] at origin
+    exact origin.elim
+
+/-- The object-level formulation consumed by the call-path translation
+lemma: Is for an out is an actual outs witness, not arbitrary Firm.
+This is the implication G needs after it establishes the matching Is. -/
+theorem mapped_is_nonnode {c : Cx} {g : Call} {ρ : Env} {st : St}
+    {a : Loan} {o : Nat} (h : pastMapped c a)
+    (entry : EntryPast c g) (origin : Is g ρ st a.loc o)
+    (vars : ∀ x o, ρ.lookup x = some o → (g.T o).node = false)
+    (glob : ∀ o, o < g.globs → (g.T o).node = false)
+    (text : ∀ o, (g.T o).text = true → (g.T o).node = false) :
+    (g.T o).node = false := by
+  cases e : a.loc with
+  | var x =>
+    rw [e] at origin
+    exact vars _ _ origin
+  | glob n =>
+    rw [e] at origin
+    exact glob _ (origin.1 ▸ origin.2)
+  | out x d =>
+    rw [e] at origin
+    obtain ⟨k,hk,rfl⟩ := origin
+    have hp : a.loc ∈ c.said.past := h.2 (by rw [e])
+    rw [e] at hp
+    exact entry x d k hp hk
+  | node => exact (h.1 e).elim
+  | text =>
+    rw [e] at origin
+    exact text _ origin
+  | raw =>
+    rw [e] at origin
+    exact origin.elim
+
+/-- An arbitrary translated list that actually covers every callee entry
+location establishes the non-node contract for those objects. This uses
+the per-loan results of tri_past_mapped_all. The coverage theorem itself
+is the remaining call-path translation proof. -/
+theorem mapped_entry_contract {c : Cx} {g : Call} {ρ : Env} {st : St}
+    {P : Nat → Prop} {ls : List Loan}
+    (checks : ∀ a ∈ ls, pastMapped c a)
+    (cover : ∀ o, P o → ∃ a ∈ ls, Is g ρ st a.loc o)
+    (entry : EntryPast c g)
+    (vars : ∀ x o, ρ.lookup x = some o → (g.T o).node = false)
+    (glob : ∀ o, o < g.globs → (g.T o).node = false)
+    (text : ∀ o, (g.T o).text = true → (g.T o).node = false) :
+    ∀ o, P o → (g.T o).node = false := by
+  intro o ho
+  obtain ⟨a,ha,hi⟩ := cover o ho
+  exact mapped_is_nonnode (checks a ha) entry hi vars glob text
+
+#print axioms mapped_entry_contract
+#print axioms mapped_is_nonnode
+#print axioms mapped_entry_nonnode
 #print axioms tri_past_mapped_all
 #print axioms tri_past_mapped
 #print axioms EntryPast.nonnode
