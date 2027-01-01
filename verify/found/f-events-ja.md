@@ -405,3 +405,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 23:10: EventPastSwapGhost（0637011）、EventPastSwapWhole（1d1320f）、EventPastSwapWholeEventで通常whole-variable mine/nonarena swap の実step→hand→read→証明上だけのghostでheld/newとoldのローンを保持→物理writeへ戻す等式→oldのset→cleanup/edge を新AtCore/Live接続。旧Typ.outs/WriteOutSafe不要。旧値のScalarReadyはLiveから導出、new側Offは実moveOutで導出。H mark rename、G/IのLone/oldOff/AssignDead等は残る。nonwholeも前に部分接続済だがarenaや一般.toのE契約は残件。標準3公理のみ。
 
 23:11: EventPastDefTakePlainで非owner・参照なし・コードなしの部分take(copy)を、実there/Part.makeとread-onlyのMore/Live保持から新DeadCorePartRuleへ移行した。no-to又はreset前。標準3公理のみ。
+
+23:12: EventPastDefLendSome。空の .some_ が実stepで.stopとなる修正の上で、.some_と実 .elem .any の等式、選んだ要素のFound'/strict Fits/Said、More/Live保持、Judgeの実 usable から root full を導き、DeadCorePartRule へ接続した。Shape.part の iterator-specific な形の包括検査はIに残る。標準3公理のみ。
