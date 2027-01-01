@@ -81,3 +81,5 @@ EventPutNestedSuffix.put_nested_suffix は任意の非空実番地への普通�
 EventPutPlace: 終端が .elem でない道なら、途中の any/near/var に関係なく Base.place true と false が等しいことを Lean で証明。EventPutOrdinary.ordinary_put_after_clean は実際の find とこの対応から非空の実番地へ書き、Judge の strong/weak store・more 消去と接続して AtMore/Live を返す（arenaTy=false）。終端 elem の一般形は prefix から扱う必要があり、実番地が空の時は root 更新の別証明が必要。4定理とも標準公理のみ。
 
 EventPutOrdinaryLive.put_ordinary_event_live は終端が .elem でない非空の道かつ実番地が非空の put を、hand から事前掃除、find/write、onE/MoreEdgeRule まで接続。put の more=true/false 同一性は実際の機械から証明済み。PutOrdinarySide は局所条件（実際の道が非空の分岐に限定）であり post-At/Live を置かない。標準3公理のみ。
+
+EventPutRootSuffix.root_write_typ / put_root_suffix は実番地の way=[] の場合にも、実際の書込から AtMore と Live を返す。条件は旧値非none、NoArenaAt（whole reset が他の node を消さない）、ScalarReady、E の実際の Acts/Store/Fits、OutSafe/Aside。root_write_typ は新値の strict Fits から global の非none を導出し、Tab は nested_write_tab の一般形。これを通常 put の deref/global root 分岐に接続する。標準公理のみ。
