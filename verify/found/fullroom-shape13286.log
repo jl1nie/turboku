@@ -1,3 +1,8 @@
 corpus=c2_near.txt index=13286 compiler== judge=taken
 ACCEPTED_BAD_OR_LOST
 MACHINE_CHANGED old=@13286 甲 中身=Shared 見方=鎖 rev 間の事=&で貸す しまう所=ループの前の変数 歩み=リストの要素 いつ=条件の中	=	ok 1 stop 10 changed 0 lost 0 bad [shape] 1 new=@13286 甲 中身=Shared 見方=鎖 rev 間の事=&で貸す しまう所=ループの前の変数 歩み=リストの要素 いつ=条件の中	=	ok 5 stop 6 changed 0 lost 0 bad [shape] 1 long=True
+
+診断: 新版 seed 3, small=true。最初の失敗 fun=73 (sh) ev=1、数値読みの var0 .to .to .part 0。
+rho=[(0,68)]; var0 = ref 59 [] false none 22 false;
+1回 deref = list [none,none] 0; 2回 deref = shape.
+fun79 ev24 の lend .some_（ループ要素の参照）で count=0 の時、Base.Part.make は要素でなく list 自身を指す .ref を返す。後の ev33 lend .other、ev36/37 の代入、ev38/39 の呼出しを経て sh が要素として読んだ時に shape。空 list の要素選択は .stop にするのが候補、未変更。旧新版ともこの .shape がある。
