@@ -73,3 +73,5 @@ EventPutLastLive.put_last_event_live は last の非arena形について、実�
 EventNestedTyped: set_strict と nested_write_typed は任意の非空 way の実際の write で strict Fits と Typed を保存する。以前の last 専用から一般化し、空き slot の none の置換と raw inactive enum の spoilt も扱う。spoilt_strict を証明。3定理とも標準公理のみ。swap と nested fill にも使える。
 
 EventPutMoreNone: 実際の Judge.store が more を保存（intoVar/Glob/Node/Out、aged）、非空の writes が more を消すこと、last でない putMoreJ が何もしないことを証明。普通の put の AtMore 出口に共有できる。標準公理のみ。
+
+EventPutGeneralStores: 実際の store の strong は loan が1個かつ way が空という条件。任意の r.at_ で同じ putStrong を使えること、true の時は [q] かつ q.way=[]、実際の全 store から Sto/Kept を出すことを証明した。普通の put の次の注意: Base.place の more=true は、終端の list の添字を count より1つ広げる（.last だけではない）。従って通常の find（more=false）と無条件に同一視しない。終端添字の実際の番地と Fits は prefix から組み立てる必要がある。判定・機械は変更していない。
