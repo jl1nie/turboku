@@ -175,3 +175,5 @@ EventSwapWholeBind.swap_bind_whole: whole の old 代入で移る marks を実�
 EventSwapWholeTail.swap_after_whole: 非arena の actual Judge.does の whole 分岐を hand/there/was/rename/gets/old束縛/clean の列と同定した。EventSwapWholeReady.swap_whole_old_ready: 裸変数の旧値に対する ScalarReady は Live.Settled と型一致から出す。I の余分な仮定にしない。標準3公理のみ。
 
 この形式証明を処理系設計へつなげる方針と具体例は [f-theory-process-ja.md](f-theory-process-ja.md) に整理した。
+
+EventSwapWholeReady.hand_read_value / hand_scalar_ready: actual St.hand が返す値は元の変数を読んだものと同一であり、scalar なら元の Live.Settled から ScalarReady が成り立つ。whole swap の新値の条件も仮定せず導出できる。標準公理のみ。
