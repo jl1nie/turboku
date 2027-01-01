@@ -8,9 +8,9 @@
 
 F の入口・出口となる既存定義：
 
-- `EventScopeCall.lean: ScopedCallCoreRule`：引数の実際の fold と whoE、PayloadsGood、AtCore、Live、到達集合 xs、実際に選ばれたコードと捕捉 EnvT を受け、実際の rest (.call ...) の Safe、Grown、Called、TypCore、Tab、Fine、asked/small の保存、Settled、More を返す。
-- `EventCallBody.lean: Called`：呼び出し後の Cov、戻り値の Said / Fits、Got の full、comes=true。結果を変数へ入れる Base.set / Judge.gets は F の役目。
-- `EventLiveCallLink.lean: CallFrameRule`：同じ実行の成功時、呼び出し元の mine 変数が指す生存中の物は引き続き生存する（値を不変にせよとは要求しない）。Live.call_frame がこの条件を使用する。
+- `FCall.lean: ScopedCallCoreRule`：引数の実際の fold と whoE、PayloadsGood、AtCore、Live、到達集合 xs、実際に選ばれたコードと捕捉 EnvT を受け、実際の rest (.call ...) の Safe、Grown、Called、TypCore、Tab、Fine、asked/small の保存、Settled、More を返す。
+- `FCall.lean: Called`：呼び出し後の Cov、戻り値の Said / Fits、Got の full、comes=true。結果を変数へ入れる Base.set / Judge.gets は F の役目。
+- `FCall.lean: CallFrameRule`：同じ実行の成功時、呼び出し元の mine 変数が指す生存中の物は引き続き生存する（値を不変にせよとは要求しない）。Live.call_frame がこの条件を使用する。
 - `Writes.lean: Apart`：別の名前で触れる物を壊さない条件。`EventMineApart.lean: apart_mine` は TypCore/Live/mine と ApartEntry を受けて導く。残りの外側への書き込みの Apart は G の入口・要約の契約が要る。
 
 ## 2. Sum の全欄

@@ -1,5 +1,7 @@
 # F 出来事の組み合わせ
 
+> ファイル名は並べ直す前の物。今の名前は `f-files-ja.md` の表にある。
+
 基準版: `ca2abb3ccf1872f0e91510a20efdd57b75f73b00` (verify-lean)。作業枝: verify-codex-proof。
 
 ## mask の共通部品（new / fill は未完）
