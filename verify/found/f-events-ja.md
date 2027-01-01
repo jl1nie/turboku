@@ -123,3 +123,5 @@ EventArenaCommute.resetArena_write は実際の空 way の St.write が、root �
 EventStoreStable.weak_store_cov は機械を変更しないまま実際の弱い Sto が古い Cov を保存する（追加 loan/code、stale/renew/fresh の向き、bad guard の対応から導出）。印と数の Aside だけ別部品。捕捉変数の put の gets 後に続く store に使う。標準公理のみ。
 
 EventPutCapturedSet.existing_capture_set_more は捕捉変数にも実際の Base.set/gets を接続する。g.mine や base 未満の物との disjoint を仮定せず、G の生きた slot（BaseExistingSlot）と新規挿入参照の WriteOutSafe を使う。Typed/Tab/Cov/Live/More を書込から導出。捕捉変数の書込を一律禁止する必要はまだ見えていない。標準3公理のみ。
+
+EventPutCaptureRest: mine=false の裸変数 put の実際の Judge tail は says の後、tell writes、必要なら tell swaps、弱い store に分解される。captureStore_relation は実際の store から weak Sto と more 保存を出す。標準公理のみ。
