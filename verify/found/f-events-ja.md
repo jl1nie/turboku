@@ -183,3 +183,5 @@ swap_whole_more_none と swap_whole_gets_more_none: whole の実際の moveOut �
 EventSwapWholeAfterRead.swap_whole_after_read: whole の旧値の実際の読出し後、ghost take→mark rename→実 write→old への Base.set を1本の Safe/Grown/AtMore/Live に接続。新・旧値の ScalarReady はこの部品の呼び出し元で Live.Settled から供給できる（旧値はこの定理の内部で導出）。標準3公理のみ。残るは actual hand/there と doneE の接続。
 
 EventSwapWholeLive.swap_whole_event_live: whole mine の非arena swap も actual Base.step/Judge.does の全事象として、hand→there/read→ghost take→実 write→old の束縛→掃除→辺を接続した。ghost の余分な write/log が実機に混入しない等式を使用し、旧・新の ScalarReady は Live から出す。標準3公理のみ。非whole と whole の両方が全事象の出口まで通り、arena reset だけを H の局所契約との接続として残す。
+
+EventFillNestedLive.fill_nested_write_live は、通常の nested fill について actual store＋C/E write から Cov/Typ/Tab/Live を導出し、AtMore を返す。fill は Judge の more を消さないことを fill_stores_more で確認したので、この版では入る時点の more=none を I の名前付き条件にしている（全例検査の対象に加える。more を保ったまま別の物を書く場合は frame が必要）。標準3公理のみ。
