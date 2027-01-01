@@ -135,7 +135,7 @@ theorem promote_at {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact}
       rw [ho] at hy; cases hy
       rw [hb] at hb'; cases hb'
       have h0 := h.cov.vars x o b ho hb hl
-      refine ⟨?_,fun _ => ne,h0.loans,h0.codes,fun _ => h0.good (.inr hm)⟩
+      refine ⟨?_,fun _ => ne,(fun _ => h0.loans (fun w e => by rw [hm] at e; cases e)),(fun k hk => ⟨(h0.codes k hk).1,fun _ => (h0.codes k hk).2 (fun w e => by rw [hm] at e; cases e)⟩),fun _ => h0.good (.inr hm)⟩
       intro hh
       cases hh
     · exact h.cov.vars y o' b' hy hb' hl'

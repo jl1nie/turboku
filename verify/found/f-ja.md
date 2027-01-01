@@ -2,6 +2,14 @@
 
 基準版: `ca2abb3ccf1872f0e91510a20efdd57b75f73b00` (verify-lean)。作業枝: verify-codex-proof。
 
+## 基準更新 4772f62 の取り込み（2027-01-01）
+
+verify-lean の 4772f6209e17bc846168c7c0e61c0e8c38e88c97 を merge の第2親として取り込んだ。基準側8ファイルは upstream の内容そのまま。Val' の loans と codes 内の外変数条件に non-bad 条件が付く変更を F に反映した。
+
+- EventFillCov, EventFillStep, EventHandGeneral, EventNew, EventLengthFrame, EventFlagEdges の証明を適応。旧 rebound_val_not は削除（仕様変更の意図どおり）。rebound_tells_not は Tells 自体の性質として残した。
+- F の全既存 Event ファイルが新基準の Lean 4.37.1 で依存順に通り、一括 import も成功。新規側のエラー・警告・sorryAx・追加 axiom は0。基準側の変更はこの upstream の取り込み以外に行っていない。
+- 次は再束縛 begin/def、mask 付き new/fill。change は途中の証明まで保存してある。
+
 ## 残り5件・第1段階（2027-01-01）
 
 Cover の反映を待つ begin/def/new/fill の主証明には手を付けず、size/change と put/swap/open の共通部品を進める。

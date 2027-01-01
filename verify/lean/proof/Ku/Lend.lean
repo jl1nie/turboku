@@ -256,7 +256,7 @@ theorem lend_val {p : Place} {w : Bool} {as : View} {b : Bool} {G : Got} (ht : T
         cases alone e; exact .all (.inr rfl) h2' h7 (by have := n1 (s1.coin.1) (s1.coin.2.coin.1); omega)
       | some q => rw [e] at h6; cases h6; exact zero i n e _ _ (by omega) (by have := n1 (s1.coin.1) (s1.coin.2.coin.1); omega) (.inr (.inr rfl))
   obtain ⟨s, born, k1, rfl, k2⟩ := key
-  refine ⟨k1, by simp, ⟨(fun e => by rw [hh] at e; cases e), (fun _ => by simp), fun r0 hr => ?_, by simp [codesOf], fun _ r0 hr => ?_⟩⟩
+  refine ⟨k1, by simp, ⟨(fun e => by rw [hh] at e; cases e), (fun _ => by simp), fun _ r0 hr => ?_, by simp [codesOf], fun _ r0 hr => ?_⟩⟩
   all_goals
     have hr' := refs_one hr
     have hx : as = .one ∨ ∃ n u, t = .arr n u ∨ t = .list n u ∨ b = true := hv.imp id And.right

@@ -243,14 +243,14 @@ theorem LenFrame.var_forward (h : LenFrame st st') (hv : st.var ρ x = .ok v) :
 theorem LenFrame.val (h : LenFrame st st') (hv : LenValue v v') (ha : Val' g ρ st v A) :
     Val' g ρ st' v' A := by
   refine ⟨fun he => hv.none.mpr (ha.empty he),fun he hnone => ha.full he (hv.none.mp hnone),?_,?_,?_⟩
-  · intro r' hr'
+  · intro nb r' hr'
     obtain ⟨r,hr,hrel⟩ := hv.refs hr'
-    obtain ⟨l,hl,ht⟩ := ha.loans r hr
+    obtain ⟨l,hl,ht⟩ := ha.loans nb r hr
     exact ⟨l,hl,hrel.tells ht⟩
   · intro c hc
     rw [hv.codes] at hc
     obtain ⟨h1,h2⟩ := ha.codes c hc
-    exact ⟨h1,fun p hp => by obtain ⟨l,hl,hi⟩ := h2 p hp; exact ⟨l,hl,h.is.mpr hi⟩⟩
+    exact ⟨h1,fun nb p hp => by obtain ⟨l,hl,hi⟩ := h2 nb p hp; exact ⟨l,hl,h.is.mpr hi⟩⟩
   · intro e r' hr'
     obtain ⟨r,hr,hrel⟩ := hv.refs hr'
     obtain ⟨l,hl,ht,hgood⟩ := ha.good e r hr

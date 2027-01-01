@@ -208,8 +208,8 @@ def There (r : Ref) : Prop := ∀ k, Reach st r k → Leads st k
 structure Val' (v : Val) (a : VF) : Prop where
   empty : a.has = .none → v = .none
   full : a.has = .full → v ≠ .none
-  loans : ∀ r ∈ refs v, ∃ l ∈ a.loans, Tells g ρ l r
-  codes : ∀ c ∈ codesOf v, c.1 ∈ a.codes ∧ ∀ p ∈ c.2, ∃ l ∈ a.loans, Is g ρ st l.loc p.2
+  loans : (∀ w, a.has ≠ .bad w) → ∀ r ∈ refs v, ∃ l ∈ a.loans, Tells g ρ l r
+  codes : ∀ c ∈ codesOf v, c.1 ∈ a.codes ∧ ((∀ w, a.has ≠ .bad w) → ∀ p ∈ c.2, ∃ l ∈ a.loans, Is g ρ st l.loc p.2)
   /-- as long as nothing went wrong, all that it leads to is there -/
   good : a.has = .full ∨ a.has = .maybe → ∀ r ∈ refs v, ∃ l ∈ a.loans, Tells g ρ l r ∧ (g.hot l.loc ∨ Firm g r → There st r)
 /-! ## Marks -/
@@ -287,9 +287,11 @@ theorem has_join {a b : Has} (h : a.join b = a) : (a = .none → b = .none) ∧ 
 theorem val_has {a b : VF} (h1 : a.has.join b.has = a.has) (h2 : ∀ l ∈ b.loans, l ∈ a.loans) (h3 : ∀ k ∈ b.codes, k ∈ a.codes)
     (h : Val' g ρ st v b) : Val' g ρ st v a := by
   have hj := has_join h1
-  refine ⟨fun e => h.empty (hj.1 e), fun e => h.full (hj.2.1 e), fun r hr => ?_, fun c hc => ⟨h3 _ (h.codes c hc).1, fun p hp => ?_⟩, fun e r hr => ?_⟩
-  · obtain ⟨l, hl, ht⟩ := h.loans r hr; exact ⟨l, h2 l hl, ht⟩
-  · obtain ⟨l, hl, ht⟩ := (h.codes c hc).2 p hp; exact ⟨l, h2 l hl, ht⟩
+  have nb : (∀ w, a.has ≠ .bad w) → ∀ w, b.has ≠ .bad w := by
+    intro n w e; rw [e] at h1; cases ha : a.has <;> simp_all [Has.join]
+  refine ⟨fun e => h.empty (hj.1 e), fun e => h.full (hj.2.1 e), fun n r hr => ?_, fun c hc => ⟨h3 _ (h.codes c hc).1, fun n p hp => ?_⟩, fun e r hr => ?_⟩
+  · obtain ⟨l, hl, ht⟩ := h.loans (nb n) r hr; exact ⟨l, h2 l hl, ht⟩
+  · obtain ⟨l, hl, ht⟩ := (h.codes c hc).2 (nb n) p hp; exact ⟨l, h2 l hl, ht⟩
   · have up : (∃ l ∈ b.loans, Tells g ρ l r ∧ (g.hot l.loc ∨ Firm g r → There st r)) → ∃ l ∈ a.loans, Tells g ρ l r ∧ (g.hot l.loc ∨ Firm g r → There st r) := fun ⟨l, hl, h⟩ => ⟨l, h2 l hl, h⟩
     rcases e with e | e
     · exact up (h.good (.inl (hj.2.1 e)) r hr)

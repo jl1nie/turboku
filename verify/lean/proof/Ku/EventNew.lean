@@ -102,13 +102,13 @@ theorem new_val {g : Call} {ρ : Env} {st : St} {v u : Val} {x : Nat} {A : VF}
     (fresh : ρ.lookup x = none) (h : Val' g ρ st u A) :
     Val' g (newEnv ρ st x) (newSt st v) u A := by
   refine ⟨h.empty,h.full,?_,?_,?_⟩
-  · intro r hr
-    obtain ⟨l,hl,ht⟩ := h.loans r hr
+  · intro nb r hr
+    obtain ⟨l,hl,ht⟩ := h.loans nb r hr
     exact ⟨l,hl,new_tells fresh ht⟩
   · intro k hk
     obtain ⟨h1,h2⟩ := h.codes k hk
-    exact ⟨h1,fun p hp => by
-      obtain ⟨l,hl,hi⟩ := h2 p hp
+    exact ⟨h1,fun nb p hp => by
+      obtain ⟨l,hl,hi⟩ := h2 nb p hp
       exact ⟨l,hl,new_is fresh hi⟩⟩
   · intro ha r hr
     obtain ⟨l,hl,ht,hg⟩ := h.good ha r hr
@@ -288,24 +288,7 @@ theorem rebound_tells_not {g : Call} {ρ : Env} {st : St} {x : Nat}
   have hEq : st.objs.length = k.o := Option.some.inj hlookup
   omega
 
-/-- The old object still stores a reference with the sole loan .var x.
-If that object's fact retains the loan, Cov requires Tells even when
-the fact has been marked bad. Thus general re-binding cannot follow
-from the present Went and Cov alone. -/
-theorem rebound_val_not {g : Call} {ρ : Env} {st : St} {v u : Val}
-    {x : Nat} {l : Loan} {r : Ref} {A : VF}
-    (hl : l.loc = .var x) (old : r.o < st.objs.length)
-    (hr : r ∈ refs u) (hloans : A.loans = [l]) :
-    ¬ Val' g (newEnv ρ st x) (newSt st v) u A := by
-  intro h
-  obtain ⟨q,hq,ht⟩ := h.loans r hr
-  rw [hloans] at hq
-  have he := List.mem_singleton.mp hq
-  subst q
-  exact rebound_tells_not hl old ht
-
 #print axioms rebound_tells_not
-#print axioms rebound_val_not
 
 #print axioms event_begin_fresh
 

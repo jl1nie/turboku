@@ -172,7 +172,7 @@ theorem put_cov (hc : Cov g ρ st f) (W : Wr c g ρ st a x st' q tw) (R : Rely c
       | cons s w => rw [hw] at g7; cases s <;> simp [Val.get, Val.sel, Got.bind] at g7
     · obtain ⟨l, g4, g5⟩ := good r hr; exact ⟨l, hvar.1 l g4, g5⟩
     · obtain ⟨g4, g5⟩ := hx.val.codes k hk
-      exact ⟨hvar.2 _ g4, fun p hp => by obtain ⟨l, g6, g7⟩ := g5 p hp; exact ⟨l, hvar.1 l g6, g7⟩⟩
+      exact ⟨hvar.2 _ g4, fun p hp => by obtain ⟨l, g6, g7⟩ := g5 (fun w e => by rw [hh] at e; cases e) p hp; exact ⟨l, hvar.1 l g6, g7⟩⟩
   · by_cases hw : Whole c strong L (.out y d)
     · left
       rintro hot v' ⟨k, b', e1, e2, e3, e4⟩ r hr

@@ -143,14 +143,14 @@ theorem hand_raw_said {c : Cx} {g : Call} {ρ : Env} {st : St}
   · simp only [h,ite_true]
     refine ⟨⟨?_,fun _ => hv,?_,?_,?_⟩,?_⟩
     · intro he; cases he
-    · intro r hr
-      obtain ⟨l,hl,ht⟩ := hval.loans r hr
+    · intro _ r hr
+      obtain ⟨l,hl,ht⟩ := hval.loans (fun w e => by rw [hfull h] at e; cases e) r hr
       obtain ⟨q,hq,hloc,hway⟩ := raw_loan (c := c) (x := x) (cs := A.codes) hl
       exact ⟨q,hq,tells_loc_way ht hloc hway⟩
     · intro k hk
       obtain ⟨h1,h2⟩ := hval.codes k hk
-      refine ⟨mem_un.mpr (.inr h1),fun p hp => ?_⟩
-      obtain ⟨l,hl,hi⟩ := h2 p hp
+      refine ⟨mem_un.mpr (.inr h1),fun _ p hp => ?_⟩
+      obtain ⟨l,hl,hi⟩ := h2 (fun w e => by rw [hfull h] at e; cases e) p hp
       obtain ⟨q,hq,hloc,_⟩ := raw_loan (c := c) (x := x) (cs := A.codes) hl
       exact ⟨q,hq,by rwa [hloc]⟩
     · intro _ r hr
@@ -183,8 +183,8 @@ theorem said_after_move {c : Cx} {g : Call} {ρ : Env} {st s : St}
   refine ⟨⟨h.val.empty,h.val.full,h.val.loans,?_,?_⟩,h.node⟩
   · intro k hk
     obtain ⟨h1,h2⟩ := h.val.codes k hk
-    exact ⟨h1,fun p hp => by
-      obtain ⟨l,hl,hi⟩ := h2 p hp
+    exact ⟨h1,fun nb p hp => by
+      obtain ⟨l,hl,hi⟩ := h2 nb p hp
       exact ⟨l,hl,left.is hi⟩⟩
   · intro hfull r hr
     obtain ⟨l,hl,ht,hg⟩ := h.val.good hfull r hr
