@@ -91,3 +91,5 @@ EventPutPlaceEnd.at_put_append/place_put_append: 任意の非空 suffix に対�
 EventPutElement.put_list_elem: more=true で実際の list の any/lit/var の終端を評価し、stop または長さ未満の実番地を返すことを証明。count+1 の slot が none でも、read は成功し型は要素型。sure=false と IdxOk は E の tri_idx の条件。last は別の証明、near は Shape の外。標準3公理のみ。
 
 EventPutElementHere.put_elem_same / put_elem_here は配列・slice・list の任意の型付き prefix (Here) から、実際の more=true の普通の終端要素が stop または同じ物の型付き .idx 実番地と読める旧値（none 可）を返すことを証明。配列と slice は more=false の E の定理を再利用、list は上の拡張した count の部品を使う。標準3公理のみ。
+
+EventPutElemJudge: names=false の stepOn は p の root だけに依存する。普通の末尾 elem を、任意の prefix の find と idx、lastFound（loan の末尾を追加する処理）に分解した。IdxReady（実際の Fact の full と sure=false）と prefix Ok から idx が状態を変えないこと、実際の find の結果と fact を同定する。標準3公理のみ。次は E の tri_idx と Way を結ぶ。
