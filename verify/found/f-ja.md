@@ -38,3 +38,14 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 上の試行は sorry / 追加 axiom なし。すべての定理に #print axioms を付けた。未完のイベントを「済み」には数えない。現在 23イベント中、完全な個別イベントはまだ0、共通の末尾と begin/def の部品が通った段階。
 
 既存の定義・機械・判定・runは変更していない。
+
+## put, swap, look, aim
+
+| 出来事 | 通った部分 | 残り |
+|---|---|---|
+| put | EventPut.put_machine（hand→kept→cleanup→place→write→on の等式）、put_write_cov（Eの書込み・Apart/Rely/Asideの結合）。 | hand/kept と judge の前半を結合して Wr・Acts・Sto を構成する。 |
+| swap | EventSwap.swap_machine（実際の順序）、swap_old（Found' の非bareの場合、古い値の読出しが成功し none ではない）。 | 二つの書込みと、古い値の持ち主の整合・judge の対応。 |
+| look | EventRead.look_shallow（there の実際の結果から readP/saw の Cov を得て、done_cov につなぐ。浅い読みの条件付き event）。 | deep=true の whole を judge.deep と結ぶ。 |
+| aim | EventAim.event_aim。実際の judge の aimJ (find→全候補の usableAt) と機械の place/read を結合。root が値なしの場合、judge が拒否する形であることも tri_aim 内で示した。成功時の Cov を共通の cleanup/edge につなぐ。 | I: ReadType（型・根・番号）、Ok の前後、残りの辺の事実と cleanup の仮定を、採用されたプログラム全体から与える。 |
+
+**現時点のFの個別本体:** aim 1/23（名前付き共通仮定の下で本体を証明）。look は浅い場合のみ。begin, def, put, swap は部品のみで未完。全体の Theorems.event と Parts を完成したとは言わない。全追加定理の #print axioms は許された範囲内、sorryAx なし。
