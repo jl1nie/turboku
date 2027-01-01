@@ -47,13 +47,17 @@ def clash (c : Cx) (s : Judge.Sum) (turn : List Nat) (m : Loc) (x y : Loan) : Bo
   let deep := !turn.isEmpty && ((insides y.way).any turn.contains || s.inner.any fun (u, e) => u == m && turn.contains e)
   x.loc == y.loc && (own && !(x.far || y.far) || deep) && (!(c.exact x.loc) || meets x.way y.way)
 
+/-- One reference of the callee leads to what is changed, and another one of the same name into it. -/
+def below (c : Cx) (turn : List Nat) (x y : Loan) : Bool :=
+  x.loc == y.loc && (!(c.exact x.loc) || meets x.way y.way) && (insides (if c.exact x.loc then y.way.drop x.way.length else y.way)).any turn.contains
+
 /-- **What is known of a call that the judge lets pass**, of a function that has no variables of others. `used`: what the places that it looks at stand for. -/
-structure Uses (c : Cx) (g : Call) (ρ : Env) (st : St) (f : Fact) (s : Judge.Sum) (first : Nat → Ref → Prop) (used : List (Loc × List Loan)) : Prop where
+structure Uses (c : Cx) (g : Call) (ρ : Env) (st : St) (f : Fact) (fn : FunI) (s : Judge.Sum) (first : Nat → Ref → Prop) (used : List (Loc × List Loan)) : Prop where
   touch : ∀ l ∈ s.touch, ∃ b, (l, b) ∈ used ∧ Stands g ρ st first { loc := l, w := true } b
   seen : ∀ p ∈ used, ∀ a ∈ p.2, Seen c a.loc ∧ ((∀ n, p.1 ≠ .glob n) → Clean c f a.loc)
   needs : ∀ n ∈ s.needs, Clean c f (.glob n)
   apart : ∀ p ∈ s.writes, ∃ b, Stands g ρ st first { loc := p.1, way := p.2.1, w := true } b ∧
-    ∀ q ∈ used, q.1 ≠ p.1 → ∀ x ∈ b, ∀ y ∈ q.2, clash c s p.2.2 q.1 x y = false
+    ∀ q ∈ used, ∀ x ∈ b, ∀ y ∈ q.2, (q.1 ≠ p.1 → clash c s p.2.2 q.1 x y = false) ∧ (q.1 = p.1 → oneRef fn.types p.1 = false → below c p.2.2 x y = false)
   inner : ∀ p ∈ s.inner, ∃ b, Stands g ρ st first { loc := p.1 } b ∧ ∀ a ∈ b, (∀ n, a.loc ≠ .glob n) ∧ a.loc ≠ .node ∧ a.loc ≠ .text
 
 theorem tri_stands (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (late : Renewed c g ρ st f) {as_ : List (Nat × Judge.Got)} {via : List Loan}
@@ -70,14 +74,14 @@ theorem tri_stands (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ 
 
 theorem tri_callUse {s : Judge.Sum} {fn : FunI} (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (late : Renewed c g ρ st f) {as_ : List (Nat × Judge.Got)} {via : List Loan}
     {ρ' : Env} {first : Nat → Ref → Prop} (hh : Handed g ρ st as_ via ρ' first) (plain : fn.caught = []) :
-    Tri c (fun w => w.f = f) (callUse c s fn as_ true (callLost true fn) (callAs as_ via true fn) via) fun r w => Less f w.f ∧ Uses c g ρ st f s first r.1 := by
+    Tri c (fun w => w.f = f) (callUse c s fn as_ true (callLost true fn) (callAs as_ via true fn) via) fun r w => Less f w.f ∧ Uses c g ρ st f fn s first r.1 := by
   have stands : ∀ a : Loan, Tri c (fun w => w.f = f) (callAs as_ via true fn a) fun b w => w.f = f ∧ Stands g ρ st first a b := fun a => tri_stands ht hb hc late hh
   unfold callUse
   -- What each place stands for.
   refine tri_bind (tri_mapM (Z := fun l (p : Loc × List Loan) => p.1 = l ∧ Stands g ρ st first { loc := l, w := true } p.2) fun l _ =>
     tri_bind (stands _) fun b => tri_pure fun w h => ⟨h.1, rfl, h.2⟩) fun used => ?_
   let H1 : Prop := ∀ l ∈ s.touch.filter (!callLost true fn ·), ∃ b ∈ used, b.1 = l ∧ Stands g ρ st first { loc := l, w := true } b.2
-  let Z2 (p : Loc × List S × List Nat) : Prop := ∃ b, Stands g ρ st first { loc := p.1, way := p.2.1, w := true } b ∧ ∀ q ∈ used, q.1 ≠ p.1 → ∀ x ∈ b, ∀ y ∈ q.2, clash c s p.2.2 q.1 x y = false
+  let Z2 (p : Loc × List S × List Nat) : Prop := ∃ b, Stands g ρ st first { loc := p.1, way := p.2.1, w := true } b ∧ ∀ q ∈ used, ∀ x ∈ b, ∀ y ∈ q.2, (q.1 ≠ p.1 → clash c s p.2.2 q.1 x y = false) ∧ (q.1 = p.1 → oneRef fn.types p.1 = false → below c p.2.2 x y = false)
   let H2 : Prop := ∀ p ∈ s.writes, Z2 p
   let H3 : Prop := ∀ n ∈ s.needs, Clean c f (.glob n)
   let Z4 (p : Loc × List Loan) : Prop := ∀ a ∈ p.2, Seen c a.loc ∧ ((∀ n, p.1 ≠ .glob n) → Clean c f a.loc)
@@ -85,16 +89,31 @@ theorem tri_callUse {s : Judge.Sum} {fn : FunI} (ht : TypCore c g ρ st) (hb : T
   let Z5 (p : Loc × Nat) : Prop := ∃ b, Stands g ρ st first { loc := p.1 } b ∧ ∀ a ∈ b, (∀ n, a.loc ≠ .glob n) ∧ a.loc ≠ .node ∧ a.loc ≠ .text
   -- Nothing of it is changed by another name.
   refine tri_bind (Q := fun _ w => w.f = f ∧ H1 ∧ H2) ((tri_each (I := fun w => w.f = f ∧ H1) (Z := Z2) fun p _ _ => tri_bind (Tri.frame (stands _)) fun a => ?_).post fun _ w h => ⟨h.1.1, h.1.2, h.2⟩) fun _ => ?_
-  · refine tri_bind (tri_each (Z := fun q => q.1 ≠ p.1 → ∀ x ∈ a, ∀ y ∈ q.2, clash c s p.2.2 q.1 x y = false) fun q _ _ => ?_) fun _ =>
-      tri_pure fun w h => ⟨⟨h.1.1.1, h.1.2⟩, ⟨a, h.1.1.2, h.2⟩, _, rfl⟩
-    dsimp only
-    refine tri_ite (fun _ => ?_) fun h => tri_pure fun w hw => ⟨hw, fun ne => absurd ?_ h, _, rfl⟩
-    · refine tri_bind (tri_each (Z := fun x => ∀ y ∈ q.2, clash c s p.2.2 q.1 x y = false) fun x _ _ => ?_) fun _ => tri_pure fun w h => ⟨h.1, fun _ => h.2, _, rfl⟩
-      refine tri_bind (tri_each (Z := fun y => clash c s p.2.2 q.1 x y = false) fun y _ _ => ?_) fun _ => tri_pure fun w h => ⟨h.1, h.2, _, rfl⟩
-      refine by_look' (m := exact x.loc) (c.exact x.loc) (fun _ => rfl) ?_
-      refine tri_ite (fun _ => tri_bind (Q := fun _ _ => False) tri_err fun _ => tri_pure fun _ h => h.elim) fun h => tri_pure fun w hw => ⟨hw, ?_, _, rfl⟩
-      exact Bool.eq_false_iff.mpr h
-    · simp [plain, ne]
+  · let Y1 (q : Loc × List Loan) : Prop := q.1 = p.1 → oneRef fn.types p.1 = false → ∀ x ∈ a, ∀ y ∈ q.2, below c p.2.2 x y = false
+    let Y2 (q : Loc × List Loan) : Prop := q.1 ≠ p.1 → ∀ x ∈ a, ∀ y ∈ q.2, clash c s p.2.2 q.1 x y = false
+    refine tri_bind (tri_each (I := fun w => (w.f = f ∧ Stands g ρ st first { loc := p.1, way := p.2.1, w := true } a) ∧ H1) (Z := Y1) fun q _ _ => ?_) fun _ => tri_bind
+      ((tri_each (I := fun w => ((w.f = f ∧ Stands g ρ st first { loc := p.1, way := p.2.1, w := true } a) ∧ H1) ∧ ∀ q ∈ used, Y1 q) (Z := Y2) fun q _ _ => ?_)) fun _ =>
+      tri_pure fun w h => ⟨⟨h.1.1.1.1, h.1.1.2⟩, ⟨a, h.1.1.1.2, fun q hq x hx y hy => ⟨fun ne => h.2 q hq ne x hx y hy, fun e o => h.1.2 q hq e o x hx y hy⟩⟩, _, rfl⟩
+    · dsimp only
+      refine tri_ite (fun _ => ?_) fun h => tri_pure fun w hw => ⟨hw, fun e o x _ y _ => ?_, _, rfl⟩
+      · refine tri_bind (tri_each (Z := fun x => ∀ y ∈ q.2, below c p.2.2 x y = false) fun x _ _ => ?_) fun _ => tri_pure fun w h => ⟨h.1, fun _ _ => h.2, _, rfl⟩
+        refine tri_bind (tri_each (Z := fun y => below c p.2.2 x y = false) fun y _ _ => ?_) fun _ => tri_pure fun w h => ⟨h.1, h.2, _, rfl⟩
+        refine by_look' (m := exact x.loc) (c.exact x.loc) (fun _ => rfl) ?_
+        refine tri_ite (fun _ => tri_bind (Q := fun _ _ => False) tri_err fun _ => tri_pure fun _ h => h.elim) fun h => tri_pure fun w hw => ⟨hw, ?_, _, rfl⟩
+        exact Bool.eq_false_iff.mpr h
+      · have : p.2.2 = [] := by
+          cases ht : p.2.2 with
+          | nil => rfl
+          | cons t l => exact absurd (by simp [e, o, ht]) h
+        simp [below, this]
+    · dsimp only
+      refine tri_ite (fun _ => ?_) fun h => tri_pure fun w hw => ⟨hw, fun ne => absurd ?_ h, _, rfl⟩
+      · refine tri_bind (tri_each (Z := fun x => ∀ y ∈ q.2, clash c s p.2.2 q.1 x y = false) fun x _ _ => ?_) fun _ => tri_pure fun w h => ⟨h.1, fun _ => h.2, _, rfl⟩
+        refine tri_bind (tri_each (Z := fun y => clash c s p.2.2 q.1 x y = false) fun y _ _ => ?_) fun _ => tri_pure fun w h => ⟨h.1, h.2, _, rfl⟩
+        refine by_look' (m := exact x.loc) (c.exact x.loc) (fun _ => rfl) ?_
+        refine tri_ite (fun _ => tri_bind (Q := fun _ _ => False) tri_err fun _ => tri_pure fun _ h => h.elim) fun h => tri_pure fun w hw => ⟨hw, ?_, _, rfl⟩
+        exact Bool.eq_false_iff.mpr h
+      · simp [plain, ne]
   refine by_seq tri_lentNow fun busy => ?_
   simp only [ite_true]
   -- The global variables that it looks at before they get another value.

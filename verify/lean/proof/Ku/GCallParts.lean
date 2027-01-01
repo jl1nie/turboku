@@ -13,6 +13,12 @@ def callUse (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : Bo
   let used ← (s.touch.filter (!lost ·)).mapM fun l => do return (l, ← as_ { loc := l, w := true })
   for (l, way, turn) in s.writes do
     let a ← as_ { loc := l, way, w := true }
+    -- By one name, too, if that is more than one reference there: one may lead to a list, and another one to what is in it.
+    for (m, b) in used do if m == l && !oneRef g.types l && !turn.isEmpty then
+      for x in a do for y in b do
+        let one ← exact x.loc
+        if x.loc == y.loc && (!one || meets x.way y.way) && (insides (if one then y.way.drop x.way.length else y.way)).any turn.contains then
+          err s!"R4 {g.name} changes by one reference what another one leads into ({reprStr l} {reprStr x.loc})"
     for (m, b) in used do if m != l && !(outer l && outer m && !told) then
       for x in a do for y in b do
         let own := match x.loc with | .var _ | .out .. | .glob _ => true | _ => false

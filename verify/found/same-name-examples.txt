@@ -1,0 +1,193 @@
+### broken: whole new list
+struct H { a: &mut [..3][]u8, b: &[]u8 }
+fn two(p: &mut H) { p.a.* = []
+ print("{p.b.*} ") }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ var h = H(&mut l, &l[0])
+ two(&mut h) }
+### broken: other order of the fields
+struct H { b: &[]u8, a: &mut [..3][]u8 }
+fn two(p: &mut H) { p.a.* = []
+ print("{p.b.*} ") }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ let m = &mut l
+ var h = H(&l[0], m)
+ two(&mut h) }
+### broken: struct in a struct
+struct A { a: &mut [..3][]u8 }
+struct B { b: &[]u8 }
+struct H { x: A, y: B }
+struct G { h: &mut H }
+fn two(p: &mut G) { p.h.x.a.* = []
+ print("{p.h.y.b.*} ") }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ var h = H(A(&mut l), B(&l[0]))
+ var g = G(&mut h)
+ two(&mut g) }
+### broken: by value
+struct H { a: &mut [..3][]u8, b: &[]u8 }
+fn two(p: H) { p.a.* = []
+ print("{p.b.*} ") }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ two(H(&mut l, &l[0])) }
+### broken: one who is called writes
+struct H { a: &mut [..3][]u8, b: &[]u8 }
+fn one(p: &mut H) { p.a.* = [] }
+fn two(p: &mut H) { one(p)
+ print("{p.b.*} ") }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ var h = H(&mut l, &l[0])
+ two(&mut h) }
+### broken: one who is called looks
+struct H { a: &mut [..3][]u8, b: &[]u8 }
+fn see(p: &H) { print("{p.b.*} ") }
+fn two(p: &mut H) { p.a.* = []
+ see(p) }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ var h = H(&mut l, &l[0])
+ two(&mut h) }
+### broken: one more between
+struct H { a: &mut [..3][]u8, b: &[]u8 }
+fn two(p: &mut H) { p.a.* = []
+ print("{p.b.*} ") }
+fn mid(p: &mut H) { two(p) }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ var h = H(&mut l, &l[0])
+ mid(&mut h) }
+### broken: an Option of both
+struct H { a: &mut [..3][]u8, b: &[]u8 }
+fn two(p: Option<H>) { if let Some(h) = p { h.a.* = []
+ print("{h.b.*} ") } }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ two(Some(H(&mut l, &l[0]))) }
+### broken: a field of a struct is the list
+struct L { l: [..3][]u8, n: u8 }
+struct H { a: &mut L, b: &[]u8 }
+fn two(p: &mut H) { p.a.* = L([], 1)
+ print("{p.b.*} ") }
+fn main() { var l = L([], 3)
+ l.l.push("ab")
+ var h = H(&mut l, &l.l[0])
+ two(&mut h) }
+### broken: replace
+struct H { a: &mut [..3][]u8, b: &[]u8 }
+fn two(p: &mut H) { let e: [..3][]u8 = []
+ let old = replace(p.a, e)
+ print("{p.b.*} ") }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ var h = H(&mut l, &l[0])
+ two(&mut h) }
+### broken: closure with both
+fn run(f: &fn()) { f() }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ let a = &mut l
+ let b = &l[0]
+ run(|| { a.* = []
+   print("{b.*} ") }) }
+### broken: closure with the struct
+struct H { a: &mut [..3][]u8, b: &[]u8 }
+fn run(f: &fn()) { f() }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ var h = H(&mut l, &l[0])
+ run(|| { h.a.* = []
+   print("{h.b.*} ") }) }
+### broken: an enum and what is in it
+enum E { N(u16, u16), S([]u8) }
+struct H { a: &mut E, b: &[]u8 }
+fn two(p: &mut H) { p.a.* = N(513, 7)
+ print("{p.b.*} ") }
+fn main() { var e = S("ab")
+ let m = &mut e
+ match e { S(ref s) => { var h = H(m, s)
+   two(&mut h) }
+  N(x, y) => {} } }
+### broken: an Option and what is in it
+struct H { a: &mut Option<[]u8>, b: &[]u8 }
+fn two(p: &mut H) { p.a.* = None
+ print("{p.b.*} ") }
+fn main() { var e: Option<[]u8> = Some("ab")
+ let m = &mut e
+ if let Some(ref s) = e { var h = H(m, s)
+   two(&mut h) } }
+### broken: an array of pairs
+struct H { a: &mut [..3][]u8, b: &[]u8 }
+fn two(p: []mut H) { p[0].a.* = []
+ print("{p[0].b.*} ") }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ var q: [..1]H = []
+ q.push(H(&mut l, &l[0]))
+ two(&mut q[..]) }
+### broken: write into what is gone
+struct H { a: &mut [..3][]u8, b: &mut []u8 }
+fn two(p: &mut H) { p.a.* = []
+ p.b.* = "zz"
+ print("{p.a.len} ") }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ var h = H(&mut l, &mut l[0])
+ two(&mut h) }
+### fine: two lists
+struct H { a: &mut [..3][]u8, b: &[]u8 }
+fn two(p: &mut H) { p.a.* = []
+ print("{p.b.*} ") }
+fn main() { var l: [..3][]u8 = []
+ var m: [..3][]u8 = []
+ l.push("ab")
+ m.push("cd")
+ var h = H(&mut l, &m[0])
+ two(&mut h) }
+### fine: a field that keeps its shape
+struct L { l: [..3][]u8, n: u8 }
+struct H { a: &mut u8, b: &[]u8 }
+fn two(p: &mut H) { p.a.* = 5
+ print("{p.b.*} ") }
+fn main() { var l = L([], 3)
+ l.l.push("ab")
+ var h = H(&mut l.n, &l.l[0])
+ two(&mut h) }
+### fine: looked at first
+struct H { a: &mut [..3][]u8, b: &[]u8 }
+fn two(p: &mut H) { print("{p.b.*} ")
+ p.a.* = [] }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ var h = H(&mut l, &l[0])
+ two(&mut h) }
+### fine: the same reference twice
+struct H { a: &mut [..3][]u8, n: u8 }
+fn two(p: &mut H) { p.a.push("cd")
+ p.a.* = []
+ p.a.push("ef")
+ print("{p.a[0]} ") }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ var h = H(&mut l, 3)
+ two(&mut h) }
+### fine: only a push
+struct H { a: &mut [..3][]u8, n: u8 }
+fn two(p: &mut H) { p.a.push("cd")
+ for x in p.a[..] { print("{x} ") } }
+fn main() { var l: [..3][]u8 = []
+ l.push("ab")
+ var h = H(&mut l, 3)
+ two(&mut h) }
+### fine: numbers in the list
+struct H { a: &mut [..3]u8, b: &u8 }
+fn two(p: &mut H) { p.a.* = []
+ print("{p.b.*} ") }
+fn main() { var l: [..3]u8 = []
+ l.push(7)
+ var h = H(&mut l, &l[0])
+ two(&mut h) }

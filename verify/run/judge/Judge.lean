@@ -345,6 +345,11 @@ def meets : List S → List S → Bool
   | .in_ _ t a :: r, .in_ _ u b :: s => (t != u || a == b) && meets r s
   | _ :: r, _ :: s => meets r s
   | _, _ => true
+/-- One thing only, so ways into it can be compared. `types`: of the variables there. -/
+def oneRef (types : Array Ty) : Loc → Bool
+  | .var _ | .glob _ | .text => true
+  | .out x 1 => match types.getD x .void with | .lent .. | .slice .. => true | _ => false
+  | _ => false
 /-- One thing only, so ways into it can be compared. -/
 def exact (l : Loc) : J Bool := do match l with
   | .var _ | .glob _ | .text => return true
@@ -910,6 +915,12 @@ def calls (k : Nat) (args : List (Nat × Got)) (known : Bool) (via : List Loan) 
   let used ← (s.touch.filter (!skip ·)).mapM fun l => do return (l, ← as_ { loc := l, w := true })
   for (l, way, turn) in s.writes do
     let a ← as_ { loc := l, way, w := true }
+    -- By one name, too, if that is more than one reference there: one may lead to a list, and another one to what is in it.
+    for (m, b) in used do if m == l && !oneRef g.types l && !turn.isEmpty then
+      for x in a do for y in b do
+        let one ← exact x.loc
+        if x.loc == y.loc && (!one || meets x.way y.way) && (insides (if one then y.way.drop x.way.length else y.way)).any turn.contains then
+          err s!"R4 {g.name} changes by one reference what another one leads into ({reprStr l} {reprStr x.loc})"
     for (m, b) in used do if m != l && !(outer l && outer m && !told) then
       for x in a do for y in b do
         let own := match x.loc with | .var _ | .out .. | .glob _ => true | _ => false
