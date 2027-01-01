@@ -153,3 +153,5 @@ EventSwapMarks.swap_marks_plain / swap_mark_rule_plain: 実際の非whole swap �
 EventSwapAfterRead.swap_other_after_read: 非whole の旧値読取・Said 取得後から、実際の write/store、mark 段（通常型は証明済み、marky は H）、old の Base.set/gets を1つの Safe と Grown/AtMore/Live に接続した。実番地の root/nested の両方を扱う。掃除・辺と、先行 hand/there/旧値の read からの全事象結合は次段。標準3公理のみ。
 
 EventSwapTail / EventSwapStages: Judge の do の分岐中に続きが埋め込まれる形を continuation の等式で分割。swap_cont_eq と swapJ_stages により、実際の swapJ を hand→there→whole/非wholeの旧値生成→実際の tail の各 W と Got に同定できた。通常型（arenaTy=false、marky=false）の非whole tail が swapBound と cleanJ の列に等しいことも証明。実際の does との等式 swap_judge と接続できる（追加公理なし）。次段はこの分解を swap_other_after_read / hand_live_more / cleanup と組み合わせる。
+
+EventSwapTailLink.swap_after_other: 非whole・非arena swap の actual judgeAfter を hand/there/was/write/store/mark/bind/clean の段階結果へ完全に同定した。marky=true でも分解自体は成り立ち、H の SwapMarkRule は mark 段だけに適用する。標準3公理のみ。
