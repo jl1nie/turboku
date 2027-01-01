@@ -1,0 +1,142 @@
+--- a/verify/lean/proof/Ku/After.lean	2027-01-01 02:57:39.224303230 +0000
++++ b/verify/lean/proof/Ku/After.lean	2027-01-01 04:50:58.356310662 +0000
+@@ -303,7 +303,7 @@
+   · exact tells_safe W.apart h.1 W.way e hf
+ /-- **What is in another object is as it was**, and what the judge says of it is still so. -/
+ theorem Wr.val_else (W : Wr c g ρ st a x st' q tw) (h : Val' g ρ st v A) (ht : ∀ r ∈ refs v, RefT g.S g.T r) (hf : A.has = .full ∨ A.has = .maybe → Fre c st a q (turns g.S.D tw) A.loans) : Val' g ρ st' v A :=
+-  ⟨h.empty, h.full, h.loans, fun k hk => ⟨(h.codes k hk).1, fun p hp => by obtain ⟨l, h1, h2⟩ := (h.codes k hk).2 p hp; exact ⟨l, h1, W.is.mpr h2⟩⟩,
++  ⟨h.empty, h.full, h.loans, fun k hk => ⟨(h.codes k hk).1, fun n p hp => by obtain ⟨l, h1, h2⟩ := (h.codes k hk).2 n p hp; exact ⟨l, h1, W.is.mpr h2⟩⟩,
+     fun e r hr => by obtain ⟨l, h1, h2⟩ := h.good e r hr; exact ⟨l, h1, W.good h2 (ht r hr) ((hf e).imp id fun h => h l h1)⟩⟩
+ theorem set_some {v x v' : Val} (h : v.set w x = .ok v') (hx : x ≠ .none) : v' ≠ .none := by
+   cases w with
+@@ -321,13 +321,13 @@
+     (hf : A.has = .full ∨ A.has = .maybe → Fre c st a q (turns g.S.D tw) A.loans) (hr : ∀ r ∈ refs x, ∃ l ∈ A.loans, Good g ρ st' r l)
+     (hk : ∀ k ∈ codesOf x, k.1 ∈ A.codes ∧ ∀ p ∈ k.2, ∃ l ∈ A.loans, Is g ρ st l.loc p.2) : Val' g ρ st' v' A := by
+   have h' := W.val_else h ht hf
+-  refine ⟨fun e => absurd e hn, fun _ => set_some hs W.new.some, fun r h1 => ?_, fun k h1 => ?_, fun e r h1 => ?_⟩
++  refine ⟨fun e => absurd e hn, fun _ => set_some hs W.new.some, fun nb r h1 => ?_, fun k h1 => ?_, fun e r h1 => ?_⟩
+   · rcases coll_refs.set hs h1 with h1 | h1
+-    · exact h.loans r h1
++    · exact h.loans nb r h1
+     · obtain ⟨l, h2, h3⟩ := hr r h1; exact ⟨l, h2, h3.1⟩
+   · rcases coll_codes.set hs h1 with h1 | h1
+     · exact h'.codes k h1
+-    · exact ⟨(hk k h1).1, fun p hp => by obtain ⟨l, h2, h3⟩ := (hk k h1).2 p hp; exact ⟨l, h2, W.is.mpr h3⟩⟩
++    · exact ⟨(hk k h1).1, fun _ p hp => by obtain ⟨l, h2, h3⟩ := (hk k h1).2 p hp; exact ⟨l, h2, W.is.mpr h3⟩⟩
+   · rcases coll_refs.set hs h1 with h1 | h1
+     · exact h'.good e r h1
+     · exact hr r h1
+--- a/verify/lean/proof/Ku/Cover.lean	2027-01-01 02:57:39.225233786 +0000
++++ b/verify/lean/proof/Ku/Cover.lean	2027-01-01 04:50:58.354942819 +0000
+@@ -208,8 +208,8 @@
+ structure Val' (v : Val) (a : VF) : Prop where
+   empty : a.has = .none → v = .none
+   full : a.has = .full → v ≠ .none
+-  loans : ∀ r ∈ refs v, ∃ l ∈ a.loans, Tells g ρ l r
+-  codes : ∀ c ∈ codesOf v, c.1 ∈ a.codes ∧ ∀ p ∈ c.2, ∃ l ∈ a.loans, Is g ρ st l.loc p.2
++  loans : (∀ w, a.has ≠ .bad w) → ∀ r ∈ refs v, ∃ l ∈ a.loans, Tells g ρ l r
++  codes : ∀ c ∈ codesOf v, c.1 ∈ a.codes ∧ ((∀ w, a.has ≠ .bad w) → ∀ p ∈ c.2, ∃ l ∈ a.loans, Is g ρ st l.loc p.2)
+   /-- as long as nothing went wrong, all that it leads to is there -/
+   good : a.has = .full ∨ a.has = .maybe → ∀ r ∈ refs v, ∃ l ∈ a.loans, Tells g ρ l r ∧ (g.hot l.loc ∨ Firm g r → There st r)
+ /-! ## Marks -/
+@@ -287,9 +287,11 @@
+ theorem val_has {a b : VF} (h1 : a.has.join b.has = a.has) (h2 : ∀ l ∈ b.loans, l ∈ a.loans) (h3 : ∀ k ∈ b.codes, k ∈ a.codes)
+     (h : Val' g ρ st v b) : Val' g ρ st v a := by
+   have hj := has_join h1
+-  refine ⟨fun e => h.empty (hj.1 e), fun e => h.full (hj.2.1 e), fun r hr => ?_, fun c hc => ⟨h3 _ (h.codes c hc).1, fun p hp => ?_⟩, fun e r hr => ?_⟩
+-  · obtain ⟨l, hl, ht⟩ := h.loans r hr; exact ⟨l, h2 l hl, ht⟩
+-  · obtain ⟨l, hl, ht⟩ := (h.codes c hc).2 p hp; exact ⟨l, h2 l hl, ht⟩
++  have nb : (∀ w, a.has ≠ .bad w) → ∀ w, b.has ≠ .bad w := by
++    intro n w e; rw [e] at h1; cases ha : a.has <;> simp_all [Has.join]
++  refine ⟨fun e => h.empty (hj.1 e), fun e => h.full (hj.2.1 e), fun n r hr => ?_, fun c hc => ⟨h3 _ (h.codes c hc).1, fun n p hp => ?_⟩, fun e r hr => ?_⟩
++  · obtain ⟨l, hl, ht⟩ := h.loans (nb n) r hr; exact ⟨l, h2 l hl, ht⟩
++  · obtain ⟨l, hl, ht⟩ := (h.codes c hc).2 (nb n) p hp; exact ⟨l, h2 l hl, ht⟩
+   · have up : (∃ l ∈ b.loans, Tells g ρ l r ∧ (g.hot l.loc ∨ Firm g r → There st r)) → ∃ l ∈ a.loans, Tells g ρ l r ∧ (g.hot l.loc ∨ Firm g r → There st r) := fun ⟨l, hl, h⟩ => ⟨l, h2 l hl, h⟩
+     rcases e with e | e
+     · exact up (h.good (.inl (hj.2.1 e)) r hr)
+--- a/verify/lean/proof/Ku/Fitted.lean	2027-01-01 02:57:39.225549068 +0000
++++ b/verify/lean/proof/Ku/Fitted.lean	2027-01-01 04:51:49.842653157 +0000
+@@ -106,8 +106,8 @@
+       refine ⟨⟨r, _, [], ?_, rfl, by simp, fun h _ => h, ⟨_, by rw [h2]; rfl, by rw [h3]; rfl⟩, ?_⟩, fun _ => rfl, fun _ m hm => by simp [insides] at hm⟩
+       · show From g ρ l'.loc r; rw [h6]; exact ⟨h4, hp⟩
+       · rw [h3]; cases (g.T r.o).ty <;> simp [Along, endOf]
+-  refine ⟨⟨h.val.empty, h.val.full, fun r hr => ?_, fun k hk => ?_, fun e r hr => ?_⟩, fun hs hv hr => ?_⟩
+-  · obtain ⟨l, h1, h2⟩ := h.val.loans r hr
++  refine ⟨⟨h.val.empty, h.val.full, fun nb r hr => ?_, fun k hk => ?_, fun e r hr => ?_⟩, fun hs hv hr => ?_⟩
++  · obtain ⟨l, h1, h2⟩ := h.val.loans nb r hr
+     obtain ⟨l', h3, h4, _⟩ := key r hr l h1 h2; exact ⟨l', h3, h4⟩
+   · obtain ⟨u0, h1, a, r, h2⟩ := codes_typed hf hk
+     have hc : fns g.S.D t = true := by
+@@ -115,14 +115,14 @@
+       | true => rfl
+       | false => have := h1 _ _ hs; rcases h2 with ⟨rfl, _⟩ | rfl <;> simp at this
+     obtain ⟨h3, h4⟩ := h.val.codes k hk
+-    refine ⟨by simp only [hc, ite_true]; exact h3, fun p hp => ?_⟩
++    refine ⟨by simp only [hc, ite_true]; exact h3, fun nb p hp => ?_⟩
+     have hv : views g.S.D t = true := by
+       rcases h2 with ⟨_, h2⟩ | rfl
+       · rw [h2] at hp; simp at hp
+       · cases hs : views g.S.D t with
+         | true => rfl
+         | false => have := h1 _ _ hs; simp at this
+-    obtain ⟨l, h5, h6⟩ := h4 p hp
++    obtain ⟨l, h5, h6⟩ := h4 nb p hp
+     exact ⟨{ l with w := l.w && writes g.S.D t }, mem (List.mem_filterMap.mpr ⟨l, h5, by simp [F, hv]⟩), h6⟩
+   · obtain ⟨l, h1, h2, h5⟩ := h.val.good e r hr
+     obtain ⟨l', h3, h4, h6⟩ := key r hr l h1 h2; exact ⟨l', h3, h4, fun e => h5 (h6 e)⟩
+--- a/verify/lean/proof/Ku/Gets.lean	2027-01-01 02:57:39.225604551 +0000
++++ b/verify/lean/proof/Ku/Gets.lean	2027-01-01 04:50:58.357010563 +0000
+@@ -53,7 +53,7 @@
+     · have := hp.1; rw [hp.2.1] at this; rw [← this]; simpa using hw
+   · refine tri_bind (Q := fun _ w => Got2 c g ρ st y v (c.f.types.getD y .void) f w.f) (tri_upd fun w hp => ?_) fun _ => ?_
+     · obtain ⟨⟨h1, hhas⟩, h2⟩ := hp
+-      refine ⟨w.f, _, ⟨rfl, rfl, ⟨rfl, rfl, rfl, rfl⟩, fun p hp => ?_, ?_⟩, rfl, ⟨⟨fun e => by simp at e, fun _ => hf.some, h1.val.loans, h1.val.codes, fun _ => h1.val.good (.inl hhas)⟩, h1.node⟩, h2⟩
++      refine ⟨w.f, _, ⟨rfl, rfl, ⟨rfl, rfl, rfl, rfl⟩, fun p hp => ?_, ?_⟩, rfl, ⟨⟨fun e => by simp at e, fun _ => hf.some, fun _ => h1.val.loans (fun w e => by rw [hhas] at e; cases e), fun k hk => ⟨(h1.val.codes k hk).1, fun _ => (h1.val.codes k hk).2 (fun w e => by rw [hhas] at e; cases e)⟩, fun _ => h1.val.good (.inl hhas)⟩, h1.node⟩, h2⟩
+       · have := List.mem_filter.mp hp; exact ⟨this.1, by simpa using this.2⟩
+       · dsimp only
+         cases e : w.f.asked with
+--- a/verify/lean/proof/Ku/Gone.lean	2027-01-01 02:57:39.225654370 +0000
++++ b/verify/lean/proof/Ku/Gone.lean	2027-01-01 04:50:58.356708758 +0000
+@@ -177,7 +177,7 @@
+       exact ⟨fun _ => rfl, fun e => absurd e h.it, by simp [refs], by simp [codesOf], fun _ => by simp [refs]⟩
+     · rw [S.else_ (fun h => hne (N.vars x (by rw [hx, h])))] at hb'
+       have hv := (h.vs x hne).1.val (hc.vars x i b' hx hb' hli)
+-      refine ⟨hv.empty, hv.full, hv.loans, fun k hk => ⟨(hv.codes k hk).1, fun p hp => by obtain ⟨l, h1, h2⟩ := (hv.codes k hk).2 p hp; exact ⟨l, h1, S.is h2⟩⟩, fun e r hr => ?_⟩
++      refine ⟨hv.empty, hv.full, hv.loans, fun k hk => ⟨(hv.codes k hk).1, fun n p hp => by obtain ⟨l, h1, h2⟩ := (hv.codes k hk).2 n p hp; exact ⟨l, h1, S.is h2⟩⟩, fun e r hr => ?_⟩
+       obtain ⟨l, h1, h2, h3⟩ := hv.good e r hr
+       exact ⟨l, h1, h2, S.good N hb h2 h3 ((h.vs x hne).2 e l (by rw [← (h.vs x hne).1.1]; exact h1))⟩
+   · obtain ⟨k, b, h1, h2, h3, h4⟩ := hl
+--- a/verify/lean/proof/Ku/Lend.lean	2027-01-01 02:57:39.226068037 +0000
++++ b/verify/lean/proof/Ku/Lend.lean	2027-01-01 04:50:57.231652443 +0000
+@@ -256,7 +256,7 @@
+         cases alone e; exact .all (.inr rfl) h2' h7 (by have := n1 (s1.coin.1) (s1.coin.2.coin.1); omega)
+       | some q => rw [e] at h6; cases h6; exact zero i n e _ _ (by omega) (by have := n1 (s1.coin.1) (s1.coin.2.coin.1); omega) (.inr (.inr rfl))
+   obtain ⟨s, born, k1, rfl, k2⟩ := key
+-  refine ⟨k1, by simp, ⟨(fun e => by rw [hh] at e; cases e), (fun _ => by simp), fun r0 hr => ?_, by simp [codesOf], fun _ r0 hr => ?_⟩⟩
++  refine ⟨k1, by simp, ⟨(fun e => by rw [hh] at e; cases e), (fun _ => by simp), fun _ r0 hr => ?_, by simp [codesOf], fun _ r0 hr => ?_⟩⟩
+   all_goals
+     have hr' := refs_one hr
+     have hx : as = .one ∨ ∃ n u, t = .arr n u ∨ t = .list n u ∨ b = true := hv.imp id And.right
+--- a/verify/lean/proof/Ku/Moves.lean	2027-01-01 02:57:39.226761165 +0000
++++ b/verify/lean/proof/Ku/Moves.lean	2027-01-01 04:50:58.357284261 +0000
+@@ -9,7 +9,8 @@
+ theorem LessV.refl : LessV v v := ⟨rfl, rfl, .inl rfl⟩
+ theorem LessV.val (h : LessV v v') (hv : Val' g ρ st x v) : Val' g ρ st x v' := by
+   obtain ⟨h1, h2, h3⟩ := h
+-  refine ⟨fun e => ?_, fun e => ?_, by rw [h1]; exact hv.loans, by rw [h1, h2]; exact hv.codes, fun e => ?_⟩
++  have nb : (∀ w, v'.has ≠ .bad w) → ∀ w, v.has ≠ .bad w := fun n w e => h3.elim (fun q => n w (q.trans e)) fun ⟨u, q⟩ => n u q
++  refine ⟨fun e => ?_, fun e => ?_, fun n => by rw [h1]; exact hv.loans (nb n), by rw [h1, h2]; exact fun k hk => ⟨(hv.codes k hk).1, fun n => (hv.codes k hk).2 (nb n)⟩, fun e => ?_⟩
+   · rcases h3 with h3 | ⟨w, h3⟩ <;> rw [h3] at e
+     · exact hv.empty e
+     · cases e
+--- a/verify/lean/proof/Ku/Put.lean	2027-01-01 02:57:39.227766597 +0000
++++ b/verify/lean/proof/Ku/Put.lean	2027-01-01 04:51:58.453505182 +0000
+@@ -172,7 +172,7 @@
+       | cons s w => rw [hw] at g7; cases s <;> simp [Val.get, Val.sel, Got.bind] at g7
+     · obtain ⟨l, g4, g5⟩ := good r hr; exact ⟨l, hvar.1 l g4, g5⟩
+     · obtain ⟨g4, g5⟩ := hx.val.codes k hk
+-      exact ⟨hvar.2 _ g4, fun p hp => by obtain ⟨l, g6, g7⟩ := g5 p hp; exact ⟨l, hvar.1 l g6, g7⟩⟩
++      exact ⟨hvar.2 _ g4, fun p hp => by obtain ⟨l, g6, g7⟩ := g5 (fun w e => by rw [hh] at e; cases e) p hp; exact ⟨l, hvar.1 l g6, g7⟩⟩
+   · by_cases hw : Whole c strong L (.out y d)
+     · left
+       rintro hot v' ⟨k, b', e1, e2, e3, e4⟩ r hr
