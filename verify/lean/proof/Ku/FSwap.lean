@@ -1464,21 +1464,14 @@ theorem swap_whole_event_core {pr : Prog} {rest : Rest} {fuel k i x old y : Nat}
     (by intro p hn; rw [hw] at hn; cases hn)
 
 structure OtherSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBind B pr k i w where
   x : Nat
   old : Nat
   p : Place
   t : Ty
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .swap old p x
   fresh : e.anew = false
   hj : ((B.M.cx k).f.evs.getD i default).what = .swap old p x
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   agree : pr.solo k x = (B.M.cx k).D.own (handTy (B.M.cx k) x)
   move : pr.solo k x = true → HandMoveRule (B.M.cx k) g ρ st (reset w i) x
   okHand : Ok (B.M.cx k) (swapHandW (B.M.cx k) (reset w i) x).2
@@ -1518,11 +1511,6 @@ structure OtherSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         AtCore (B.M.cx k) g' r s (swapMidW (B.M.cx k) (reset w i) old x p).f →
         Live B.M.S g' k r s (B.M.dead k i) →
         CoreCleanRule B.M.S (B.M.cx k) k rest g' r s (swapMidW (B.M.cx k) (reset w i) old x p) e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : ∀ r, CoreGuardRule (B.M.cx k) r e (judgeAfter (B.M.cx k) i w).f
-  selected : ∀ r, CoreSelectedRule (B.M.cx k) i w r e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem otherSwap_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -1530,30 +1518,18 @@ theorem otherSwap_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : OtherSwapSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih ent scope site.facts site.next
+  have ha := site.at_ h
+  have edge := fun ρ' => site.edge (ρ := ρ') ih ent scope (g := g)
   exact swap_other_event_core site.hf site.he site.hw site.fresh site.hj site.gone ha h.2.1 site.agree site.move site.okHand site.other site.arena site.sameTy site.hP site.typeRead site.okThere site.okWas site.codes site.gatherReady site.okWrite site.okStore site.okMark site.okBind site.side site.okClean site.clean site.dead site.guard site.selected edge
 
 structure WholeSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBind B pr k i w where
   x : Nat
   old : Nat
   y : Nat
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .swap old ⟨.var y,[]⟩ x
   fresh : e.anew = false
   hj : ((B.M.cx k).f.evs.getD i default).what = .swap old ⟨.var y,[]⟩ x
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   agree : pr.solo k x = (B.M.cx k).D.own (handTy (B.M.cx k) x)
   move : pr.solo k x = true → HandMoveRule (B.M.cx k) g ρ st (reset w i) x
   okHand : Ok (B.M.cx k) (swapHandW (B.M.cx k) (reset w i) x).2
@@ -1584,11 +1560,6 @@ structure WholeSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         AtCore (B.M.cx k) g' r s (swapMidWholeW (B.M.cx k) (reset w i) old x y).f →
         Live B.M.S g' k r s (B.M.dead k i) →
         CoreCleanRule B.M.S (B.M.cx k) k rest g' r s (swapMidWholeW (B.M.cx k) (reset w i) old x y) e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : ∀ r, CoreGuardRule (B.M.cx k) r e (judgeAfter (B.M.cx k) i w).f
-  selected : ∀ r, CoreSelectedRule (B.M.cx k) i w r e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem wholeSwap_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -1596,13 +1567,8 @@ theorem wholeSwap_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : WholeSwapSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih ent scope site.facts site.next
+  have ha := site.at_ h
+  have edge := fun ρ' => site.edge (ρ := ρ') ih ent scope (g := g)
   exact swap_whole_event_core site.hf site.he site.hw site.fresh site.hj site.gone ha h.2.1 site.agree site.move site.okHand site.mine site.arena site.sameTy site.typeRead site.okThere site.okWas site.ghostRule site.okGet site.okBind site.side site.okClean site.clean site.dead site.guard site.selected edge
 
 inductive SwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)

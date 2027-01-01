@@ -302,22 +302,15 @@ set_option autoImplicit true
 set_option maxHeartbeats 3000000
 
 structure TagSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteStep B pr k i w where
   p : Place
   j : Nat
   ts : List Ty
   ls : List (List Nat)
   q : Ty × Bool × Bool
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .tag p
   hb : e.by_ = .tag ls
   hjNode : ((B.M.cx k).f.evs.getD i default).what = .tag p
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   hp : FindReady (B.M.cx k) g ρ st (reset w i).f p
   ty : ReadType (B.M.cx k) g ρ p (.enum j ts) false
   shape : Shape.place B.M.S k p = some q
@@ -326,19 +319,13 @@ structure TagSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   restEmpty : EmptyVarsRule rest
   dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   selected : TagSelectedCoreRule (B.M.cx k) i w ρ e p ls
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem tag_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .tag (TagSite B pr)) : B.Keeps pr .tag := by
   apply site_name_event steady sites
   intro rest fuel k i ρ st g w ih ent scope h site
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
+  have ha := site.at_ h
+  have edge := site.edge ih ent scope (g := g) (ρ := ρ)
   exact event_tag_core_of (w := w) (w0 := reset w i) site.hf site.he site.hw site.hb rfl rfl site.hjNode site.gone ha h.2.1 site.hp site.ty site.shape site.ok site.empty site.restEmpty site.dead site.selected edge
 
 end Ku.Event.Revised

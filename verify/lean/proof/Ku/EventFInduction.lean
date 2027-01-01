@@ -163,6 +163,53 @@ theorem scoped_core_edge {B : ScopedBoundary} {rest : Rest} {k i : Nat} {w : W}
   rw [plan t f actual]
   exact ⟨h,live,fun _ h => by cases h⟩
 
+/-! What the sites of all events have the same is in the structures here. `SiteBase`: which event it is. `SiteStep`: what I shows of the fact
+of the next event, where neither has a node in the making. `SiteOn` and `SiteBind`: of the edge that is taken, with the names as they were, or after
+some lead elsewhere. What a site says itself is about its own event. -/
+
+/-- Event `i` of function `k`, in the program and in the form that the judge has of it. -/
+structure SiteBase (B : ScopedBoundary) (pr : Prog) (k i : Nat) (w : W) where
+  fn : Fun
+  e : Ev
+  fact : w.f = B.M.F k i
+  hf : pr.funs[k]? = some fn
+  he : fn.evs[i]? = some e
+  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
+
+/-- An event before and after which no node is in the making. -/
+structure SiteStep (B : ScopedBoundary) (pr : Prog) (k i : Nat) (w : W) extends SiteBase B pr k i w where
+  pending : B.M.pending k i = none
+  facts : MaskEdgeFacts B.M k i w
+  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
+
+/-- An event after which the names lead where they led. -/
+structure SiteOn (B : ScopedBoundary) (pr : Prog) (k i : Nat) (ρ : Env) (w : W) extends SiteStep B pr k i w where
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
+  guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
+  selected : CoreSelectedRule (B.M.cx k) i w ρ e
+
+/-- An event after which some name may lead elsewhere. -/
+structure SiteBind (B : ScopedBoundary) (pr : Prog) (k i : Nat) (w : W) extends SiteStep B pr k i w where
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
+  guard : ∀ ρ, CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
+  selected : ∀ ρ, CoreSelectedRule (B.M.cx k) i w ρ e
+
+theorem SiteBase.at_of {B : ScopedBoundary} {pr : Prog} {k i : Nat} {w : W} {g : Call} {ρ : Env} {st : St} (site : SiteBase B pr k i w)
+    (pending : B.M.pending k i = none)
+    (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i)) : AtCore (B.M.cx k) g ρ st w.f := by
+  rw [site.fact]
+  have ha := h.1
+  rw [pending] at ha
+  exact ha
+
+theorem SiteStep.at_ {B : ScopedBoundary} {pr : Prog} {k i : Nat} {w : W} {g : Call} {ρ : Env} {st : St} (site : SiteStep B pr k i w)
+    (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i)) : AtCore (B.M.cx k) g ρ st w.f :=
+  site.at_of site.pending h
+
+theorem SiteStep.edge {B : ScopedBoundary} {pr : Prog} {rest : Rest} {k i : Nat} {w : W} {g : Call} {ρ0 ρ : Env} (site : SiteStep B pr k i w)
+    (ih : (B.near ρ0).does rest) (ent : B.entry k g ρ0) (scope : k ∈ B.scope) : CoreEdgeRule B.M.toForm rest k i w g ρ :=
+  scoped_core_edge ih ent scope site.facts site.next
+
 /-- `Theorems.event`, for the runs that `also` is true of. -/
 def ScopedBoundary.Keeps (B : ScopedBoundary) (pr : Prog) (m : Theorems.Name) : Prop :=
   ∀ f n, B.inv.does f → B.also f → ∀ k i ρ st, Theorems.what pr k i = some m → B.inv.Pre (.ev k i ρ) st →

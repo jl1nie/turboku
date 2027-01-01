@@ -71,10 +71,10 @@
 
 | 述語 | 定義 | 意味 | 使う所 | 出す補題 |
 |---|---|---|---|---|
-| `MaskEdgeFacts` | EventMask | 次の出来事の事実が、今の出来事から出る事実より弱い。到達した辺ごと | 27個の Site | `facts`(EventIntSite) |
-| `DeadEdges` | EventCore | 死んでいるかもしれない変数の一覧が、辺にそって増えるだけ | 27個の Site | `dead`(EventIntSite) |
-| `CoreGuardRule` | EventPastControl | 数で分かれる辺で、選んだ側の条件が成り立つ | 23個の Site | `guard`(EventIntSite) |
-| `CoreSelectedRule` | EventPastControl | 実際に選ばれた辺に、判定が事実を出している | 23個の Site | `selected_any_core`(EventPastControl), `selected`(EventIntSite) |
+| `MaskEdgeFacts` | EventMask | 次の出来事の事実が、今の出来事から出る事実より弱い。到達した辺ごと | `ExistingNodeDefSite`, `FreshNodeDefSite`, `PendingFillSite`, `SiteStep` | `facts`(EventIntSite) |
+| `DeadEdges` | EventCore | 死んでいるかもしれない変数の一覧が、辺にそって増えるだけ | 7個の Site | `dead`(EventIntSite) |
+| `CoreGuardRule` | EventPastControl | 数で分かれる辺で、選んだ側の条件が成り立つ | `BeginSite`, `SiteBind`, `SiteOn` | `guard`(EventIntSite) |
+| `CoreSelectedRule` | EventPastControl | 実際に選ばれた辺に、判定が事実を出している | `BeginSite`, `SiteBind`, `SiteOn` | `selected_any_core`(EventPastControl), `selected`(EventIntSite) |
 | `TagSelectedCoreRule` | FTag | 上と同じ。`tag` の、variant ごとの辺 | `TagSite` | `selected_tag_core`(FTagMore) |
 | `ReadType` | EventRead | この場所の型と、そこまでの道。型の表と場所の検査から | 10個の Site |  |
 | `WhoReady` | FCall | 呼ぶ相手の変数が full で、関数かクロージャの型 | `CallSite` |  |
@@ -120,6 +120,19 @@
 | `SwapOtherCoreSide` | FSwap | 中の場所と `swap` | `OtherSwapSite` |  |
 | `SwapWholeCoreSide` | FSwap | 変数を丸ごと `swap` | `WholeSwapSite` |  |
 | `RetHandRule` | FRet | 返す変数を動かす | `RetSite` |  |
+
+## どの Site にも共通の部分
+
+`EventFInduction.lean` の4つの構造にまとめてある。どの `…Site` もこの1つを広げた物で、自分の欄はその出来事だけの事を言う。
+
+| 構造 | 言う事 | 示す人 |
+|---|---|---|
+| `SiteBase` | どの出来事か(`fn`, `e`, `hf`, `he`)、判定の側の片付けが同じ(`gone`)、判定の事実(`fact`) | 実行と判定の結果から出る |
+| `SiteStep` | `SiteBase` と、作りかけのノードが前にも後にも無い(`pending`, `next`)、次の出来事の事実が弱い(`facts`) | I |
+| `SiteOn` | `SiteStep` と、選ばれた辺の事(`dead`, `guard`, `selected`)。名前の指す先が変わらない出来事 | I |
+| `SiteBind` | 同じ。名前の指す先が変わるかもしれない出来事なので、どの環境でも言う | I |
+
+`SiteStep.at_` が今の事実を、`SiteStep.edge` が次の出来事への帰納法の仮定を出す。
 
 ## 直した前提
 

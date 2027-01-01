@@ -259,23 +259,11 @@ def plainControl : Do → Bool
 /-- Actual machine row and actual Judge row, with I's local checks.
 No hypothesis claiming the operational safety of this entire event. -/
 structure ControlSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteOn B pr k i ρ w where
   control : plainControl e.what = true
   matching : ((B.M.cx k).f.evs.getD i default).what = e.what
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
   ok : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) (reset w i)).2
   clean : CoreCleanRule B.M.S (B.M.cx k) k rest g ρ st (reset w i) e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
-  selected : CoreSelectedRule (B.M.cx k) i w ρ e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem control_event_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -283,12 +271,8 @@ theorem control_event_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : ControlSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
+  have ha := site.at_ h
+  have edge := site.edge ih ent scope (g := g) (ρ := ρ)
   have hc := site.control
   cases hw : site.e.what <;> simp [plainControl,hw] at hc
   case join =>

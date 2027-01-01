@@ -2394,19 +2394,12 @@ set_option autoImplicit true
 set_option maxHeartbeats 3000000
 
 structure OrdinaryDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBind B pr k i w where
   x : Nat
   how : Make
   ps : List Part
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .def_ x how ps
   hj : ((B.M.cx k).f.evs.getD i default).what = .def_ x how ps
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   ordinary : defOrdinary how
   world : g.S.ty k x = handTy (B.M.cx k) x
   metaReady : metadataRaw (B.M.cx k) x ps
@@ -2436,11 +2429,6 @@ structure OrdinaryDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   clean : ∀ g' s ρ', let p := defPrepare (B.M.cx k) x ((B.M.cx k).f.evs.getD i default).extra ps (B.M.cx k) (reset w i)
         let tail := (defTail (B.M.cx k) x how ps w.f.nums (B.M.cx k) (gets x p.1 (B.M.cx k) p.2).2).2
         CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s tail e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
-  selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem ordinaryDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -2448,31 +2436,19 @@ theorem ordinaryDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : OrdinaryDefSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih ent scope site.facts site.next
+  have ha := site.at_ h
+  have edge := fun ρ' => site.edge (ρ := ρ') ih ent scope (g := g)
   exact event_def_ordinary_checked_core site.hf site.he site.hw site.hj site.gone site.ordinary ha h.2.1 site.world site.metaReady site.shape site.rules site.okParts site.prepare site.scalarSource site.assign site.check site.okGets site.numbers site.okClean site.clean site.dead site.guard site.selected edge
 
 structure ClosureDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBind B pr k i w where
   x : Nat
   j : Nat
   xs : List Nat
   p : List Ty
   r : Ty
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .def_ x (.clo j xs) []
   hj : ((B.M.cx k).f.evs.getD i default).what = .def_ x (.clo j xs) []
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   world : g.S.ty k x = handTy (B.M.cx k) x
   dest : g.S.ty k x = .clo p r
   params : B.M.S.params j = p
@@ -2485,11 +2461,6 @@ structure ClosureDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (closureMid (B.M.cx k) x j xs (reset w i))).2
   clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
         (closureMid (B.M.cx k) x j xs (reset w i)) e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
-  selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem closureDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -2497,19 +2468,12 @@ theorem closureDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : ClosureDefSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih ent scope site.facts site.next
+  have ha := site.at_ h
+  have edge := fun ρ' => site.edge (ρ := ρ') ih ent scope (g := g)
   exact event_def_closure_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.dest site.params site.ret site.types site.okPrep site.assign site.okGets site.okClean site.clean site.dead site.guard site.selected edge
 
 structure MarkDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBind B pr k i w where
   x : Nat
   j : Nat
   t : Nat
@@ -2517,13 +2481,8 @@ structure MarkDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   ps : List Part
   ts : List Ty
   args : List Ty
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .def_ x (.mark j t) ps
   hj : ((B.M.cx k).f.evs.getD i default).what = .def_ x (.mark j t) ps
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   world : g.S.ty k x = handTy (B.M.cx k) x
   dest : g.S.ty k x = .struct si args
   markTy : (Mean.isMark g.S.D (.struct si args)).isSome = true
@@ -2541,11 +2500,6 @@ structure MarkDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (markDefMid (B.M.cx k) x t ((B.M.cx k).f.evs.getD i default).extra ps (reset w i))).2
   clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
         (markDefMid (B.M.cx k) x t ((B.M.cx k).f.evs.getD i default).extra ps (reset w i)) e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
-  selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem markDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -2553,28 +2507,17 @@ theorem markDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : MarkDefSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih ent scope site.facts site.next
+  have ha := site.at_ h
+  have edge := fun ρ' => site.edge (ρ := ρ') ih ent scope (g := g)
   exact event_def_mark_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.dest site.markTy site.rules site.okParts site.assign site.okGets site.okClean site.clean site.dead site.guard site.selected edge
 
 structure FreshNodeDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBase B pr k i w where
   x : Nat
   t : Ty
-  fact : w.f = B.M.F k i
   pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .def_ x .same [.new]
   hj : ((B.M.cx k).f.evs.getD i default).what = .def_ x .same [.new]
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   ty : g.S.ty k x = .ref t
   world : g.S.ty k x = handTy (B.M.cx k) x
   fresh : ρ.lookup x = none
@@ -2605,27 +2548,17 @@ theorem freshNodeDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : FreshNodeDefSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
+  have ha := site.at_of site.pending h
   have edge := scoped_mask_edge ih ent scope site.facts (g := g) (ρ := newEnv ρ (pendingSt st) site.x)
   exact event_new_fresh_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.ty site.world site.fresh site.mine site.hx site.aside0 site.aside1 site.aside2 site.aside3 site.okGets site.okClean site.clean site.dead site.hb site.hjb site.ht site.ends site.plan edge
 
 structure ExistingNodeDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBase B pr k i w where
   x : Nat
   t : Ty
-  fact : w.f = B.M.F k i
   pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .def_ x .same [.new]
   hj : ((B.M.cx k).f.evs.getD i default).what = .def_ x .same [.new]
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   ty : g.S.ty k x = .ref t
   world : g.S.ty k x = handTy (B.M.cx k) x
   aside0 : Aside (newG g t) ρ st w.f
@@ -2652,11 +2585,7 @@ theorem existingNodeDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : ExistingNodeDefSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
+  have ha := site.at_of site.pending h
   have edge := scoped_mask_edge ih ent scope site.facts (g := g) (ρ := ρ)
   exact event_new_existing_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.ty site.world site.aside0 site.aside1 site.dest site.mine site.asideSet site.okGets site.okClean site.clean site.dead site.hb site.hjb site.ht site.ends site.plan edge
 

@@ -514,19 +514,12 @@ set_option autoImplicit true
 set_option maxHeartbeats 1000000
 
 structure CallSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBind B pr k i w where
   r : Nat
   f : Who
   args : List Nat
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .call r f args
   hj : ((B.M.cx k).f.evs.getD i default).what = .call r f args
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   world : g.S.ty k r = handTy (B.M.cx k) r
   okArgs : Ok (B.M.cx k) (argsRun (B.M.cx k) args (reset w i)).2
   argRules : ArgsLiveRules (B.M.cx k) g ρ (pr.solo k) args st (reset w i) []
@@ -556,23 +549,13 @@ structure CallSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (callStored (B.M.cx k) (reset w i) f args r)).2
   clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
         (callStored (B.M.cx k) (reset w i) f args r) e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
-  selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem call_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .call (CallSite B pr)) : B.Keeps pr .call := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih ent scope site.facts site.next
+  have ha := site.at_ h
+  have edge := fun ρ' => site.edge (ρ := ρ') ih ent scope (g := g)
   exact event_call_scoped_core site.hf site.he site.hw site.hj site.gone ha h.2.1
     site.world site.okArgs site.argRules site.whoType site.callRule site.scopeCheck site.frame
     site.assign site.check site.ready site.okGets site.okClean site.clean site.dead

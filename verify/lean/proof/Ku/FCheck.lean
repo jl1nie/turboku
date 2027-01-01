@@ -231,42 +231,26 @@ set_option autoImplicit true
 set_option maxHeartbeats 3000000
 
 structure CheckSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteOn B pr k i ρ w where
   a : NumE
   n : NumE
   le : Bool
   sure : Bool
   ν : Num.Key → Int
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .check a n le sure
   hjNode : ((B.M.cx k).f.evs.getD i default).what = .check a n le sure
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   pa : NumPlaces (FindReady (B.M.cx k) g ρ st (reset w i).f) a
   pn : NumPlaces (FindReady (B.M.cx k) g ρ st (reset w i).f) n
   num : CheckNumbers (B.M.cx k) g ρ st (reset w i) a n le sure ν
   okClean : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) ((checkThen a n le sure (pure ()) (B.M.cx k)) (reset w i)).2).2
   clean : ∀ s, CoreCleanRule B.M.S (B.M.cx k) k rest g ρ s ((checkThen a n le sure (pure ()) (B.M.cx k)) (reset w i)).2 e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
-  selected : CoreSelectedRule (B.M.cx k) i w ρ e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem check_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .check (CheckSite B pr)) : B.Keeps pr .check := by
   apply site_name_event steady sites
   intro rest fuel k i ρ st g w ih ent scope h site
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
+  have ha := site.at_ h
+  have edge := site.edge ih ent scope (g := g) (ρ := ρ)
   exact event_check_core_of (w := w) (w0 := reset w i) site.hf site.he site.hw ha h.2.1 rfl rfl site.hjNode site.gone site.pa site.pn site.num site.okClean site.clean site.dead site.guard site.selected edge
 
 end Ku.Event.Revised

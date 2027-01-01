@@ -151,29 +151,17 @@ set_option autoImplicit true
 set_option maxHeartbeats 3000000
 
 structure AimSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteOn B pr k i ρ w where
   p : Place
   t : Ty
   b : Bool
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .aim p
   hj : ((B.M.cx k).f.evs.getD i default).what = .aim p
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   ty : ReadType (B.M.cx k) g ρ p t b
   ready : FindReady (B.M.cx k) g ρ st (reset w i).f p
   ok : Ok (B.M.cx k) (aimJ p (B.M.cx k) (reset w i)).2
   okClean : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) (aimJ p (B.M.cx k) (reset w i)).2).2
   clean : ∀ s, CoreCleanRule B.M.S (B.M.cx k) k rest g ρ s (aimJ p (B.M.cx k) (reset w i)).2 e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
-  selected : CoreSelectedRule (B.M.cx k) i w ρ e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem aim_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -181,12 +169,8 @@ theorem aim_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : AimSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
+  have ha := site.at_ h
+  have edge := site.edge ih ent scope (g := g) (ρ := ρ)
   exact event_aim_core (w := w) (w0 := reset w i) site.hf site.he site.hw rfl rfl site.hj site.gone ha h.2.1 site.ty site.ready site.ok site.okClean site.clean site.dead site.guard site.selected edge
 
 theorem aim_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)

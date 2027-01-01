@@ -61,37 +61,21 @@ set_option autoImplicit true
 set_option maxHeartbeats 1000000
 
 structure DropSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteOn B pr k i ρ w where
   x : Nat
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .drop x
   hjNode : ((B.M.cx k).f.evs.getD i default).what = .drop x
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
   ok : Ok (B.M.cx k) ((Ku.Judge.clean x true (B.M.cx k)) (reset w i)).2
   hj : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) ((Ku.Judge.clean x true (B.M.cx k)) (reset w i)).2).2
   one : DropCoreRule B.M.S (B.M.cx k) k rest g ρ st (reset w i) x (B.M.dead k i)
   clean : ∀ g' s, CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ s ((Ku.Judge.clean x true (B.M.cx k)) (reset w i)).2 e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
-  selected : CoreSelectedRule (B.M.cx k) i w ρ e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem drop_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .drop (DropSite B pr)) : B.Keeps pr .drop := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
+  have ha := site.at_ h
+  have edge := site.edge ih ent scope (g := g) (ρ := ρ)
   exact event_drop_core (w := w) (w0 := reset w i) site.hf site.he site.hw ha h.2.1 rfl rfl site.hjNode site.gone
     site.ok site.hj site.one site.clean site.dead site.guard site.selected edge
 

@@ -797,20 +797,13 @@ set_option autoImplicit true
 set_option maxHeartbeats 3000000
 
 structure ChangeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteOn B pr k i ρ w where
   room : Nat
   p : Place
   n : NumE
   t : Ty
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .change p n
   hj : ((B.M.cx k).f.evs.getD i default).what = .change p n
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   hp : FindReady (B.M.cx k) g ρ st (reset w i).f p
   hn : NumPlaces (FindReady (B.M.cx k) g ρ st (reset w i).f) n
   ty : ReadType (B.M.cx k) g ρ p (.list room t) false
@@ -828,22 +821,13 @@ structure ChangeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         Aside g ρ s'' (changeW (B.M.cx k) (reset w i) p n).f
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (changeW (B.M.cx k) (reset w i) p n)).2
   clean : ∀ s, CoreCleanRule B.M.S (B.M.cx k) k rest g ρ s (changeW (B.M.cx k) (reset w i) p n) e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
-  selected : CoreSelectedRule (B.M.cx k) i w ρ e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem change_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .change (ChangeSite B pr)) : B.Keeps pr .change := by
   apply site_name_event steady sites
   intro rest fuel k i ρ st g w ih ent scope h site
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
+  have ha := site.at_ h
+  have edge := site.edge ih ent scope (g := g) (ρ := ρ)
   exact change_event_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hp site.hn site.ty site.numTy site.okFind site.okNum site.okWrites site.shapeSub site.arena site.aside site.okClean site.clean site.dead site.guard site.selected edge
 
 end Ku.Event.Revised

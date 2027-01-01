@@ -235,16 +235,10 @@ set_option autoImplicit true
 set_option maxHeartbeats 1000000
 
 structure RetSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBase B pr k i w where
   x : Option Nat
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .ret x
   hj : ((B.M.cx k).f.evs.getD i default).what = .ret x
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  fact : w.f = B.M.F k i
   pending : B.M.pending k i = none
   handRule : ∀ y, x = some y → RetHandRule pr k (B.M.cx k) g ρ st (reset w i) y
   okClean : Ok (B.M.cx k) (retCleanW (B.M.cx k) (reset w i) x e.gone)
@@ -256,11 +250,7 @@ theorem ret_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .ret (RetSite B pr)) : B.Keeps pr .ret := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
+  have ha := site.at_of site.pending h
   exact event_ret_core site.hf site.he site.hw site.hj site.gone ha h.2.1
     site.handRule site.okClean site.okTail site.clean site.post
 

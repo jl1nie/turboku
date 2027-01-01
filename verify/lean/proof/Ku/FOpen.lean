@@ -709,21 +709,14 @@ theorem event_open_taken_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
 
 /-- Names for what lies there, for copies and for what is lent; `apart`: the rest of the variable is given up. -/
 structure NamesOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBind B pr k i w where
   p : Place
   names : List (Nat × Part)
   apart : Bool
   t : Ty
   b : Bool
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .open_ p names apart
   hj : ((B.M.cx k).f.evs.getD i default).what = .open_ p names apart
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   hP : FindReady (B.M.cx k) g ρ st (reset w i).f p
   type : ReadType (B.M.cx k) g ρ p t b
   okThere : Ok (B.M.cx k) (there p false (B.M.cx k) (reset w i)).2
@@ -731,11 +724,6 @@ structure NamesOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   ready : OpenNamesReady B.M.S pr (B.M.cx k) g k (B.M.dead k i) fn e ρ st p names apart (reset w i)
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (openMidJ p names apart (B.M.cx k) (reset w i)).2).2
   clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s (openMidJ p names apart (B.M.cx k) (reset w i)).2 e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
-  selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem namesOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -743,44 +731,27 @@ theorem namesOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : NamesOpenSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih ent scope site.facts site.next
+  have ha := site.at_ h
+  have edge := fun ρ' => site.edge (ρ := ρ') ih ent scope (g := g)
   exact event_open_names_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hP site.type site.okThere site.start site.ready site.okClean site.clean site.dead site.guard site.selected edge
 
 /-- One name, to which a part of a variable goes: the rest is given up. -/
 structure TakenOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteBind B pr k i w where
   y : Nat
   x : Nat
   q : Place
   apart : Bool
   t : Ty
   b : Bool
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .open_ ⟨.var y,[]⟩ [(x,.take q true)] apart
   hj : ((B.M.cx k).f.evs.getD i default).what = .open_ ⟨.var y,[]⟩ [(x,.take q true)] apart
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   type : ReadType (B.M.cx k) g ρ ⟨.var y,[]⟩ t b
   okThere : Ok (B.M.cx k) (there ⟨.var y,[]⟩ false (B.M.cx k) (reset w i)).2
   start : OpenStartReady pr g k ρ st ⟨.var y,[]⟩ (there ⟨.var y,[]⟩ false (B.M.cx k) (reset w i)).1 t b
   ready : OpenTakenReady B.M.S pr (B.M.cx k) g k (B.M.dead k i) fn e ρ st y x q apart (reset w i)
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (openMidJ ⟨.var y,[]⟩ [(x,.take q true)] apart (B.M.cx k) (reset w i)).2).2
   clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s (openMidJ ⟨.var y,[]⟩ [(x,.take q true)] apart (B.M.cx k) (reset w i)).2 e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
-  selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem takenOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -788,13 +759,8 @@ theorem takenOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : TakenOpenSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih ent scope site.facts site.next
+  have ha := site.at_ h
+  have edge := fun ρ' => site.edge (ρ := ρ') ih ent scope (g := g)
   exact event_open_taken_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.type site.okThere site.start site.ready site.okClean site.clean site.dead site.guard site.selected edge
 
 /-- That every `open_` that is reached is one of these is for I to show: `EventForms.lean` runs it. -/

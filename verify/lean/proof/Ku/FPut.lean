@@ -1692,19 +1692,12 @@ set_option autoImplicit true
 set_option maxHeartbeats 3000000
 
 structure MinePutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteOn B pr k i ρ w where
   x : Nat
   y : Nat
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .put ⟨.var y,[]⟩ x
   fresh : e.anew = false
   hj : ((B.M.cx k).f.evs.getD i default).what = .put ⟨.var y,[]⟩ x
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   machineMine : y ∈ fn.mine
   agree : pr.solo k x = (B.M.cx k).D.own (handTy (B.M.cx k) x)
   move : pr.solo k x = true → HandMoveRule (B.M.cx k) g ρ st (reset w i) x
@@ -1725,11 +1718,6 @@ structure MinePutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         Fits g'.S false g'.T v (handTy (B.M.cx k) x) →
         PutWholeSide (B.M.cx k) g' k ρ s' (putCleanW (B.M.cx k) (reset w i) x e.gone)
           (B.M.dead k i) y x v (putHand (B.M.cx k) (reset w i) x).1 w.f.nums
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
-  selected : CoreSelectedRule (B.M.cx k) i w ρ e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem minePut_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -1737,28 +1725,17 @@ theorem minePut_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : MinePutSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
+  have ha := site.at_ h
+  have edge := site.edge ih ent scope (g := g) (ρ := ρ)
   exact put_whole_mine_event_core site.hf site.he site.hw site.fresh site.hj site.gone ha h.2.1 site.machineMine site.agree site.move site.sameTy site.okHand site.okClean site.clean site.arena site.okGets site.side site.dead site.guard site.selected edge
 
 structure CapturePutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteOn B pr k i ρ w where
   x : Nat
   y : Nat
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .put ⟨.var y,[]⟩ x
   fresh : e.anew = false
   hj : ((B.M.cx k).f.evs.getD i default).what = .put ⟨.var y,[]⟩ x
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   keptFull : pr.solo k y && !(fn.mine.contains y) →
         ((putHand (B.M.cx k) (reset w i) x).2.f.vs.getD y {}).has = .full
   agree : pr.solo k x = (B.M.cx k).D.own (handTy (B.M.cx k) x)
@@ -1781,11 +1758,6 @@ structure CapturePutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         Fits g'.S false g'.T v (handTy (B.M.cx k) x) →
         PutCaptureCoreSide (B.M.cx k) g' k ρ s' (putCleanW (B.M.cx k) (reset w i) x e.gone)
           (B.M.dead k i) y x v (putHand (B.M.cx k) (reset w i) x).1 w.f.nums
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
-  selected : CoreSelectedRule (B.M.cx k) i w ρ e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem capturePut_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -1793,29 +1765,18 @@ theorem capturePut_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : CapturePutSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
+  have ha := site.at_ h
+  have edge := site.edge ih ent scope (g := g) (ρ := ρ)
   exact put_whole_capture_event_core site.hf site.he site.hw site.fresh site.hj site.gone ha h.2.1 site.keptFull site.agree site.move site.sameTy site.okHand site.okClean site.clean site.arena site.okGets site.okStore site.side site.dead site.guard site.selected edge
 
 structure LastPutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteOn B pr k i ρ w where
   room : Nat
   x : Nat
   p : Place
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .put (lastPlace p) x
   fresh : e.anew = false
   hj : ((B.M.cx k).f.evs.getD i default).what = .put (lastPlace p) x
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   shape : MorePlace p
   agree : pr.solo k x = (B.M.cx k).D.own (handTy (B.M.cx k) x)
   move : pr.solo k x = true → HandMoveRule (B.M.cx k) g ρ st (reset w i) x
@@ -1844,11 +1805,6 @@ structure LastPutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         Fits g'.S false g'.T v (handTy (B.M.cx k) x) →
         PutLastCoreSide (B.M.cx k) g' ρ s' (putCleanW (B.M.cx k) (reset w i) x e.gone)
           p room (handTy (B.M.cx k) x) v (putHand (B.M.cx k) (reset w i) x).1
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
-  selected : CoreSelectedRule (B.M.cx k) i w ρ e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem lastPut_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -1856,12 +1812,8 @@ theorem lastPut_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : LastPutSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
+  have ha := site.at_ h
+  have edge := site.edge ih ent scope (g := g) (ρ := ρ)
   exact put_last_event_core site.hf site.he site.hw site.fresh site.hj site.gone ha h.2.1 site.shape site.agree site.move site.okHand site.okClean site.clean site.arena site.okFind site.okPrep site.okWrites site.okStores site.side site.dead site.guard site.selected edge
 
 end Ku.Event.Revised

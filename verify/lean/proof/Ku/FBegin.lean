@@ -503,18 +503,11 @@ theorem event_begin_core {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (by intro p hp; rw [hw] at hp; cases hp)
 
 structure BeginSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) extends SiteStep B pr k i w where
   v : Val
   x : Nat
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
   hw : e.what = .begin_ x v
   hj : ((B.M.cx k).f.evs.getD i default).what = .begin_ x v
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
   init : v = beginValue g.S.D (g.S.ty k x)
   zeroCheck : (Mean.hasArray g.S.D (g.S.ty k x) && !Mean.unmade g.S.D Defs.deep (g.S.ty k x)) = true → zeroReady g.S.D Defs.deep (g.S.ty k x) = true
   world : g.S.ty k x = handTy (B.M.cx k) x
@@ -530,19 +523,13 @@ structure BeginSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   dead : DeadEdges B.M.toForm k e ((B.M.dead k i).filter (· != x))
   guard : CoreGuardRule (B.M.cx k) (newEnv ρ st x) e (judgeAfter (B.M.cx k) i w).f
   selected : CoreSelectedRule (B.M.cx k) i w (newEnv ρ st x) e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem begin_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .begin_ (BeginSite B pr)) : B.Keeps pr .begin_ := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := newEnv ρ st site.x)
+  have ha := site.at_ h
+  have edge := site.edge ih ent scope (g := g) (ρ := newEnv ρ st site.x)
   exact event_begin_core site.hf site.he site.hw site.hj site.gone ha h.2.1
     site.init site.zeroCheck site.world site.mine site.hx site.outs site.oldAside site.ok site.aside
     site.okClean site.clean site.dead site.guard site.selected edge
