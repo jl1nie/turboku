@@ -16,7 +16,7 @@
 | fill | △ | △ | 普通の nested fill は event_fill_nested_live で actual Base.step/Judge.does→AtMore/Liveの次の辺まで接続済み。入る時の more=none を I で検査する。pending root node も event_fill_node_live_dead で full Live と mask の次の辺まで接続済み。pending 側の AtMore 移行と対象形の全網羅確認が残る |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
 | aim | ○ | ○ | I: 型と辺、G/H: 掃除 |
-| tag | ○ | ○ | I: Shape.place、実際に読んだ enum tag と辺の対応、G/H: TagLiveClean |
+| tag | ○ | ○（新形 no-to） | I: Shape.place, gone=[]、辺対応。E: .to の一般読取り。空の掃除は Base.step から導出 |
 | check | ○ | ○ | I: numTy/Ok、fine/enabled、omitted 範囲、数: counts/valuation |
 | size | ○ | ○ | I: mine（unique は Live.inj から）、numTy/Ok、fine/enabled、数: counts、lenRange、H: NoArenaAt |
 | change | ○ | ○ | AtMore 入口/出口。I: ReadType, NumTy, 減算の MorePlace, 各 Ok と辺; H/I: Aside, H: root NoArenaAt; G/H: 掃除 |
@@ -354,3 +354,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 - EventPastSet：既存 mine/capture の実際の Base.set、fresh の割当と型表の拡張、new_typ_core、assign_core が通った。新しい変数に node への参照を書ける。旧 VarOutDisjoint/CapturedOutTypes は型保存に不要。More は空の既存 slot か新規番地の場合だけ実際の保存から導出。既存スロット生存は Live、Gの捕捉別契約による。EventPastDefLiteral は def の数値リテラル全事象を新境界で通した（def は他のMake/Partが残るため部分）。全て Lean4.37.1、sorryなし、標準3公理以内。
 - 旧の条件付き証明の移行再構築：EventLiveFillGeneral/EventPutWholeLive/EventPutCapturedLive は判定が大きくなったため heartbeat の上限のみを増やした。EventPutCaptureRest は Up の past 節、EventSwapHeld は act/looks に入った passed の held 保存を追加。再コンパイルでエラー、sorryAx無し。この再構築は旧 At の前提解消とは別。
 - begin：EventPastBegin の実際の割当、再束縛、Cov と型表拡張、Live の dead から x を外す処理が新 AtCore で通った。beginJ の gone による More 消去も証明。これで新境界10/23事象（begin, join/either/head/out/point/drop/end/turn/fail）接続。ほか def/put/fill/swap/check は部分。
+
+22:32: `EventPastTag.lean` の tag を新 AtCore/Live に接続。実際の enum 読みから Fits.alt により tag < many を導き、選んだ枝が prune されないことと free/asked の更新を Cov だけから証明。More、TypCore、Tab、Live を個別に保存。判定の gone=[] を I で確かめることを条件に、空の .vars は Base.step の直接の等式 `empty_vars_step` を使い、TagLiveClean は不要。`event_tag_core_no_to` は no-to の実読取りで通り、一般の .to は check と同じ未解決の E/ThereCoreFor に限る。tag は部分移行に数え、全形10/23は据え置き。Lean4.37.1、sorry・新公理なし（標準3公理以内）。
