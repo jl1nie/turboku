@@ -1,0 +1,379 @@
+PROG	c1_tab @53 表chain-block mark out	29	3	2	2	2
+PROG	c1_tab @81 表drop-function drop fn turns	55	1	1	0	1
+PROG	c1_tab @129 表kept-element struct let none stay	2	0	0	0	0
+PROG	c1_tab @180 表kept-element struct not none back	2	0	0	0	0
+PROG	c1_tab @237 表lost-variant own repl again	32	1	0	0	0
+PROG	c1_tab @243 表lost-variant after repl eat	32	1	0	0	0
+PROG	c1_tab @273 表lost-variant own clo eat	32	1	0	0	0
+PROG	c1_tab @287 表lost-variant after ref again	32	1	0	0	0
+PROG	c1_tab @468 表node-in-node clo old	55	1	0	0	0
+PROG	c1_tab @508 表node-in-node vofu old	4	1	0	0	0
+PROG	c1_tab @684 表slice-of-list onel | clear	2	0	0	0	0
+PROG	c1_tab @801 表two-arenas of2 T 1	54	1	0	0	0
+PROG	c1_tab @812 表two-arenas r M made	54	1	0	0	0
+PROG	c1_ways @137 nodein|inlist|1	0	0	0	0	0
+PROG	c1_ways @182 oldin|list|0	0	0	0	0	0
+PROG	c1_ways @338 read|clo|0	54	0	0	0	0
+PROG	c1_ways @402 arena|infield|0	54	0	0	0	0
+PROG	c1_ways @413 arena|loop|1	54	0	0	0	0
+PROG	c1_ways @499 inview|pass|1	4	0	0	0	0
+PROG	c1_ways @723 newview|direct|1	58	4	3	3	3
+PROG	c1_ways @755 newview|optclo|1	58	4	3	3	3
+PROG	c1_ways @787 markmade|box|1	55	1	0	0	0
+PROG	c1_ways @801 markthru|here|1	55	1	0	0	0
+PROG	c1_ways @949 cut|inbox|1	55	0	0	0	0
+PROG	c1_ways @1354 read|enum|0	54	0	0	0	0
+PROG	c1_ways @1365 arena|dropin|1	54	0	0	0	0
+PROG	c1_ways @1400 arena|chain|0	54	0	0	0	0
+PROG	c1_ways @1424 len|nextin|0	54	0	0	0	0
+PROG	c1_ways @1429 len|round|1	54	0	0	0	0
+PROG	c1_ways @1437 len|heldheld|1	54	0	0	0	0
+PROG	c1_ways @1483 甲 元=クロージャの外の変数 中身=配列 見方=範囲の知識 間の事=数が減る いつ=番号の中 道の形=forの中 数=0	27	0	0	0	0
+PROG	c1_ways @1546 甲 元=ノード 中身=配列 見方=範囲の知識 間の事=数が減る だれが=直の関数 道の形=whileの次の回 数=空 体=main	27	0	0	0	0
+PROG	c1_ways @1564 甲 元=値の引数 中身=配列 見方=範囲の知識 間の事=短いリストに替える だれが=先の関数 いつ=&&の右 道の形=ifの片側 数=いっぱい 体=main	27	0	0	0	0
+PROG	c1_ways @1591 乙 元=&mut引数の先 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=クロージャの中 いつ=条件の中 道の形=forの中	27	0	0	0	0
+PROG	c1_ways @1600 甲 元=グローバル 中身=配列 見方=範囲の知識 間の事=数が減る だれが=クロージャの中 いつ=番号の中 道の形=continue 数=空 体=main	27	0	0	0	0
+PROG	c1_ways @1608 甲 元=クロージャの外の変数 中身=配列 見方=範囲の知識 間の事=数が減る だれが=クロージャの中 いつ=番号の中 道の形=ifの片側 数=0 体=main	27	0	0	0	0
+PROG	c1_ways @1611 甲 元=クロージャの外の変数 中身=配列 見方=範囲の知識 間の事=短いリストに替える だれが=クロージャの中 いつ=&&の右 道の形=matchの枝 数=1 体=クロージャ	27	0	0	0	0
+PROG	c1_ways @1617 乙 中身=配列 見方=範囲の知識 間の事=数が減る だれが=クロージャの中 道の形=forの中 数=空	27	0	0	0	0
+PROG	c1_ways @1661 甲 中身=配列 見方=範囲の知識 間の事=数が減る だれが=直の関数 いつ=後ろの引数 数=いっぱい	27	0	0	0	0
+PROG	c1_ways @1695 甲 中身=配列 見方=範囲の知識 間の事=数が減る だれが=先の関数 いつ=番号の中 道の形=return の手前 数=いっぱい 体=片付ける関数	27	0	0	0	0
+PROG	c1_ways @1718 乙 元=ノード 中身=配列 見方=範囲の知識 間の事=短いリストに替える いつ=条件の中 数=いっぱいの1つ外 体=片付ける関数	27	0	0	0	0
+PROG	c1_ways @1748 乙 元=クロージャの外の変数 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=渡したクロージャ いつ=二項の右 道の形=whileの次の回 数=いっぱいの1つ外 体=片付ける関数	27	0	0	0	0
+PROG	c1_ways @1751 甲 中身=配列 見方=範囲の知識 間の事=何もしない だれが=渡したクロージャ 道の形=forの中 数=型の端 体=main	27	0	0	0	0
+PROG	c1_ways @1804 甲 元=クロージャの外の変数 中身=配列 見方=範囲の知識 間の事=短いリストに替える だれが=クロージャの中 道の形=whileの次の回 体=クロージャ	27	0	0	0	0
+PROG	c1_ways @1825 甲 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=クロージャの中 いつ=&&の右 道の形=loopとbreak 数=型の端	27	0	0	0	0
+PROG	c1_ways @1840 乙 元=値の引数 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=再帰 道の形=ifの片側 数=1 体=main	27	0	0	0	0
+PROG	c1_ways @1860 甲 元=値の引数 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=先の関数 いつ=後ろの引数 道の形=forの中 数=いっぱいの1つ外 体=クロージャ	27	0	0	0	0
+PROG	c1_ways @1873 乙 元=グローバル 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=クロージャの中 いつ=条件の中 道の形=ifの片側 数=型の端 体=main	27	0	0	0	0
+PROG	c1_ways @1908 甲 元=グローバル 中身=配列 見方=範囲の知識 間の事=数が減る だれが=クロージャの中 いつ=&&の右 道の形=ifの片側 数=空 体=鎖のクロージャ	29	2	2	2	2
+PROG	c1_ways @1909 乙 元=グローバル 中身=配列 見方=範囲の知識 間の事=数が減る だれが=クロージャの中 いつ=&&の右 道の形=ifの片側 数=空 体=鎖のクロージャ	29	2	2	2	2
+PROG	c1_ways @1911 甲 元=値の引数 中身=配列 見方=範囲の知識 間の事=数が減る だれが=クロージャの中 いつ=二項の右 道の形=loopとbreak 数=0 体=クロージャ	27	0	0	0	0
+PROG	c1_ways @1918 乙 中身=配列 見方=範囲の知識 間の事=数が減る だれが=渡したクロージャ いつ=二項の右 道の形=continue 数=いっぱいの1つ外	27	0	0	0	0
+PROG	c1_ways @1943 乙 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=直の関数 いつ=後ろの引数 道の形=continue 数=0 体=片付ける関数	27	0	0	0	0
+PROG	c1_ways @1951 乙 元=クロージャの外の変数 中身=配列 見方=範囲の知識 間の事=番号を変える いつ=二項の右 道の形=forの中 数=空 体=鎖のクロージャ	27	0	0	0	0
+PROG	c1_ways @1955 乙 元=&mut引数の先 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=渡したクロージャ 道の形=ifの片側 数=空 体=クロージャ	27	0	0	0	0
+PROG	c1_ways @1988 甲 元=&mut引数の先 中身=配列 見方=範囲の知識 間の事=数が減る だれが=クロージャの中 いつ=後ろの引数 道の形=whileの次の回 数=型の端	27	0	0	0	0
+PROG	c1_ways @2035 甲 元=&mut引数の先 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=渡したクロージャ いつ=番号の中 道の形=return の手前 数=いっぱい	27	0	0	0	0
+PROG	c1_ways @2046 乙 元=クロージャの外の変数 中身=配列 見方=範囲の知識 間の事=数が減る だれが=直の関数 道の形=loopとbreak 数=0	27	0	0	0	0
+PROG	c1_ways @2097 甲 元=グローバル 中身=配列 見方=範囲の知識 間の事=何もしない だれが=片付ける関数 道の形=loopとbreak 数=空 体=鎖のクロージャ	29	2	2	2	2
+PROG	c1_ways @2107 甲 中身=配列 見方=範囲の知識 間の事=何もしない だれが=渡したクロージャ 道の形=ifの片側 数=空 体=片付ける関数	27	0	0	0	0
+PROG	c1_ways @2135 乙 元=クロージャの外の変数 中身=配列 見方=範囲の知識 間の事=短いリストに替える だれが=先の関数 いつ=&&の右 道の形=whileの次の回	27	0	0	0	0
+PROG	c1_ways @2149 乙 元=値の引数 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=再帰 道の形=matchの枝 数=0 体=main	27	0	0	0	0
+PROG	c1_ways @2159 甲 元=値の引数 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=渡したクロージャ 道の形=return の手前 数=0	27	0	0	0	0
+PROG	c1_ways @2172 乙 元=グローバル 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=先の関数 いつ=条件の中 道の形=loopとbreak 体=クロージャ	27	0	0	0	0
+PROG	c1_ways @2175 甲 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=渡したクロージャ いつ=番号の中 道の形=loopとbreak 数=0 体=鎖のクロージャ	29	2	2	2	2
+PROG	c1_ways @2225 乙 元=グローバル 中身=配列 見方=範囲の知識 間の事=番号を変える いつ=後ろの引数 道の形=continue 数=空 体=main	27	0	0	0	0
+PROG	c1_ways @2242 乙 元=クロージャの外の変数 中身=配列 見方=範囲の知識 間の事=短いリストに替える だれが=直の関数 いつ=後ろの引数 道の形=whileの次の回 体=main	27	0	0	0	0
+PROG	c1_ways @2256 甲 元=グローバル 中身=配列 見方=範囲の知識 間の事=番号を変える だれが=直の関数 いつ=番号の中 道の形=loopとbreak 体=片付ける関数	27	0	0	0	0
+PROG	c1_ways @2304 甲 中身=配列 見方=範囲の知識 間の事=数が減る 道の形=continue 数=いっぱい 体=クロージャ	27	0	0	0	0
+PROG	c1_ways @2315 甲 元=値の引数 中身=配列 見方=範囲の知識 間の事=数が減る だれが=直の関数 いつ=二項の右 道の形=return の手前 数=いっぱいの1つ外 体=クロージャ	27	0	0	0	0
+PROG	c1_ways @2355 甲 元=&mut引数の先 中身=配列 見方=範囲の知識 間の事=数が減る だれが=先の関数 いつ=後ろの引数 道の形=forの中 数=空 体=main	27	0	0	0	0
+PROG	c1_ways @2383 乙 中身=配列 見方=範囲の知識 間の事=数が減る だれが=先の関数 いつ=後ろの引数 道の形=loopとbreak 数=いっぱいの1つ外	27	0	0	0	0
+PROG	c1_ways @2384 甲 中身=配列 見方=範囲の知識 間の事=番号を変える いつ=二項の右 道の形=loopとbreak 数=型の端 体=クロージャ	27	0	0	0	0
+PROG	c1_ways @2402 乙 元=グローバル 中身=配列 見方=範囲の知識 間の事=短いリストに替える 道の形=loopとbreak	27	0	0	0	0
+PROG	c1_ways @2443 甲 中身=配列 見方=範囲の知識 間の事=数が減る だれが=直の関数 いつ=&&の右 道の形=continue 体=クロージャ	27	0	0	0	0
+PROG	c1_ways @2462 乙 中身=配列 見方=範囲の知識 間の事=短いリストに替える だれが=直の関数 いつ=二項の右 道の形=continue 数=いっぱいの1つ外	27	0	0	0	0
+PROG	c1_ways @2467 甲 元=ノード 中身=配列 見方=範囲の知識 間の事=数が減る だれが=クロージャの中 いつ=&&の右 道の形=forの中 数=空 体=クロージャ	27	0	0	0	0
+PROG	c1_fm @782 乙 元=欄 中身=S 見方=& 間の事=丸ごと書く だれが=もらったクロージャを2つもらう	22	0	0	0	0
+PROG	c1_fm @794 乙 元=要素 中身=S 見方=& 間の事=丸ごと書く だれが=もらったクロージャを引数のあるクロージャ	22	0	0	0	0
+PROG	c1_fm @1087 甲 元=ノード しまう所=外の要素 しまう物=中で作る だれが=&mut引数 間の事=印が終わる	4	0	0	0	0
+PROG	c1_fm @1220 乙 元=グローバルのenumの中 持つ人=呼んだ関数 間の事=元を替える だれが=もらった表の関数	28	0	0	0	0
+PROG	c1_fm @2075 乙 しまう所=構造体の[]mut(引数) しまう物=[]の先(引数) 中身=[]u8 間の事=丸ごと書く	4	0	0	0	0
+PROG	c1_fm @2400 乙 関数の置き場所=変数 間の事=グローバルのenumを替える	28	0	0	0	0
+PROG	c1_fm @2417 乙 関数の置き場所=Option 間の事=グローバルのenumを替える	29	1	1	0	1
+PROG	c1_fm @2962 乙 元=ノード しまう所=変数 印の後=両方の道で入れ直して読む だれが=その場	29	2	1	0	1
+PROG	c1_fm @3149 乙 借りた所と変えた所 元=変数 形=参照の先 借り=2段 変え=2段 &mutで貸す間に読む	22	0	0	0	0
+PROG	c1_fm @3205 乙 借りた所と変えた所 元=値の引数 形=欄 借り=2段 変え=全体 &mutで貸す間に読む	22	0	0	0	0
+PROG	c1_fm @3571 乙 借りた所と変えた所 元=クロージャの外の変数 形=要素 借り=1段 変え=全体 &で貸す間に書く	22	0	0	0	0
+PROG	c1_fm @3799 乙 借りた所と変えた所 元=名前の先 形=欄 借り=全体 変え=全体 &mutで貸す間に書く	22	0	0	0	0
+PROG	c1_fm @3895 乙 借りた所と変えた所 元=名前の先 形=要素 借り=1段 変え=全体 &mutで貸す間に書く	22	0	0	0	0
+PROG	c1_fm @4214 乙 名前=元の名前を隠す 持つ=読む 見方=&E だれが=その場	22	0	0	0	0
+PROG	c1_fm @4244 乙 名前=参照を付け替える 持つ=書く 見方=&E だれが=その場	22	0	0	0	0
+PROG	c1_fm @4381 乙 元=ノード 中身=数のリスト 見方=let w = n.l[..] 変え方=l.clear() だれが=クロージャ	28	0	0	0	0
+PROG	c1_fm @4508 甲 元=ノード 中身=配列 見方=let w = n.l[..] 変え方=l = z1 だれが=関数	28	0	0	0	0
+PROG	c1_fm @4589 乙 元=ノード 中身=数だけのenum 見方=if let A(ref mut w) = n.l 変え方=l = A(z1) だれが=関数	28	0	0	0	0
+PROG	c1_fm @4605 乙 元=ノード 中身=数だけのenum 見方=let w = &n.l 変え方=l = B(9) だれが=同じ名前	28	0	0	0	0
+PROG	c1_fm @4609 乙 元=ノード 中身=数だけのenum 見方=let w = &n.l 変え方=l = B(9) だれが=関数	28	0	0	0	0
+PROG	c1_fm @4763 乙 入れ物=Option<Option> 中身=&u8 出し方=if letで 間の事=替わる	4	0	0	0	0
+PROG	c1_fm @4764 甲 入れ物=Option<Option> 中身=&u8 出し方=関数の結果で 間の事=替わる	4	0	0	0	0
+PROG	c1_fm @5166 乙 中身=Eのリスト 見方=スライスの一部 間の事=l = lk() いつ=関数が	22	0	0	0	0
+PROG	c1_fm @5218 乙 中身=Eのリスト 見方=要素への参照 間の事=l.pop() いつ=後ろの引数	22	0	0	0	0
+PROG	c1_fm @5418 乙 中身=Sのリスト 見方=スライス 間の事=l = [] いつ=後ろの引数	22	0	0	0	0
+PROG	c1_fm @5428 乙 中身=Sのリスト 見方=スライス 間の事=l = lk() いつ=次の文	22	0	0	0	0
+PROG	c1_fm @5462 乙 中身=Sのリスト 見方=スライスの一部 間の事=l.clear() いつ=関数が	22	0	0	0	0
+PROG	c1_fm @5748 乙 中身=&u8のリスト 見方=スライスの一部 間の事=push いつ=クロージャが	2	0	0	0	0
+PROG	c1_fm @6187 甲 関数の置き場所=変数 だれが=呼ばれた関数 する事=番号を変える	28	0	0	0	0
+PROG	c1_fm @6256 乙 関数の置き場所=欄 だれが=クロージャ する事=アリーナを作り直す	28	0	0	0	0
+PROG	c1_fm @6367 甲 関数の置き場所=&mutの先 だれが=クロージャ する事=番号を変える	28	0	0	0	0
+PROG	c1_fm @6400 乙 関数の置き場所=&mutの先へ入れる だれが=呼ばれた関数 する事=アリーナを作り直す	28	0	0	0	0
+PROG	c1_fm @6434 乙 関数の置き場所=参照の中の参照 だれが=その場 する事=印の中で作ってしまう	29	2	1	0	1
+PROG	c1_fm @6444 乙 関数の置き場所=参照の中の参照 だれが=その場 する事=持ち主を入れる	28	0	0	0	0
+PROG	c1_fm @6872 乙 関数の置き場所=持ち主の欄 だれが=その場 する事=番号を変える	28	0	0	0	0
+PROG	c1_fm @7006 乙 関数の置き場所=nextの中 だれが=クロージャ する事=リストを空にする	28	0	0	0	0
+PROG	c1_fm @7302 乙 芯 見方=&mut 間の事=&で貸す だれが=nextの関数	27	0	0	0	0
+PROG	c1_fm @7441 甲 芯 見方=ref 間の事=渡す だれが=渡したクロージャ 歩み=enumの中 中身=値のあるenum	27	0	0	0	0
+PROG	c1_fm @7494 乙 芯 見方=ref mut 間の事=別の形にする だれが=直の関数 歩み=enumの中 中身=値のあるenum	27	0	0	0	0
+PROG	c1_fm @7647 甲 芯 元=グローバル 間の事=&で貸す だれが=先の関数	27	0	0	0	0
+PROG	c1_fm @7674 乙 芯 元=グローバル 間の事=&mutで貸す だれが=表の関数	27	0	0	0	0
+PROG	c1_fm @7806 乙 芯 元=グローバル 見方=&mut 間の事=&mutで貸す だれが=クロージャの中	27	0	0	0	0
+PROG	c1_fm @7823 甲 芯 元=グローバル 見方=&mut 間の事=渡す だれが=クロージャの中 中身=持ち主	0	0	0	0	0
+PROG	c1_fm @7952 乙 芯 元=グローバル 見方=ref mut 間の事=読む だれが=先の関数 歩み=enumの中 中身=数だけのenum	27	0	0	0	0
+PROG	c1_fm @8142 乙 芯 元=ノード 間の事=&で貸す だれが=nextの関数	27	0	0	0	0
+PROG	c1_fm @8184 乙 芯 元=ノード 見方=&mut 間の事=読む だれが=渡したクロージャ	27	0	0	0	0
+PROG	c1_fm @8599 甲 芯 元=関数がくれる参照 間の事=渡す だれが=先の関数 中身=持ち主	0	0	0	0	0
+PROG	c1_fm @8688 乙 芯 元=関数がくれる参照 見方=&mut 間の事=別の形にする だれが=表の関数 中身=数だけのenum	27	0	0	0	0
+PROG	c1_new @397 甲 boolが覚える 値=配列 boolの場所=数 替え方=じか 尋ね方=whileの条件	22	0	0	0	0
+PROG	c1_new @403 甲 boolが覚える 値=配列 boolの場所=数 替え方=関数が&mutで 尋ね方=whileの条件	22	0	0	0	0
+PROG	c1_new @861 甲 boolが覚える 値=スライスの配列 boolの場所=欄でない変数 替え方=&mutの名前 尋ね方=別の名前に写して	22	0	0	0	0
+PROG	c1_new @1996 甲 関数の終わり方=panicする関数を呼ぶ しまう所=ノードの引数2つ 壊れる訳=リストの要素 読む=呼んだ側で	28	0	0	0	0
+PROG	c1_new @2400 乙 関数の終わり方=返る しまう所=構造体への&mut 壊れる訳=印の間のノード 読む=読まない	30	1	0	0	0
+PROG	c1_new @3799 乙 関数の終わり方=panicする関数を呼ぶ しまう所=クロージャの外の変数 壊れる訳=持ち主が持つ印の間のノード 読む=読まない	30	1	0	0	0
+PROG	c1_new @3895 甲 関数の終わり方=途中でreturn しまう所=クロージャの外の変数 壊れる訳=リストの要素 読む=関数の中でじかに	28	0	0	0	0
+PROG	c1_new @3902 甲 関数の終わり方=panicする関数を呼ぶ しまう所=クロージャの外の変数 壊れる訳=リストの要素 読む=別の関数で	28	0	0	0	0
+PROG	c1_new @5023 乙 引数の先のノード 渡し方=&リスト 無くし方=片付けが作り直す 読み方=名前	30	0	0	0	0
+PROG	c1_new @5179 乙 引数の先のノード 渡し方=構造体の中の& 無くし方=replaceで作り直す 読み方=名前	30	0	0	0	0
+PROG	c1_new @5418 乙 引数の先のノード 渡し方=Option 無くし方=作り直す 読み方=関数	31	1	1	0	1
+PROG	c1_new @7674 甲 渡した物を替えて読む 物=構造体のスライス だれが=じか 深さ=じかに呼ぶ 終わり方=返ると書いてpanic 読む物=渡した物	22	0	0	0	0
+PROG	c1_new @7773 乙 渡した物を替えて読む 物=構造体のスライス だれが=じか 深さ=間の片付け 終わり方=返ると書いてpanic 読む物=渡した物	22	0	0	0	0
+PROG	c1_new @7823 乙 渡した物を替えて読む 物=構造体のスライス だれが=別の関数 深さ=間の関数 終わり方=loopで-> ! 読む物=写した物	22	0	0	0	0
+PROG	c1_new @7952 甲 渡した物を替えて読む 物=構造体のスライス だれが=関数の値 深さ=じかに呼ぶ 終わり方=返ると書いてpanic 読む物=渡した物	22	0	0	0	0
+PROG	c1_new @8599 乙 もらったクロージャを呼ぶ 引数=2つ目 する事=Optionを空にする 外の変数=0 呼び方=ループの中で	28	0	0	0	0
+PROG	c1_new @8637 乙 もらったクロージャを呼ぶ 引数=3つ目 する事=リストを空にする 外の変数=0 呼び方=間の関数で	28	0	0	0	0
+PROG	c1_new @8703 乙 もらったクロージャを呼ぶ 引数=3つ目 する事=印の中で作ってしまう 外の変数=0 呼び方=間の関数で	29	2	1	0	1
+PROG	c1_new @8903 乙 もらったクロージャを呼ぶ 引数=2つのうち2つ目 する事=Optionを空にする 外の変数=0 呼び方=中のクロージャで	28	0	0	0	0
+PROG	c1_new @8969 乙 もらったクロージャを呼ぶ 引数=2つのうち1つ目 する事=リストを見ている間に空にする 外の変数=0 呼び方=中のクロージャで	28	0	0	0	0
+PROG	c1_new @9421 乙 ライブラリの物を見る 物=digits 次に=printの文字 幅=0 持ち方=名前	22	0	0	0	0
+PROG	c1_new @9539 乙 ライブラリの物を見る 物=digits 次に=クロージャの中のprint 幅=5 持ち方=名前	22	0	0	0	0
+PROG	c1_new @9851 乙 ライブラリの物を見る 物=one 次に=long 幅=0 持ち方=名前	22	0	0	0	0
+PROG	c1_new @9930 甲 ライブラリの物を見る 物=fill 次に=printのbool 幅=0 持ち方=配列に写す	22	0	0	0	0
+PROG	c1_new @9987 乙 ライブラリの物を見る 物=fill 次に=digits 幅=0 持ち方=構造体の欄	22	0	0	0	0
+PROG	c1_new @10037 乙 ライブラリの物を見る 物=fill 次に=関数の中のprint 幅=0 持ち方=構造体の欄	22	0	0	0	0
+PROG	c1_new @10169 乙 ライブラリの物を見る 物=end 次に=fill 幅=0 持ち方=名前	22	0	0	0	0
+PROG	c1_new @10176 甲 ライブラリの物を見る 物=end 次に=片付けの中のprint 幅=0 持ち方=名前	22	0	0	0	0
+PROG	c1_new @10199 甲 ライブラリの物を見る 物=until 次に=printの幅 幅=0 持ち方=構造体の欄	22	2	2	2	2
+PROG	c1_new @10231 乙 ライブラリの物を見る 物=until 次に=printの文字 幅=0 持ち方=構造体の欄	22	2	2	2	2
+PROG	c1_new @10341 甲 ライブラリの物を見る 物=until 次に=nextの中のprint 幅=0 持ち方=配列に写す	22	2	2	2	2
+PROG	c1_new @10381 甲 ライブラリの物を見る 物=format 次に=printの数 幅=5 持ち方=同じprintの中	22	0	0	0	0
+PROG	arena @430 u|refstruct|none|fn|closure	27	0	0	0	0
+PROG	arena @827 u|nest|none|print|caller	27	0	0	0	0
+PROG	arena @1261 a|inline|again|len|further	27	0	0	0	0
+PROG	arena @1574 a|refstruct|none|print|closure	27	0	0	0	0
+PROG	arena @1602 a|refstruct|none|fn|further	27	0	0	0	0
+PROG	arena @1716 a|mutstruct|deep|len|further	27	0	0	0	0
+PROG	arena @1947 a|ref|none|idx|callee	27	0	0	0	0
+PROG	arena @1951 a|ref|none|idx|closure	27	0	0	0	0
+PROG	arena @2107 a|list|deep|len|further	27	0	0	0	0
+PROG	arena @2122 a|list|none|idx|further	27	0	0	0	0
+PROG	arena @2302 a|nest|none|idx|callee	27	0	0	0	0
+PROG	arena @2304 a|nest|none|idx|further	27	0	0	0	0
+PROG	arena @2511 r|direct|none|all|outparam	6	3	3	3	3
+PROG	arena @2858 r|mutstruct|none|copy|further	27	0	0	0	0
+PROG	arena @3183 r|nest|none|all|copied	27	0	0	0	0
+PROG	arena @3747 t|option|none|len|callee	28	1	1	0	1
+PROG	arena @3837 t|ref|none|len|copied	27	0	0	0	0
+PROG	arena @3976 t|own|none|copy|callee	27	0	0	0	0
+PROG	arena @4344 s|direct|deep|text|result	0	0	0	0	0
+PROG	arena @4451 s|inline|none|print|further	27	0	0	0	0
+PROG	arena @4804 s|list|none|print|caller	27	0	0	0	0
+PROG	arena @4887 s|nest|none|fn|callee	27	0	0	0	0
+PROG	twin @24 text|refstruct|set|len|cloarg|twin	22	0	0	0	0
+PROG	twin @25 lt|nest|clear|len|arg|twin	22	0	0	0	0
+PROG	twin @43 le|nest|clear|copy|clomut|twin	22	0	0	0	0
+PROG	twin @48 sts|struct|set|copy|cloarg|twin	22	0	0	0	0
+PROG	twin @49 text|struct|set|print|drop|twin	22	0	0	0	0
+PROG	twin @53 lt|direct|clear|copy|cloarg|twin	22	0	0	0	0
+PROG	twin @67 sts|ref|set|copy|clostore|twin	22	0	0	0	0
+PROG	twin @76 num|mutstruct|set|print|droploc|twin	22	0	0	0	0
+PROG	twin @81 arr|own|set|idx|clomut|twin	22	0	0	0	0
+PROG	twin @84 ref|ref|set|idx|clostore|twin	22	0	0	0	0
+PROG	twin @100 ref|refstruct|set|all|arg|twin	25	3	3	3	3
+PROG	twin @124 lo|nest|set|len|droploc|twin	22	0	0	0	0
+PROG	twin @129 le|slice|clear|copy|droploc|twin	22	0	0	0	0
+PROG	twin @150 mut|struct|set|print|arg|twin	22	0	0	0	0
+PROG	twin @151 r|struct|new|copy|drop|twin	27	0	0	0	0
+PROG	twin @158 ref|mutstruct|set|copy|clomut|twin	22	0	0	0	0
+PROG	twin @180 sts|option|set|len|inner|twin	23	1	1	0	1
+PROG	twin @185 le|nest|clear|len|cloarg|twin	22	0	0	0	0
+PROG	twin @187 ref|ref|set|copy|clomut|twin	22	0	0	0	0
+PROG	twin @188 ls|nest|clear|for|clomut|twin	22	0	0	0	0
+PROG	twin @196 u|list|new|cmp|argdrop|twin	27	0	0	0	0
+PROG	twin @200 lt|option|clear|print|clostore|twin	23	1	1	0	1
+PROG	twin @223 m|struct|new|write|drop|twin	5	0	0	0	0
+PROG	twin @237 num|inline|set|let|clomut|twin	22	0	0	0	0
+PROG	twin @243 lt|own|clear|len|clostore|twin	22	0	0	0	0
+PROG	twin @263 u|own|new|let|cloin|twin	27	0	0	0	0
+PROG	twin @265 ref|own|set|idx|inner|twin	22	0	0	0	0
+PROG	twin @273 arr|nest|set|idx|inner|twin	22	0	0	0	0
+PROG	twin @281 sts|option|set|print|clostore|twin	23	1	1	0	1
+PROG	twin @287 arr|struct|set|idx|clostore|twin	22	0	0	0	0
+PROG	twin @297 ls|slice|clear|len|mid|twin	22	0	0	0	0
+PROG	twin @308 m|mutstruct|new|write|mid|twin	5	0	0	0	0
+PROG	twin @313 num|ref|set|print|inner|twin	22	0	0	0	0
+PROG	twin @318 m|inline|new|print|cloin|twin	27	0	0	0	0
+PROG	twin @323 text|slice|set|len|clostore|twin	22	0	0	0	0
+PROG	twin @338 ref|slice|set|idx|droploc|twin	22	0	0	0	0
+PROG	twin @341 lo|mutstruct|set|len|clostore|twin	22	0	0	0	0
+PROG	twin @350 text|direct|set|print|drop|twin	22	0	0	0	0
+PROG	twin @357 m|own|new|write|argdrop|twin	27	0	0	0	0
+PROG	twin @359 le|nest|clear|print|drop|twin	22	0	0	0	0
+PROG	twin @370 s|struct|new|fn|arg|twin	27	0	0	0	0
+PROG	twin @386 ref|nest|set|copy|mid|twin	22	0	0	0	0
+PROG	twin @397 st|inline|set|fn|inner|twin	22	0	0	0	0
+PROG	twin @400 r|refstruct|new|copy|drop|twin	27	0	0	0	0
+PROG	twin @402 st|own|set|s|cloarg|twin	22	0	0	0	0
+PROG	twin @404 ref|mutstruct|set|copy|drop|twin	22	0	0	0	0
+PROG	twin @415 st|ref|set|s|arg|twin	22	0	0	0	0
+PROG	twin @429 ls|list|clear|for|mid|twin	22	0	0	0	0
+PROG	twin @437 st|ref|set|s|cloarg|twin	22	0	0	0	0
+PROG	twin @451 num|option|set|let|inner|twin	23	1	1	0	1
+PROG	twin @465 arr|nest|set|for|arg|twin	22	0	0	0	0
+PROG	twin @468 u|ref|new|let|arg|twin	27	0	0	0	0
+PROG	twin @477 t|mutstruct|new|print|drop|twin	27	0	0	0	0
+PROG	twin @479 num|own|set|let|droploc|twin	22	0	0	0	0
+PROG	twin @485 arr|nest|set|print|arg|twin	22	0	0	0	0
+PROG	twin @488 lo|refstruct|set|len|arg|twin	22	0	0	0	0
+PROG	twin @497 sts|list|set|len|clostore|twin	22	0	0	0	0
+PROG	twin @508 arr|list|set|for|inner|twin	22	0	0	0	0
+PROG	twin @524 t|refstruct|new|print|arg|twin	27	0	0	0	0
+PROG	twin @526 u|direct|new|cmp|mid|twin	27	0	0	0	0
+PROG	twin @537 ls|list|clear|i0|inner|twin	22	0	0	0	0
+PROG	twin @539 mut|own|set|write|droploc|twin	22	0	0	0	0
+PROG	twin @543 lt|struct|clear|print|inner|twin	22	0	0	0	0
+PROG	twin @556 lo|nest|set|len|arg|twin	22	0	0	0	0
+PROG	twin @560 ls|list|clear|i0|drop|twin	22	0	0	0	0
+PROG	twin @564 opt|slice|set|print|droploc|twin	22	0	0	0	0
+PROG	twin @576 t|list|new|copy|drop|twin	27	0	0	0	0
+PROG	twin @578 sts|list|set|print|droploc|twin	22	0	0	0	0
+PROG	twin @588 a|ref|new|print|arg|twin	27	0	0	0	0
+PROG	twin @595 num|option|set|fn|mid|twin	23	1	1	0	1
+PROG	twin @596 le|inline|clear|print|clomut|twin	22	0	0	0	0
+PROG	twin @600 t|direct|new|len|mid|twin	27	0	0	0	0
+PROG	twin @610 t|slice|new|copy|drop|twin	27	0	0	0	0
+PROG	twin @616 m|direct|new|write|cloin|twin	5	0	0	0	0
+PROG	twin @620 a|direct|new|for|drop|twin	27	0	0	0	0
+PROG	twin @624 num|struct|set|let|cloarg|twin	22	0	0	0	0
+PROG	twin @627 arr|ref|set|for|clostore|twin	22	0	0	0	0
+PROG	twin @629 sts|inline|set|print|mid|twin	22	0	0	0	0
+PROG	twin @635 t|refstruct|new|copy|cloin|twin	27	0	0	0	0
+PROG	twin @636 u|struct|new|cmp|cloin|twin	27	0	0	0	0
+PROG	twin @637 lt|nest|clear|print|drop|twin	22	0	0	0	0
+PROG	twin @639 ref|struct|set|all|clomut|twin	25	3	3	3	3
+PROG	twin @646 num|direct|set|let|inner|twin	22	0	0	0	0
+PROG	twin @648 t|mutstruct|new|copy|mid|twin	27	0	0	0	0
+PROG	twin @658 lt|option|clear|len|arg|twin	23	1	1	0	1
+PROG	twin @684 lt|option|clear|len|drop|twin	23	1	1	0	1
+PROG	twin @698 st|list|set|s|inner|twin	22	0	0	0	0
+PROG	twin @704 opt|struct|set|copy|arg|twin	22	0	0	0	0
+PROG	twin @708 r|direct|new|copy|drop|twin	27	0	0	0	0
+PROG	twin @711 s|slice|new|fn|mid|twin	27	0	0	0	0
+PROG	twin @732 num|option|set|print|mid|twin	23	1	1	0	1
+PROG	twin @737 s|list|new|fn|cloin|twin	27	0	0	0	0
+PROG	twin @741 a|ref|new|print|argdrop|twin	27	0	0	0	0
+PROG	twin @742 r|mutstruct|new|all|arg|twin	30	3	3	3	3
+PROG	twin @746 s|option|new|print|argdrop|twin	28	1	1	0	1
+PROG	twin @759 mut|direct|set|print|mid|twin	22	0	0	0	0
+PROG	twin @769 num|direct|set|let|drop|twin	22	0	0	0	0
+PROG	twin @781 arr|ref|set|print|mid|twin	22	0	0	0	0
+PROG	twin @783 text|nest|set|len|drop|twin	22	0	0	0	0
+PROG	twin @790 opt|option|set|copy|clomut|twin	23	1	1	0	1
+PROG	rest @195 u|mutstruct|mark-before|let|cond	27	1	0	0	0
+PROG	rest @305 u|slice|mark-before|print|optref	27	1	0	0	0
+PROG	rest @402 u|own|mark-before|let|drop	27	1	0	0	0
+PROG	rest @499 a|direct|mark-before|print|clo	27	1	0	0	0
+PROG	rest @518 a|direct|mark-before|idx|clostore	27	1	0	0	0
+PROG	rest @600 a|struct|mark-before|idx|drop	27	1	0	0	0
+PROG	rest @723 a|option|mark-before|idx|clo	27	1	0	0	0
+PROG	rest @755 a|ref|mark-before|print|optref	27	1	0	0	0
+PROG	rest @949 a|nest|mark-before|for|deep	27	1	0	0	0
+PROG	rest @1061 r|inline|mark-before|copy|clo	27	1	0	0	0
+PROG	rest @1095 r|struct|mark-before|all|cond	30	4	3	3	3
+PROG	rest @1151 r|refstruct|mark-before|copy|cond	27	1	0	0	0
+PROG	rest @1191 r|mutstruct|mark-before|copy|optref	27	1	0	0	0
+PROG	rest @1234 r|option|mark-before|copy|clostore	28	2	1	0	1
+PROG	rest @1274 r|ref|mark-before|copy|drop	27	1	0	0	0
+PROG	rest @1400 r|own|mark-before|copy|drop	27	1	0	0	0
+PROG	rest @1429 r|nest|mark-before|all|optref	30	4	3	3	3
+PROG	rest @1483 t|direct|mark-before|print|clo	27	1	0	0	0
+PROG	rest @1600 t|struct|mark-before|copy|clostore	27	1	0	0	0
+PROG	rest @1751 t|ref|mark-before|len|deep	27	1	0	0	0
+PROG	rest @1908 t|nest|mark-before|print|clostore	27	1	0	0	0
+PROG	rest @1909 t|nest|mark-before|print|cond	27	1	0	0	0
+PROG	rest @1918 t|nest|mark-before|len|argfn	27	1	0	0	0
+PROG	rest @2035 m|inline|mark-before|print|optref	27	1	0	0	0
+PROG	rest @2107 m|mutstruct|mark-before|write|cond	5	1	0	0	0
+PROG	rest @2149 m|option|mark-before|write|cond	6	2	1	0	1
+PROG	rest @2159 m|option|mark-before|print|deep	28	2	1	0	1
+PROG	rest @2172 m|option|mark-before|add|argfn	6	2	1	0	1
+PROG	rest @2175 m|option|mark-before|add|optref	6	2	1	0	1
+PROG	rest @2242 s|direct|mark-before|print|clo	27	1	0	0	0
+PROG	rest @2256 s|direct|mark-before|text|clo	27	1	0	0	0
+PROG	rest @2315 s|inline|mark-before|fn|drop	27	1	0	0	0
+PROG	rest @2355 s|struct|mark-before|fn|argfn	27	1	0	0	0
+PROG	rest @2383 s|refstruct|mark-before|text|argfn	27	1	0	0	0
+PROG	rest @2402 s|refstruct|mark-before|fn|cond	27	1	0	0	0
+PROG	rest @2443 s|mutstruct|mark-before|fn|clostore	27	1	0	0	0
+PROG	rest @2467 s|option|mark-before|text|argfn	28	2	1	0	1
+PROG	rest @2482 s|option|mark-before|fn|deep	28	2	1	0	1
+PROG	rest @2496 s|ref|mark-before|print|deep	27	1	0	0	0
+PROG	rest @2509 s|ref|mark-before|text|argfn	27	1	0	0	0
+PROG	rest @2542 s|slice|mark-before|print|cond	27	1	0	0	0
+PROG	rest @2595 s|list|mark-before|text|drop	27	1	0	0	0
+PROG	rest @2817 a|end-global|fn|-|out	2	0	0	0	0
+PROG	rest @3160 t|end-global|s|-|globrst	3	1	1	0	1
+PROG	rest @3274 a|slice|owned|idx|stays	22	0	0	0	0
+PROG	rest @3429 u|struct|owned|print|stays	22	0	0	0	0
+PROG	rest @3469 u|nest|owned|print|stays	22	0	0	0	0
+PROG	slice @62 u|slice|none|cmp|further	27	0	0	0	0
+PROG	slice @64 u|slice|none|fn|callee	27	0	0	0	0
+PROG	slice @136 a|slice|cond|len|callee	27	0	0	0	0
+PROG	slice @175 a|slice|none|print|callee	27	0	0	0	0
+PROG	slice @178 a|slice|none|print|caller	27	0	0	0	0
+PROG	slice @179 a|slice|none|idx|callee	27	0	0	0	0
+PROG	slice @185 a|slice|none|for|further	27	0	0	0	0
+PROG	slice @193 a|slice|none|fmt|further	27	0	0	0	0
+PROG	slice @198 a|slice|none|fn|caller	27	0	0	0	0
+PROG	slice @200 a|slice|none|len|copied	27	0	0	0	0
+PROG	slice @201 a|slice|none|len|further	27	0	0	0	0
+PROG	slice @202 a|slice|none|len|caller	27	0	0	0	0
+PROG	slice @288 r|slice|none|all|copied	27	0	0	0	0
+PROG	slice @289 r|slice|none|all|further	30	3	3	3	3
+PROG	slice @294 r|slice|none|copy|caller	27	0	0	0	0
+PROG	slice @297 r|slice|none|fn|further	27	0	0	0	0
+PROG	slice @370 t|slice|none|print|caller	27	0	0	0	0
+PROG	slice @376 t|slice|none|copy|copied	27	0	0	0	0
+PROG	slice @379 t|slice|none|fn|callee	27	0	0	0	0
+PROG	slice @382 t|slice|none|fn|caller	27	0	0	0	0
+PROG	slice @438 s|slice|none|print|callee	27	0	0	0	0
+PROG	slice @439 s|slice|none|print|copied	27	0	0	0	0
+PROG	slice @441 s|slice|none|print|caller	27	0	0	0	0
+PROG	slice @446 s|slice|none|fn|callee	27	0	0	0	0
+PROG	slice @447 s|slice|none|fn|copied	27	0	0	0	0
+PROG	slice @448 s|slice|none|fn|further	27	0	0	0	0
+PROG	slice @449 s|slice|none|fn|caller	27	0	0	0	0
+SUM programs 800 missing 0 accepted 353 mismatch 0 graphBad 0 eventBad 0 scopedShapeOk 311
+ALL { events := 577597, failedOld := 9004, failedNew := 9004, okOld := 5, okNew := 5 }
+REACHED { events := 40826, failedOld := 128, failedNew := 128, okOld := 266, okNew := 266 }
+MARK_ONLY { events := 40466, failedOld := 68, failedNew := 68, okOld := 311, okNew := 311 }
+BARE_STATIC_POTENTIAL { events := 40466, failedOld := 68, failedNew := 43, okOld := 311, okNew := 336 } (not verified active tags)
+MARK_POLICY_OK 311 BARE_CANDIDATES 25 BARE_TYPED 25
+CONDITIONAL { events := 35615, failedOld := 68, failedNew := 68, okOld := 311, okNew := 311 }
+CONTRACT 149	arena.take
+CONTRACT 231	arena.new
+CONTRACT 60	arena.back
+CONTRACT 60	arena.mark
+FAIL 3	g def	rest @3160 t|end-global|s|-|globrst #2: Ku.Base.Do.def_ 0 (Ku.Base.Make.bare 1) [Ku.Base.Part.take { root := Ku.Base.Root.glob 6, way := [] } false]
+FAIL 1	g look	slice @289 r|slice|none|all|further #6: Ku.Base.Do.aim { root := Ku.Base.Root.var 1, way := [Ku.Base.Step.to] }
+FAIL 27	f def	arena @2511 r|direct|none|all|outparam #9: Ku.Base.Do.def_   3   (Ku.Base.Make.same)   [Ku.Base.Part.lend      { root := Ku.Base.Root.var 1, way := [Ku.Base.Step.to, Ku.Base.Step.part 0, Ku.Base.Step.to] }      true      (Ku.Base.View.one)]
+FAIL 6	f look	arena @2511 r|direct|none|all|outparam #10: Ku.Base.Do.aim { root := Ku.Base.Root.var 3, way := [Ku.Base.Step.to] }
+FAIL 3	g.2 def	twin @200 lt|option|clear|print|clostore|twin #2: Ku.Base.Do.def_ 4 (Ku.Base.Make.bare 1) [Ku.Base.Part.take { root := Ku.Base.Root.var 1, way := [] } false]
+FAIL 6	str.until def	c1_new @10199 甲 ライブラリの物を見る 物=until 次に=printの幅 幅=0 持ち方=構造体の欄 #2: Ku.Base.Do.def_   3   (Ku.Base.Make.same)   [Ku.Base.Part.lend { root := Ku.Base.Root.var 0, way := [Ku.Base.Step.to] } true (Ku.Base.View.some_)]
+FAIL 1	main.1 def	c1_new @8703 乙 もらったクロージャを呼ぶ 引数=3つ目 する事=印の中で作ってしまう 外の変数=0 呼び方=間の関数で #20: Ku.Base.Do.def_ 8 (Ku.Base.Make.bare 1) [Ku.Base.Part.take { root := Ku.Base.Root.glob 9, way := [] } false]
+FAIL 1	go def	c1_new @5418 乙 引数の先のノード 渡し方=Option 無くし方=作り直す 読み方=関数 #2: Ku.Base.Do.def_ 1 (Ku.Base.Make.bare 1) [Ku.Base.Part.take { root := Ku.Base.Root.var 0, way := [] } false]
+FAIL 11	main def	c1_ways @1908 甲 元=グローバル 中身=配列 見方=範囲の知識 間の事=数が減る だれが=クロージャの中 いつ=&&の右 道の形=ifの片側 数=空 体=鎖のクロージャ #17: Ku.Base.Do.def_   0   (Ku.Base.Make.same)   [Ku.Base.Part.lend      { root := Ku.Base.Root.var 9, way := [Ku.Base.Step.to, Ku.Base.Step.elem (Ku.Base.Idx.any)] }      true      (Ku.Base.View.one)]
+FAIL 2	p.1 def	c1_ways @755 newview|optclo|1 #15: Ku.Base.Do.def_   4   (Ku.Base.Make.same)   [Ku.Base.Part.lend      { root := Ku.Base.Root.var 9, way := [Ku.Base.Step.to, Ku.Base.Step.part 0] }      true      (Ku.Base.View.one)]
+FAIL 1	p.1 look	c1_ways @755 newview|optclo|1 #16: Ku.Base.Do.aim { root := Ku.Base.Root.var 4, way := [Ku.Base.Step.to] }
+FAIL 2	p def	c1_ways @723 newview|direct|1 #15: Ku.Base.Do.def_   3   (Ku.Base.Make.same)   [Ku.Base.Part.lend      { root := Ku.Base.Root.var 8, way := [Ku.Base.Step.to, Ku.Base.Step.part 0] }      true      (Ku.Base.View.one)]
+FAIL 1	p look	c1_ways @723 newview|direct|1 #16: Ku.Base.Do.aim { root := Ku.Base.Root.var 3, way := [Ku.Base.Step.to] }
+FAIL 1	seen_ def	c1_tab @81 表drop-function drop fn turns #2: Ku.Base.Do.def_ 0 (Ku.Base.Make.bare 1) [Ku.Base.Part.take { root := Ku.Base.Root.glob 8, way := [] } false]
+FAIL 2	t_ def	c1_tab @53 表chain-block mark out #8: Ku.Base.Do.def_   1   (Ku.Base.Make.same)   [Ku.Base.Part.lend      { root := Ku.Base.Root.var 8, way := [Ku.Base.Step.to, Ku.Base.Step.elem (Ku.Base.Idx.any)] }      true      (Ku.Base.View.one)]

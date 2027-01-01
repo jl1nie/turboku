@@ -1,0 +1,43 @@
+{
+  "run": 53167553078,
+  "job": 164641940792,
+  "artifact": 18412802580,
+  "artifact_sha256": "f68be6705e4a2e72c82281222159a7cbba7c8787adcf39f1edfbf0a4590e09cd",
+  "judge": "5c7bbf0",
+  "mean_sha256": "9d38a8cb9eeb0b5591edc79593d31f826e6223eaa5d7096f52e0b9a88056b15f",
+  "programs": 800,
+  "accepted": 353,
+  "missing": 0,
+  "scope_mismatch": 0,
+  "graph_bad": 0,
+  "event_bad": 0,
+  "all": {
+    "events": 577597,
+    "failed": 9004,
+    "programs_ok": 5
+  },
+  "reachable": {
+    "events": 40826,
+    "failed": 128,
+    "programs_ok": 266
+  },
+  "arena_mark_only": {
+    "events": 40466,
+    "failed": 68,
+    "programs_ok": 311
+  },
+  "bare_static_potential": {
+    "failed": 43,
+    "programs_ok": 336,
+    "bare_candidates": 25,
+    "bare_typed": 25,
+    "active_tag_verified": false
+  },
+  "contracts_all": {
+    "events": 35615,
+    "failed": 68,
+    "programs_ok": 311
+  },
+  "dump_sha256": "aabbb0394afe27475b0fbe3203b05562b2760e5247880816ad065bbec44325f9",
+  "source_sha256": "7ee4fa27192546fb5c033f40510d5824f15eab9708c21277f8e5849a97d7d01f"
+}
