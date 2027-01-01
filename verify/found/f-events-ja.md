@@ -103,3 +103,5 @@ EventPutWholeFacts: countsAs は実際の Fact.nums だけを更新する（NumO
 EventPutWholeRest/Local: 裸変数への put（mine、arenaTy=false）の実際の書込は既に生きている変数の Base.set と等しい。既存の C set_keeps と E gets・実際の countsAs/says から At/Live を保存し、more=none の時 AtMore を返す。nums の妥当性・lit の値の対応・実際の掃除後の ExistingSlot/ScalarReady/Aside、more が残らないことは名前付き条件。more が残る形は別途 frame が必要。標準3公理のみ。18:20 のスナップショットの Event135個＋依存42個（計177）は空 out から全て通り、sorry/追加公理0。以降は増分で各定理を確認している。
 
 EventPutWholeJudge / EventPutWholeAfter: 実際の Judge.does の裸変数 put は hand、掃除（持ち運ぶ値を held）、gets、countsAs、arenaTy、says、外の変数なら store、の列と等しい。whole_put_run は入力の fact/nums を固定した actual state-run の分解、put_whole_after は judgeAfter と同定。標準公理のみ。
+
+EventMoreEmptyFrame: 古い root の値が none なら、既存の More の root にもリストを含む物にもなれないことを実際の read/place から証明。More.write_empty_root は別々の番地であることを仮定に置かず、書込後の More を保存する。gets が古い Fact の has=none で more を残す場合に使う。標準公理のみ。
