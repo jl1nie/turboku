@@ -4,6 +4,7 @@
 
 ## 入口
 
+- `FContracts.lean`:G・H・I を始める時に import する1つ。残りの約束の一覧(`f-contracts-ja.md`)。`FContractsCheck.lean` が一覧の抜けを調べる。
 - `EventFInductionAll.lean`:`FLocalContracts` と `f_scoped_right`。ビルドの根。
 - `EventFInduction.lean`:`ScopedBoundary`, `Steady`, `inv`, `EventSites`, `site_name_event`。
 - `EventWitness.lean`:仮定なしの4つの例。
@@ -15,7 +16,7 @@
 | 出来事 | ファイル | 行 |
 |---|---|---|
 | `def_` | `FDef.lean` | 2684 |
-| `put` | `FPut.lean` | 2110 |
+| `put` | `FPutSite.lean`(つなぐ所), `FPut.lean` | 1867 |
 | `swap` | `FSwap.lean` | 1626 |
 | `fill` | `FFill.lean` | 1238 |
 | `look` | `FLook.lean` | 408 |
@@ -50,7 +51,7 @@ G・H・I が `…Site` の前提を埋める時に使う。
 - `FAimMore.lean`:`tri_aim`
 - `FEndsMore.lean`:`EndRules.names`
 
-2つ以上の出来事が使う物は、前と同じ `Event*.lean` の名前のまま。外側の書き込み、番兵、配列の要素、アリーナの `put` の候補(`EventPastPut*`)も前のまま。
+2つ以上の出来事が使う物は、前と同じ `Event*.lean` の名前のまま。外側の書き込み、番兵、配列の要素、アリーナの `put`(`EventPastPut*`)も前のまま。この3つは並べ直しのあとで `FPutSite.lean` から最後の定理につないだ。
 
 ## 古いファイルはどこへ行ったか
 

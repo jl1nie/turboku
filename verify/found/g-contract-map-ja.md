@@ -2,6 +2,8 @@
 
 2027-01-02、verify-codex-proof。ソース読解の対応表であり、G の証明完了を意味しない。F の既存ファイル、Site、FLocalContracts、判定、機械は変更しない。
 
+約束の一覧と import する1ファイル(`FContracts.lean`)は `f-contracts-ja.md`。
+
 ## 1. 境界
 
 `Judge.Sum` は呼び出し元から見える効果の要約で、`Judge.Tables` は sums / globs / nodes / gets / given を持つ。呼び出し元の fact から引数のローンを `seenAs` で具体化し、`calls` が要約を反映する。G では、実際の引数値と選ばれた関数に対してその反映が機械の実際の動きを覆うことを示す。任意の状態・値に同じ契約を要求して空虚にしない。
