@@ -1,0 +1,28 @@
+name: What has no owner is taken apart and stays
+on:
+  push:
+    branches: [verify-codex-proof]
+    paths:
+      - '.github/workflows/apart-free.yml'
+      - 'verify/found/apart-free-*'
+      - 'verify/lean/patterns/gen/apartfree.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Lean and Rust
+        run: |
+          curl --fail --location --retry 3 https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+          rustup toolchain install 1.95.0 --profile minimal
+          echo "RUSTUP_TOOLCHAIN=1.95.0" >> "$GITHUB_ENV"
+      - name: Compare the two judges
+        run: bash verify/found/apart-free-ci.sh
