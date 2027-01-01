@@ -366,3 +366,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 22:35: ret の両分岐（none/一変数返却）を新 AtCore/Live へ移行。`ret_hand_core` は手放す実値と retResult の Said、used の数の更新、More を保存し、RetCoreCleanRule で本物の掃除、RetCoreFrameRule で Env.ends の後の呼出し契約を接続した。旧 Typ.outs/WriteOutSafe 不使用、G の frame と搬送中の掃除契約/H/I は未証明と区別。標準3公理のみ。全形局所接続11/23、残り12（部分移行含む）。
 
 22:36: call の実引数列（args_live_core：前の payload を後の hand が壊さないことを Off から示す）、実機 whoE の関数/クロージャ選択（who_safe_core）、実再帰 call、Live.call_frame と実際の Base.set/Judge.gets、cleanup/edge を新 AtCore に接続。CallCoreRule の前後は実際の呼出しだけに限定し、TypCore と More（呼出しで残る場合の実位置保存）を返す。Gでこれと CallFrameRule を示す必要がある。戻り先の割当で旧 Typ.outs/WriteOutSafe や f.more=none を仮定しない。全形局所接続12/23、残り11（部分移行含む）。標準3公理のみ。
+
+22:38: `EventPastFillNested.lean` の tri_find_core_ready は no-to 又は old=false の実 find を共通化。実 hand から先の入れ子 fill を E の find / store / 実 write / cleanup / edge まで AtCore と Live でつないだ。WriteOutSafe は廃止。実際の書込み先が node の場合だけ There/Firm。More=none は I 検査、根の Shared/mask と old=true/.to は残件。fill は部分移行。標準3公理以内。
