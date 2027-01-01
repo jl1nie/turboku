@@ -287,3 +287,5 @@ EventOpenReadOk.actual_variant_early_ok: actual there (root variant、singleton 
 - EventLendSomeMachine の `some_make_at_elem`：修正後の実際の .some_ は `St.at_ ρ false a [.elem .any]` と同じ選択・状態を返すことを証明。空窓は stop、正の窓でだけ要素を選び、since/now から born を保存する。C/E の既存の goes_elem/found_on を再利用する入口。Base修正後で Lean 4.37.1、標準3公理のみ。なお現在の Shape.part は .some_/.other/.rest を拒否するので、これらの C/F の型条件は補題を追加してから Shape への接続を検討する。全依存証明の再構築と5例の回帰は実行中。
 
 - Base の .some_/.other のゼロ分岐変更に伴う既存 EventSmall.part_small の分岐だけを調整。成功時の small 保存、step_small、run_small、run_real を再確認、全7項目標準3公理のみ。後続の再構築は継続。
+
+- 再構築で OwnerParts.part_light の既存の proof script がゼロ分岐の新しい Got に合わないことを確認し、.some_ の stop と .other の outside（Calm は twice/again のみを排除）だけを場合分けした。定理の文、判定、所有権の条件は変更していない。part_light 再コンパイル・#print axioms 標準3公理のみ。

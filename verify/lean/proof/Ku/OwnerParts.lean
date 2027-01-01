@@ -130,10 +130,28 @@ theorem part_light {p : Part} (hf : Fine S T k ρ st) (hk : AskT S T k known) (h
     | one => exact .same hsm h4 ref_some
     | all => exact two.bind fun _ _ _ => .same hsm h4 ref_some
     | cut => exact two.bind fun _ _ _ => .same c2 l2 ref_some
-    | some_ => exact two.bind fun _ _ _ => .same c1 l1 (by split <;> exact ref_some)
-    | other => exact around.bind fun _ _ _ => .same c1 l1 (by split; split <;> exact ref_some; exact ref_some)
+    | some_ =>
+      refine two.bind ?_
+      intro q _ _
+      obtain ⟨i,n⟩ := q
+      dsimp only
+      split
+      · trivial
+      · exact Light.same c1 l1 ref_some
+    | other =>
+      refine around.bind ?_
+      intro q _ _
+      cases q with
+      | none => exact Light.same c1 l1 ref_some
+      | some q =>
+        obtain ⟨u,n⟩ := q
+        dsimp only
+        split
+        · bad
+        · exact Light.same c1 l1 ref_some
     | rest => exact around.bind fun _ _ _ => .same c2 l2 (by split <;> exact ref_some)
   | text n => exact ⟨rfl, .push rfl, .push rfl, by simp⟩
   | new => exact ⟨rfl, .push rfl, .push rfl, by simp⟩
   | fn j => exact .same Same.rfl_ rfl (by simp)
+#print axioms part_light
 end Ku.Owner
