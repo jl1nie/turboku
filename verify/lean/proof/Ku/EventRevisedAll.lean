@@ -1,7 +1,11 @@
+import Ku.EventDefLiteralExact
+import Ku.EventDefMetaReady
 import Ku.EventIteratorShapeBoundary
 import Ku.EventLendCoreExact
+import Ku.EventMakeShapeReady
 import Ku.EventMeanwhileHeld
 import Ku.EventOtherSelected
+import Ku.EventOwnedBeginSelect
 import Ku.EventPastAim
 import Ku.EventPastArena
 import Ku.EventPastAround
@@ -18,12 +22,15 @@ import Ku.EventPastDeepNoView
 import Ku.EventPastDef
 import Ku.EventPastDefClosure
 import Ku.EventPastDefClosureEvent
+import Ku.EventPastDefExact
 import Ku.EventPastDefExtra
 import Ku.EventPastDefLend
 import Ku.EventPastDefLendSlice
 import Ku.EventPastDefLendSome
 import Ku.EventPastDefLiteral
 import Ku.EventPastDefMark
+import Ku.EventPastDefMeta
+import Ku.EventPastDefScalar
 import Ku.EventPastDefTakeMeta
 import Ku.EventPastDefTakePlain
 import Ku.EventPastDefText
@@ -66,5 +73,6 @@ import Ku.EventReachedWrite
 import Ku.EventRestFallback
 import Ku.EventRestReady
 import Ku.EventRestZero
+import Ku.EventScalarDefReady
 
 /-! Imports of the revised F components. This file is not the final theorem. -/

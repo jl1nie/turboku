@@ -1,0 +1,1433 @@
+{
+  "mean_sha256": "9d38a8cb9eeb0b5591edc79593d31f826e6223eaa5d7096f52e0b9a88056b15f",
+  "modules": 353,
+  "axiom_prints": 1266,
+  "errors": 0,
+  "sorry": 0,
+  "extra_axioms": [],
+  "prerequisites": [
+    "NumLink",
+    "NumRight",
+    "Lend",
+    "Kept",
+    "OwnerRun",
+    "OwnerTable",
+    "Theorems"
+  ],
+  "joint_import": "EventRevisedAll",
+  "files": {
+    "EventWriteCarry": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventHead": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventPastOpen": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventDefParts": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventOpenNums": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventWrite": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventPastCall": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventMoreEmptyFrame": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPastSwapWholeEvent": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPastAroundOther": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventPastPutLast": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventPutWholeRest": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventOpenSerialReady": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventBranches": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventNestedTyped": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "Writes": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventLiveFill": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventPendingNode": {
+      "success": true,
+      "axiom_prints": 7
+    },
+    "OwnerTable": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventReachedWrite": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastDefTakePlain": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPastAroundRest": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventPutCapturedSet": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventNumCore": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPutAfterClean": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventMoreFrame": {
+      "success": true,
+      "axiom_prints": 10
+    },
+    "EventPastDefTakeMeta": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPutCaptureRest": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventGrowAt": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastAim": {
+      "success": true,
+      "axiom_prints": 8
+    },
+    "Num": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventPastBegin": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventInLocCore": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventSwapTake": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventDefTailGeneral": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventAim": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventSwapStages": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "Shape": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "Base": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventFillGeneral": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPriorSound": {
+      "success": true,
+      "axiom_prints": 7
+    },
+    "EventLiveFillGeneral": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventHandGeneral": {
+      "success": true,
+      "axiom_prints": 13
+    },
+    "Lend": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "OwnerVars": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventScalarDefReady": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastOpenMany": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventFlagEdges": {
+      "success": true,
+      "axiom_prints": 11
+    },
+    "EventPastDefScalar": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "Runs": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "Stores": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventEnds": {
+      "success": true,
+      "axiom_prints": 21
+    },
+    "EventPutPlace": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventEnd": {
+      "success": true,
+      "axiom_prints": 7
+    },
+    "EventSettled": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "OwnerProof": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventOpenSchedule": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPutArenaSuffix": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventSwapHeld": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPutNestedSuffix": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventSize": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventFindBeforeReset": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventRestReady": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventCountFit": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPastDeepNoView": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "Finds": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventCheck": {
+      "success": true,
+      "axiom_prints": 10
+    },
+    "EventSwapWholeAfterRead": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPastEnds": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "Cover": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventSwapBind": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "Theorems": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPutPlaceEnd": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPutElemLive": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventEndFrame": {
+      "success": true,
+      "axiom_prints": 8
+    },
+    "EventPastSet": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventLiveAssign": {
+      "success": true,
+      "axiom_prints": 7
+    },
+    "EventAppendPlain": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventMakeShapeReady": {
+      "success": true,
+      "axiom_prints": 7
+    },
+    "EventOutOff": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventPastDrop": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventGetsMore": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastRet": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPutElement": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventDefLend": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventDefNumMore": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPutWholeMore": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPastFillRoot": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventLiveNew": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventPriorCheck": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventPutMoreNone": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventOpenReadFact": {
+      "success": true,
+      "axiom_prints": 9
+    },
+    "EventPutWholeJudge": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventFill": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventNewComplete": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPastSetMarks": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventCLink": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventDefText": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventOpenHead": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventZeroFit": {
+      "success": true,
+      "axiom_prints": 12
+    },
+    "EventPutOrdinary": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPendingPlace": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventLiveFillComplete": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventFillRootDead": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventDefMetaReady": {
+      "success": true,
+      "axiom_prints": 7
+    },
+    "CallInfer": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventFillRootEventDead": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventOpenSingle": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventDefOrdinary": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPastSwapGhost": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventSwapJudge": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventOpenReadReady": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventLiveControl": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventCallLive": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPutCapturedLive": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventSwapWholeReady": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "Steps": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventRevisedAll": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventSwapMarks": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventSet": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventPastDefMeta": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventOpen": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventMore": {
+      "success": true,
+      "axiom_prints": 14
+    },
+    "EventFillCov": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "Gets": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventPutElemFind": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventRestFallback": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventFillCompleteNode": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventTag": {
+      "success": true,
+      "axiom_prints": 16
+    },
+    "EventFillNestedEvent": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPutCapturedLocal": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPastOpenCached": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventPastSwapWhole": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventIteratorShapeBoundary": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventMoreControl": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventAllocatePending": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventNew": {
+      "success": true,
+      "axiom_prints": 23
+    },
+    "EventSwap": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPastPutWhole": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventSwapWholeLive": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastOut": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventMaskedHandDead": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "BaseRun": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "Logic": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventRet": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPutElementHere": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventRebind": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventPastHand": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventChange": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventSwapWholeGhost": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "Mean": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventReached": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventOpenReadOk": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventMaskedHand": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventRead": {
+      "success": true,
+      "axiom_prints": 7
+    },
+    "EventPastDefExact": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventNewPart": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventPastDefMark": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventOtherSelected": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastDef": {
+      "success": true,
+      "axiom_prints": 10
+    },
+    "EventLiveCallLink": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventOpenSingleLive": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventOwnedBeginSelect": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPutOrdinaryLive": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventEndsMoreLive": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventDef": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventOpenBind": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPastPoint": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventDefScalarMore": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventDefNum": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventSwapRead": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventHandMore": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "BaseRead": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventPutWholeFacts": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventDefOrdinaryMore": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "Syntax": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventArgsLive": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPutTyped": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventDefJudge": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventOpenParts": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventGetMask": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventSwapGhostLive": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventTypCore": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventTagEdges": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventOpenJudge": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPastWrites": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventPutTables": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "Part": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventDefForm": {
+      "success": true,
+      "axiom_prints": 7
+    },
+    "EventFillNestedLive": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventSwapTailLink": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastControl": {
+      "success": true,
+      "axiom_prints": 9
+    },
+    "EventTurnCase": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventDefTakePlain": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPutRelations": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventMaskOtherSet": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventPastUse": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventEither": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventCarry": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventSwapNested": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventSetFresh": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventFindCore": {
+      "success": true,
+      "axiom_prints": 9
+    },
+    "EventPastReach": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventDeepPlain": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "Ways": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "Ask": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventSwapGhost": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventOpenCommute": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventArgs": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventDefSetLive": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventDeep": {
+      "success": true,
+      "axiom_prints": 19
+    },
+    "EventPastFillNested": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventArenaWrite": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "After": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventMoreStore": {
+      "success": true,
+      "axiom_prints": 11
+    },
+    "EventReturn": {
+      "success": true,
+      "axiom_prints": 8
+    },
+    "EventDefTakeFull": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastArena": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventDefMeta": {
+      "success": true,
+      "axiom_prints": 8
+    },
+    "EventFillNodeCov": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventPastDefLendSlice": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastFillSwap": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "Typed": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventLendCore": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "Fits": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventPastHead": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventJoin": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventHand": {
+      "success": true,
+      "axiom_prints": 8
+    },
+    "EventPoint": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "Load": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventOut": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventInLocDeferred": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventPutWholeAfter": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventLiveBegin": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventLengthFrame": {
+      "success": true,
+      "axiom_prints": 13
+    },
+    "EventReachedGone": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventStoreStable": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventOpenScheduleActual": {
+      "success": true,
+      "axiom_prints": 8
+    },
+    "EventPastDefClosure": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventPutRootSuffix": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "Acts": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "Judge": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventSwapWholeBind": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventSwapTail": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventCountShape": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventDefLiteralExact": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventDefNumEvent": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPutLastLive": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "Gone": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventOpenFrame": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventLiveState": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventPastSwapOther": {
+      "success": true,
+      "axiom_prints": 7
+    },
+    "EventBegin": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventArenaCommute": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPutSuffix": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventLiveHand": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPastNew": {
+      "success": true,
+      "axiom_prints": 8
+    },
+    "EventCallBody": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventPastDefClosureEvent": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastMaskedHand": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "Call": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "NumRight": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventDefTake": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "ShapeJunk": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventNewExistingDead": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "OwnerNames": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventMoreJudge": {
+      "success": true,
+      "axiom_prints": 8
+    },
+    "Library": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPastChange": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventMaskedMove": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventPutElemJudge": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "Match": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventPutWholeLive": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventDefPartsDead": {
+      "success": true,
+      "axiom_prints": 7
+    },
+    "EventDefLendSlice": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventMeanwhileHeld": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventSwapWrites": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "NumLink": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPutLast": {
+      "success": true,
+      "axiom_prints": 9
+    },
+    "EventPastDefLiteral": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventDrop": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastAround": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "Types": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventMorePlace": {
+      "success": true,
+      "axiom_prints": 13
+    },
+    "EventOpenNum": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventCore": {
+      "success": true,
+      "axiom_prints": 21
+    },
+    "EventLendCoreExact": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventSmall": {
+      "success": true,
+      "axiom_prints": 7
+    },
+    "EventDefLendFull": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventMask": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventSetType": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventDefBuild": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventPastDefLendSome": {
+      "success": true,
+      "axiom_prints": 6
+    },
+    "EventPastDefExtra": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastDefText": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "Owner": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventCall": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPutGeneralStores": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventSwapAfterRead": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPastDeepClosure": {
+      "success": true,
+      "axiom_prints": 7
+    },
+    "EventSwapWas": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "Put": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "SyntaxRead": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventLiveTag": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastContract": {
+      "success": true,
+      "axiom_prints": 12
+    },
+    "EventPastLook": {
+      "success": true,
+      "axiom_prints": 8
+    },
+    "EventLiveEnd": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventOpenCached": {
+      "success": true,
+      "axiom_prints": 12
+    },
+    "EventUnmask": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "OwnerEvents": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventSwapWholeSet": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventPastMask": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "EventPutJudge": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventHandPlain": {
+      "success": true,
+      "axiom_prints": 11
+    },
+    "EventTypeKeep": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventSwapOtherLive": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "OwnerBits": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "TypedRead": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventPut": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPastPutWholeEvent": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPastReads": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventPutWholeLocal": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventDefLiteralMore": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventPastCheck": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventChangeMoreLive": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventLendSomeMachine": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventNewFreshDead": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "OwnerParts": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventFailCase": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastOpenManyEvent": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventBindAssoc": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventCallHead": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "EventPastTag": {
+      "success": true,
+      "axiom_prints": 13
+    },
+    "EventSwapRoot": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventDefMake": {
+      "success": true,
+      "axiom_prints": 8
+    },
+    "EventSizeFull": {
+      "success": true,
+      "axiom_prints": 10
+    },
+    "EventPastDefLend": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "EventStepToCore": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventWho": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "Kept": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventPutElemAfterClean": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventRestZero": {
+      "success": true,
+      "axiom_prints": 5
+    },
+    "Moves": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventLiveWrite": {
+      "success": true,
+      "axiom_prints": 2
+    },
+    "OwnerRun": {
+      "success": true,
+      "axiom_prints": 1
+    },
+    "EventSwapGather": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastSize": {
+      "success": true,
+      "axiom_prints": 4
+    },
+    "Keep": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "Fitted": {
+      "success": true,
+      "axiom_prints": 0
+    },
+    "EventFillStep": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventPastSizeMore": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventLiveChange": {
+      "success": true,
+      "axiom_prints": 10
+    },
+    "EventSwapWholeTail": {
+      "success": true,
+      "axiom_prints": 2
+    }
+  },
+  "excluded_legacy_experiment": "CallLink (not imported by active proof; incompatible old G expressions)"
+}
