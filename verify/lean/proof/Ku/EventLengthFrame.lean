@@ -1,3 +1,4 @@
+import Ku.EventCountShape
 import Ku.EventSet
 import Ku.EventCarry
 namespace Ku.Event.Revised
@@ -29,39 +30,88 @@ inductive LenValue : Val → Val → Prop
   | same (v : Val) : LenValue v v
   | slice (h : k ≤ n) : LenValue (.ref o w wr (some (i,n)) b node) (.ref o w wr (some (i,k)) b node)
   | list : LenValue (.list l n) (.list l k)
+  | count : eraseCount v = eraseCount v' → LenValue v v'
 
-theorem LenValue.none (h : LenValue v v') : v' = .none ↔ v = .none := by cases h <;> simp
+theorem LenValue.none (h : LenValue v v') : v' = .none ↔ v = .none := by
+  cases h <;> try simp
+  rename_i he
+  constructor
+  · rintro rfl
+    exact erase_none.mp he
+  · rintro rfl
+    exact erase_none.mp he.symm
 
-theorem LenValue.int (h : LenValue v v') (hv : v' = .int n) : v = .int n := by cases h <;> simp_all
+theorem LenValue.int (h : LenValue v v') (hv : v' = .int n) : v = .int n := by
+  cases h <;> try simp_all
+  rename_i he
+  subst v'
+  exact erase_int.mp he
 
-theorem LenValue.alt (h : LenValue v v') (hv : v = .alt t l) : v' = .alt t l := by cases h <;> simp_all
+theorem LenValue.int_forward (h : LenValue v v') (hv : v = .int n) : v' = .int n := by
+  cases h <;> try simp_all
+  rename_i he
+  subst v
+  exact erase_int.mp he.symm
 
-theorem LenValue.codes (h : LenValue v v') : codesOf v' = codesOf v := by cases h <;> rfl
+theorem LenValue.alt (h : LenValue v v') (hv : v = .alt t l) : ∃ l', v' = .alt t l' := by
+  cases h <;> try simp_all
+  rename_i he
+  subst v
+  exact erase_alt he.symm
 
-theorem LenValue.sel (h : LenValue v v') (s : Sel) : v'.sel s = v.sel s := by
-  cases h <;> cases s <;> rfl
+theorem LenValue.codes (h : LenValue v v') : codesOf v' = codesOf v := by
+  cases h <;> try rfl
+  rename_i he
+  rw [← erase_codes v',← erase_codes v,he]
+
+theorem LenValue.sel_forward (h : LenValue v v') (hu : v.sel s = .ok u) :
+    ∃ u', v'.sel s = .ok u' ∧ LenValue u u' := by
+  cases h
+  case same => exact ⟨u,hu,.same _⟩
+  case slice => cases s <;> cases hu
+  case list => exact ⟨u,by cases s <;> exact hu,.same _⟩
+  case count he =>
+    obtain ⟨u',hs,hr⟩ := erase_sel_forward he hu
+    exact ⟨u',hs,.count hr⟩
+
+theorem LenValue.sel_back (h : LenValue v v') (hu : v'.sel s = .ok u') :
+    ∃ u, v.sel s = .ok u ∧ LenValue u u' := by
+  cases h
+  case same => exact ⟨u',hu,.same _⟩
+  case slice => cases s <;> cases hu
+  case list => exact ⟨u',by cases s <;> exact hu,.same _⟩
+  case count he =>
+    obtain ⟨u,hs,hr⟩ := erase_sel_forward he.symm hu
+    exact ⟨u,hs,.count hr.symm⟩
 
 theorem LenValue.get_forward (h : LenValue v v') (hv : v.get w = .ok u) :
     ∃ u', v'.get w = .ok u' ∧ LenValue u u' := by
-  cases w with
+  induction w generalizing v v' with
   | nil => cases hv; exact ⟨v',rfl,h⟩
-  | cons s w =>
-    refine ⟨u,?_,.same u⟩
-    simpa only [Val.get,h.sel] using hv
+  | cons s w ih =>
+    obtain ⟨v0,hv0,hg⟩ := Got.bind_ok hv
+    obtain ⟨v1,hv1,hr⟩ := h.sel_forward hv0
+    obtain ⟨u',hu',hrel⟩ := ih hr hg
+    exact ⟨u',by simp [Val.get,hv1,Got.bind,hu'],hrel⟩
 
 theorem LenValue.get_back (h : LenValue v v') (hv : v'.get w = .ok u') :
     ∃ u, v.get w = .ok u ∧ LenValue u u' := by
-  cases w with
+  induction w generalizing v v' with
   | nil => cases hv; exact ⟨v,rfl,h⟩
-  | cons s w =>
-    refine ⟨u',?_,.same u'⟩
-    simpa only [Val.get,h.sel] using hv
+  | cons s w ih =>
+    obtain ⟨v1,hv1,hg⟩ := Got.bind_ok hv
+    obtain ⟨v0,hv0,hr⟩ := h.sel_back hv1
+    obtain ⟨u,hu,hrel⟩ := ih hr hg
+    exact ⟨u,by simp [Val.get,hv0,Got.bind,hu],hrel⟩
 
 theorem LenValue.refs (h : LenValue v v') {r' : Ref} (hr : r' ∈ Ku.Cover.refs v') :
     ∃ r, r ∈ Ku.Cover.refs v ∧ Narrow r r' := by
   cases h with
   | same v => exact ⟨r',hr,.refl _⟩
   | list => exact ⟨r',hr,.refl _⟩
+  | count he =>
+    rw [← erase_refs v',← he,erase_refs v] at hr
+    exact ⟨r',hr,.refl _⟩
   | @slice k n o w wr i b node hle =>
     by_cases hz : o = 0 ∧ w = [] ∧ i = 0 ∧ n = 0 ∧ node = false
     · obtain ⟨rfl,rfl,rfl,rfl,rfl⟩ := hz
@@ -144,8 +194,9 @@ theorem LenFrame.leads (h : LenFrame st st') (hn : Narrow r r') (hl : Leads st r
   refine ⟨v',by rwa [hn.obj,hn.way],fun he => hne (hrel.none.mp he),?_⟩
   intro i k hk j hj
   obtain ⟨n,hn0,hle⟩ := hn.bound i k hk
-  rw [hrel.sel]
-  exact hslots i n hn0 j (Nat.lt_of_lt_of_le hj hle)
+  obtain ⟨u,hu,hne0⟩ := hslots i n hn0 j (Nat.lt_of_lt_of_le hj hle)
+  obtain ⟨u',hu',huRel⟩ := hrel.sel_forward hu
+  exact ⟨u',hu',fun he => hne0 (huRel.none.mp he)⟩
 
 theorem LenFrame.reach (h : LenFrame st st') (hn : Narrow r r')
     (hk : Reach st' r' k') : ∃ k, Reach st r k ∧ Narrow k k' := by
@@ -224,7 +275,7 @@ theorem LenFrame.flag (h : LenFrame st st') (hf : Flag ρ st x l) : Flag ρ st' 
     obtain ⟨v,hv,rel⟩ := h.var_back hv'
     rcases hf v hv with he | he
     · exact .inl (rel.none.mpr he)
-    · right; subst v; cases rel; rfl
+    · exact .inr (rel.int_forward he)
   | some l =>
     intro n hn hn0 y hy
     obtain ⟨v,hv,rel⟩ := h.var_back hn
@@ -247,8 +298,9 @@ theorem LenFrame.asked_cov (h : LenFrame st st') {f : Fact}
     intro hn
     obtain ⟨t,l,hr,hm⟩ := ht hn
     obtain ⟨u,hu,rel⟩ := h.read_forward hr
-    rw [rel.alt rfl] at hu
-    exact ⟨t,l,hu,hm⟩
+    obtain ⟨l',he⟩ := rel.alt rfl
+    rw [he] at hu
+    exact ⟨t,l',hu,hm⟩
 
 /-- Memory facts, loan paths, and all references reachable through nodes
 survive the length edit. The H/I fields are passed separately, as in E. -/
@@ -392,7 +444,11 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 variable {st st' : St}
 
-theorem LenValue.owned (h : LenValue v v') : v'.owned = v.owned := by cases h <;> rfl
+theorem LenValue.mark_mem (h : LenValue v v') :
+    (.mark k a s : Val) ∈ v'.owned ↔ .mark k a s ∈ v.owned := by
+  cases h <;> try rfl
+  rename_i he
+  rw [← erase_mark v',← erase_mark v,he]
 
 theorem LenFrame.of (h : LenFrame st st') (hn : Narrow r r') :
     Of st' a since r' ↔ Of st a since r := by
@@ -427,8 +483,8 @@ theorem LenFrame.marks (h : LenFrame st st') {f : Fact} {ns : Num.State}
   refine ⟨?_,?_,?_,?_⟩
   · intro l n v' k a s hn hv' hm
     obtain ⟨v,hv,rel⟩ := h.lies hv'
-    rw [rel.owned] at hm
-    obtain ⟨m,hm,hvar,hmark⟩ := hc.marks l n v k a s hn hv hm
+    have hm' := rel.mark_mem.mp hm
+    obtain ⟨m,hm,hvar,hmark⟩ := hc.marks l n v k a s hn hv hm'
     exact ⟨m,hm,hvar,h.mark hmark⟩
   · obtain ⟨m,hm,hn,hy,hs⟩ := hc.made
     refine ⟨m,hm,hn,?_,?_⟩

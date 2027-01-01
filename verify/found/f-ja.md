@@ -10,6 +10,8 @@ Cover の反映を待つ begin/def/new/fill の主証明には手を付けず、
 
 - size: EventSizeFull.lean の Revised.event_size が通過。Judge.does の num→usable→counts→cleanup を実際の goes と結合し、Base.step の数の評価、変数の実際の非空slice読出し、範囲内短縮の write、AtとGrow/Retの接続を証明。範囲外は通常機械（small=false）で stop。Num.give_right と実メモリの新しい数評価（size_numOf）で数の事実を構成し、LenFrame.marks によりHのAsideも証明から構成した。SizeRules として I の nums 有効・型と full・Settled/Counts/fine・長さ上限65535・通常機械（small=false）、G/H/I の変数別名なし・NoArenaAt を明記。small=true の切り詰め試験機械の特殊分岐は対象外。名前付き条件下の局所本体は16/23（全体の Parts は未完）。Lean 4.37.1、sorryAx/追加axiom/新規警告0。
 
+- change の追加部品: EventCountShape.lean の eraseCount/list_count_set で任意のネスト場所のリスト長変更が他のメモリ構造を変更しないことを示した。EventCountFit.lean の set_count_fit で、変更先のリストが Fits を満たせば、それを含むオブジェクトの厳密な Fits も保持することを示した。EventLengthFrame はこのネストした長さ変更も扱う形へ拡張、size の再コンパイルも成功。Lean 4.37.1、エラー・警告・sorryAx 0。change の実際の Judge.write と数・more の対応、イベント本体はまだ未完。次に指示された Val' 更新の取り込みを優先する。
+
 ## レビュー反映の到達点（最新・2027-01-01）
 
 **旧形で局所本体が通った15件すべてを新しい共通形へ移行した（15/15）。** 対象は join / either / head / out / point / aim / look（浅い・深い）/ drop / tag / check / end / turn / fail / call / ret。新しい文は `Ku.Event.Revised`。旧形はまだ未移行の8件の部品・過去の比較のために保存しており、完成数の根拠にはしない。
