@@ -201,3 +201,5 @@ EventDefLendSlice.dead_part_lend_slice_rule: def の lend .all/.cut（通常の�
 EventAppendPlain: text のような非nodeオブジェクトを末尾に追加する時、既存の値の There/Said を保つ補題と Cov/Typ/Tab を保持する補題を作った。名前や caller out の範囲は Live.NewBoundary から供給し、印・数の Aside だけを別条件にする。標準3公理のみ。text Part と既存 Carried の成長に利用する。
 
 EventDefText.dead_part_text_rule: 文字列 Part の actual .text n は型付き junk の [n]u8 を確保し、読み取り専用sliceを返す。textG の表を伸ばして strict Fits/Tells/There/Said を導出し、Mem/Fine/Cov/Typ/Tab/Settled/Live と以前に運搬した値の Carried を同時に保存。Grown を返す。Aside の印・数の条件のみ。今後の lenRange で text 長の上限は I の静的検査として使う。標準3公理のみ。
+
+I の追加検査 fill-more-scan.lean / fill-more-check.py: 実際の判定の最終巡で、fill の hand の後にも more が残る回数を数える。併せて .var + [.to] の root 候補とそれ以外の syntactic fill を分ける。受理例で fill_more が出たら例を保存して止める。native runner の先頭64例で実行を確認、全コーパスを続行中（この時点では全例0を確認したとは言わない）。
