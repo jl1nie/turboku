@@ -46,7 +46,6 @@ def partedB : List Take → Bool
 def openGaps (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart : Bool) : List String :=
   let owner := match p with | ⟨.var y, []⟩ => c.D.own (tyOf c y) | _ => false
   if !inTurn c f p names apart then ["open: another order, another fact"]
-  else if apart && !owner then ["open: taken apart, and it has no owner"]
   else if names.any fun x => tookPart x.2 then match p, takesOf names with
     | ⟨.var y, []⟩, some l =>
       if owner && l.all (fun x => x.1 != y && x.2.1.root == p.root && !x.2.1.way.isEmpty && x.2.1.way.all fixedStep && (x.2.2 != .copy || !c.D.own (tyOf c x.1))) &&

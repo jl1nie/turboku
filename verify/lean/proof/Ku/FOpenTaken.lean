@@ -364,7 +364,7 @@ structure OpenTakenReady (S : World) (pr : Prog) (c : Cx) (g : Call) (k : Nat) (
     (y : Nat) (l : List Take) (apart : Bool) (w : W) : Prop where
   /-- the order in which what is left is given up first comes out at the same -/
   same : (openMidJ ⟨.var y,[]⟩ (takes l) apart c w).2.f = (openTakenW c y l apart w).f
-  goes : ((l.any fun x => x.2.2.isOut) || apart) = true
+  goes : ((l.any fun x => x.2.2.isOut) || apart && c.D.own (openHeadJ ⟨.var y,[]⟩ c w).1.1.ty) = true
   solo : pr.solo k y = true
   places : ∀ x ∈ l, TakePlace c ρ y x
   ways : l.Pairwise fun a b => a.2.2 = .out → partWays (selsOf a.2.1.way) (selsOf b.2.1.way) = true
@@ -391,7 +391,7 @@ theorem event_open_taken_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
     (start : OpenStartReady pr g k ρ st ⟨.var y,[]⟩ (there ⟨.var y,[]⟩ false (M.cx k) (reset w i)).1 t b)
     (ready : OpenTakenReady M.S pr (M.cx k) g k (M.dead k i) fn e ρ st y l apart (reset w i))
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (openMidJ ⟨.var y,[]⟩ (takes l) apart (M.cx k) (reset w i)).2).2)
-    (clean : ∀ g' s ρ', CoreCleanRule M.S (M.cx k) k rest g' ρ' s
+    (clean : ∀ g' s ρ', Grown g g' → EnvStep (binds e.what) ρ ρ' → CoreCleanRule M.S (M.cx k) k rest g' ρ' s
       (openMidJ ⟨.var y,[]⟩ (takes l) apart (M.cx k) (reset w i)).2 e.gone (M.dead k i))
     (dead : DeadEdges M k e (M.dead k i))
     (guard : ∀ ρ', CoreGuardRule (M.cx k) ρ' e (judgeAfter (M.cx k) i w).f)
@@ -406,7 +406,9 @@ theorem event_open_taken_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
   have spent : pr.spent k ⟨.var y,[]⟩ (takes l) apart = true := by
     have e0 : ∀ f : Nat × Part → Bool, (∀ x h q, f (x,How.part q h) = h.isOut) → (takes l).any f = l.any fun x => x.2.2.isOut := by
       intro f h; unfold takes; rw [List.any_map]; congr 1; funext x; exact h ..
-    have gs := ready.goes
+    have gs : ((l.any fun x => x.2.2.isOut) || apart) = true := by
+      have gs := ready.goes
+      cases apart <;> simp_all
     simp only [Prog.spent,ready.solo,Bool.true_and]
     rw [e0 _ (fun _ h _ => by cases h <;> rfl),Bool.or_comm]; exact gs
   rw [spent]
@@ -427,7 +429,8 @@ theorem event_open_taken_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
   have ha2 : AtCore (M.cx k) g ρ s (openTakenPartW (M.cx k) y l (reset w i)).f := takenMarks_core ha1
   have give := ready.left a s hp ha2
   have moved := (tri_openRest (c := M.cx k) (r := (openHeadJ ⟨.var y,[]⟩ (M.cx k) (reset w i)).1.1) (y := y)
-    (asked := (openHeadJ ⟨.var y,[]⟩ (M.cx k) (reset w i)).1.2.2.2) (names := takes l) (took := l.any fun x => x.2.2.isOut) (apart := apart)
+    (asked := (openHeadJ ⟨.var y,[]⟩ (M.cx k) (reset w i)).1.2.2.2) (names := takes l) (took := l.any fun x => x.2.2.isOut)
+    (apart := apart && (M.cx k).D.own (openHeadJ ⟨.var y,[]⟩ (M.cx k) (reset w i)).1.1.ty)
     (f := (openTakenPartW (M.cx k) y l (reset w i)).f) ready.goes).spec _ rfl ready.okLeft
   have given := give_up_core (y := y) ha2 hl ready.full at_.1 at_.2 moved.1 moved.2 give
   obtain ⟨c,hc,clive⟩ : ∃ c, s.objs[a.o]? = some c ∧ c.live = true := by
@@ -455,13 +458,13 @@ theorem event_open_taken_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
       (fun x o ne ho e => ne (hl.injective x y a.o (e ▸ ho) at_.1)) (by unfold openTakenGots; rw [List.map_map]; exact takenParts_names ..) ready.places ready.ways said1 there_ moved.2
       (ready.gets a s vs t1 hp there_ hspend)
     show Safe (((takes l).foldlM (openE ⟨.var y,[]⟩ a) (s,ρ)).bind _) _
-    refine Safe.bind names fun (s3,ρ') _ ⟨g',t2,hg,hat,hlt,owes,more⟩ => ?_
+    refine Safe.bind names fun (s3,ρ') hfold ⟨g',t2,hg,hat,hlt,owes,more⟩ => ?_
     obtain ⟨s4,h4,al2⟩ := owes.spend at_.2
     show Safe ((s3.spend a).bind fun s => doneE rest k e s ρ') _
     rw [h4]
     have after := congrArg W.f (open_judge_mid (w := w) hj gone).symm
     exact done_core_live_dead (w := w) (i := i) (mid := (openMidJ ⟨.var y,[]⟩ (takes l) apart (M.cx k) (reset w i)).2)
-      hg (ready.same.symm ▸ hat.alike al2 more) (hlt.alike al2) okClean (clean g' s4 ρ') after dead (guard ρ') (selected ρ') (edge ρ')
+      hg (ready.same.symm ▸ hat.alike al2 more) (hlt.alike al2) okClean (clean g' s4 ρ' hg (hw ▸ EnvStep.open_ _ hfold)) after dead (guard ρ') (selected ρ') (edge ρ')
       (by intro r hr; rw [hw] at hr; cases hr)
 
 /-! ## The sites -/
@@ -482,7 +485,7 @@ structure NamesOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   start : OpenStartReady pr g k ρ st p (there p false (B.M.cx k) (reset w i)).1 t b
   ready : OpenNamesReady B.M.S pr (B.M.cx k) g k (B.M.dead k i) fn e ρ st p names apart (reset w i)
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (openMidJ p names apart (B.M.cx k) (reset w i)).2).2
-  clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s (openMidJ p names apart (B.M.cx k) (reset w i)).2 e.gone (B.M.dead k i)
+  clean : ∀ g' s ρ', Grown g g' → EnvStep (binds e.what) ρ ρ' → CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s (openMidJ p names apart (B.M.cx k) (reset w i)).2 e.gone (B.M.dead k i)
 
 theorem namesOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -509,7 +512,7 @@ structure TakenOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   start : OpenStartReady pr g k ρ st ⟨.var y,[]⟩ (there ⟨.var y,[]⟩ false (B.M.cx k) (reset w i)).1 t b
   ready : OpenTakenReady B.M.S pr (B.M.cx k) g k (B.M.dead k i) fn e ρ st y takes_ apart (reset w i)
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (openMidJ ⟨.var y,[]⟩ (takes takes_) apart (B.M.cx k) (reset w i)).2).2
-  clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s (openMidJ ⟨.var y,[]⟩ (takes takes_) apart (B.M.cx k) (reset w i)).2 e.gone (B.M.dead k i)
+  clean : ∀ g' s ρ', Grown g g' → EnvStep (binds e.what) ρ ρ' → CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s (openMidJ ⟨.var y,[]⟩ (takes takes_) apart (B.M.cx k) (reset w i)).2 e.gone (B.M.dead k i)
 
 theorem takenOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}

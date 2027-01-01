@@ -1410,7 +1410,8 @@ def does (e : Mean.Node) (gone : Option (List (Nat × Bool))) : J Unit := do
         if marks.isEmpty && (match r.ty with | .enum .. => true | _ => false) then upd fun f => { f with marks := ⟨1000005, [], [], [], []⟩ :: f.marks }
         gets x { g with marks := [1000005] }
       else gets x { g with marks := [] }
-    if took || apart then
+    -- Without an owner in it, it is still there when names for its parts are made.
+    if took || apart && owned then
       if let some x := v then
         -- What has an owner of its own and got no name.
         let mvs := names.filterMap fun (_, q) => match q with | .take q true => (q.way.getLast?).map (fun | .in_ t n _ => .in_ t n none | s => s) | _ => none

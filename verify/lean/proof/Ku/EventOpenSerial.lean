@@ -72,7 +72,7 @@ def openFullJ (p : Place) (names : List (Nat × Part)) (apart : Bool) (gone : Li
     let took := got.1
     let all := got.2
     openBindJ c r marks all
-    openFinishJ c r v asked names took apart gone
+    openFinishJ c r v asked names took (apart && owned) gone
 
 def openBindOneJ (c : Cx) (r : Found) (marks : List Nat) (x : Nat × Judge.Got) : J Unit := do
   if marky c.D (c.f.types.getD x.1 .void) then
@@ -132,13 +132,13 @@ def openMidJ (p : Place) (names : List (Nat × Part)) (apart : Bool) : J Unit :=
   let (r,v,marks,asked) ← openHeadJ p
   let (took,all) ← openPartsJ asked names
   openBindJ (← read) r marks all
-  openRestJ (← read) r v asked names took apart
+  openRestJ (← read) r v asked names took (apart && (← read).D.own r.ty)
 
 /-- The machine's order. -/
 def openSerialJ (p : Place) (names : List (Nat × Part)) (apart : Bool) : J Unit := do
   let (r,v,marks,asked) ← openHeadJ p
   names.forM (openStepJ (← read) r (openHolds (← read) (names.map (·.1))) marks)
-  openRestJ (← read) r v asked names (names.any fun x => tookPart x.2) apart
+  openRestJ (← read) r v asked names (names.any fun x => tookPart x.2) (apart && (← read).D.own r.ty)
 
 def addMarks (l : List MF) (w : W) : W := {w with f := {w.f with marks := l ++ w.f.marks}}
 
@@ -197,7 +197,8 @@ def takenGetsW (c : Cx) : List (Nat × Judge.Got) → W → W
 def openTakenPartW (c : Cx) (y : Nat) (l : List Take) (w : W) : W :=
   takenMarksW c (openHeadJ ⟨.var y,[]⟩ c w).1.1 (openHeadJ ⟨.var y,[]⟩ c w).1.2.2.1 l (takenPartsW c l (openHeadJ ⟨.var y,[]⟩ c w).2).2
 def openTakenLeftW (c : Cx) (y : Nat) (l : List Take) (apart : Bool) (w : W) : W :=
-  (openRestJ c (openHeadJ ⟨.var y,[]⟩ c w).1.1 (some y) (openHeadJ ⟨.var y,[]⟩ c w).1.2.2.2 (takes l) (l.any fun x => x.2.2.isOut) apart c
+  (openRestJ c (openHeadJ ⟨.var y,[]⟩ c w).1.1 (some y) (openHeadJ ⟨.var y,[]⟩ c w).1.2.2.2 (takes l) (l.any fun x => x.2.2.isOut)
+    (apart && c.D.own (openHeadJ ⟨.var y,[]⟩ c w).1.1.ty) c
     (openTakenPartW c y l w)).2
 /-- What the names get. -/
 def openTakenGots (c : Cx) (y : Nat) (l : List Take) (w : W) : List (Nat × Judge.Got) :=

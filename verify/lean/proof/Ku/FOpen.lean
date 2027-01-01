@@ -203,6 +203,120 @@ theorem openNames_eq (c : Cx) (r : Found) (holds marks : List Nat) (l : List (Na
     rw [openBindOne_eq]
     rfl
 
+/-! What is opened stays where it is, and what it is, if no part is taken out and no name is where it lies. -/
+
+def Grows (st s : St) : Prop := ∀ (i : Nat) (b : Obj), st.objs[i]? = some b → s.objs[i]? = some b
+theorem Grows.same {st s : St} (h : Same st s) : Grows st s := fun _ _ hb => by rw [h.objs]; exact hb
+theorem Grows.push {st s : St} {b : Obj} (h : s.objs = st.objs ++ [b]) : Grows st s :=
+  fun i c hc => by rw [h,List.getElem?_append_left (List.getElem?_eq_some_iff.mp hc).1]; exact hc
+theorem Grows.read {st s : St} {a : Base.At} {u : Val} (h : Grows st s) (r : st.read a = .ok u) : s.read a = .ok u := by
+  obtain ⟨b,h1,h2,h3⟩ := read_get r
+  simp only [St.read,St.obj,h _ _ h1,h2,ite_true,bind,Got.bind]; exact h3
+
+theorem make_grows {st s : St} {ρ : Env} {K : Option (Place × Base.At)} {q : Part} {v : Val} (took : tookPart q = false)
+    (h : q.make st ρ K = .ok (v,s)) : Grows st s := by
+  have num : ∀ {t t' : St} {v : Val} {n : Int}, t.num v = .ok (n,t') → Same t t' := by
+    intro t t' v n h
+    unfold St.num at h; split at h <;> cases h
+    · exact Same.rfl_
+    · exact same_any
+  cases q with
+  | num e =>
+    unfold Part.make at h
+    split at h
+    · rename_i e1; cases e1
+      obtain ⟨⟨a,s1⟩,h1,h⟩ := Got.bind_ok h
+      obtain ⟨u,_,h⟩ := Got.bind_ok h
+      obtain ⟨⟨n,s2⟩,h2,h⟩ := Got.bind_ok h
+      cases h
+      exact .same (((find_same h1).trans (num h2)).trans same_saw)
+    · rename_i e1; cases e1
+      obtain ⟨⟨n,s1⟩,h1,h⟩ := Got.bind_ok h
+      cases h
+      exact .same (eval_same h1)
+    all_goals rename_i e1; cases e1
+  | take p mv =>
+    cases mv with
+    | true => cases took
+    | false =>
+      unfold Part.make at h
+      obtain ⟨⟨a,s1⟩,h1,h⟩ := Got.bind_ok h
+      obtain ⟨u,_,h⟩ := Got.bind_ok h
+      split at h
+      · cases h
+      · simp only [Bool.false_eq_true,ite_false] at h
+        split at h
+        · cases h; exact .same ((find_same h1).trans same_saw)
+        · cases h
+  | lend p w as =>
+    unfold Part.make at h
+    obtain ⟨⟨a,s1⟩,h1,h⟩ := Got.bind_ok h
+    obtain ⟨u,_,h⟩ := Got.bind_ok h
+    have e1 := find_same h1
+    have e2 := e1.trans (same_coin (st := s1))
+    have e3 := e2.trans (same_coin (st := s1.coin.2))
+    refine .same ?_
+    cases as with
+    | one => cases h; exact e1
+    | all => obtain ⟨_,_,h⟩ := Got.bind_ok h; cases h; exact e1
+    | some_ =>
+      obtain ⟨_,_,h⟩ := Got.bind_ok h
+      dsimp only at h
+      split at h
+      · cases h
+      · cases h; exact e2
+    | other =>
+      obtain ⟨z,_,h⟩ := Got.bind_ok h
+      cases z with
+      | none => cases h; exact e2
+      | some z =>
+        dsimp only at h
+        split at h <;> (cases h; exact e2)
+    | rest => obtain ⟨_,_,h⟩ := Got.bind_ok h; cases h; exact e3
+    | cut => obtain ⟨_,_,h⟩ := Got.bind_ok h; cases h; exact e3
+  | text n => unfold Part.make at h; cases h; exact .push rfl
+  | new => unfold Part.make at h; cases h; exact .push rfl
+  | fn j => unfold Part.make at h; cases h; exact .same Same.rfl_
+
+theorem set_read_else {st s : St} {ρ ρ' : Env} {x : Nat} {v u : Val} {a : Base.At} (h : Base.set st ρ x v = .ok (s,ρ'))
+    (ne : ρ.lookup x ≠ some a.o) (arena : ∀ o, ρ.lookup x = some o → NoLiveArenaAt st o) (r : st.read a = .ok u) :
+    s.read a = .ok u ∧ ∀ z, ρ.lookup z ≠ some a.o → ρ'.lookup z ≠ some a.o := by
+  obtain ⟨b,h1,h2,h3⟩ := read_get r
+  unfold Base.set at h
+  cases hx : ρ.lookup x with
+  | some ox =>
+    rw [hx] at h
+    dsimp only at h
+    obtain ⟨old,_,h⟩ := Got.bind_ok h
+    obtain ⟨t,hw,h⟩ := Got.bind_ok h
+    cases h
+    refine ⟨?_,fun _ h => h⟩
+    have same : Same st (st.loses old) := same_loses
+    obtain ⟨g,_⟩ := write_bare hw
+    have nox : ¬ a.o = ox := fun e => ne (by rw [hx,e])
+    have e : bareAt s a.o = some (hit ox v a.o (bareObj b)) := by rw [g,bareAt_same same,bare_obj h1]; rfl
+    have ar : b.arena.any (· / 256 == ox) = false := by
+      cases z : b.arena.any (· / 256 == ox) with
+      | false => rfl
+      | true => rw [arena ox hx a.o b h1 z] at h2; cases h2
+    have l : (hit ox v a.o (bareObj b)).live = true := by
+      show (if b.arena.any (· / 256 == ox) then false else b.live) = true
+      rw [ar]; exact h2
+    obtain ⟨d,d1,d2,d3⟩ := bare_live e l
+    have val : (hit ox v a.o (bareObj b)).val = b.val := by simp [hit,bareObj,nox]
+    simp only [St.read,St.obj,d1,d2,ite_true,bind,Got.bind]
+    rw [d3,val]; exact h3
+  | none =>
+    rw [hx] at h
+    have e1 : s = (Base.new st ρ x v).1 := by cases h; rfl
+    have e2 : ρ' = (x,st.objs.length) :: ρ := by cases h; rfl
+    have lt := (List.getElem?_eq_some_iff.mp h1).1
+    refine ⟨(Grows.push (b := {val := v}) (by rw [e1]; rfl)).read r,fun z hz => ?_⟩
+    rw [e2,List.lookup_cons]
+    split
+    · intro h; have := Option.some.inj h; omega
+    · exact hz
+
 /-- What the names need, each in the memory that the ones before it left. -/
 def OpenNamesRules (S : World) (c : Cx) (g : Call) (k : Nat) (d : List Nat) (m : Fun) (e : Ev) (p : Place) (a : Base.At)
     (r : Found) (holds marks : List Nat) : List (Nat × Part) → W → Env → St → Prop
@@ -223,9 +337,10 @@ theorem open_names_core {S : World} {c : Cx} {g g' : Call} {k : Nat} {d : List N
     (ask : AskT g'.S g'.T k (some (p,a)))
     (rules : OpenNamesRules S c g k d m e p a r holds marks l w ρ st) :
     Safe (l.foldlM (openE p a) (st,ρ)) fun (s,ρ') =>
-      ∃ g'', Grown g g'' ∧ AtCore c g'' ρ' s (openNamesW c r holds marks l w).f ∧ Live S g'' k ρ' s d := by
+      ∃ g'', Grown g g'' ∧ AtCore c g'' ρ' s (openNamesW c r holds marks l w).f ∧ Live S g'' k ρ' s d ∧
+        ∀ u, st.read a = .ok u → (∀ x ∈ l, tookPart x.2 = false ∧ ρ.lookup x.1 ≠ some a.o) → s.read a = .ok u := by
   induction l generalizing w g' ρ st with
-  | nil => exact ⟨g',grow,h,live⟩
+  | nil => exact ⟨g',grow,h,live,fun _ h _ => h⟩
   | cons y l ih =>
     obtain ⟨x,q⟩ := y
     obtain ⟨hx,ok,okGets,check,now,next⟩ := rules
@@ -240,9 +355,11 @@ theorem open_names_core {S : World} {c : Cx} {g g' : Call} {k : Nat} {d : List N
     have set := assign_checked_grow_core (openMarksW_core (r := r) (marks := marks) (x := x) ha) hl (world.symm ▸ hfit)
       (world.symm ▸ hscalar) world (G := openGot c x (openName holds marks (part q true c w).1)) (by show Said _ _ _ _ _ (openName holds marks _).v; rw [openName_v]; exact hs) (by show (openName holds marks _).v.has = _; rw [openName_v]; exact full) he hx check (assign v s hv ha hl) okGets
     refine Safe.bind set fun (s',ρ') hset ⟨g'',gg,_,ha',hl'⟩ => ?_
-    refine ih (grow.trans gg) ha' hl' ?_ (next v s s' ρ' hv hset)
-    obtain ⟨T,rfl,le⟩ := gg
-    exact ask.le le
+    have ask' : AskT g''.S g''.T k (some (p,a)) := by obtain ⟨T,rfl,le⟩ := gg; exact ask.le le
+    refine (ih (grow.trans gg) ha' hl' ask' (next v s s' ρ' hv hset)).map fun (z,r) ⟨g3,h1,h2,h3,h4⟩ => ⟨g3,h1,h2,h3,fun u hu hx => ?_⟩
+    obtain ⟨t1,n1⟩ := hx _ (List.mem_cons_self ..)
+    have keep := set_read_else hset n1 ((assign v s hv ha hl).noLive ha.typ hl) ((make_grows t1 hv).read hu)
+    exact h4 u keep.1 fun z hz => ⟨(hx z (List.mem_cons_of_mem _ hz)).1,keep.2 _ (hx z (List.mem_cons_of_mem _ hz)).2⟩
 
 /-! ## What is left is given up -/
 
@@ -320,7 +437,8 @@ theorem openHead_there (c : Cx) (p : Place) (w : W) :
 
 theorem openSerial_eq (c : Cx) (p : Place) (names : List (Nat × Part)) (apart : Bool) (w : W) :
     (openSerialJ p names apart c w).2 =
-      (openRestJ c (openHeadJ p c w).1.1 (openHeadJ p c w).1.2.1 (openHeadJ p c w).1.2.2.2 names (names.any fun x => tookPart x.2) apart c
+      (openRestJ c (openHeadJ p c w).1.1 (openHeadJ p c w).1.2.1 (openHeadJ p c w).1.2.2.2 names (names.any fun x => tookPart x.2)
+        (apart && c.D.own (openHeadJ p c w).1.1.ty) c
         (openNamesW c (openHeadJ p c w).1.1 (openHolds c (names.map (·.1))) (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2)).2 := by
   rw [← openNames_eq]
   rfl
@@ -383,11 +501,20 @@ structure OpenNamesReady (S : World) (pr : Prog) (c : Cx) (g : Call) (k : Nat) (
   rules : ∀ a s, st.find ρ (knownE st p) p = .ok (a,s) →
     OpenNamesRules S c g k d fn e p a (openHeadJ p c w).1.1 (openHolds c (names.map (·.1))) (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2 ρ s
   /-- what is taken apart is a variable that has one owner, and it is given up -/
-  left : apart = true → ∃ y, p = ⟨.var y,[]⟩ ∧ pr.solo k y = true ∧ (openHeadJ p c w).1.2.1 = some y ∧ (∀ x ∈ names, y ≠ x.1) ∧
+  left : (apart && c.D.own (openHeadJ p c w).1.1.ty) = true → ∃ y, p = ⟨.var y,[]⟩ ∧ pr.solo k y = true ∧ (openHeadJ p c w).1.2.1 = some y ∧ (∀ x ∈ names, y ≠ x.1) ∧
     ((openNamesW c (openHeadJ p c w).1.1 (openHolds c (names.map (·.1))) (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2).f.vs.getD y {}).has = .full ∧
     ∀ a s g' s' ρ', st.find ρ (knownE st p) p = .ok (a,s) → names.foldlM (openE p a) (s,ρ) = .ok (s',ρ') → Grown g g' →
       AtCore c g' ρ' s' (openNamesW c (openHeadJ p c w).1.1 (openHolds c (names.map (·.1))) (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2).f → Live S g' k ρ' s' d →
         GiveUpRule g' ρ' s' (openSerialJ p names apart c w).2.f y
+  /-- without an owner in it, it stays: then no name may be where it lies -/
+  stay : apart = true → c.D.own (openHeadJ p c w).1.1.ty = false → (∀ y, p = ⟨.var y,[]⟩ → pr.solo k y = false) ∧
+    ∀ a s, st.find ρ (knownE st p) p = .ok (a,s) → a.s = none ∧ ∀ x ∈ names, ρ.lookup x.1 ≠ some a.o
+
+theorem apart_stays {g : Call} {st : St} {a : Base.At} {v : Val} {t : Ty} (read : st.read a = .ok v) (fit : Fits g.S false g.T v t)
+    (own : g.S.D.own t = false) : apartE st a = .ok st := by
+  have o := plain_no_owned fit own
+  simp only [apartE,read,bind,Got.bind]
+  cases v <;> first | rfl | simp [Val.owned] at o
 
 theorem open_names_machine {pr : Prog} {rest : Rest} {n k i : Nat} {fn : Fun} {e : Ev} {ρ : Env} {st : St}
     {p : Place} {names : List (Nat × Part)} {apart : Bool}
@@ -415,7 +542,7 @@ theorem event_open_names_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
     (start : OpenStartReady pr g k ρ st p (there p false (M.cx k) (reset w i)).1 t b)
     (ready : OpenNamesReady M.S pr (M.cx k) g k (M.dead k i) fn e ρ st p names apart (reset w i))
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (openMidJ p names apart (M.cx k) (reset w i)).2).2)
-    (clean : ∀ g' s ρ', CoreCleanRule M.S (M.cx k) k rest g' ρ' s
+    (clean : ∀ g' s ρ', Grown g g' → EnvStep (binds e.what) ρ ρ' → CoreCleanRule M.S (M.cx k) k rest g' ρ' s
       (openMidJ p names apart (M.cx k) (reset w i)).2 e.gone (M.dead k i))
     (dead : DeadEdges M k e (M.dead k i))
     (guard : ∀ ρ', CoreGuardRule (M.cx k) ρ' e (judgeAfter (M.cx k) i w).f)
@@ -424,7 +551,7 @@ theorem event_open_names_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [open_names_machine hf he hw]
   refine Safe.bind (open_start_core_live (w := reset w i) h live hP type okThere start)
-    fun (a,s) hp ⟨ha,hl,_,right⟩ => ?_
+    fun (a,s) hp ⟨ha,hl,found,right⟩ => ?_
   have ask : AskT g.S g.T k (some (p,a)) := by
     intro p' a' eq q hq
     cases eq
@@ -435,7 +562,7 @@ theorem event_open_names_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
     (if pr.spent k p names apart then s.spend a else if apart then apartE s a else .ok s).bind fun s => doneE rest k e s r) _
   let H := openHeadJ p (M.cx k) (reset w i)
   have named := open_names_core (w := H.2) (r := H.1.1) (holds := openHolds (M.cx k) (names.map (·.1))) (marks := H.1.2.2.1) (List.mem_of_getElem? he) (Grown.refl g) ha hl ask (ready.rules a s hp)
-  refine Safe.bind named fun (s',ρ') hfold ⟨g',hg,ha',hl'⟩ => ?_
+  refine Safe.bind named fun (s',ρ') hfold ⟨g',hg,ha',hl',keep⟩ => ?_
   have fact := ready.same
   have serial := openSerial_eq (M.cx k) p names apart (reset w i)
   have okS := ready.okSerial
@@ -444,24 +571,49 @@ theorem event_open_names_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
       Live M.S g'' k ρ' s'' (M.dead k i) → Safe (doneE rest k e s'' ρ') fun (v,s) => M.Ret k g v s := by
     intro g'' s'' gr h1 h2
     exact done_core_live_dead (w := w) (i := i) (mid := (openMidJ p names apart (M.cx k) (reset w i)).2)
-      gr (fact.symm ▸ h1) h2 okClean (clean g'' s'' ρ') after dead (guard ρ') (selected ρ') (edge ρ')
+      gr (fact.symm ▸ h1) h2 okClean (clean g'' s'' ρ' gr (hw ▸ EnvStep.open_ _ hfold)) after dead (guard ρ') (selected ρ') (edge ρ')
       (by intro r hr; rw [hw] at hr; cases hr)
   rw [ready.copies] at serial
-  cases apart with
-  | false =>
-    have spent : pr.spent k p names false = false := by
-      have cp : ∀ f : Nat × Part → Bool, (∀ x, f x = tookPart x.2) → names.any f = false :=
-        fun f h => by rw [funext h]; exact ready.copies
-      obtain ⟨root,way⟩ := p
-      cases root <;> cases way <;> simp only [Prog.spent,Bool.false_or]
-      rw [cp _ (by rintro ⟨x,q⟩; cases q <;> first | rfl | (rename_i mv; cases mv <;> rfl)),Bool.and_false]
-    rw [spent]
-    change Safe (doneE rest k e s' ρ') _
+  have cp : ∀ f : Nat × Part → Bool, (∀ x, f x = tookPart x.2) → names.any f = false :=
+    fun f h => by rw [funext h]; exact ready.copies
+  by_cases gives : (apart && (M.cx k).D.own (openHeadJ p (M.cx k) (reset w i)).1.1.ty) = true
+  case neg =>
+    have gives := Bool.eq_false_iff.mpr gives
+    rw [gives] at serial
+    have after : (if pr.spent k p names apart then s'.spend a else if apart then apartE s' a else .ok s') = .ok s' := by
+      have spent : pr.spent k p names apart = false := by
+        obtain ⟨root,way⟩ := p
+        cases root <;> cases way <;> simp only [Prog.spent]
+        rw [cp _ (by rintro ⟨x,q⟩; cases q <;> first | rfl | (rename_i mv; cases mv <;> rfl)),Bool.or_false]
+        cases apart with
+        | false => simp
+        | true => rw [(ready.stay rfl (by simpa using gives)).1 _ rfl]; rfl
+      rw [spent]
+      cases apart with
+      | false => rfl
+      | true =>
+        have own : (M.cx k).D.own (openHeadJ p (M.cx k) (reset w i)).1.1.ty = false := by simpa using gives
+        obtain ⟨none_,else_⟩ := (ready.stay rfl own).2 a s hp
+        have fnd := found.resolve_right fun z => by have := z.2.2.2; rw [none_] at this; cases this
+        obtain ⟨v,read,_,here⟩ := fnd.here
+        rw [none_] at here
+        cases b with
+        | true => exact here.elim
+        | false =>
+          have read' := keep v read fun x hx => ⟨by
+            have := List.any_eq_false.mp ready.copies x hx; simpa using this,else_ x hx⟩
+          have e : (openHeadJ p (M.cx k) (reset w i)).1.1.ty = t := fnd.ty
+          exact apart_stays read' here.2 (by rw [ha.typ.D,← e]; exact own)
+    dsimp only
+    rw [after]
+    show Safe (doneE rest k e s' ρ') _
     refine done g' s' hg ?_ hl'
     rw [serial]
     exact ha'
-  | true =>
-    obtain ⟨y,rfl,solo,hv,ne,full,give⟩ := ready.left rfl
+  case pos =>
+    obtain rfl : apart = true := by cases apart <;> simp_all
+    rw [gives] at serial
+    obtain ⟨y,rfl,solo,hv,ne,full,give⟩ := ready.left gives
     have spent : pr.spent k ⟨.var y,[]⟩ names true = true := by simp [Prog.spent,solo]
     rw [spent]
     rw [hv] at serial
