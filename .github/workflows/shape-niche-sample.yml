@@ -4,6 +4,7 @@ on:
     branches: [verify-codex-proof]
     paths:
       - '.github/workflows/shape-niche-sample.yml'
+      - 'verify/found/niche-match-scan.lean'
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,7 +29,7 @@ jobs:
           curl --fail --location --retry 3 https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
           tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
-      - name: Compare exact same dump, stop on new accepted bad or lost
+      - name: Compare exact same dump, require complete trees and stop on accepted bad or lost
         shell: bash
         run: |
           set -euo pipefail
