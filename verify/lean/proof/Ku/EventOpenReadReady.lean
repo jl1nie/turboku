@@ -66,6 +66,33 @@ theorem variant_read_ready_of_off {c : Cx} {w : W} {r : Root} {tag : Nat} {ls : 
     obtain ⟨hr,ho⟩ := variant_read_preserves_root (c := c) (tag := tag) (field := f) root off
     exact ih hr ho (by simpa [variantReadState,Cx.actOn] using asked) held
 
+
+/-- The actual post-event W is the serial read/get schedule followed
+by the actual Judge cleanup, with no per-prefix readiness conditions.
+The conditions concern only the state right after the source read. -/
+theorem open_variant_numeric_judge_serial {c : Cx} {i : Nat} {w : W} {e : Ev}
+    {r : Root} {tag : Nat} {ls : List Loc} {l : List (Nat × Nat)} (lo hi : Nat → Int)
+    (hj : (c.f.evs.getD i default).what = .open_ ⟨r,[]⟩ (numOpenNames (variantNames r tag lo hi l)) false)
+    (gone : c.f.gone.map (·.getD i []) = some e.gone)
+    (plain : ∀ p ∈ variantNames r tag lo hi l, marky c.D (c.f.types.getD p.1 .void) = false)
+    (root : RootUsable r (there ⟨r,[]⟩ false c (reset w i)).2)
+    (off : RootNoWriteBack r (there ⟨r,[]⟩ false c (reset w i)).2)
+    (asked : (there ⟨r,[]⟩ false c (reset w i)).2.f.asked = some (⟨r,[]⟩,[tag],ls))
+    (held : (there ⟨r,[]⟩ false c (reset w i)).2.held = [])
+    (distinct : (l.map Prod.fst).Nodup)
+    (empty : ∀ p ∈ l, ((there ⟨r,[]⟩ false c (reset w i)).2.f.vs.getD p.1 {}).has = .none)
+    (scalar : ∀ p ∈ l, (shares c.D (handTy c p.1) || views c.D (handTy c p.1)) = false) :
+    judgeAfter c i w =
+      (cleanJ e.gone c (variantSerial c r tag l (there ⟨r,[]⟩ false c (reset w i)).2)).2 := by
+  rw [open_numeric_judge hj gone plain]
+  unfold numOpenStored numOpenMid
+  dsimp only
+  rw [asked,actual_variant_delayed_serial lo hi
+    (variant_read_ready_of_off root off asked held)
+    (variant_get_ready_after_reads distinct empty scalar)]
+
+#print axioms open_variant_numeric_judge_serial
+
 #print axioms hits_read_off
 #print axioms left_read_off
 #print axioms variant_read_root_vf

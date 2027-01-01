@@ -279,3 +279,5 @@ EventOpenReadOk.actual_variant_early_ok: actual there (root variant、singleton 
 - `variant_get_ready_after_reads`：各 delayed gets の readiness を、最初の状態で名前が相異なり、空、かつ数・bool 等の views/shares のない型であることから導出。全 read が空の名前を空のまま保ち、gets が別の名前を変えないことを使うので、prefix ごとの仮定は不要。残る `VariantReadReady` の導出と機械への接続へ進む。4補題追加、Lean 4.37.1、標準3公理以内。
 
 - EventOpenReadReady の `variant_read_ready_of_off`：各 read の root usable、asked、held を、最初の root usable・asked・held と `RootNoWriteBack`（root の VF には自分自身へ書き込む loan が無い）から帰納的に導出した。global root では RootNoWriteBack は自明。実際の read の Cx.hits/left/actOn を用いて root の VF 全体が変わらないことを示す。root の個別prefix条件を消したが、初期の RootNoWriteBack の導出または I 条件の分類と機械への接続が残る。5定理、Lean 4.37.1、標準3公理以内。
+
+- `open_variant_numeric_judge_serial` は actual judgeAfter（実際の事象・gone・cleanJ）を任意個数の numeric 名の逐次 read/get の W と結んだ。判定側の入口は there p false の結果であり、その時点の root usable、RootNoWriteBack、asked、held、名前の相異・空・scalar を用いる。ここで判定の逐次性は証明済み、機械での複数名の set 安全の接続は未完。標準3公理で通った。
