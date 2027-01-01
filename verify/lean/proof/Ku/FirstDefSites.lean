@@ -88,7 +88,7 @@ theorem def_sites {p : Loaded} {C : Cert} {G : Calls} (a : accepts p C = true) (
       exact ⟨_,_,val_old hl b (by rw [ha.typ.D,(ha.typ.vars x o ho).1]; exact arena) ho hs⟩
     | none =>
       simp only [Base.set,ho] at hs; cases hs
-      exact ⟨_,_,val_new hl b ho⟩
+      exact ⟨_,_,val_new hl b⟩
   exact ⟨_,⟨.ordinaryDef {
     toSiteBind := ⟨siteStep a h.r,fun _ ht y hy => dead_edges' (G := G) a h.r (by simp [hw,noBegin]) _ ht y hy,
         way_guard w',way_selected w'⟩,
@@ -98,7 +98,7 @@ theorem def_sites {p : Loaded} {C : Cert} {G : Calls} (a : accepts p C = true) (
       have b := bland vs v s hm hb
       have cov := ha.cov
       refine ⟨(near k g' ρ (G.grow gr h.ent)).entry,.inl arena,fun ho => ?_,fun s' hs => ?_⟩
-      · have set := val_new (k := k) hl b ho
+      · have set := val_new (k := k) (x := x) hl b
         exact ⟨marks_val set cov marks,numbers hm hb set nums⟩
       · obtain ⟨o,ho⟩ : ∃ o, ρ.lookup x = some o := by
           cases ho : ρ.lookup x with

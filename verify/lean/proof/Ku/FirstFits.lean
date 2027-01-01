@@ -1,4 +1,5 @@
 import Ku.FirstIntoSites
+import Ku.FirstEnds
 import Ku.FirstCertify
 
 /-! # Which events of an accepted program have what their sites ask for, and why the others do not -/
@@ -16,7 +17,15 @@ def siteFit (p : Loaded) (C : Cert) (k i : Nat) : Option Bool := match (mev p C 
   | .change q n => some (changeFit p C k i q n && changeTold p C k i q)
   | .def_ x how ps => some (defFit p C k i x how ps)
   | .put q x => some (putFit p C k i q x)
+  | .begin_ x v => some (beginFit p C k i x v)
+  | .end_ l | .turn l | .fail l => some (endFit p C k i l)
   | _ => none
+
+def endWhy (c : Cx) : List Nat → W → List String
+  | [],_ => []
+  | x :: l,w =>
+    let w' := ((endOneJ x c) w).2
+    (if Ok c w' then [] else [" refused"]) ++ (if marksFit (some x) w.f w'.f then [] else [" marks"]) ++ (if w'.f.nums.has w.f.nums then [] else [" numbers"]) ++ endWhy c l w'
 
 /-- What of it is not so, in the words of its conditions. -/
 def siteWhy (p : Loaded) (C : Cert) (k i : Nat) : List String := match (mev p C k i).what with
@@ -32,6 +41,8 @@ def siteWhy (p : Loaded) (C : Cert) (k i : Nat) : List String := match (mev p C 
       | .var _,[] => " variable "
       | _,_ => match element q with | some (_,.last) => " last " | some _ => " element " | none => " root "
     ((putConds p C k i q x).filter (!·.2)).map fun q => form ++ q.1
+  | .begin_ x v => ((beginConds p C k i x v).filter (!·.2)).map fun q => " " ++ q.1
+  | .end_ l | .turn l | .fail l => (endWhy (cx p C k) l ((cleanJ (mev p C k i).gone (cx p C k)) (start C k i)).2)
   | _ => [""]
 
 def isTag : Do → Bool | .tag _ => true | _ => false

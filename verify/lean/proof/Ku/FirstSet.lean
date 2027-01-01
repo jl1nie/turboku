@@ -120,7 +120,6 @@ structure ValSet (g g' : Call) (ρ ρ' : Env) (st s : St) (x : Nat) (v0 : Val) :
   back : ∀ l v, l ≠ .text → Lies g' ρ' s l v → (Bland st v ∧ ∀ y, nameOf l = some y → y = x ∧ v = v0) ∨ (l ≠ .var x ∧ Lies g ρ st l v)
   arena : ∀ (i : Nat) (b : Obj) (a : Nat), s.objs[i]? = some b → b.arena = some a →
     ∃ b0 : Obj, st.objs[i]? = some b0 ∧ b0.arena = some a
-  is_ : ∀ l o, l ≠ .text → Is g ρ st l o → Is g' ρ' s l o
   last : s.last = st.last
   self : s.var ρ' x = .ok v0
   var : ∀ y v, y ≠ x → s.var ρ' y = .ok v → st.var ρ y = .ok v
@@ -263,7 +262,7 @@ theorem val_write (vb : Bland st v0) {u : St} (high : g.globs ≤ o) (noA : NoAr
       · rename_i e hl; exact ⟨_,same.objs ▸ e,hl⟩
       · cases hc
     · cases hc
-  refine ⟨rfl,?_,?_,?_,?_,?_,?_⟩
+  refine ⟨rfl,?_,?_,?_,?_,?_⟩
   · intro l v _ hl
     have main : ∀ (i : Nat) (b : Obj), s.objs[i]? = some b → b.live = true → (i = o ∧ b.val = v0) ∨
         (i ≠ o ∧ ∃ b0 : Obj, st.objs[i]? = some b0 ∧ b0.live = true ∧ b.val = b0.val) := by
@@ -307,13 +306,6 @@ theorem val_write (vb : Bland st v0) {u : St} (high : g.globs ≤ o) (noA : NoAr
   · intro i b a hb ha
     obtain ⟨b0,h0,ha0,_⟩ := back i b hb
     exact ⟨b0,h0,ha0 ▸ ha⟩
-  · intro l i _ hi
-    cases l with
-    | node =>
-      obtain ⟨b,hb,ha⟩ := hi
-      obtain ⟨b',h1,h2,_⟩ := keep i b hb
-      exact ⟨b',h1,h2 ▸ ha⟩
-    | _ => exact hi
   · simp only [St.write,bind] at hw
     obtain ⟨_,_,hw⟩ := Got.bind_ok hw
     obtain ⟨_,_,hw⟩ := Got.bind_ok hw
@@ -333,7 +325,7 @@ theorem val_write (vb : Bland st v0) {u : St} (high : g.globs ≤ o) (noA : NoAr
     · exact absurd (inj y x i hi ho) hne
 
 /-- A whole number in a variable that had no slot yet. -/
-theorem val_fresh (vb : Bland st v0) (base : g.globs ≤ st.objs.length) (bound : ∀ y i, ρ.lookup y = some i → i < st.objs.length) (ho : ρ.lookup x = none) :
+theorem val_fresh (vb : Bland st v0) (base : g.globs ≤ st.objs.length) (bound : ∀ y i, ρ.lookup y = some i → i < st.objs.length) :
     ValSet g (newVarG g k x) ρ (newEnv ρ st x) st (newSt st v0) x v0 := by
   have back : ∀ (i : Nat) (b : Obj), (newSt st v0).objs[i]? = some b →
       st.objs[i]? = some b ∨ (i = st.objs.length ∧ b = {val := v0}) := by
@@ -345,15 +337,12 @@ theorem val_fresh (vb : Bland st v0) (base : g.globs ≤ st.objs.length) (bound 
       cases e : i - st.objs.length with
       | zero => rw [e] at hb; exact .inr ⟨by omega,by simpa using hb.symm⟩
       | succ m => rw [e] at hb; simp at hb
-  have fwd : ∀ (i : Nat) (b : Obj), st.objs[i]? = some b → (newSt st v0).objs[i]? = some b := by
-    intro i b hb
-    rw [List.getElem?_append,ite_eq_left (List.getElem?_eq_some_iff.mp hb).1]; exact hb
   have look : ∀ y, y ≠ x → (newEnv ρ st x).lookup y = ρ.lookup y := by
     intro y hy
     have : (y == x) = false := by simpa using hy
     simp [newEnv,List.lookup,this]
   have here : (newEnv ρ st x).lookup x = some st.objs.length := by simp [newEnv,List.lookup]
-  refine ⟨rfl,?_,?_,?_,rfl,?_,?_⟩
+  refine ⟨rfl,?_,?_,rfl,?_,?_⟩
   · intro l v ht hl
     cases l with
     | out y e =>
@@ -396,15 +385,6 @@ theorem val_fresh (vb : Bland st v0) (base : g.globs ≤ st.objs.length) (bound 
     rcases back _ b hb with h | ⟨_,rfl⟩
     · exact ⟨b,h,ha⟩
     · cases ha
-  · intro l i ht hi
-    cases l with
-    | node => obtain ⟨b,hb,ha⟩ := hi; exact ⟨b,fwd i b hb,ha⟩
-    | text => exact absurd rfl ht
-    | var y =>
-      have hi : ρ.lookup y = some i := hi
-      have e : y ≠ x := by rintro rfl; rw [ho] at hi; cases hi
-      exact (look y e).trans hi
-    | _ => exact hi
   · rw [var_of (b := {val := v0}) here (by simp) rfl]
   · intro y v hne hv
     obtain ⟨i,b,hi,hb,hli,rfl⟩ := Ku.Cover.var_ok _ _ hv
@@ -510,8 +490,8 @@ theorem val_old {S : World} (live : Live S g k ρ st d) (vb : Bland st v0) (plai
   cases e
   exact val_write vb (live.local_bound ho) (live.no_arena ho plain) live.injective same_loses ho hw
 
-theorem val_new {S : World} (live : Live S g k ρ st d) (vb : Bland st v0) (ho : ρ.lookup x = none) :
-    ValSet g (newVarG g k x) ρ (newEnv ρ st x) st (newSt st v0) x v0   := val_fresh vb live.glob_bound (fun _ _ => live.var_bound) ho
+theorem val_new {S : World} (live : Live S g k ρ st d) (vb : Bland st v0) :
+    ValSet g (newVarG g k x) ρ (newEnv ρ st x) st (newSt st v0) x v0   := val_fresh vb live.glob_bound (fun _ _ => live.var_bound)
 
 /-! ## When a value is bland -/
 
