@@ -241,3 +241,5 @@ EventOpenJudge.open_judge: Judge.does の open を、there と取得した asked
 EventOpenBind.openBindJ_forM: 実際の all.filter/holds.any の印判定は、対象の名前が all に含まれるため、その名前の型の marky と等価である。実際の openBindJ を名前ごとの openBindOneJ の forM に分解した。全リストを仮定する必要がなくなり、逐次 set と遅延 gets の対応を証明する部品になる。標準3公理のみ。
 
 EventOpenParts.openPartsFrom_cons / names / took: open の Part 列を実 Judge の前段と asked のリセットを固定した再帰へ展開した。得られる Got の名前列は入力と同じ順で、took は実際の Part.take true の有無に一致する。これで後の gets の入力を任意のリストでなく実際の計算結果に固定できる。標準3公理のみ。
+
+EventOpenSingle.open_single_judge: 名前1つ、印を持たず、move も apart もしない open について、actual judgeAfter が there → actual Part → gets → cleanJ になることを証明した。これは判定側の局所展開で、機械側の cached find と Part の接続は別に進める。標準3公理のみ。
