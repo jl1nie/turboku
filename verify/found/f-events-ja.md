@@ -1,32 +1,34 @@
-# F の23事象の進捗（2027-01-01）
+# F の23事象の進捗（2027-01-01、23時台）
 
-○ は実際の Live を入口に取り、done_live_dead または同等の出口へ返す。△ は一部の形／LiveBase のみ／局所 At のみ。— はまだ Live へ接続していない。局所証明が通ることと、全事象の帰納定理が通ることは別である。
+ここでは past 導入後の **AtCore / Live** を基準に数える。○ は共通 G/H/I 契約の下で事象の実 step と判定を入口から出口まで結合した形、△ は部分分岐のみを接続した形。旧 AtMore／Typ.outs/WriteOutSafe を使う証明は完成数に入れない。全形接続は保守的に12/23、部分11/23。全体の帰納定理、G/H/I の契約解消は別途残る。
 
 | 事象 | Live を受け取る | Live を返す | 残った仮定・次の仕事 |
 |---|---|---|---|
-| join | ○ | ○ | I: DeadEdges/選択/EdgeFacts、H/G: 掃除 |
+| join | ○ | ○ | I: DeadEdges/選択/EdgeFacts、G/H: 掃除 |
 | either | ○ | ○ | 同上、I: 分岐選択 |
 | head | ○ | ○ | 同上、I: ループ辺 |
 | out | ○ | ○ | 同上 |
 | point | ○ | ○ | 同上 |
-| begin | ○ | ○ | I: mine、初期化する型の zeroReady、NoVarOuts、H/I: Aside（Fits・ScalarReady・参照/コードなしは zero から導出） |
-| def | △ | △ | 一般 ordinary/same（actual gets.more=none）・数式def（More保持）・empty（machineWhat の差まで）・new fresh/既存（mask + full Live）を接続済み。Part は num/fn/裸take/all・cut・one lend/text/plain 部分take。残りの参照を含む部分take、rest/some_/other・extra/ptr、mark/clo Make 等。I: prior/型/ScalarReady、G/H: closure/mark/arena 条件 |
-| put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elem put は非空実番地に加えて root/global まで全事象接続済み。終端elem一般も全事象接続済み。裸の mine 変数への非arena put は AtMore/Live 入口と出口まで証明済み（more が残る場合も含む）。裸の捕捉変数も非arenaで全事象接続済み。arena 全体は残り |
-| swap | △ | △ | 非arena は whole/非whole の両方を actual Base.step/Judge.does から AtMore/Live の次の辺まで接続済み。root/nested と H の mark 局所契約を含む。arena reset の接続が残り。G: 旧 closure codes, move/掃除、H/I: Aside/OutSafe/ScalarReady、I: Shape/型/Ok/辺 |
-| fill | △ | △ | 普通の nested fill は event_fill_nested_live で actual Base.step/Judge.does→AtMore/Liveの次の辺まで接続済み。入る時の more=none を I で検査する。pending root node も event_fill_node_live_dead で full Live と mask の次の辺まで接続済み。pending 側の AtMore 移行と対象形の全網羅確認が残る |
-| look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
-| aim | ○ | ○ | I: 型と辺、G/H: 掃除 |
-| tag | ○ | ○（新形 no-to） | I: Shape.place, gone=[]、辺対応。E: .to の一般読取り。空の掃除は Base.step から導出 |
-| check | ○ | ○ | I: numTy/Ok、fine/enabled、omitted 範囲、数: counts/valuation |
-| size | ○ | ○ | I: mine（unique は Live.inj から）、numTy/Ok、fine/enabled、数: counts、lenRange、H: NoArenaAt |
-| change | ○ | ○ | AtMore 入口/出口。I: ReadType, NumTy, 減算の MorePlace, 各 Ok と辺; H/I: Aside, H: root NoArenaAt; G/H: 掃除 |
-| open | △ | △ | EventOpenSingleLive: 数値1名・印なし・apart=false は actual Base.step/Judge.does から AtMore/Live で次の辺まで接続。OpenStartReady/OpenKnownRead の cached 番地対応、複数名の逐次 set vs 遅延 gets、所有/印/参照・spent/apart が残る。Kind.walks/.lent は a1647a4 で修正 |
-| call | ○ | ○ | EventCallLive: 実 Args/Who/recursive call/assign/掃除/辺を AtMore/Live で接続。G: CallLiveRule、CallFrameRule、caller の Settled/real/asked 保存、外の関数 Promise から OutsideSmall。I: actual callStored.more=none、prior、型と dead |
-| drop | ○ | ○ | G/H: DropLiveRule（実際の drop の掃除）、I: 辺・dead |
-| end | ○ | ○ | EventEndsMoreLive 共通形、AtMore/Live。I: mine、dead、H/G: 掃除、EndRules/EndLocal |
-| turn | ○ | ○ | EventEndsMoreLive 共通形、AtMore/Live。I: dead（ループ辺）、H/G: 掃除、EndRules/EndLocal |
-| fail | ○ | ○ | EventEndsMoreLive 共通形、AtMore/Live。I: dead（失敗辺）、H/G: 掃除、EndRules/EndLocal |
-| ret | ○ | ○（終端） | EventRetLive: hand/used/掃除/ends が AtMore/Live を接続。次の辺は無い。G/H: RetMoreCleanRule、G: RetFrameRule（実 return summary から caller-facing Ret を出す）、CallFrameRule は G で消す |
+| begin | ○ | ○ | I: mine、zeroReady、NoVarOuts、H/I: Aside |
+| def | △ | △ | ordinary Make（same/tup/alt/own/empty/wrap）、clo（parts空）、mark（最終MarksOkのみ）、new fresh/既存 pending を新形へ接続。Part: num/fn/whole take/text/plain部分take/lend one/all/cut/some_。残り E: metadata付き部分take、rest/other、extra/ptr、reset後の一般.to。I: prior/型/ScalarReady/予定、H: mark/arena、G: closure契約 |
+| put | △ | △ | last suffix のMore生成、root/nested suffix、whole mine/capture非arena実事象。残り: 一般place/hand/cleanupからsuffix接続、arena分岐。H: anew後のCov/More/Said、G: Rely/Apart/node、I: MorePlace・型/段階Ok |
+| swap | △ | △ | 非whole の実 gather→write→old代入、whole mine/nonarenaのghost→物理write→old set→辺を新形接続。残りarena、一般.to/OutRenewReady、H: mark rename、G: コードと捕捉、I: slot/型/段階Ok |
+| fill | △ | △ | nested（no-to/old=false）と pending root（mask解除→通常辺）を新形に接続。残り: 一般.to、pending中のその他の形、G/H/I: Rely/Apart/Aside/noArena・予定 |
+| look | △ | △ | no-to shallow/deep。新deep実訪問のtouch/past記録・Fact保存済み。残りE/G: DeepReady と実到達の接続、reset後一般.to |
+| aim | △ | △ | no-toおよびold=false経路。残りE/G: reset後.to来歴と後続の実使用の対応 |
+| tag | △ | △ | no-to、実bound/空gone、Cov edge接続。残りE: 一般.to、I: tag gone空の新版検査 |
+| check | △ | △ | no-to数式。残りE: 一般.to、I: numTy/Ok/fine/enabled、数の範囲 |
+| size | △ | △ | length write/More保存を新形接続。残り: E一般数式、lenRange不変条件、H: arena、I: 数の契約 |
+| change | △ | △ | 4 R1場合分け・write/Liveを新形に接続、残りE: ThereCoreFor の完全化、I: 型/数/MorePlace、H: root NoArenaAt |
+| open | △ | △ | nonapart・印なしの単数/複数数値名、cached root variantと実逐次foldを接続。残り: owner/apart/spent/一般borrow/take、E/G/H/I: 実read・assign・mark |
+| call | ○ | ○ | G: CallCoreRule、CallFrameRule、実翻訳と再帰呼出し、OutsideSmallはPromiseから。I: prior/型/dead |
+| drop | ○ | ○ | G/H: drop掃除契約、I: 辺・dead |
+| end | ○ | ○ | I: mine/dead、G/H: 掃除・EndLocal |
+| turn | ○ | ○ | I: dead（ループ辺）、G/H: 掃除 |
+| fail | ○ | ○ | I: dead（失敗辺）、G/H: 掃除 |
+| ret | ○ | ○（終端） | G/H: 実returnの掃除・RetFrameRule、次辺なし |
+
+以下は途中の経緯を残す。旧証明の名称は当時の状態を示すための記録で、上表の新形完了数とは区別する。
 
 ## 新しい Settled
 Settled g ρ st は ρ.lookup x = some o で、(g.T o).ty が整数または bool の変数だけ。NumLink.at_out は裸の変数の実際の番地と Here の型を使う。LiveBase.settled に持ち、Same・write・new_env・kill/ends/back の保存を証明する。実際の新しい値が数または bool の変数に入る場合は ScalarReady を要する。直接の数、参照、none、数型でない集成はその場で証明。begin では I の settledBegin 相当の条件を用いる。G の戻りでは caller の Settled 保存が残る。
