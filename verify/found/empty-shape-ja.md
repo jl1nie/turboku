@@ -20,3 +20,7 @@
 追加の storageRoomCheck で過去2,318件の再検査を開始。c1_tab の49例目、c1_new の1例目、c2_unset の1例目で止まった。標準ライブラリの os.named と os.rename は [128]u8、os.execv は [624]u8 の begin。さらに c2_unset の1例目でユーザー関数 dirty の x0 は [90]u8 の begin。実際の compiler は3例とも受理。Judge.solve は tab/new を拒絶、unset を受理。受理された unset の機械集計は旧37d1e96/修正版とも ok 12、stop 0、changed 0、lost 0、bad 0。これらは機械の空きリストの新しい不一致ではなく、Fits.arr と64に切った機械の長さの不一致を条件で見つけたもの。
 過去例の再検査は fm 64例、tab 48例、合計112例を通った段階。他の3群は0、全過去例未完。c2_near の再開はしていない。ROOMの制約を全型の検査にするか、機械で全長を用意するか、または適用範囲を明示するかの決定を待つ。判定は変更しない。
 具体例と型診断を同じディレクトリに保存した。
+
+## 最新の再構築
+
+1c60ab4 のソースから空の out を使って再コンパイル完了。Event 107個、依存および ShapeRun/MeanMachine を含む155個が全て通った。#print axioms は標準の3つの部分集合だけで、sorryAx は0件。ログ empty-shape-build-final.log。総当たりは前節の ROOM の不一致で停止中。
