@@ -225,6 +225,33 @@ theorem scoped_arena_mark_contract {p : Loaded} {pr : Prog} {I : Theorems.Inv}
     simpa using some_
   exact ⟨promise,hp,hname,hstep⟩
 
+def arenaMarkSpec : Promise :=
+  { name := "arena.mark", sig := "pub unsafe fn mark(a: &mut Arena) -> Mark",
+    bare := true, pre := [.outlives 0], out := .mark 0 }
+
+theorem arena_mark_exact_spec {f : FunI} (h : f.name = "arena.mark") :
+    scopePromise f = some arenaMarkSpec := by
+  unfold scopePromise
+  rw [h]
+  rfl
+
+-- This is the one named contract that permits the ordinary body of
+-- arena.mark to be left outside F's checked Shape scope. G/H must put
+-- the outlives/mark facts into the chosen I.Pre/I.Post. Neither the
+-- definition nor the name is proof of the actual-body contract.
+def ArenaMarkContract (p : Loaded) (pr : Prog) (I : Theorems.Inv) (k : Nat) : Prop :=
+  scopePromise (p.fs.getD k default) = some arenaMarkSpec ∧ ExternalStepContract pr I k
+
+theorem scoped_policy_arena_mark {p : Loaded} {pr : Prog} {I : Theorems.Inv}
+    {xs : List Nat} {k : Nat}
+    (h : ScopedPolicyCalls p pr I xs ["arena.mark"]) (hk : k ∈ xs)
+    (name : (p.fs.getD k default).name = "arena.mark") :
+    ArenaMarkContract p pr I k := by
+  obtain ⟨_,_,_,step⟩ := scoped_arena_mark_contract h hk name
+  exact ⟨arena_mark_exact_spec name,step⟩
+
+#print axioms arena_mark_exact_spec
+#print axioms scoped_policy_arena_mark
 #print axioms scoped_policy_event
 #print axioms scoped_arena_mark_contract
 #print axioms scoped_shape_event
