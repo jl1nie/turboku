@@ -2,7 +2,7 @@ import Ku.EventLiveFill
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
-set_option maxHeartbeats 400000
+set_option maxHeartbeats 1200000
 /-- Complete local root fill for an ordinary copy source. The target
 handle is read without requiring its empty node to satisfy There.
 The post-state is ordinary At plus LiveBase, and the actual judge edges carry
