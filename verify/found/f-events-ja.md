@@ -11,7 +11,7 @@
 | point | ○ | ○ | 同上 |
 | begin | ○ | ○ | I: mine、初期化する型の zeroReady、NoVarOuts、H/I: Aside（Fits・ScalarReady・参照/コードなしは zero から導出） |
 | def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
-| put | △ | △ | hand の At/Live、last の実際の find と Way、strict Typed の書込保存、More 生成が証明済み。実際の write の Tab と Typ の保存も証明済み（Typ.outs に挿入参照の局所条件 WriteOutSafe）。last 書込から AtMore/Live を返す suffix は証明済み。実際の Judge の nested put の分解も証明済み。掃除を挟む Said と分解した Judge 列から E の Acts/Sto/Kept を出して接続する所は残り |
+| put | △ | △ | hand の At/Live、last の実際の find と Way、strict Typed の書込保存、More 生成が証明済み。実際の write の Tab と Typ の保存も証明済み（Typ.outs に挿入参照の局所条件 WriteOutSafe）。last 書込から AtMore/Live を返す suffix は証明済み。実際の Judge の nested put の分解も証明済み。last の実際の writes/stores から E の Acts/Free/Sto/Kept も導出済み。掃除を挟む Said と fact 接続、arena 全体・他の put は残り |
 | swap | — | — | EventSwap.swap_old は旧値の読み出しのみ。At・Live、old/new の ScalarReady は未接続 |
 | fill | △ | △ | root node の形は LiveBase、nested fill と full Live 化 |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
@@ -63,3 +63,5 @@ EventPutTables.nested_write_tab は E の Lay と実際の Wr から、global/no
 EventPutSuffix.put_last_suffix は実際のリスト count の読出しから書込成功を導き、E の Acts/Sto/Kept と Said/Fits を用い、書込後の AtMore と Live を返す。古い slot は none でもよい。Typed、Tab、Live、More は後状態の仮定ではない。Judge の実際の列から E の関係を取り出し、hand/cleanup/find と接続する所は残る。標準3公理のみ。
 
 EventPutJudge.put_nested_judge / put_after は実際の Judge.does の非空 way の put を hand → clean/stands → find → prep → writes → base → stores → more の列に分解する。put_more_fact は実際の最終更新を同定する。Lean 4.37.1 で3定理成功、標準公理のみ。
+
+EventPutRelations は実際の put の prep（arenaTy=false の場合、Ok から owner の拒否条件を排除）、base が状態を変えないこと、writes から Acts と fitG の Free、last のすべての loan.way は非空、stores から weak Sto と Kept を証明。5定理とも標準3公理のみ。
