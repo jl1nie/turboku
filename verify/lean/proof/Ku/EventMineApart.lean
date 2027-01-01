@@ -71,6 +71,32 @@ theorem apart_mine {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St
   · intro h
     simp [mineOf,mine] at h
 
+structure AssignEntrySetup (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St)
+    (w : W) (x : Nat) (v : Val) (G : Judge.Got) (d : List Nat) : Prop where
+  mine : g.mine x = true
+  bound : x < w.f.vs.size
+  notDead : ∀ o, ρ.lookup x = some o → x ∉ d
+  arena : ∀ o, ρ.lookup x = some o → NoLiveArenaAt st o
+  entry : ApartEntry c g
+  oldAside : ρ.lookup x = none → Aside (newVarG g k x) ρ st w.f
+  newAside : ρ.lookup x = none → Aside (newVarG g k x) (newEnv ρ st x) (newSt st v) (gets x G c w).2.f
+  existingAside : ∀ s, Base.set st ρ x v = .ok (s,ρ) → Aside g ρ s (gets x G c w).2.f
+
+theorem assign_entry_setup_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
+    {w : W} {x : Nat} {v : Val} {G : Judge.Got} {d : List Nat}
+    (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d)
+    (fit : Fits g.S false g.T v (g.S.ty k x)) (ready : ScalarReady (g.S.ty k x) v)
+    (world : g.S.ty k x = handTy c x)
+    (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
+    (rule : AssignEntrySetup c g k ρ st w x v G d) (ok : Ok c (gets x G c w).2) :
+    Safe (Base.set st ρ x v) fun (s,r) =>
+      ∃ g', Grown g g' ∧ s.var r x = .ok v ∧ AtCore c g' r s (gets x G c w).2.f ∧ Live S g' k r s d := by
+  have setup : AssignSetup c g k ρ st w x v G d :=
+    ⟨rule.mine,rule.bound,rule.notDead,rule.arena,apart_mine h.typ live rule.mine rule.entry,
+      rule.oldAside,rule.newAside,rule.existingAside⟩
+  exact assign_setup_core h live fit ready world said full setup ok
+
+#print axioms assign_entry_setup_core
 #print axioms mine_from_unique
 #print axioms apart_mine
 end Ku.Event.Revised

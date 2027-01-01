@@ -500,3 +500,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 01:05: EventPastDefSetupでactual ordinary def/Shape/固定ts/実metadata/入力scalar/実literal/AssignSetupを一つのevent_def_ordinary_setup_coreへ統合。Base.stepとJudgeからAtCore/Liveを返す。NoLiveArenaAtで死んだarena行を許し、destinationはlookup/live/deadから導出する。標準3公理のみ。Hの生きたarena reset・G Apart・I/数/guard/edge/cleanupなどは別残条件。
 
 01:06: EventMineApart。Liveのstart/locals/outs_before/inj、型表の変数非node/非textから、mine変数の物を全Locの別名が指さない（firm out fallbackも排除）ことを証明。これでmineへの書き込みのApart.own/vars/aloneを全て導出、base/otherはmineで自明、残りone/noinだけをG入口のApartEntryに集約。標準3公理のみ。ユーザー指摘のG契約を局所書き込み側から大幅に狭めた。
+
+01:07: MineApartをAssignEntrySetupへ接続し、event_def_ordinary_entry_coreでordinary defの代入Apartを丸ごと仮定せずLive/型表から導出。G入口のApartEntry.one/noinのみ明示（Gの契約として1回）。Base.step/Judge・AtCore/Live、他の既存入力条件を保持。標準3公理のみ。
