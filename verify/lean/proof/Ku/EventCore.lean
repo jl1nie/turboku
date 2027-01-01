@@ -156,7 +156,7 @@ theorem Grown.trans (h : Grown g h') (j : Grown h' g') : Grown g g' := by
 
 /-- C and G/I memory/name invariants. The call's base is g.start.
 Captured variables can be below base, but never global slots. -/
-structure Live (g : Call) (k : Nat) (ρ : Env) (st : St) : Prop where
+structure LiveBase (g : Call) (k : Nat) (ρ : Env) (st : St) : Prop where
   fine : Fine g.S g.T k ρ st
   base_le : g.start ≤ g.T.n
   globals_le : g.globs ≤ g.start
@@ -165,34 +165,35 @@ structure Live (g : Call) (k : Nat) (ρ : Env) (st : St) : Prop where
     if g.mine x then g.start ≤ o else g.globs ≤ o ∧ o < g.start
   asked_shape : ∀ p a, st.asked = some (p,a) → ∃ q, Shape.place g.S k p = some q
 
-theorem Live.var_bound (h : Live g k ρ st) (hx : ρ.lookup x = some o) : o < st.objs.length := by
+theorem LiveBase.var_bound (h : LiveBase g k ρ st) (hx : ρ.lookup x = some o) : o < st.objs.length := by
   rw [h.fine.mem.size]; exact (h.fine.env x o hx).1
 
-theorem Live.out_bound (h : Live g k ρ st) (hx : g.outs x d r) : r.o < st.objs.length := by
+theorem LiveBase.out_bound (h : LiveBase g k ρ st) (hx : g.outs x d r) : r.o < st.objs.length := by
   rw [h.fine.mem.size]; exact Nat.lt_of_lt_of_le (h.outs_before x d r hx) h.base_le
 
-theorem Live.glob_bound (h : Live g k ρ st) : g.globs ≤ st.objs.length := by
+theorem LiveBase.glob_bound (h : LiveBase g k ρ st) : g.globs ≤ st.objs.length := by
   rw [h.fine.mem.size]; exact Nat.le_trans h.globals_le h.base_le
 
-theorem Live.asked_bound (h : Live g k ρ st) (hp : st.asked = some (p,a)) : a.o < g.T.n := by
+theorem LiveBase.asked_bound (h : LiveBase g k ρ st) (hp : st.asked = some (p,a)) : a.o < g.T.n := by
   obtain ⟨q,hq⟩ := h.asked_shape p a hp
   exact (h.fine.ask p a hp q hq).1.1
 
-theorem Live.local_bound (h : Live g k ρ st) (hx : ρ.lookup x = some o) : g.globs ≤ o := by
+theorem LiveBase.local_bound (h : LiveBase g k ρ st) (hx : ρ.lookup x = some o) : g.globs ≤ o := by
   have hb := h.locals x o hx
   split at hb
   · exact Nat.le_trans h.globals_le hb
   · exact hb.1
 
-theorem Live.mine_after (h : Live g k ρ st) (hx : ρ.lookup x = some o) (mine : g.mine x = true) : g.start ≤ o := by
+theorem LiveBase.mine_after (h : LiveBase g k ρ st) (hx : ρ.lookup x = some o) (mine : g.mine x = true) : g.start ≤ o := by
   simpa [mine] using h.locals x o hx
 
-theorem Live.same (h : Live g k ρ st) (hs : Same st s) : Live g k ρ s :=
+theorem LiveBase.same (h : LiveBase g k ρ st) (hs : Same st s) : LiveBase g k ρ s :=
   {h with fine := h.fine.same hs,asked_shape := fun p a hp => h.asked_shape p a (hs.asked ▸ hp)}
 
 structure Form where
   cx : Nat → Cx
   F : Nat → Nat → Fact
+  dead : Nat → Nat → List Nat
   Ret : Nat → Call → Val → St → Prop
   ret : Grown g g' → Ret k g' v st → Ret k g v st
 
@@ -209,22 +210,22 @@ def LocalEdgeRule (M : Form) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : 
 /-- The full induction interface carries both the semantic fact and
 the C/G/I state invariant. The local proofs above remain individually
 checkable while their event bodies are migrated. -/
-def Form.pre (M : Form) (k i : Nat) (ρ : Env) (st : St) : Prop :=
-  ∃ g, At (M.cx k) g ρ st (M.F k i) ∧ Live g k ρ st
+def Form.basePre (M : Form) (k i : Nat) (ρ : Env) (st : St) : Prop :=
+  ∃ g, At (M.cx k) g ρ st (M.F k i) ∧ LiveBase g k ρ st
 
-def Form.post (M : Form) (k i : Nat) (ρ : Env) (st : St) (v : Val) (st' : St) : Prop :=
-  ∀ g, At (M.cx k) g ρ st (M.F k i) → Live g k ρ st → M.Ret k g v st'
+def Form.basePost (M : Form) (k i : Nat) (ρ : Env) (st : St) (v : Val) (st' : St) : Prop :=
+  ∀ g, At (M.cx k) g ρ st (M.F k i) → LiveBase g k ρ st → M.Ret k g v st'
 
-def EdgeRule (M : Form) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
+def BaseEdgeRule (M : Form) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
   ∀ g' s t f, Grown g g' → (t,f) ∈ (goes (M.cx k) i w).2 →
-    At (M.cx k) g' ρ s f → Live g' k ρ s →
+    At (M.cx k) g' ρ s f → LiveBase g' k ρ s →
     Safe (rest (.ev k t ρ) s) (fun (v,s') => M.Ret k g v s')
 
-def CleanRule (c : Cx) (k : Nat) (rest : Rest) (g : Call) (ρ : Env)
+def BaseCleanRule (c : Cx) (k : Nat) (rest : Rest) (g : Call) (ρ : Env)
     (st : St) (w : W) (l : List (Nat × Bool)) : Prop :=
-  At c g ρ st w.f → Live g k ρ st → Ok c ((cleanJ l c) w).2 →
+  At c g ρ st w.f → LiveBase g k ρ st → Ok c ((cleanJ l c) w).2 →
   Safe (rest (.vars l ρ) st) fun (_,st') =>
-    ∃ g', Grown g g' ∧ At c g' ρ st' ((cleanJ l c) w).2.f ∧ Live g' k ρ st'
+    ∃ g', Grown g g' ∧ At c g' ρ st' ((cleanJ l c) w).2.f ∧ LiveBase g' k ρ st'
 
 /-- I's flow invariant: the fact at the target weakens each actual edge. -/
 def EdgeFacts (M : Form) (k i : Nat) (w : W) : Prop :=
@@ -243,10 +244,10 @@ theorem local_edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does r
   split at this <;> simp_all
   exact M.ret grown (post k t ρ s _ _ this g' a)
 
-theorem edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
-    (pre : ∀ k i ρ st, M.pre k i ρ st → I.Pre (.ev k i ρ) st)
-    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.post k i ρ st v st')
-    (flow : EdgeFacts M k i w) : EdgeRule M rest k i w g ρ := by
+theorem base_edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
+    (pre : ∀ k i ρ st, M.basePre k i ρ st → I.Pre (.ev k i ρ) st)
+    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.basePost k i ρ st v st')
+    (flow : EdgeFacts M k i w) : BaseEdgeRule M rest k i w g ρ := by
   intro g' s t f grow hm h live
   obtain ⟨hs,hh⟩ := flow t f hm
   have a := h.has hh hs
@@ -426,8 +427,8 @@ theorem done_cov {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g : Call}
 #print axioms At.same
 #print axioms Grown.trans
 #print axioms local_edge_of
-#print axioms edge_of
-#print axioms Live.asked_bound
+#print axioms base_edge_of
+#print axioms LiveBase.asked_bound
 #print axioms on_pick
 #print axioms pick_safe
 #print axioms goes_first
@@ -435,4 +436,60 @@ theorem done_cov {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g : Call}
 #print axioms selected_any
 #print axioms on_cov
 #print axioms done_cov
+end Ku.Event.Revised
+
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
+/-- I gives a may-dead set at each event point. Actual looked-up slots of
+names outside that set must live. The previous memory invariant is a field,
+not a replacement. A missing binding is allowed (Base.set then allocates). -/
+structure Live (g : Call) (k : Nat) (ρ : Env) (st : St) (dead : List Nat) : Prop extends LiveBase g k ρ st where
+  alive : ∀ x o, x ∉ dead → ρ.lookup x = some o → ∃ b, st.objs[o]? = some b ∧ b.live = true
+
+theorem Live.same (h : Live g k ρ st d) (hs : Same st s) : Live g k ρ s d :=
+  ⟨h.toLiveBase.same hs,fun x o hx ho => by rw [hs.objs]; exact h.alive x o hx ho⟩
+
+theorem Live.weaken (h : Live g k ρ st d) (sub : ∀ x ∈ d, x ∈ d') : Live g k ρ st d' :=
+  ⟨h.toLiveBase,fun x o hx ho => h.alive x o (fun hm => hx (sub x hm)) ho⟩
+
+/-- The fact table carries the same static dead plan for every run. -/
+def Form.pre (M : Form) (k i : Nat) (ρ : Env) (st : St) : Prop :=
+  ∃ g, At (M.cx k) g ρ st (M.F k i) ∧ Live g k ρ st (M.dead k i)
+
+def Form.post (M : Form) (k i : Nat) (ρ : Env) (st : St) (v : Val) (st' : St) : Prop :=
+  ∀ g, At (M.cx k) g ρ st (M.F k i) → Live g k ρ st (M.dead k i) → M.Ret k g v st'
+
+def EdgeRule (M : Form) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
+  ∀ g' s t f, Grown g g' → (t,f) ∈ (goes (M.cx k) i w).2 →
+    At (M.cx k) g' ρ s f → Live g' k ρ s (M.dead k t) →
+    Safe (rest (.ev k t ρ) s) (fun (v,s') => M.Ret k g v s')
+
+def CleanRule (c : Cx) (k : Nat) (rest : Rest) (g : Call) (ρ : Env)
+    (st : St) (w : W) (l : List (Nat × Bool)) (dead : List Nat) : Prop :=
+  At c g ρ st w.f → Live g k ρ st dead → Ok c ((cleanJ l c) w).2 →
+  Safe (rest (.vars l ρ) st) fun (_,st') =>
+    ∃ g', Grown g g' ∧ At c g' ρ st' ((cleanJ l c) w).2.f ∧ Live g' k ρ st' dead
+
+/-- I: a forward edge contains every name that is possibly dead after its
+local event (begin removes its new name, end/turn/fail add their list). -/
+def DeadEdges (M : Form) (k : Nat) (e : Ev) (after : List Nat) : Prop :=
+  ∀ t ∈ e.to, ∀ x ∈ after, x ∈ M.dead k t
+
+theorem edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
+    (pre : ∀ k i ρ st, M.pre k i ρ st → I.Pre (.ev k i ρ) st)
+    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.post k i ρ st v st')
+    (flow : EdgeFacts M k i w) : EdgeRule M rest k i w g ρ := by
+  intro g' s t f grow hm h live
+  obtain ⟨hs,hh⟩ := flow t f hm
+  have a := h.has hh hs
+  have := hI (.ev k t ρ) s (pre k t ρ s ⟨g',a,live⟩)
+  unfold Safe
+  split at this <;> simp_all
+  exact M.ret grow (post k t ρ s _ _ this g' a live)
+
+#print axioms Live.same
+#print axioms Live.weaken
+#print axioms edge_of
 end Ku.Event.Revised

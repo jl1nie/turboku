@@ -53,7 +53,7 @@ theorem mask_got2_other {c : Cx} {g : Call} {ρ : Env} {st : St} {v : Val} {t : 
 
 theorem fresh_set_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x y : Nat} {v : Val} {G : Judge.Got}
-    (h : PendingAt c g ρ st w.f y) (live : Live g k ρ st) (waiting : PendingFresh g ρ st y)
+    (h : PendingAt c g ρ st w.f y) (live : LiveBase g k ρ st) (waiting : PendingFresh g ρ st y)
     (fit : Fits g.S false g.T v (g.S.ty k x)) (world : g.S.ty k x = handTy c x)
     (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
     (fresh : ρ.lookup x = none) (mine : g.mine x = true) (hx : x < w.f.vs.size) (ne : x ≠ y)
@@ -61,7 +61,7 @@ theorem fresh_set_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     (pendingFull : ((gets x G c w).2.f.vs.getD y {}).has = .full)
     (asideOld : Aside (newVarG g k x) ρ st (mask y w.f))
     (asideSet : Aside (newVarG g k x) (newEnv ρ st x) (newSt st v) (mask y (gets x G c w).2.f)) :
-    Grown g (newVarG g k x) ∧ Live (newVarG g k x) k (newEnv ρ st x) (newSt st v) ∧
+    Grown g (newVarG g k x) ∧ LiveBase (newVarG g k x) k (newEnv ρ st x) (newSt st v) ∧
       PendingAt c (newVarG g k x) (newEnv ρ st x) (newSt st v) (gets x G c w).2.f y ∧
       PendingFresh (newVarG g k x) (newEnv ρ st x) (newSt st v) y := by
   let U := g.T.push ⟨g.S.ty k x,false,false⟩
@@ -99,15 +99,15 @@ theorem fresh_set_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
 
 theorem existing_set_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x y : Nat} {v : Val} {G : Judge.Got}
-    (h : PendingAt c g ρ st w.f y) (live : Live g k ρ st) (waiting : PendingFresh g ρ st y)
+    (h : PendingAt c g ρ st w.f y) (live : LiveBase g k ρ st) (waiting : PendingFresh g ρ st y)
     (fit : Fits g.S false g.T v (g.S.ty k x))
     (world : g.S.ty k x = handTy c x)
     (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
-    (dest : ExistingSlot c g ρ st x) (mine : g.mine x = true) (ne : x ≠ y)
+    (dest : BaseExistingSlot c g ρ st x) (mine : g.mine x = true) (ne : x ≠ y)
     (ok : Ok c (gets x G c w).2) (pendingFull : ((gets x G c w).2.f.vs.getD y {}).has = .full)
     (aside : ∀ s, Base.set st ρ x v = .ok (s,ρ) → Aside g ρ s (mask y (gets x G c w).2.f)) :
     Safe (Base.set st ρ x v) fun (s,r) =>
-      r = ρ ∧ s.var r x = .ok v ∧ Live g k r s ∧ PendingAt c g r s (gets x G c w).2.f y ∧ PendingFresh g r s y := by
+      r = ρ ∧ s.var r x = .ok v ∧ LiveBase g k r s ∧ PendingAt c g r s (gets x G c w).2.f y ∧ PendingFresh g r s y := by
   obtain ⟨o,b,hl,hb,hbl⟩ := dest.place
   have hr : st.var ρ x = .ok b.val := by
     simp [St.var,Env.obj,hl,St.read,St.obj,hb,hbl,bind,Got.bind,Val.get]
@@ -168,21 +168,21 @@ theorem existing_set_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : S
 structure AssignOtherRule (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St)
     (w : W) (x y : Nat) (v : Val) (G : Judge.Got) : Prop where
   mine : g.mine x = true
-  dest : ExistingSlot c g ρ st x ∨ ρ.lookup x = none ∧ x < w.f.vs.size
+  dest : BaseExistingSlot c g ρ st x ∨ ρ.lookup x = none ∧ x < w.f.vs.size
   oldAside : ρ.lookup x = none → Aside (newVarG g k x) ρ st (mask y w.f)
   newAside : ρ.lookup x = none → Aside (newVarG g k x) (newEnv ρ st x) (newSt st v) (mask y (gets x G c w).2.f)
   existingAside : ∀ s, Base.set st ρ x v = .ok (s,ρ) → Aside g ρ s (mask y (gets x G c w).2.f)
 
 theorem assign_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x y : Nat} {v : Val} {G : Judge.Got}
-    (h : PendingAt c g ρ st w.f y) (live : Live g k ρ st) (waiting : PendingFresh g ρ st y)
+    (h : PendingAt c g ρ st w.f y) (live : LiveBase g k ρ st) (waiting : PendingFresh g ρ st y)
     (fit : Fits g.S false g.T v (g.S.ty k x)) (world : g.S.ty k x = handTy c x)
     (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
     (rule : AssignOtherRule c g k ρ st w x y v G) (ne : x ≠ y)
     (ok : Ok c (gets x G c w).2) (pendingFull : ((gets x G c w).2.f.vs.getD y {}).has = .full) :
     Safe (Base.set st ρ x v) fun (s,r) =>
       ∃ g', Grown g g' ∧ s.var r x = .ok v ∧
-        PendingAt c g' r s (gets x G c w).2.f y ∧ Live g' k r s ∧ PendingFresh g' r s y := by
+        PendingAt c g' r s (gets x G c w).2.f y ∧ LiveBase g' k r s ∧ PendingFresh g' r s y := by
   rcases rule.dest with dest | ⟨fresh,hx⟩
   · exact (existing_set_other_live h live waiting fit world said full dest rule.mine ne ok pendingFull rule.existingAside).map
       (fun (s,r) ⟨_,hv,hl,ha,hf⟩ => ⟨g,Grown.refl _,hv,ha,hl,hf⟩)

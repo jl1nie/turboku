@@ -19,7 +19,7 @@ theorem node_fill_free {c : Cx} {L : List Loan} {es : List Nat} {f : Fact}
 theorem fill_root_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {r : Found} {p : Place} {G : Judge.Got}
     {v : Val} {x o born : Nat}
-    (h : PendingAt c g ρ st w.f x) (live : Live g k ρ st)
+    (h : PendingAt c g ρ st w.f x) (live : LiveBase g k ρ st)
     (handle : st.var ρ x = .ok (.ref o [] true none born true))
     (base : g.start ≤ o) (hsize : x < w.f.vs.size)
     (ty : (g.T o).ty = r.ty)
@@ -35,7 +35,7 @@ theorem fill_root_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     (aside : ∀ s, st.write {o := o} v = .ok s →
       Aside g ρ s (mask x (fillStores r G p c w).2.f)) :
     Safe (st.write {o := o} v) fun s =>
-      At c g ρ s (fillStores r G p c w).2.f ∧ Live g k ρ s := by
+      At c g ρ s (fillStores r G p c w).2.f ∧ LiveBase g k ρ s := by
   obtain ⟨o',b,born',eq,hb,hl,hv,ha⟩ := h.pending.node
   rw [handle] at eq; cases eq
   have kind : (g.T o).node = true := (live.fine.mem.node o b hb).mpr ha
@@ -90,15 +90,15 @@ theorem fill_after {c : Cx} {i : Nat} {w : W} {e : Ev} {x y : Nat}
 
 theorem normal_done_live_any {M : MaskForm} {rest : Rest} {k i : Nat} {e : Ev}
     {g : Call} {ρ : Env} {st : St} {w mid : W}
-    (h : At (M.cx k) g ρ st mid.f) (live : Live g k ρ st)
+    (h : At (M.cx k) g ρ st mid.f) (live : LiveBase g k ρ st)
     (eq : judgeAfter (M.cx k) i w = (cleanJ e.gone (M.cx k) mid).2)
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k) mid).2))
-    (clean : CleanRule (M.cx k) k rest g ρ st mid e.gone)
+    (clean : BaseCleanRule (M.cx k) k rest g ρ st mid e.gone)
     (hb : e.by_ = .any) (hj : ((M.cx k).f.evs.getD i default).by_ = .any)
     (ht : ((M.cx k).f.evs.getD i default).to = e.to)
     (ends : (judgeAfter (M.cx k) i w).ends = false)
     (plan : ∀ t ∈ e.to, M.pending k t = none)
-    (edge : MaskEdgeRule M rest k i w g ρ)
+    (edge : BaseMaskEdgeRule M rest k i w g ρ)
     (notTag : ∀ p, e.what ≠ .tag p) :
     Safe (doneE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
   unfold doneE

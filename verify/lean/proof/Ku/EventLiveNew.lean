@@ -7,15 +7,15 @@ set_option autoImplicit true
 theorem pending_done_live_any {M : MaskForm} {rest : Rest} {k i x : Nat} {e : Ev}
     {g g' : Call} {ρ : Env} {st : St} {w mid : W}
     (grown : Grown g g') (h : PendingAt (M.cx k) g' ρ st mid.f x)
-    (live : Live g' k ρ st) (fresh : PendingFresh g' ρ st x)
+    (live : LiveBase g' k ρ st) (fresh : PendingFresh g' ρ st x)
     (eq : judgeAfter (M.cx k) i w = (cleanJ e.gone (M.cx k) mid).2)
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k) mid).2))
-    (clean : PendingCleanRule (M.cx k) k rest g' ρ st mid e.gone x)
+    (clean : BasePendingCleanRule (M.cx k) k rest g' ρ st mid e.gone x)
     (hb : e.by_ = .any) (hj : ((M.cx k).f.evs.getD i default).by_ = .any)
     (ht : ((M.cx k).f.evs.getD i default).to = e.to)
     (ends : (judgeAfter (M.cx k) i w).ends = false)
     (plan : ∀ t ∈ e.to, M.pending k t = some x)
-    (edge : MaskEdgeRule M rest k i w g ρ)
+    (edge : BaseMaskEdgeRule M rest k i w g ρ)
     (notTag : ∀ p, e.what ≠ .tag p) :
     Safe (doneE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
   unfold doneE
@@ -35,8 +35,8 @@ theorem pending_done_live_any {M : MaskForm} {rest : Rest} {k i x : Nat} {e : Ev
   · trivial
 
 /-- H/I destination-specific conditions, without duplicating Fine,
-Typ, Tab or the local/outer address bounds from Live. -/
-structure ExistingSlot (c : Cx) (g : Call) (ρ : Env) (st : St) (x : Nat) : Prop where
+Typ, Tab or the local/outer address bounds from LiveBase. -/
+structure BaseExistingSlot (c : Cx) (g : Call) (ρ : Env) (st : St) (x : Nat) : Prop where
   place : ∃ o b, ρ.lookup x = some o ∧ st.objs[o]? = some b ∧ b.live = true
   arena : ∀ o, ρ.lookup x = some o → NoArenaAt st o
   apart : Apart c g ρ {loc := .var x} (turns g.S.D (handTy c x))
@@ -47,7 +47,7 @@ theorem event_new_fresh_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i 
     (hw : e.what = .def_ x .same [.new])
     (hj : ((M.cx k).f.evs.getD i default).what = .def_ x .same [.new])
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : At (M.cx k) g ρ st w.f) (live : Live g k ρ st)
+    (h : At (M.cx k) g ρ st w.f) (live : LiveBase g k ρ st)
     (ty : g.S.ty k x = .ref t) (world : g.S.ty k x = handTy (M.cx k) x)
     (fresh : ρ.lookup x = none) (mine : g.mine x = true) (hx : x < w.f.vs.size)
     (aside0 : Aside (newG g t) ρ st w.f)
@@ -58,14 +58,14 @@ theorem event_new_fresh_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i 
       (mask x (newDefGets (M.cx k) x (reset w i)).f))
     (okGets : Ok (M.cx k) (newDefGets (M.cx k) x (reset w i)))
     (okClean : Ok (M.cx k) ((cleanJ e.gone (M.cx k) (newTailW (M.cx k) k i x w)).2))
-    (clean : PendingCleanRule (M.cx k) k rest (newVarG (newG g t) k x)
+    (clean : BasePendingCleanRule (M.cx k) k rest (newVarG (newG g t) k x)
       (newEnv ρ (pendingSt st) x) (newSt (pendingSt st) (pendingVal st))
       (newTailW (M.cx k) k i x w) e.gone x)
     (hb : e.by_ = .any) (hjb : ((M.cx k).f.evs.getD i default).by_ = .any)
     (ht : ((M.cx k).f.evs.getD i default).to = e.to)
     (ends : (judgeAfter (M.cx k) i w).ends = false)
     (plan : ∀ u ∈ e.to, M.pending k u = some x)
-    (edge : MaskEdgeRule M rest k i w g (newEnv ρ (pendingSt st) x)) :
+    (edge : BaseMaskEdgeRule M rest k i w g (newEnv ρ (pendingSt st) x)) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   obtain ⟨grow1,at1,fine1,fit1⟩ := new_part_grown_at (w := reset w i) h live.fine live.boundary (fun p a h => live.asked_bound h) aside0 aside1
   have hx1 : x < (newPartW (M.cx k) i w).f.vs.size := by
@@ -92,23 +92,23 @@ theorem event_new_existing_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k
     (hw : e.what = .def_ x .same [.new])
     (hj : ((M.cx k).f.evs.getD i default).what = .def_ x .same [.new])
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : At (M.cx k) g ρ st w.f) (live : Live g k ρ st)
+    (h : At (M.cx k) g ρ st w.f) (live : LiveBase g k ρ st)
     (ty : g.S.ty k x = .ref t) (world : g.S.ty k x = handTy (M.cx k) x)
     (aside0 : Aside (newG g t) ρ st w.f)
     (aside1 : Aside (newG g t) ρ (pendingSt st) (newPartW (M.cx k) i w).f)
-    (dest : ExistingSlot (M.cx k) (newG g t) ρ (pendingSt st) x)
+    (dest : BaseExistingSlot (M.cx k) (newG g t) ρ (pendingSt st) x)
     (capture : CapturedOutTypes (M.cx k) (newG g t) ρ x)
     (asideSet : ∀ s, Base.set (pendingSt st) ρ x (pendingVal st) = .ok (s,ρ) →
       Aside (newG g t) ρ s (mask x (newDefGets (M.cx k) x (reset w i)).f))
     (okGets : Ok (M.cx k) (newDefGets (M.cx k) x (reset w i)))
     (okClean : Ok (M.cx k) ((cleanJ e.gone (M.cx k) (newTailW (M.cx k) k i x w)).2))
-    (clean : ∀ s, PendingCleanRule (M.cx k) k rest (newG g t) ρ s
+    (clean : ∀ s, BasePendingCleanRule (M.cx k) k rest (newG g t) ρ s
       (newTailW (M.cx k) k i x w) e.gone x)
     (hb : e.by_ = .any) (hjb : ((M.cx k).f.evs.getD i default).by_ = .any)
     (ht : ((M.cx k).f.evs.getD i default).to = e.to)
     (ends : (judgeAfter (M.cx k) i w).ends = false)
     (plan : ∀ u ∈ e.to, M.pending k u = some x)
-    (edge : MaskEdgeRule M rest k i w g ρ) :
+    (edge : BaseMaskEdgeRule M rest k i w g ρ) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   obtain ⟨grow1,at1,fine1,fit1⟩ := new_part_grown_at (w := reset w i) h live.fine live.boundary (fun p a h => live.asked_bound h) aside0 aside1
   have hp : ∃ b, (pendingSt st).objs[st.objs.length]? = some b ∧ b.live = true ∧ b.val = .none ∧ b.arena.isSome = true :=
@@ -129,4 +129,29 @@ theorem event_new_existing_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k
 #print axioms pending_done_live_any
 #print axioms event_new_fresh_live
 #print axioms event_new_existing_live
+end Ku.Event.Revised
+
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
+/-- Existing destinations no longer assume a live object. The lookup is
+an actual binding; I validates x outside the may-dead set. -/
+structure ExistingSlot (c : Cx) (g : Call) (ρ : Env) (st : St) (x : Nat) (dead : List Nat) : Prop where
+  bound : ∃ o, ρ.lookup x = some o
+  notDead : x ∉ dead
+  arena : ∀ o, ρ.lookup x = some o → NoArenaAt st o
+  apart : Apart c g ρ {loc := .var x} (turns g.S.D (handTy c x))
+
+theorem ExistingSlot.place (h : ExistingSlot c g ρ st x d) (live : Live g k ρ st d) :
+    ∃ o b, ρ.lookup x = some o ∧ st.objs[o]? = some b ∧ b.live = true := by
+  obtain ⟨o,ho⟩ := h.bound
+  obtain ⟨b,hb,hl⟩ := live.alive x o h.notDead ho
+  exact ⟨o,b,ho,hb,hl⟩
+
+theorem ExistingSlot.base (h : ExistingSlot c g ρ st x d) (live : Live g k ρ st d) :
+    BaseExistingSlot c g ρ st x := ⟨h.place live,h.arena,h.apart⟩
+
+#print axioms ExistingSlot.place
+#print axioms ExistingSlot.base
 end Ku.Event.Revised

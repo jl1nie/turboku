@@ -11,7 +11,7 @@ theorem grown_said {g : Call} {U : Objs} {ρ : Env} {st : St} {v : Val} {A : VF}
 
 theorem fresh_set_at_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x : Nat} {v : Val} {G : Judge.Got}
-    (h : At c g ρ st w.f) (live : Live g k ρ st)
+    (h : At c g ρ st w.f) (live : LiveBase g k ρ st)
     (fit : Fits g.S false g.T v (g.S.ty k x))
     (world : g.S.ty k x = handTy c x)
     (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
@@ -19,7 +19,7 @@ theorem fresh_set_at_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     (ok : Ok c (gets x G c w).2)
     (asideOld : Aside (newVarG g k x) ρ st w.f)
     (asideSet : Aside (newVarG g k x) (newEnv ρ st x) (newSt st v) (gets x G c w).2.f) :
-    Grown g (newVarG g k x) ∧ Live (newVarG g k x) k (newEnv ρ st x) (newSt st v) ∧
+    Grown g (newVarG g k x) ∧ LiveBase (newVarG g k x) k (newEnv ρ st x) (newSt st v) ∧
       At c (newVarG g k x) (newEnv ρ st x) (newSt st v) (gets x G c w).2.f := by
   let U := g.T.push ⟨g.S.ty k x,false,false⟩
   have le : Objs.le g.T U := Objs.le_push
@@ -48,15 +48,15 @@ theorem fresh_set_at_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
 
 theorem existing_set_at_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x : Nat} {v : Val} {G : Judge.Got}
-    (h : At c g ρ st w.f) (live : Live g k ρ st)
+    (h : At c g ρ st w.f) (live : LiveBase g k ρ st)
     (fit : Fits g.S false g.T v (g.S.ty k x))
     (world : g.S.ty k x = handTy c x)
     (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
-    (dest : ExistingSlot c g ρ st x) (mine : g.mine x = true)
+    (dest : BaseExistingSlot c g ρ st x) (mine : g.mine x = true)
     (ok : Ok c (gets x G c w).2)
     (aside : ∀ s, Base.set st ρ x v = .ok (s,ρ) → Aside g ρ s (gets x G c w).2.f) :
     Safe (Base.set st ρ x v) fun (s,r) =>
-      r = ρ ∧ s.var r x = .ok v ∧ Live g k r s ∧ At c g r s (gets x G c w).2.f := by
+      r = ρ ∧ s.var r x = .ok v ∧ LiveBase g k r s ∧ At c g r s (gets x G c w).2.f := by
   obtain ⟨o,b,hl,hb,hbl⟩ := dest.place
   have hr : st.var ρ x = .ok b.val := by
     simp [St.var,Env.obj,hl,St.read,St.obj,hb,hbl,bind,Got.bind,Val.get]
@@ -95,19 +95,19 @@ conclusions are not required in the interface. -/
 structure AssignLiveRule (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St)
     (w : W) (x : Nat) (v : Val) (G : Judge.Got) : Prop where
   mine : g.mine x = true
-  dest : ExistingSlot c g ρ st x ∨ ρ.lookup x = none ∧ x < w.f.vs.size
+  dest : BaseExistingSlot c g ρ st x ∨ ρ.lookup x = none ∧ x < w.f.vs.size
   oldAside : ρ.lookup x = none → Aside (newVarG g k x) ρ st w.f
   newAside : ρ.lookup x = none → Aside (newVarG g k x) (newEnv ρ st x) (newSt st v) (gets x G c w).2.f
   existingAside : ∀ s, Base.set st ρ x v = .ok (s,ρ) → Aside g ρ s (gets x G c w).2.f
 
 theorem assign_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x : Nat} {v : Val} {G : Judge.Got}
-    (h : At c g ρ st w.f) (live : Live g k ρ st)
+    (h : At c g ρ st w.f) (live : LiveBase g k ρ st)
     (fit : Fits g.S false g.T v (g.S.ty k x)) (world : g.S.ty k x = handTy c x)
     (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
     (rule : AssignLiveRule c g k ρ st w x v G) (ok : Ok c (gets x G c w).2) :
     Safe (Base.set st ρ x v) fun (s,r) =>
-      ∃ g', Grown g g' ∧ s.var r x = .ok v ∧ At c g' r s (gets x G c w).2.f ∧ Live g' k r s := by
+      ∃ g', Grown g g' ∧ s.var r x = .ok v ∧ At c g' r s (gets x G c w).2.f ∧ LiveBase g' k r s := by
   rcases rule.dest with dest | ⟨fresh,hx⟩
   · exact (existing_set_at_live h live fit world said full dest rule.mine ok rule.existingAside).map
       (fun (s,r) ⟨_,hv,hl,ha⟩ => ⟨g,Grown.refl _,hv,ha,hl⟩)
@@ -120,13 +120,13 @@ theorem assign_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
 
 theorem done_live {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}
     {ρ : Env} {st : St} {w mid : W}
-    (grow : Grown g g') (h : At (M.cx k) g' ρ st mid.f) (live : Live g' k ρ st)
+    (grow : Grown g g') (h : At (M.cx k) g' ρ st mid.f) (live : LiveBase g' k ρ st)
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k) mid).2))
-    (clean : CleanRule (M.cx k) k rest g' ρ st mid e.gone)
+    (clean : BaseCleanRule (M.cx k) k rest g' ρ st mid e.gone)
     (after : ((cleanJ e.gone (M.cx k)) mid).2.f = (judgeAfter (M.cx k) i w).f)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
     (selected : SelectedRule (M.cx k) i w ρ e)
-    (edge : EdgeRule M rest k i w g ρ)
+    (edge : BaseEdgeRule M rest k i w g ρ)
     (notTag : ∀ p, e.what ≠ .tag p) :
     Safe (doneE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
   unfold doneE
@@ -147,7 +147,7 @@ theorem event_def_literal_live {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (hw : e.what = .def_ x .same [.num (.lit n)])
     (hj : ((M.cx k).f.evs.getD i default).what = .def_ x .same [.num (.lit n)])
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : At (M.cx k) g ρ st w.f) (live : Live g k ρ st)
+    (h : At (M.cx k) g ρ st w.f) (live : LiveBase g k ρ st)
     (world : g.S.ty k x = handTy (M.cx k) x)
     (ty : (handTy (M.cx k) x).int = true) (enabled : (M.cx k).nums = true)
     (rule : AssignLiveRule (M.cx k) g k ρ st (reset w i) x (.int n) {})
@@ -156,10 +156,10 @@ theorem event_def_literal_live {pr : Prog} {rest : Rest} {fuel k i x : Nat}
       ∃ ν, Num.Holds w.f.nums ν ∧ numOf ρ' s (Num.upd ν (.var x) n) ∧
         ∀ f, fullOf (M.cx k).f.types (.var x) = some f → f.1 ≤ n ∧ n ≤ f.2)
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (defAfter (M.cx k) (gets x {} (M.cx k) (reset w i)).2 x n w.f.nums)).2)
-    (clean : ∀ g' s ρ', CleanRule (M.cx k) k rest g' ρ' s (defAfter (M.cx k) (gets x {} (M.cx k) (reset w i)).2 x n w.f.nums) e.gone)
+    (clean : ∀ g' s ρ', BaseCleanRule (M.cx k) k rest g' ρ' s (defAfter (M.cx k) (gets x {} (M.cx k) (reset w i)).2 x n w.f.nums) e.gone)
     (guard : ∀ ρ', GuardRule (M.cx k) ρ' e (judgeAfter (M.cx k) i w).f)
     (selected : ∀ ρ', SelectedRule (M.cx k) i w ρ' e)
-    (edge : ∀ ρ', EdgeRule M rest k i w g ρ') :
+    (edge : ∀ ρ', BaseEdgeRule M rest k i w g ρ') :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [def_literal_machine hf he hw]
   have fit : Fits g.S false g.T (.int n) (g.S.ty k x) := by rw [world]; exact .int (.inl ty)

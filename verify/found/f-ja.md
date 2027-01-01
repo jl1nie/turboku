@@ -373,3 +373,9 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 ## dead の静的予定の検査
 
 第1巡84,272例、第2巡88,286例を実コンパイラで再検査した。入口を空集合、begin で除去、end/turn/fail で追加、合流で和集合とする dead の不動点計算で、def/call/swap/open の代入先および cleanup/drop が dead に入る列は0件だった。詳しい件数・再現手順・実験用パッチは [dead-check-ja.md](dead-check-ja.md)。I が静的予定を検査する義務は残る。Live の強化へ進む。既存の Event*.lean 81個は Lean 4.37.1 で再コンパイル済み。
+
+### dead を持つ共通形 / join
+
+従来の状態条件は `LiveBase` と名付け、`Live` はその全条件に「dead に含まれず lookup できる名前の実オブジェクトが live」を追加した。`Form.dead k i` は I の静的予定。`Form.pre/post` と `MaskForm.pre/post`、`CleanRule`、`PendingCleanRule`、`EdgeRule`、`MaskEdgeRule` は強化した Live を受け渡す。既存の局所証明は段階的に移すため Base 名の旧インターフェースを明示して残した。`ExistingSlot.place` は新しい `Live.alive` から証明し、オブジェクトの生存そのものを仮定しない（lookup の存在、notDead、arena、apart は別の条件）。`ExistingSlot.base` は旧部品への橋。`DeadEdges` は I が出来事の後の dead が各後続の dead に含まれることを検査する義務。`on_live_dead` / `done_live_dead` は実際の選択の Same と dead の包含から次の出来事の Live を渡す。
+
+`event_join_live` が通った。既存 81 Event ファイルをすべて再コンパイルし、今回の新しい定理も #print axioms は標準3公理のみ、sorry なし。残る出来事は順に強い形へ付け直す。

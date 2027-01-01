@@ -30,11 +30,11 @@ def Carried (g : Call) (ρ : Env) (st : St) (l : List (Val × Ty × VF)) : Prop 
 earlier held values, has a separate E proof obligation. This is not
 an assumption of correctness of the entire def event. -/
 def PartRule (c : Cx) (k : Nat) (extra ptr : Bool) (ρ : Env) (p : Part) (t : Ty) : Prop :=
-  ∀ g st w l, At c g ρ st w.f → Live g k ρ st → Carried g ρ st l →
+  ∀ g st w l, At c g ρ st w.f → LiveBase g k ρ st → Carried g ρ st l →
     Ok c (defPartJ extra ptr p c w).2 →
     Safe (p.make st ρ .none) fun (v,s) =>
       ∃ g', Grown g g' ∧ At c g' ρ s (defPartJ extra ptr p c w).2.f ∧
-        Live g' k ρ s ∧ Carried g' ρ s (l ++ [(v,t,(defPartJ extra ptr p c w).1.v)])
+        LiveBase g' k ρ s ∧ Carried g' ρ s (l ++ [(v,t,(defPartJ extra ptr p c w).1.v)])
 
 inductive PartsRules (c : Cx) (k : Nat) (extra ptr : Bool) (ρ : Env) : List Part → List Ty → Prop
   | nil : PartsRules c k extra ptr ρ [] []
@@ -60,10 +60,10 @@ entails Ok for each consumed prefix (the judge only appends errors). -/
 theorem def_parts_live {c : Cx} {k : Nat} {extra ptr : Bool} {ρ : Env}
     {ps : List Part} {ts : List Ty} (rules : PartsRules c k extra ptr ρ ps ts)
     {g : Call} {st : St} {w : W} {l : List (Val × Ty × VF)}
-    (h : At c g ρ st w.f) (live : Live g k ρ st) (carry : Carried g ρ st l)
+    (h : At c g ρ st w.f) (live : LiveBase g k ρ st) (carry : Carried g ρ st l)
     (okParts : PartsOk c extra ptr ps w) :
     Safe (makes st ρ ps) fun (vs,s) =>
-      ∃ g', Grown g g' ∧ At c g' ρ s (defPartsJ extra ptr ps c w).2.f ∧ Live g' k ρ s ∧
+      ∃ g', Grown g g' ∧ At c g' ρ s (defPartsJ extra ptr ps c w).2.f ∧ LiveBase g' k ρ s ∧
         vs.length = ts.length ∧ vs.length = (defPartsJ extra ptr ps c w).1.length ∧
         Carried g' ρ s (l ++ linked vs ts (defPartsJ extra ptr ps c w).1) := by
   induction rules generalizing g st w l with
@@ -94,7 +94,7 @@ theorem part_literal_rule {c : Cx} {k : Nat} {ρ : Env} {extra ptr : Bool} {n : 
   exact ⟨g,Grown.refl _,h,live,carried_append carry (.int ty) said rfl⟩
 
 theorem part_fn_rule {c : Cx} {k j : Nat} {ρ : Env} {extra ptr : Bool} {p : List Ty} {r : Ty}
-    (types : ∀ (g : Call) (st : St) (w : W), At c g ρ st w.f → Live g k ρ st → g.S.params j = p ∧ g.S.ret j = r) :
+    (types : ∀ (g : Call) (st : St) (w : W), At c g ρ st w.f → LiveBase g k ρ st → g.S.params j = p ∧ g.S.ret j = r) :
     PartRule c k extra ptr ρ (.fn j) (.fn p r) := by
   intro g st w l h live carry _
   obtain ⟨hp,hr⟩ := types g st w h live

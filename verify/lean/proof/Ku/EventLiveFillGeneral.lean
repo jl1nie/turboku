@@ -10,7 +10,7 @@ theorem event_fill_node_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i 
     (hw : e.what = .fill (pendingPlace y) x)
     (hj : ((M.cx k).f.evs.getD i default).what = .fill (pendingPlace y) x)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : PendingAt (M.cx k) g ρ st w.f y) (live : Live g k ρ st)
+    (h : PendingAt (M.cx k) g ρ st w.f y) (live : LiveBase g k ρ st)
     (fresh : PendingFresh g ρ st y) (ne : x ≠ y)
     (sourceFull : (w.f.vs.getD x {}).has = .full)
     (targetTy : handTy (M.cx k) y = .ref t) (sourceTy : handTy (M.cx k) x = t)
@@ -29,12 +29,12 @@ theorem event_fill_node_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i 
       st.hand ρ x (pr.solo k x) = .ok (v,s0) → s0.write {o := o} v = .ok s →
       Aside g ρ s (mask y (fillW (M.cx k) i x y w).f))
     (okClean : Ok (M.cx k) ((cleanJ e.gone (M.cx k) (fillW (M.cx k) i x y w)).2))
-    (clean : ∀ s, CleanRule (M.cx k) k rest g ρ s (fillW (M.cx k) i x y w) e.gone)
+    (clean : ∀ s, BaseCleanRule (M.cx k) k rest g ρ s (fillW (M.cx k) i x y w) e.gone)
     (hb : e.by_ = .any) (hjb : ((M.cx k).f.evs.getD i default).by_ = .any)
     (ht : ((M.cx k).f.evs.getD i default).to = e.to)
     (ends : (judgeAfter (M.cx k) i w).ends = false)
     (plan : ∀ u ∈ e.to, M.pending k u = none)
-    (edge : MaskEdgeRule M rest k i w g ρ) :
+    (edge : BaseMaskEdgeRule M rest k i w g ρ) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   have handSafe := masked_hand_live (w := reset w i) h live fresh ne sourceFull agree okHand move pendingFull
   rw [fill_machine hf he hw]
@@ -55,7 +55,7 @@ theorem event_fill_node_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i 
   have hty' : (g.T o).ty = (fillP (M.cx k) i x y w).1.ty := hty.trans rty'.symm
   have wa : ∀ s, s0.write {o := o} v = .ok s → Aside g ρ s (mask y (fillW (M.cx k) i x y w).f) :=
     fun s hw => aside o born v s0 s handle hhand hw
-  have write : Safe (s0.write {o := o} v) fun s => At (M.cx k) g ρ s (fillW (M.cx k) i x y w).f ∧ Live g k ρ s := by
+  have write : Safe (s0.write {o := o} v) fun s => At (M.cx k) g ρ s (fillW (M.cx k) i x y w).f ∧ LiveBase g k ρ s := by
     exact fill_root_live (c := M.cx k) (g := g) (k := k) (ρ := ρ) (st := s0)
       (w := (fillP (M.cx k) i x y w).2) (r := (fillP (M.cx k) i x y w).1)
       (p := pendingPlace y) (G := (fillH (M.cx k) i x w).1) (v := v) (x := y) (o := o) (born := born)
