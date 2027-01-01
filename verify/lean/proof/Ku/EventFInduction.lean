@@ -2,6 +2,7 @@ import Ku.EventPastMask
 import Ku.EventPastEnds
 import Ku.EventPastDrop
 import Ku.EventPastRet
+import Ku.EventPastBegin
 import Ku.EventPastHead
 import Ku.EventPastOut
 import Ku.EventPastPoint
@@ -330,12 +331,57 @@ theorem ret_name_event {B : ScopedBoundary} {pr : Prog}
   exact event_ret_core site.hf site.he site.hw site.hj site.gone ha h.2.1
     site.handRule site.okClean site.okTail site.clean site.post
 
+structure BeginSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
+  fn : Fun
+  e : Ev
+  v : Val
+  x : Nat
+  fact : w.f = B.M.F k i
+  pending : B.M.pending k i = none
+  hf : pr.funs[k]? = some fn
+  he : fn.evs[i]? = some e
+  hw : e.what = .begin_ x v
+  hj : ((B.M.cx k).f.evs.getD i default).what = .begin_ x v
+  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
+  init : v = beginValue g.S.D (g.S.ty k x)
+  zeroCheck : (Mean.hasArray g.S.D (g.S.ty k x) && !Mean.unmade g.S.D Defs.deep (g.S.ty k x)) = true → zeroReady g.S.D Defs.deep (g.S.ty k x) = true
+  world : g.S.ty k x = handTy (B.M.cx k) x
+  mine : g.mine x = true
+  hx : x < w.f.vs.size
+  outs : NoVarOuts w.f
+  oldAside : Aside (newVarG g k x) ρ st w.f
+  ok : Ok (B.M.cx k) ((beginJ x v (B.M.cx k)) (reset w i)).2
+  aside : Aside (newVarG g k x) (newEnv ρ st x) (newSt st v) ((beginJ x v (B.M.cx k)) (reset w i)).2.f
+  okClean : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) ((beginJ x v (B.M.cx k)) (reset w i)).2).2
+  clean : CoreCleanRule B.M.S (B.M.cx k) k rest (newVarG g k x) (newEnv ρ st x) (newSt st v)
+        ((beginJ x v (B.M.cx k)) (reset w i)).2 e.gone ((B.M.dead k i).filter (· != x))
+  dead : DeadEdges M k e ((B.M.dead k i).filter (· != x))
+  guard : CoreGuardRule (B.M.cx k) (newEnv ρ st x) e (judgeAfter (B.M.cx k) i w).f
+  selected : CoreSelectedRule (B.M.cx k) i w (newEnv ρ st x) e
+  facts : MaskEdgeFacts B.M k i w
+  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
+
+theorem begin_name_event {B : ScopedBoundary} {pr : Prog}
+    (sites : EventSites B pr .begin_ (BeginSite B pr)) : Theorems.event pr B.inv .begin_ := by
+  apply site_name_event sites
+  intro rest n k i ρ st g w ih scope h site
+  have ha : AtCore (B.M.cx k) g ρ st w.f := by
+    rw [site.fact]
+    have ha := h.1
+    rw [site.pending] at ha
+    exact ha
+  have edge := scoped_core_edge ih scope site.facts site.next (g := g) (ρ := newEnv ρ st site.x)
+  exact event_begin_core site.hf site.he site.hw site.hj site.gone ha h.2.1
+    site.init site.zeroCheck site.world site.mine site.hx site.outs site.oldAside site.ok site.aside
+    site.okClean site.clean site.dead site.guard site.selected edge
+
 /-- F assembly has separate obligations for every remaining name. This
-is a conditional induction, not a claim that those 13 cases are proved.
+is a conditional induction, not a claim that those 12 cases are proved.
 G/H give call and cleanup steps and I rules out missing event indices. -/
 structure RemainingF (B : ScopedBoundary) (pr : Prog) : Prop where
   sites : ControlSites B pr
-  begin_ : Theorems.event pr B.inv .begin_
+  begin_ : EventSites B pr .begin_ (BeginSite B pr)
   def_ : Theorems.event pr B.inv .def_
   put : Theorems.event pr B.inv .put
   swap : Theorems.event pr B.inv .swap
@@ -365,7 +411,7 @@ theorem scoped_parts {B : ScopedBoundary} {pr : Prog} (h : RemainingF B pr) :
   | .head => control_name_event (m := .head) h.sites rfl
   | .out => control_name_event (m := .out) h.sites rfl
   | .point => control_name_event (m := .point) h.sites rfl
-  | .begin_ => h.begin_
+  | .begin_ => begin_name_event h.begin_
   | .def_ => h.def_
   | .put => h.put
   | .swap => h.swap
@@ -390,6 +436,7 @@ theorem scoped_run_does {B : ScopedBoundary} {pr : Prog} (h : RemainingF B pr) (
     B.inv.does (Base.run pr fuel) :=
   Theorems.run_does (scoped_parts h) fuel
 
+#print axioms begin_name_event
 #print axioms site_name_event
 #print axioms drop_name_event
 #print axioms ret_name_event
