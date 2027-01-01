@@ -50,7 +50,7 @@ structure SingleNumOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (openSingleStored (B.M.cx k) (reset w i) p x (.num (.cut lo hi (.at_ q))))).2
   clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
         (openSingleStored (B.M.cx k) (reset w i) p x (.num (.cut lo hi (.at_ q)))) e.gone (B.M.dead k i)
-  dead : DeadEdges M k e (B.M.dead k i)
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
   selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
   facts : MaskEdgeFacts B.M k i w
@@ -110,7 +110,7 @@ structure ManyNumOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okSerial : Ok (B.M.cx k) (variantOpenMid (B.M.cx k) i w r tag l)
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (variantOpenMid (B.M.cx k) i w r tag l)).2
   clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s (variantOpenMid (B.M.cx k) i w r tag l) e.gone (B.M.dead k i)
-  dead : DeadEdges M k e (B.M.dead k i)
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
   selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
   facts : MaskEdgeFacts B.M k i w
@@ -178,7 +178,7 @@ structure CopyOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (openSingleStored (B.M.cx k) (reset w i) p x (.take q false))).2
   clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
         (openSingleStored (B.M.cx k) (reset w i) p x (.take q false)) e.gone (B.M.dead k i)
-  dead : DeadEdges M k e (B.M.dead k i)
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
   selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
   facts : MaskEdgeFacts B.M k i w

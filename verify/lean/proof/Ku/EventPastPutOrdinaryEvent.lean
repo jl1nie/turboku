@@ -48,10 +48,13 @@ theorem put_ordinary_event_core {pr : Prog} {rest : Rest} {fuel k i x : Nat}
       let (r,fw) := find p false c wc
       let bw := putBaseW c p r (putWritesW c r (putHand c (reset w i) x).1 (putPrepW c r fw))
       Ok c (putStoresW c r (putHand c (reset w i) x).1 bw.1 bw.2))
-    (side : ∀ g' s v, Grown g g' →
-      AtCore (M.cx k) g' ρ s (putCleanW (M.cx k) (reset w i) x e.gone).f →
-      Live M.S g' k ρ s (M.dead k i) →
-      PutOrdinaryCoreSide (M.cx k) g' ρ s (putCleanW (M.cx k) (reset w i) x e.gone)
+    (side : ∀ g' s s' v z, Grown g g' →
+      st.hand ρ x (pr.solo k x) = .ok (v,s) → rest (.vars e.gone ρ) s = .ok (z,s') →
+      AtCore (M.cx k) g' ρ s' (putCleanW (M.cx k) (reset w i) x e.gone).f →
+      Live M.S g' k ρ s' (M.dead k i) →
+      Said g' ρ s' v (handTy (M.cx k) x) (putHand (M.cx k) (reset w i) x).1.v →
+      Fits g'.S false g'.T v (handTy (M.cx k) x) →
+      PutOrdinaryCoreSide (M.cx k) g' ρ s' (putCleanW (M.cx k) (reset w i) x e.gone)
         p (handTy (M.cx k) x) v (putHand (M.cx k) (reset w i) x).1)
     (dead : DeadEdges M k e (M.dead k i))
     (guard : CoreGuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
@@ -62,8 +65,8 @@ theorem put_ordinary_event_core {pr : Prog} {rest : Rest} {fuel k i x : Nat}
   refine Safe.bind (hand_live_core (w := reset w i) h live agree okHand move) fun (v,s) hh hs => ?_
   obtain ⟨hat,hlive,hsaid,hfull,hfit,hnone⟩ := hs
   simp only [ordinary_kept nested,bind,Got.bind]
-  refine Safe.bind (clean v s hh hat hlive hsaid hfit hfull okClean) fun (_,s') hc ⟨g',hg,hat',hlive',hsaid',hfit'⟩ => ?_
-  let r := side g' s' v hg hat' hlive'
+  refine Safe.bind (clean v s hh hat hlive hsaid hfit hfull okClean) fun (z,s') hc ⟨g',hg,hat',hlive',hsaid',hfit'⟩ => ?_
+  let r := side g' s s' v z hg hh hc hat' hlive' hsaid' hfit'
   let suffix :=  ordinary_put_after_clean_core hat' hlive' r.ty r.ready r.rootFull hfit' hsaid' hfull r.rely
     (place_more_same_non_elem last) (last .last) r.nested okFind arena okPrep okWrites okStores r.apart r.node r.aside
   have eq : judgeAfter (M.cx k) i w = ordinaryPutAfterClean (M.cx k) (putCleanW (M.cx k) (reset w i) x e.gone) p (putHand (M.cx k) (reset w i) x).1 := by

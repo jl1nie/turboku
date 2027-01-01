@@ -27,9 +27,13 @@ theorem swap_whole_event_core {pr : Prog} {rest : Rest} {fuel k i x old y : Nat}
     (okGet : Ok (M.cx k) (swapReplacedW (M.cx k) (swapWasWholeW (M.cx k) (reset w i) x y).2
       y old (swapHandW (M.cx k) (reset w i) x).1 (swapWasWholeW (M.cx k) (reset w i) x y).1))
     (okBind : Ok (M.cx k) (swapMidWholeW (M.cx k) (reset w i) old x y))
-    (side : ∀ s o b v, ρ.lookup y = some o →
+    (side : ∀ s0 s o b v u, st.hand ρ x (pr.solo k x) = .ok (v,s0) →
+      readP s0 ρ ⟨.var y,[]⟩ = .ok ({o := o},s,u) → ρ.lookup y = some o → s.objs[o]? = some b →
       AtCore (M.cx k) g ρ (swapGhost s o b) (swapWasWholeW (M.cx k) (reset w i) x y).2.f →
       Live M.S g k ρ (swapGhost s o b) (M.dead k i) →
+      Fits g.S false g.T v (handTy (M.cx k) y) → Fits g.S false g.T b.val (handTy (M.cx k) y) →
+      Said g ρ (swapGhost s o b) v (handTy (M.cx k) y) (swapHandW (M.cx k) (reset w i) x).1.v →
+      Said g ρ (swapGhost s o b) b.val (handTy (M.cx k) y) (swapWasWholeW (M.cx k) (reset w i) x y).1.v →
       SwapWholeCoreSide (M.cx k) g k ρ s (swapWasWholeW (M.cx k) (reset w i) x y).2
         (M.dead k i) y old o b v (swapHandW (M.cx k) (reset w i) x).1 (swapWasWholeW (M.cx k) (reset w i) x y).1)
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (swapMidWholeW (M.cx k) (reset w i) old x y)).2)
@@ -62,7 +66,7 @@ theorem swap_whole_event_core {pr : Prog} {rest : Rest} {fuel k i x old y : Nat}
     (d := M.dead k i) (w := (swapThereW c (reset w i) x ⟨.var y,[]⟩).2)
     (y := y) (old := old) (o := o) (v := v) (u := u) (G := G)
     hat' hlive' ho oldRead mine' (sameTy ▸ hfit) newReady (sameTy ▸ Ku.Event.same_said same hsaid) hfull gr
-    okWas okGet okBind (fun b _ ha hl => side s' o b v ho ha hl)
+    okWas okGet okBind (fun b hb ha hl oldFit oldSaid newSaid => side s' s' o b v u hh hr ho hb ha hl (sameTy ▸ hfit) oldFit newSaid oldSaid)
   refine Safe.bind wr fun (sFinal,rFinal) hset ⟨g',grow,_,after',hliveFinal⟩ => ?_
   have eq := swap_after_whole hj gone mine arena
   exact done_core_live_dead grow after' hliveFinal okClean (clean g' rFinal sFinal grow after' hliveFinal)

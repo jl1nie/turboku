@@ -206,9 +206,12 @@ theorem swap_other_event_core {P : Place → Prop} {pr : Prog} {rest : Rest} {fu
     (okMark : Ok (M.cx k) (swapMarked (M.cx k) (swapThereW (M.cx k) (reset w i) x p).1
       (swapHandW (M.cx k) (reset w i) x).1 (swapWasW (M.cx k) (reset w i) x p).1 (swapWasW (M.cx k) (reset w i) x p).2 old))
     (okBind : Ok (M.cx k) (swapMidW (M.cx k) (reset w i) old x p))
-    (side : ∀ a s v u, Found' g ρ s a (swapThereW (M.cx k) (reset w i) x p).1 t false →
+    (side : ∀ a s0 s v u, st.hand ρ x (pr.solo k x) = .ok (v,s0) → readP s0 ρ p = .ok (a,s,u) →
+      s.read a = .ok u → Found' g ρ s a (swapThereW (M.cx k) (reset w i) x p).1 t false →
       AtCore (M.cx k) g ρ s (swapWasW (M.cx k) (reset w i) x p).2.f →
       Live M.S g k ρ s (M.dead k i) →
+      Said g ρ s v t (swapHandW (M.cx k) (reset w i) x).1.v → Fits g.S false g.T v t →
+      Said g ρ s u t (swapWasW (M.cx k) (reset w i) x p).1.v → Fits g.S false g.T u t →
       SwapOtherCoreSide (M.cx k) g k ρ s a (swapThereW (M.cx k) (reset w i) x p).1 t
         (M.dead k i) (swapWasW (M.cx k) (reset w i) x p).2
         (swapHandW (M.cx k) (reset w i) x).1 (swapWasW (M.cx k) (reset w i) x p).1 old v u)
@@ -236,7 +239,7 @@ theorem swap_other_event_core {P : Place → Prop} {pr : Prog} {rest : Rest} {fu
   simp only [nb,Bool.false_eq_true,ite_false]
   obtain ⟨feq,oldsaid,oldfull⟩ := swapWas_other_said_core hat' found read hnone oldfit (codes a s' u found read) (gatherReady a s' u found read) okWas
   have hat'' : AtCore c g ρ s' was.2.f := feq.symm ▸ hat'
-  let ss := side a s' v u found hat'' hlive'
+  let ss := side a s s' v u hh hr read found hat'' hlive' (sameTy ▸ Ku.Event.same_said same hsaid) (sameTy ▸ hfit) oldsaid oldfit
   obtain ⟨q,hq,way⟩ := found.loan
   have wr := swap_other_after_read_core hat'' hlive' read hnone ty found.ty (sameTy ▸ hfit) oldfit oldsaid oldfull way hq
     (ss.apart q hq) ss.node ss.rely (sameTy ▸ Ku.Event.same_said same hsaid) hfull

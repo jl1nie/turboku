@@ -146,6 +146,9 @@ theorem swap_whole_after_read_core {S : World} {c : Cx} {g : Call} {k : Nat}
     (side : ∀ b, st.objs[o]? = some b →
       AtCore c g ρ (swapGhost st o b) (swapWasWholeJ ⟨.var y,[]⟩ G c w).2.f →
       Live S g k ρ (swapGhost st o b) d →
+      Fits g.S false g.T b.val (handTy c y) →
+      Said g ρ (swapGhost st o b) b.val (handTy c y) (swapWasWholeJ ⟨.var y,[]⟩ G c w).1.v →
+      Said g ρ (swapGhost st o b) v (handTy c y) G.v →
       SwapWholeCoreSide c g k ρ st (swapWasWholeJ ⟨.var y,[]⟩ G c w).2 d y old o b v G
         (swapWasWholeJ ⟨.var y,[]⟩ G c w).1) :
     Safe (do let s ← st.write {o := o} v; Base.set s ρ old u) fun (s,r) =>
@@ -160,7 +163,7 @@ theorem swap_whole_after_read_core {S : World} {c : Cx} {g : Call} {k : Nat}
   rw [ho] at ho'; have heo := Option.some.inj ho'; subst o'
   rw [read] at oldRead; have hev := Base.Got.ok.inj oldRead; subst u
   generalize eWas : swapWasWholeJ ⟨.var y,[]⟩ G c w = was at ghostAt oldSaid oldFull okGet okBind side ff off ⊢
-  let ss := side b hb ghostAt ghostLive
+  let ss := side b hb ghostAt ghostLive ofit oldSaid newSaid
   have fmore : was.2.f.more = none := ff
   obtain ⟨renameAt,renameMore⟩ := ss.rename ghostAt fmore
   have world : g.S.ty k y = handTy c y := by

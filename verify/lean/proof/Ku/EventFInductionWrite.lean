@@ -34,12 +34,15 @@ structure MinePutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   arena : arenaTy (B.M.cx k).D (handTy (B.M.cx k) y) = false
   okGets : Ok (B.M.cx k) (gets y (putHand (B.M.cx k) (reset w i) x).1
         (B.M.cx k) (putCleanW (B.M.cx k) (reset w i) x e.gone)).2
-  side : ∀ g' s v, Grown g g' →
-        AtCore (B.M.cx k) g' ρ s (putCleanW (B.M.cx k) (reset w i) x e.gone).f →
-        Live B.M.S g' k ρ s (B.M.dead k i) →
-        PutWholeSide (B.M.cx k) g' k ρ s (putCleanW (B.M.cx k) (reset w i) x e.gone)
+  side : ∀ g' s s' v z, Grown g g' →
+        st.hand ρ x (pr.solo k x) = .ok (v,s) → rest (.vars e.gone ρ) s = .ok (z,s') →
+        AtCore (B.M.cx k) g' ρ s' (putCleanW (B.M.cx k) (reset w i) x e.gone).f →
+        Live B.M.S g' k ρ s' (B.M.dead k i) →
+        Said g' ρ s' v (handTy (B.M.cx k) x) (putHand (B.M.cx k) (reset w i) x).1.v →
+        Fits g'.S false g'.T v (handTy (B.M.cx k) x) →
+        PutWholeSide (B.M.cx k) g' k ρ s' (putCleanW (B.M.cx k) (reset w i) x e.gone)
           (B.M.dead k i) y x v (putHand (B.M.cx k) (reset w i) x).1 w.f.nums
-  dead : DeadEdges M k e (B.M.dead k i)
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
   selected : CoreSelectedRule (B.M.cx k) i w ρ e
   facts : MaskEdgeFacts B.M k i w
@@ -86,12 +89,15 @@ structure CapturePutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okGets : Ok (B.M.cx k) (gets y (putHand (B.M.cx k) (reset w i) x).1
         (B.M.cx k) (putCleanW (B.M.cx k) (reset w i) x e.gone)).2
   okStore : Ok (B.M.cx k) (wholePutPost (B.M.cx k) (reset w i) y x e.gone)
-  side : ∀ g' s v, Grown g g' →
-        AtCore (B.M.cx k) g' ρ s (putCleanW (B.M.cx k) (reset w i) x e.gone).f →
-        Live B.M.S g' k ρ s (B.M.dead k i) →
-        PutCaptureCoreSide (B.M.cx k) g' k ρ s (putCleanW (B.M.cx k) (reset w i) x e.gone)
+  side : ∀ g' s s' v z, Grown g g' →
+        st.hand ρ x (pr.solo k x) = .ok (v,s) → rest (.vars e.gone ρ) s = .ok (z,s') →
+        AtCore (B.M.cx k) g' ρ s' (putCleanW (B.M.cx k) (reset w i) x e.gone).f →
+        Live B.M.S g' k ρ s' (B.M.dead k i) →
+        Said g' ρ s' v (handTy (B.M.cx k) x) (putHand (B.M.cx k) (reset w i) x).1.v →
+        Fits g'.S false g'.T v (handTy (B.M.cx k) x) →
+        PutCaptureCoreSide (B.M.cx k) g' k ρ s' (putCleanW (B.M.cx k) (reset w i) x e.gone)
           (B.M.dead k i) y x v (putHand (B.M.cx k) (reset w i) x).1 w.f.nums
-  dead : DeadEdges M k e (B.M.dead k i)
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
   selected : CoreSelectedRule (B.M.cx k) i w ρ e
   facts : MaskEdgeFacts B.M k i w
@@ -153,9 +159,12 @@ structure OtherSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okMark : Ok (B.M.cx k) (swapMarked (B.M.cx k) (swapThereW (B.M.cx k) (reset w i) x p).1
         (swapHandW (B.M.cx k) (reset w i) x).1 (swapWasW (B.M.cx k) (reset w i) x p).1 (swapWasW (B.M.cx k) (reset w i) x p).2 old)
   okBind : Ok (B.M.cx k) (swapMidW (B.M.cx k) (reset w i) old x p)
-  side : ∀ a s v u, Found' g ρ s a (swapThereW (B.M.cx k) (reset w i) x p).1 t false →
+  side : ∀ a s0 s v u, st.hand ρ x (pr.solo k x) = .ok (v,s0) → readP s0 ρ p = .ok (a,s,u) →
+        s.read a = .ok u → Found' g ρ s a (swapThereW (B.M.cx k) (reset w i) x p).1 t false →
         AtCore (B.M.cx k) g ρ s (swapWasW (B.M.cx k) (reset w i) x p).2.f →
         Live B.M.S g k ρ s (B.M.dead k i) →
+        Said g ρ s v t (swapHandW (B.M.cx k) (reset w i) x).1.v → Fits g.S false g.T v t →
+        Said g ρ s u t (swapWasW (B.M.cx k) (reset w i) x p).1.v → Fits g.S false g.T u t →
         SwapOtherCoreSide (B.M.cx k) g k ρ s a (swapThereW (B.M.cx k) (reset w i) x p).1 t
           (B.M.dead k i) (swapWasW (B.M.cx k) (reset w i) x p).2
           (swapHandW (B.M.cx k) (reset w i) x).1 (swapWasW (B.M.cx k) (reset w i) x p).1 old v u
@@ -164,7 +173,7 @@ structure OtherSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         AtCore (B.M.cx k) g' r s (swapMidW (B.M.cx k) (reset w i) old x p).f →
         Live B.M.S g' k r s (B.M.dead k i) →
         CoreCleanRule B.M.S (B.M.cx k) k rest g' r s (swapMidW (B.M.cx k) (reset w i) old x p) e.gone (B.M.dead k i)
-  dead : DeadEdges M k e (B.M.dead k i)
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : ∀ r, CoreGuardRule (B.M.cx k) r e (judgeAfter (B.M.cx k) i w).f
   selected : ∀ r, CoreSelectedRule (B.M.cx k) i w r e
   facts : MaskEdgeFacts B.M k i w
@@ -215,9 +224,13 @@ structure WholeSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okGet : Ok (B.M.cx k) (swapReplacedW (B.M.cx k) (swapWasWholeW (B.M.cx k) (reset w i) x y).2
         y old (swapHandW (B.M.cx k) (reset w i) x).1 (swapWasWholeW (B.M.cx k) (reset w i) x y).1)
   okBind : Ok (B.M.cx k) (swapMidWholeW (B.M.cx k) (reset w i) old x y)
-  side : ∀ s o b v, ρ.lookup y = some o →
+  side : ∀ s0 s o b v u, st.hand ρ x (pr.solo k x) = .ok (v,s0) →
+        readP s0 ρ ⟨.var y,[]⟩ = .ok ({o := o},s,u) → ρ.lookup y = some o → s.objs[o]? = some b →
         AtCore (B.M.cx k) g ρ (swapGhost s o b) (swapWasWholeW (B.M.cx k) (reset w i) x y).2.f →
         Live B.M.S g k ρ (swapGhost s o b) (B.M.dead k i) →
+        Fits g.S false g.T v (handTy (B.M.cx k) y) → Fits g.S false g.T b.val (handTy (B.M.cx k) y) →
+        Said g ρ (swapGhost s o b) v (handTy (B.M.cx k) y) (swapHandW (B.M.cx k) (reset w i) x).1.v →
+        Said g ρ (swapGhost s o b) b.val (handTy (B.M.cx k) y) (swapWasWholeW (B.M.cx k) (reset w i) x y).1.v →
         SwapWholeCoreSide (B.M.cx k) g k ρ s (swapWasWholeW (B.M.cx k) (reset w i) x y).2
           (B.M.dead k i) y old o b v (swapHandW (B.M.cx k) (reset w i) x).1 (swapWasWholeW (B.M.cx k) (reset w i) x y).1
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (swapMidWholeW (B.M.cx k) (reset w i) old x y)).2
@@ -225,7 +238,7 @@ structure WholeSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         AtCore (B.M.cx k) g' r s (swapMidWholeW (B.M.cx k) (reset w i) old x y).f →
         Live B.M.S g' k r s (B.M.dead k i) →
         CoreCleanRule B.M.S (B.M.cx k) k rest g' r s (swapMidWholeW (B.M.cx k) (reset w i) old x y) e.gone (B.M.dead k i)
-  dead : DeadEdges M k e (B.M.dead k i)
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : ∀ r, CoreGuardRule (B.M.cx k) r e (judgeAfter (B.M.cx k) i w).f
   selected : ∀ r, CoreSelectedRule (B.M.cx k) i w r e
   facts : MaskEdgeFacts B.M k i w
@@ -280,10 +293,13 @@ structure LastPutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         let (r,fw) := find (lastPlace p) false c wc
         let bw := putBaseW c (lastPlace p) r (putWritesW c r (putHand c (reset w i) x).1 (putPrepW c r fw))
         Ok c (putStoresW c r (putHand c (reset w i) x).1 bw.1 bw.2)
-  side : ∀ g' s v, Grown g g' →
-        AtCore (B.M.cx k) g' ρ s (putCleanW (B.M.cx k) (reset w i) x e.gone).f →
-        Live B.M.S g' k ρ s (B.M.dead k i) →
-        PutLastCoreSide (B.M.cx k) g' ρ s (putCleanW (B.M.cx k) (reset w i) x e.gone)
+  side : ∀ g' s s' v z, Grown g g' →
+        st.hand ρ x (pr.solo k x) = .ok (v,s) → rest (.vars e.gone ρ) s = .ok (z,s') →
+        AtCore (B.M.cx k) g' ρ s' (putCleanW (B.M.cx k) (reset w i) x e.gone).f →
+        Live B.M.S g' k ρ s' (B.M.dead k i) →
+        Said g' ρ s' v (handTy (B.M.cx k) x) (putHand (B.M.cx k) (reset w i) x).1.v →
+        Fits g'.S false g'.T v (handTy (B.M.cx k) x) →
+        PutLastCoreSide (B.M.cx k) g' ρ s' (putCleanW (B.M.cx k) (reset w i) x e.gone)
           p room (handTy (B.M.cx k) x) v (putHand (B.M.cx k) (reset w i) x).1
   dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
@@ -339,10 +355,13 @@ structure OrdinaryPutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         let (r,fw) := find p false c wc
         let bw := putBaseW c p r (putWritesW c r (putHand c (reset w i) x).1 (putPrepW c r fw))
         Ok c (putStoresW c r (putHand c (reset w i) x).1 bw.1 bw.2)
-  side : ∀ g' s v, Grown g g' →
-        AtCore (B.M.cx k) g' ρ s (putCleanW (B.M.cx k) (reset w i) x e.gone).f →
-        Live B.M.S g' k ρ s (B.M.dead k i) →
-        PutOrdinaryCoreSide (B.M.cx k) g' ρ s (putCleanW (B.M.cx k) (reset w i) x e.gone)
+  side : ∀ g' s s' v z, Grown g g' →
+        st.hand ρ x (pr.solo k x) = .ok (v,s) → rest (.vars e.gone ρ) s = .ok (z,s') →
+        AtCore (B.M.cx k) g' ρ s' (putCleanW (B.M.cx k) (reset w i) x e.gone).f →
+        Live B.M.S g' k ρ s' (B.M.dead k i) →
+        Said g' ρ s' v (handTy (B.M.cx k) x) (putHand (B.M.cx k) (reset w i) x).1.v →
+        Fits g'.S false g'.T v (handTy (B.M.cx k) x) →
+        PutOrdinaryCoreSide (B.M.cx k) g' ρ s' (putCleanW (B.M.cx k) (reset w i) x e.gone)
           p (handTy (B.M.cx k) x) v (putHand (B.M.cx k) (reset w i) x).1
   dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f

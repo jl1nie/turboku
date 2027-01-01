@@ -22,10 +22,13 @@ theorem put_whole_mine_event_core {pr : Prog} {rest : Rest} {fuel k i x y : Nat}
     (arena : arenaTy (M.cx k).D (handTy (M.cx k) y) = false)
     (okGets : Ok (M.cx k) (gets y (putHand (M.cx k) (reset w i) x).1
       (M.cx k) (putCleanW (M.cx k) (reset w i) x e.gone)).2)
-    (side : ∀ g' s v, Grown g g' →
-      AtCore (M.cx k) g' ρ s (putCleanW (M.cx k) (reset w i) x e.gone).f →
-      Live M.S g' k ρ s (M.dead k i) →
-      PutWholeSide (M.cx k) g' k ρ s (putCleanW (M.cx k) (reset w i) x e.gone)
+    (side : ∀ g' s s' v z, Grown g g' →
+      st.hand ρ x (pr.solo k x) = .ok (v,s) → rest (.vars e.gone ρ) s = .ok (z,s') →
+      AtCore (M.cx k) g' ρ s' (putCleanW (M.cx k) (reset w i) x e.gone).f →
+      Live M.S g' k ρ s' (M.dead k i) →
+      Said g' ρ s' v (handTy (M.cx k) x) (putHand (M.cx k) (reset w i) x).1.v →
+      Fits g'.S false g'.T v (handTy (M.cx k) x) →
+      PutWholeSide (M.cx k) g' k ρ s' (putCleanW (M.cx k) (reset w i) x e.gone)
         (M.dead k i) y x v (putHand (M.cx k) (reset w i) x).1 w.f.nums)
     (dead : DeadEdges M k e (M.dead k i))
     (guard : CoreGuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
@@ -46,8 +49,8 @@ theorem put_whole_mine_event_core {pr : Prog} {rest : Rest} {fuel k i x y : Nat}
     let (a,s'') ← s'.place ρ ⟨.var y,[]⟩ true
     let was := match s''.read a with | .ok u => u | _ => .none
     onE rest k e (← (s''.loses was).write a v) ρ) _
-  refine Safe.bind (clean v s hh hat hlive hsaid hfit hfull okClean) fun (_,s') hc ⟨g',hg,hat',hlive',hsaid',hfit'⟩ => ?_
-  let r := side g' s' v hg hat' hlive'
+  refine Safe.bind (clean v s hh hat hlive hsaid hfit hfull okClean) fun (z,s') hc ⟨g',hg,hat',hlive',hsaid',hfit'⟩ => ?_
+  let r := side g' s s' v z hg hh hc hat' hlive' hsaid' hfit'
   have fit : Fits g'.S false g'.T v (g'.S.ty k y) := (sameTy.trans r.world.symm) ▸ hfit'
   let c := M.cx k
   let wc := putCleanW c (reset w i) x e.gone
@@ -90,10 +93,13 @@ theorem put_whole_capture_event_core {pr : Prog} {rest : Rest} {fuel k i x y : N
     (okGets : Ok (M.cx k) (gets y (putHand (M.cx k) (reset w i) x).1
       (M.cx k) (putCleanW (M.cx k) (reset w i) x e.gone)).2)
     (okStore : Ok (M.cx k) (wholePutPost (M.cx k) (reset w i) y x e.gone))
-    (side : ∀ g' s v, Grown g g' →
-      AtCore (M.cx k) g' ρ s (putCleanW (M.cx k) (reset w i) x e.gone).f →
-      Live M.S g' k ρ s (M.dead k i) →
-      PutCaptureCoreSide (M.cx k) g' k ρ s (putCleanW (M.cx k) (reset w i) x e.gone)
+    (side : ∀ g' s s' v z, Grown g g' →
+      st.hand ρ x (pr.solo k x) = .ok (v,s) → rest (.vars e.gone ρ) s = .ok (z,s') →
+      AtCore (M.cx k) g' ρ s' (putCleanW (M.cx k) (reset w i) x e.gone).f →
+      Live M.S g' k ρ s' (M.dead k i) →
+      Said g' ρ s' v (handTy (M.cx k) x) (putHand (M.cx k) (reset w i) x).1.v →
+      Fits g'.S false g'.T v (handTy (M.cx k) x) →
+      PutCaptureCoreSide (M.cx k) g' k ρ s' (putCleanW (M.cx k) (reset w i) x e.gone)
         (M.dead k i) y x v (putHand (M.cx k) (reset w i) x).1 w.f.nums)
     (dead : DeadEdges M k e (M.dead k i))
     (guard : CoreGuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
@@ -114,8 +120,8 @@ theorem put_whole_capture_event_core {pr : Prog} {rest : Rest} {fuel k i x y : N
     let (a,s'') ← s'.place ρ ⟨.var y,[]⟩ true
     let was := match s''.read a with | .ok u => u | _ => .none
     onE rest k e (← (s''.loses was).write a v) ρ) _
-  refine Safe.bind (clean v s hh hat hlive hsaid hfit hfull okClean) fun (_,s') hc ⟨g',hg,hat',hlive',hsaid',hfit'⟩ => ?_
-  let r := side g' s' v hg hat' hlive'
+  refine Safe.bind (clean v s hh hat hlive hsaid hfit hfull okClean) fun (z,s') hc ⟨g',hg,hat',hlive',hsaid',hfit'⟩ => ?_
+  let r := side g' s s' v z hg hh hc hat' hlive' hsaid' hfit'
   have fit : Fits g'.S false g'.T v (g'.S.ty k y) := (sameTy.trans r.world.symm) ▸ hfit'
   let c := M.cx k
   let wc := putCleanW c (reset w i) x e.gone

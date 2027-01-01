@@ -357,7 +357,7 @@ structure BeginSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okClean : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) ((beginJ x v (B.M.cx k)) (reset w i)).2).2
   clean : CoreCleanRule B.M.S (B.M.cx k) k rest (newVarG g k x) (newEnv ρ st x) (newSt st v)
         ((beginJ x v (B.M.cx k)) (reset w i)).2 e.gone ((B.M.dead k i).filter (· != x))
-  dead : DeadEdges M k e ((B.M.dead k i).filter (· != x))
+  dead : DeadEdges B.M.toForm k e ((B.M.dead k i).filter (· != x))
   guard : CoreGuardRule (B.M.cx k) (newEnv ρ st x) e (judgeAfter (B.M.cx k) i w).f
   selected : CoreSelectedRule (B.M.cx k) i w (newEnv ρ st x) e
   facts : MaskEdgeFacts B.M k i w
@@ -420,7 +420,7 @@ structure CallSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (callStored (B.M.cx k) (reset w i) f args r)).2
   clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
         (callStored (B.M.cx k) (reset w i) f args r) e.gone (B.M.dead k i)
-  dead : DeadEdges M k e (B.M.dead k i)
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
   selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
   facts : MaskEdgeFacts B.M k i w

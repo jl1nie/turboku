@@ -31,7 +31,7 @@ structure NestedFillSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (fillPost (B.M.cx k) (fillH (B.M.cx k) i x w).2 p (fillH (B.M.cx k) i x w).1)).2
   clean : ∀ s, CoreCleanRule B.M.S (B.M.cx k) k rest g ρ s
         (fillPost (B.M.cx k) (fillH (B.M.cx k) i x w).2 p (fillH (B.M.cx k) i x w).1) e.gone (B.M.dead k i)
-  dead : DeadEdges M k e (B.M.dead k i)
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
   selected : CoreSelectedRule (B.M.cx k) i w ρ e
   facts : MaskEdgeFacts B.M k i w

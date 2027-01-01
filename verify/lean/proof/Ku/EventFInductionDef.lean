@@ -51,7 +51,7 @@ structure OrdinaryDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   clean : ∀ g' s ρ', let p := defPrepare (B.M.cx k) x ((B.M.cx k).f.evs.getD i default).extra ps (B.M.cx k) (reset w i)
         let tail := (defTail (B.M.cx k) x how ps w.f.nums (B.M.cx k) (gets x p.1 (B.M.cx k) p.2).2).2
         CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s tail e.gone (B.M.dead k i)
-  dead : DeadEdges M k e (B.M.dead k i)
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
   selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
   facts : MaskEdgeFacts B.M k i w
@@ -100,7 +100,7 @@ structure ClosureDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (closureMid (B.M.cx k) x j xs (reset w i))).2
   clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
         (closureMid (B.M.cx k) x j xs (reset w i)) e.gone (B.M.dead k i)
-  dead : DeadEdges M k e (B.M.dead k i)
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
   selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
   facts : MaskEdgeFacts B.M k i w
@@ -156,7 +156,7 @@ structure MarkDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (markDefMid (B.M.cx k) x t ((B.M.cx k).f.evs.getD i default).extra ps (reset w i))).2
   clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
         (markDefMid (B.M.cx k) x t ((B.M.cx k).f.evs.getD i default).extra ps (reset w i)) e.gone (B.M.dead k i)
-  dead : DeadEdges M k e (B.M.dead k i)
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
   selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
   facts : MaskEdgeFacts B.M k i w
