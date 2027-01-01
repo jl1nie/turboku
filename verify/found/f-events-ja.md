@@ -26,7 +26,7 @@
 | end | ○ | ○ | EventEndsMoreLive 共通形、AtMore/Live。I: mine、dead、H/G: 掃除、EndRules/EndLocal |
 | turn | ○ | ○ | EventEndsMoreLive 共通形、AtMore/Live。I: dead（ループ辺）、H/G: 掃除、EndRules/EndLocal |
 | fail | ○ | ○ | EventEndsMoreLive 共通形、AtMore/Live。I: dead（失敗辺）、H/G: 掃除、EndRules/EndLocal |
-| ret | — | — | G: 呼出しの戻りと CallFrameRule |
+| ret | ○ | ○（終端） | EventRetLive: hand/used/掃除/ends が AtMore/Live を接続。次の辺は無い。G/H: RetMoreCleanRule、G: RetFrameRule（実 return summary から caller-facing Ret を出す）、CallFrameRule は G で消す |
 
 ## 新しい Settled
 Settled g ρ st は ρ.lookup x = some o で、(g.T o).ty が整数または bool の変数だけ。NumLink.at_out は裸の変数の実際の番地と Here の型を使う。LiveBase.settled に持ち、Same・write・new_env・kill/ends/back の保存を証明する。実際の新しい値が数または bool の変数に入る場合は ScalarReady を要する。直接の数、参照、none、数型でない集成はその場で証明。begin では I の settledBegin 相当の条件を用いる。G の戻りでは caller の Settled 保存が残る。
@@ -225,3 +225,5 @@ EventDefOrdinaryMore.event_def_ordinary_more_none_live は ordinary def の same
 EventDefEmptyLive.event_def_empty_live: .empty の actual Mean.machineWhat とJudge の ps=[] の違いを分離。numbers の要素は shape の junk スロット、非numbers は実際の dummy [.num (.lit 0)] で none スロット。空リストの Fits/Said、Base.set/gets/tail/clean/辺を AtMore/Live まで接続した（actual gets.more=none は I 条件）。機械の ps と Judge の ps の一致は仮定しない。標準3公理のみ。
 
 EventEndsMoreLive.event_ends_more_live: end/turn/fail の3つを、実 machine/Judge の同じ ends としてまとめ、AtMore/Live を次の辺に渡す。非空の変数列では act .gone が more を消すことを実際の endOneJ と列の帰納法から証明。空列では objs が変わらないので掃除後の More を保持する。more=none の追加仮定を置かない。EndRules/EndLocal、掃除、辺の条件は従前どおりで、G/H/I の組み立てが残る。標準3公理のみ。
+
+EventRetLive.event_ret_live: 値を運ぶ hand と used は AtMore/Live を保ち、full は hand の E 補題から出す。掃除後には実 Env.ends の Live 保存を使う。ret は局所の次の辺がないため、G の RetFrameRule に実際の return summary と掃除前 AtMore、閉じた frame の Live、返す値の Fits/Said を渡す形。RetMoreCleanRule と RetFrameRule は名前付き仮定のままで、G/H で導出する必要がある。標準3公理のみ。
