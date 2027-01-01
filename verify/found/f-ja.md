@@ -128,3 +128,10 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 - EventHand.tri_moveOut / hand_move_prefix: 実際の Judge.moveOut の受理から Went を得て、手渡しの書込みと結合し、移動後の Cov を構成した。残りは moveOut までに手渡す値を記述する Got の一般的な構成。
 - EventHandPlain: 参照・関数・所有者を含まない型の hand を実際の Judge.take と結合。there_bare と hand_plain_judge で判定の事実・返す Got を厳密に得て、Fits から refs/codesOf/owned が空であることを証明。hand_plain_cov が機械のコピー・判定後の Cov・運搬値の Said/Fits を同時に返す。所有権・借用のある値への拡張が残る。
 - この追加・更新14定理も sorryAx なし。既存共通ファイルは変更なし。
+
+### fill の書込みの壁を除いた
+- EventFillCov.put_cov_nested: E の put_cov が必要とした「書込み先の旧値が none でない」を、ネストした場所（a.way ≠ []）なら不要にした別補題。実際の Val.set の成功により、空でないのは書込み先を含む変数の値だと示せる。元の Put.lean は変更していない。
+- FillFree（I/G: 書込みが有効な貸出し・フラグ・asked と衝突しない）から Acts c L es f f を構成。fill_judge で現実の判定を分解、fill_write_cov が実際の store ループと put_cov_nested を結合。
+- EventWrite: get_set_exists、read_write_exists、nested_write_lasts、nested_write_wr。読み出しが成功したネスト先（末端 .none を含む）への書込みが実際に成功し、アリーナに属する他オブジェクトを無効にしないことを証明。Wr を後結果の仮定にせず構成できる。
+- EventFillStep.fill_place_write は E の tri_find による実際の place とこの書込みを組み合わせて Cov を構成。EventHandPlain.hand_plain_exact と結合した event_fill_plain まで通った。通常のコピー・ネスト先・E の型付き find が適用できる場合の条件付き本体。所有権の移動と空の場所を E が発見する一般の場合は未完なので、fill 全体の済み数にはまだ入れない。
+- 追加された条件は FillFree、I の型・Mem・rootFull とネストした経路、G の Apart/Rely、H/I の Aside・cleanup。既存定義は不変。新規12定理も sorryAx なし。

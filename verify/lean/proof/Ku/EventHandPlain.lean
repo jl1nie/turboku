@@ -157,6 +157,32 @@ theorem hand_plain_cov {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
   · simp [hrefs]
   · simp [hrefs]
 
+theorem hand_plain_exact {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
+    {x : Nat} (h : Before c g ρ st w)
+    (full : (w.f.vs.getD x {}).has = .full)
+    (ho : c.D.own (c.f.types.getD x .void) = false)
+    (hv : views c.D (c.f.types.getD x .void) = false)
+    (hs : shares c.D (c.f.types.getD x .void) = false)
+    (hf : fns c.D (c.f.types.getD x .void) = false)
+    (ok : Ok c ((hand x c) w).2) :
+    ∃ v, st.hand ρ x false = .ok (v,st) ∧
+      Cov g ρ st ((hand x c) w).2.f ∧
+      Said g ρ st v (c.f.types.getD x .void) ((hand x c) w).1.v ∧
+      ((hand x c) w).1.v.has = .full ∧ Fits g.S false g.T v (c.f.types.getD x .void) := by
+  obtain ⟨o,b,hl,hb,hlive,hr,hne,_⟩ := hand_source h.cov full
+  have hfit : Fits g.S false g.T b.val (c.f.types.getD x .void) := by
+    rcases h.typ.typed.fits o b hb with h | h'
+    · exact (hne h).elim
+    · rw [(h.typ.vars x o hl).1] at h'
+      exact h'
+  have howned := plain_no_owned hfit (by rw [h.typ.D]; exact ho)
+  have he := hand_copy hr hne (by simp [howned])
+  have hpost := hand_plain_cov h full ho hv hs hf ok
+  rw [he] at hpost
+  exact ⟨b.val,he,hpost⟩
+
+#print axioms hand_plain_exact
+
 #print axioms there_bare
 #print axioms hand_plain_judge
 #print axioms plain_no_refs
