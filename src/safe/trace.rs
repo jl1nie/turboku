@@ -428,9 +428,24 @@ impl Tracer<'_, '_> {
                 self.first(b);
                 self.val(x)
             }
-            TEK::Show(x, _, to) => {
-                // It is read while the text is written there.
+            TEK::Show(x, how, to) => {
+                // Match sema::shown: these formatting operations write fmt.room.
+                let ty = self.ty(x);
+                let h = how.unwrap_or(0);
+                let width = h & 255 != 0;
+                let writes = if ty.int() {
+                    if (h >> 8) & 8 != 0 { !to.is_empty() || width }
+                    else { !to.is_empty() || h != 0 || ty.signed() || ty.wide() }
+                } else { width };
                 let x = self.whole(x);
+                if writes {
+                    if let Some(&g) = self.f.cx.global_ids.get("fmt.room") {
+                        let t = self.f.cx.globals[g].1.clone();
+                        let p = Place { root: Root::Global(g), way: vec![], ty: t }.then(Step::Elem, &Ty::U8);
+                        let b = self.named(Ty::U8, vec![], line);
+                        self.ev(Do::Put(p, b), line);
+                    }
+                }
                 for t in to {
                     if let Ty::Slice(..) = self.ty(t) {
                         let p = self.led(t);

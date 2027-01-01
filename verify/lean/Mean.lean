@@ -504,9 +504,21 @@ partial def val (e : TE) : M Value := do
     else does (.swap old p.at_ v)
     took old
   | .do_ b x => do before b; val x
-  | .show_ x _ to => do
-    -- It is read while the text is written there.
+  | .show_ x how to => do
+    -- Formatting may overwrite the shared room before the value is read.
+    let t := x.ty
+    let h := how.getD 0
+    let width := h % 256 != 0
+    let char := (h / 2048) % 2 != 0
+    let signed := t == .i8 || t == .i16 || t == .i32
+    let writes := if t.int then
+      if char then !to.isEmpty || width else !to.isEmpty || h != 0 || signed || t.wide
+      else width
     let x ← whole x
+    if writes then
+      if let some g := c.D.globals.findIdx? (·.name == "fmt.room") then
+        let byte ← named .u8 none_
+        does (.put ⟨.glob (g + 1), [.elem .any]⟩ byte)
     for t in to do match t.ty with
       | .slice .. => do let p ← led t; let v ← named (.slice p.ty true) (.same, [.lend p true]); does (.look (← var v).at_ true)
       | _ => seen t

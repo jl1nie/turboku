@@ -319,7 +319,7 @@ pub(crate) struct Cx {
     /// The names that the constants of each file have there.
     consts_of: std::collections::HashSet<(usize, String)>,
     pub globals: Vec<(String, Ty, bool, Option<u16>)>,
-    global_ids: HashMap<String, usize>,
+    pub(crate) global_ids: HashMap<String, usize>,
     pub sigs: Vec<Rc<FnTy>>,
     /// Kinds of calls through values.
     kinds: Vec<ir::Sig>,
