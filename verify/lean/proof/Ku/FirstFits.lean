@@ -1,4 +1,4 @@
-import Ku.FirstEasy
+import Ku.FirstChange
 import Ku.FirstCertify
 
 /-! # Which events of an accepted program have what their sites ask for, and why the others do not -/
@@ -13,6 +13,7 @@ def siteFit (p : Loaded) (C : Cert) (k i : Nat) : Option Bool := match (mev p C 
   | .check a n le sure => some (checkFit p C k i a n le sure)
   | .size x n => some (sizeFit p C k i x n)
   | .tag q => some (tagFit p C k i q)
+  | .change q n => some (changeFit p C k i q n)
   | _ => none
 
 def isTag : Do → Bool | .tag _ => true | _ => false
