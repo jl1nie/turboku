@@ -174,3 +174,8 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - 一般の fill に進んで新しい障害を確定した。Mean.stmt の Shared の .init は fill に変換される。Base.Part.make .new は arena 内に val=.none の生きたオブジェクトを作り、それへの Shared 参照を返す。EventPendingNode.pending_not_there / pending_not_val / pending_not_said は、その参照が Firm である以上、現在の Val' の full 条件ではどんな貸出し事実を選んでも Cov/Said を成立させられないことを示す。これは初期化前の値であり、判定の安全性の穴とは断定しない（実際の初期化書込みは pending_fill_exists で成功を証明）。例えば既存の `verify/lean/library-review/field.ku` に `let a = new A(1)` があるが、そのプログラムを反例と扱うのではなく、new から fill までの中間状態を区別すべきという証明の障害。
 - 案: pending node を通常の初期化済み Shared と別の事実で表し、new でその一意な初期化許可を作り、fill で消費して通常の There に移す。pending を普通の read/lend/hand/call が観測しないことを別途示す。現在の Cov は変更せず、ここに記録した。一般 fill はこの点が未解消なので全件済みには数えない。
 - 今回8定理の #print axioms を確認。sorryAx 0、既存ファイルは不変。
+
+### call の引数列と set の共通補題
+- EventArgs.hand_payload は後続の hand によって既に運搬中の値が失われないことを E の Left と Off で示した。args_cov は実際の機械の args.foldlM argE と判定の args.mapM hand を帰納法で結合する。各引数の Said/Fits、前の引数の Said の維持、最後の Cov、値・Got・型の順序がすべて一致。ArgsRules (G/H/I) は一引数ごとの型・関数表・full・owner の整合、HandMoveRule、前の運搬値の Off を要求する。call 本体にはまだ G の関数契約が必要。
+- EventSet.set_existing_cov は割り当て済みの生きた変数（旧値 none も許す）について、Base.set の loses と write の実際の成功、書いた値の読出し、Judge.gets 後の Cov を証明した。SetDestination は I の存在・live/Typ/Mem、G の Apart/Tab、H の NoArenaAt を要求。書込み成功を仮定せず Wr を構成。未割当て・アリーナ全体の置換は別の場合として残る。def、swap、call の共通末尾に利用できる。
+- 追加9定理に sorryAx なし。
