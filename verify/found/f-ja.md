@@ -405,3 +405,5 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - begin: `new_fine_push` は C の new_keeps から実際の再束縛（fresh 不要）の型テーブルを構成。new_env の単射・生存と NoVarOuts を使い `event_begin_live` を証明。D から当該名を除いた後に cleanup し、その D の包含で辺を取る。標準3公理のみ。
 
 - Part.num: tri_num と実際の Part.make/NumE.eval の等式で、計算後の Cov・Live・運搬中の値を維持（cut 含む）。 #print axioms は標準3公理のみ。
+
+- Part.take の変数全体のコピー/所有者移動: 実際の Judge.hand と機械の読み書きを対応づけ、最後の live bits と以前から運搬中の値を E の証明で保持した。 #print axioms は標準3公理のみ。
