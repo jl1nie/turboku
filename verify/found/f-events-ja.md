@@ -159,3 +159,5 @@ EventSwapTailLink.swap_after_other: 非whole・非arena swap の actual judgeAft
 EventSwapOtherLive.swap_other_event_live: 非whole・非arena swap を実際の Base.step と Judge.does の全事象として接続。hand_live_more → actual there/read（Sameも返す） → 旧値 metadata → actual write/store/mark/bind → done_more_live_dead。新しい束縛の Grown と AtMore/Live を次の辺へ返す。名前付き条件は SwapOtherSide と実際の旧知識の codes、段ごとの Ok、辺/掃除であり、事象全体の At/Live を仮定しない。標準3公理のみ。whole mine 分岐と arena reset を続ける。
 
 EventSwapGhost: whole swap で Judge が旧値を take/moveOut してから gets するのに対し、機械は1回だけ write する。証明専用の空スロット swapGhost を置き、時刻・log を変更せず旧値だけを none にした状態に Left と Lasts を証明。実際の final write は swapGhost からでも元の状態からでも完全に同じ（log/now/arena reset を含む）ことを swapGhost_write で証明した。機械の実装は変更していない。標準公理のみ。
+
+EventSwapGhostLive.swapGhost_mem/live/typ_tab: 証明専用の空スロットは実際の C の Mem/Fine、変数の生存/inj と ScalarReady、Typ/Tab を保つ（元の local 番地が対象）。Left と Lasts を使って既存の参照を追い、仮の書込ログを追加しない。標準3公理のみ。
