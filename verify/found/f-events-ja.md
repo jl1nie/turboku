@@ -11,7 +11,7 @@
 | point | ○ | ○ | 同上 |
 | begin | ○ | ○ | I: mine、初期化する型の zeroReady、NoVarOuts、H/I: Aside（Fits・ScalarReady・参照/コードなしは zero から導出） |
 | def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
-| put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elem put は非空実番地に加えて root/global まで全事象接続済み。arena 全体・終端elem一般・裸変数への whole put は残り |
+| put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elem put は非空実番地に加えて root/global まで全事象接続済み。終端elem一般も全事象接続済み。arena 全体・裸変数への whole put は残り |
 | swap | — | — | EventSwap.swap_old は旧値の読み出しのみ。At・Live、old/new の ScalarReady は未接続 |
 | fill | △ | △ | root node の形は LiveBase、nested fill と full Live 化 |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
@@ -95,3 +95,5 @@ EventPutElementHere.put_elem_same / put_elem_here は配列・slice・list の�
 EventPutElemJudge: names=false の stepOn は p の root だけに依存する。普通の末尾 elem を、任意の prefix の find と idx、lastFound（loan の末尾を追加する処理）に分解した。IdxReady（実際の Fact の full と sure=false）と prefix Ok から idx が状態を変えないこと、実際の find の結果と fact を同定する。標準3公理のみ。次は E の tri_idx と Way を結ぶ。
 
 EventPutElemFind.put_elem_find は実際の prefix の find、tri_idx の IdxOk、more=true の末尾要素と、実際の Judge find の loan/型を対応させる。実番地は非空、読める旧値を返し（none も可）、空 slice は実際に stop。last_found_elem_way は配列/list/bare slice の Way を E から作る。終端 elem の一般形の機械/判定対応が通った。標準公理のみ。
+
+EventPutElemAfterClean / EventPutElemLive.put_elem_event_live: 普通の終端 elem（array/list/slice、any/lit/var）の put も、Base.step から actual hand/掃除、実際の more=true の選択、write、Judge fact、AtMore/Live と次の辺まで通した。IdxReady は実際の掃除後 Fact の full と sure=false、I/H の局所条件として残す。末尾 .last は別の定理、.near は Shape で不可能。arenaTy=false。標準3公理のみ。
