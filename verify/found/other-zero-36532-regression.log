@@ -1,0 +1,4 @@
+START case.txt 1 0
+OTHER_ZERO case.txt @0 near36532 accepted=False count=6
+progress case.txt 1 {"programs": 1, "accepted": 0, "refused": 1, "no_tree": 0, "accepted_bad": 0, "accepted_lost": 0, "other_zero": 6, "other_zero_accepted": 0, "other_zero_refused": 6, "accepted_zero_ok": 0}
+DONE case.txt {"programs": 1, "accepted": 0, "refused": 1, "no_tree": 0, "accepted_bad": 0, "accepted_lost": 0, "other_zero": 6, "other_zero_accepted": 0, "other_zero_refused": 6, "accepted_zero_ok": 0}
