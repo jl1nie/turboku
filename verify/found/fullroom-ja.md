@@ -36,4 +36,4 @@ c2_unset index457（458例目）「配列のあるenum / 数3 / 番号1 / 何も
 
 停止前3,433例比較：判定3,433一致、受理1,349（bad/lost 0）、拒絶2,012、no_tree 72。機械比較3,361件、194例で分布が変化。ok増53/減119、changed差40、拒絶でbad回数のみ差11、理由差の96seed再検査8（旧の理由が新版から消えた例0）。受理で新版ok0は13、旧14。新版ok0はfmの範囲・呼出し1と200／3と4・中身sliceまたは[4]u8の12例とunsetの1例（停止例は別に数えた）。ログ、正確な再開範囲は fullroom-policy-*.log/checkpoint.json。fixture と診断も別に置く。
 
-17:00の継続指示により記録済の index457 の次 index458 から再開。他群も直前の終了範囲から再開。直ちに c2_unset index458（459例目、同じ enum、スライスで読む、構造体の欄）が新旧とも判定受理、bad [empty] 12 で停止。これも既知の「スの続き」。他群192件は判定・安全条件一致。fullroom-accepted-empty-slice.ku、fullroom-policy2-checkpoint.json とログ保存。既知例の扱いを改めて確認するまで停止。
+17:00の継続指示により記録済の index457 の次 index458 から再開。他群も直前の終了範囲から再開。2例通過後、c2_unset index460（461例目、同じ enum、スライスで読む、構造体の欄）が新旧とも判定受理、bad [empty] 12 で停止。これも既知の「スの続き」。他群192件、unset 2件、合計194件は判定・安全条件一致。fullroom-accepted-empty-slice.ku、fullroom-policy2-checkpoint.json とログ保存。既知例の扱いを改めて確認するまで停止。

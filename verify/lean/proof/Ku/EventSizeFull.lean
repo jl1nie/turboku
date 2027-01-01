@@ -1,3 +1,5 @@
+import Ku.EventLiveWrite
+import Ku.EventLiveControl
 import Ku.EventSize
 import Ku.EventLengthFrame
 namespace Ku.Event.Revised
@@ -175,7 +177,6 @@ typing and the uniqueness of the variable's object. -/
 structure SizeRules (c : Cx) (g : Call) (ρ : Env) (st : St) (w : W)
     (x : Nat) (n : NumE) : Prop where
   ty : ∃ t m, c.f.types.getD x .void = .slice t m
-  settled : Settled ρ st
   numTy : NumTy c g ρ n
   fine : Num.fine n = true
   enabled : c.nums = true
@@ -184,7 +185,7 @@ structure SizeRules (c : Cx) (g : Call) (ρ : Env) (st : St) (w : W)
   counts : ∀ ν, numOf ρ st ν → Num.Holds (sizeMid c w n).f.nums ν → Counts ρ st ν
   lenRange : ∀ o way wr i k born node, st.var ρ x = .ok (.ref o way wr (some (i,k)) born node) → k ≤ 65535
   arena : ∀ a, ρ.lookup x = some a → NoArenaAt st a
-  unique : ∀ a y, ρ.lookup x = some a → ρ.lookup y = some a → y = x
+  mine : g.mine x = true
 
 theorem size_after {c : Cx} {i : Nat} {w : W} {e : Ev} {x : Nat} {n : NumE}
     (hj : (c.f.evs.getD i default).what = .size x n)
@@ -203,13 +204,14 @@ theorem event_size {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (h : At (M.cx k) g ρ st w.f) (live : Live g k ρ st (M.dead k i))
     (rules : SizeRules (M.cx k) g ρ st (reset w i) x n)
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (sizeW (M.cx k) (reset w i) x n)).2)
-    (clean : ∀ s, LocalCleanRule (M.cx k) rest g ρ s (sizeW (M.cx k) (reset w i) x n) e.gone)
+    (clean : ∀ s, CleanRule (M.cx k) k rest g ρ s (sizeW (M.cx k) (reset w i) x n) e.gone (M.dead k i))
+    (dead : DeadEdges M k e (M.dead k i))
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
     (selected : SelectedRule (M.cx k) i w ρ e)
-    (edge : LocalEdgeRule M rest k i w g ρ) :
+    (edge : EdgeRule M rest k i w g ρ) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [size_machine hf he hw]
-  have num := (tri_num h.tab h.typ rules.settled rules.numTy).spec (reset w i) h.cov rules.numOk
+  have num := (tri_num h.tab h.typ live.settled rules.numTy).spec (reset w i) h.cov rules.numOk
   rcases num.2 with stop | ⟨z,s,hs,hz,hev⟩
   · simp [stop,bind,Got.bind,Safe]
   · simp only [hz,bind,Got.bind]
@@ -231,16 +233,32 @@ theorem event_size {pr : Prog} {rest : Rest} {fuel k i x : Nat}
       obtain ⟨ν,hν,hholds⟩ := num.1.nums
       have ev := hev ν hν (rules.counts ν hν hholds)
       have hn : numOf ρ s ν := by simpa only [numOf,hs.var] using hν
-      have hwrite := size_write sa ha hb hl hv ty hfit harena (fun y hy => rules.unique a y ha hy) hn hholds ev rules.fine (by omega) bound
+      have unique : ∀ y, ρ.lookup y = some a → y = x := by
+        intro y hy
+        have my : g.mine y = true := by
+          cases em : g.mine y
+          · have above := live.mine_after ha rules.mine
+            have below := live.locals y a hy
+            simp [em] at below
+            omega
+          · rfl
+        exact live.inj y x a my rules.mine hy ha
+      have hwrite := size_write sa ha hb hl hv ty hfit harena unique hn hholds ev rules.fine (by omega) bound
+      have fitShort : Fits g.S false g.T (.ref o way wr (some (j,z.toNat)) born false) (g.T a).ty := by
+        rw [(sa.typ.vars x a ha).1,ty] at hfit ⊢
+        rw [hv] at hfit
+        exact slice_fit_short hfit (size_bound bound).2
       have hfact : (sizeW (M.cx k) (reset w i) x n).f =
           {(sizeMid (M.cx k) (reset w i) n).f with nums := (Num.give (fullOf (M.cx k).f.types)
             (sizeMid (M.cx k) (reset w i) n).f.nums (.len x) n)} := by
         unfold sizeW
         rw [size_tail full ty rules.enabled]
       simp only [Env.obj,ha]
-      refine Safe.bind hwrite fun s' _ hat => ?_
-      exact done_cov (w := w) (i := i) (hfact.symm ▸ hat) okClean (clean s')
-        (congrArg W.f (size_after hj gone).symm) guard selected edge
+      refine Safe.bind hwrite fun s' hw' hat => ?_
+      have fine' := (live.same hs).fine.write (by rfl) (fits_relax fitShort) hw'
+      have live' := (live.same hs).grown_same_env (Grown.refl _) fine' (write_asked hw') (write_small hw') (Settled.write (live.same hs).settled hw' (fun _ _ _ => scalar_ready_ref _)) (whole_write_lasts hw' harena)
+      exact done_live_dead (w := w) (i := i) (Grown.refl _) (hfact.symm ▸ hat) live' okClean (clean s')
+        (congrArg W.f (size_after hj gone).symm) dead guard selected edge
         (by intro p hp; rw [hw] at hp; cases hp)
     · rw [ite_eq_right bound]
       simp [(eval_small hz).trans live.real,Safe]

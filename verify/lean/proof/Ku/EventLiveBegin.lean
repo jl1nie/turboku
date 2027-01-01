@@ -40,7 +40,7 @@ theorem event_begin_live {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (hw : e.what = .begin_ x v) (hj : ((M.cx k).f.evs.getD i default).what = .begin_ x v)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : At (M.cx k) g ρ st w.f) (live : Live g k ρ st (M.dead k i))
-    (fit : Fits g.S false g.T v (g.S.ty k x)) (world : g.S.ty k x = handTy (M.cx k) x)
+    (fit : Fits g.S false g.T v (g.S.ty k x)) (ready : ScalarReady (g.S.ty k x) v) (world : g.S.ty k x = handTy (M.cx k) x)
     (mine : g.mine x = true) (hx : x < w.f.vs.size)
     (hr : refs v = []) (hcode : codesOf v = []) (outs : NoVarOuts w.f)
     (oldAside : Aside (newVarG g k x) ρ st w.f)
@@ -68,7 +68,7 @@ theorem event_begin_live {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     · change (U st.objs.length).text = false; rw [kind]
     · intro _; change Fits g.S false U v (U st.objs.length).ty; rw [kind]; exact fits_le le fit
   have grow : Grown g (newVarG g k x) := ⟨U,rfl,le⟩
-  have hl := live.new_env grow (new_fine_push live.fine fit) mine
+  have hl := live.new_env grow (new_fine_push live.fine fit) mine ready
   have begun := (tri_begin (c := M.cx k) (f := w.f) (H := w.held) (x := x) (v := v)).spec (reset w i) ⟨rfl,rfl⟩ ok
   rw [begin_machine hf he hw]
   exact done_live_dead (w := w) (i := i) grow

@@ -11,7 +11,13 @@ namespace Ku.Cover
 set_option autoImplicit true
 open Ku.Base Ku.Judge
 /-- No variable has a number that nobody knows: that is asked for once, when the variable gets it. -/
-def Settled (ρ : Env) (st : St) : Prop := ∀ x, st.var ρ x ≠ .ok .junk
+def Settled (g : Call) (ρ : Env) (st : St) : Prop :=
+  ∀ x o, ρ.lookup x = some o → ((g.T o).ty.int = true ∨ (g.T o).ty = .bool) → st.var ρ x ≠ .ok .junk
+
+theorem Settled.same (h : Settled g ρ st) (hs : Same st s) : Settled g ρ s := by
+  intro x o ho ht
+  rw [hs.var]
+  exact h x o ho ht
 /-- `.len x` is how many are in the array or the list that is in `x`. -/
 def Counts (ρ : Env) (st : St) (ν : Num.Key → Int) : Prop := ∀ x v k, st.var ρ x = .ok v → count v = .ok k → ν (.len x) = (k : Int)
 /-- The places in it are numbers, or, for `len`, slices, arrays and lists. -/
@@ -71,7 +77,7 @@ theorem Out.back (h : Same st st1) (ho : Out ρ st1 e) : e.eval st1 ρ = .stop �
     · simp only [numOf, h.var] at hν ⊢; exact hν
     · simp only [Counts, h.var] at hk ⊢; exact hk
 /-- **One place.** What is there is a number: read it. -/
-theorem at_out (hj : Settled ρ st) (hf : Finds g ρ st p r t false) (ht : t.int = true ∨ t = .bool) : Out ρ st (.at_ p) := by
+theorem at_out (hj : Settled g ρ st) (hf : Finds g ρ st p r t false) (ht : t.int = true ∨ t = .bool) : Out ρ st (.at_ p) := by
   rcases hf with e | ⟨a, st', h1, h2, h3⟩
   · exact .inl (by simp only [NumE.eval, e, bind, Got.bind])
   · obtain ⟨v, hv, _, hw⟩ := (h3.resolve_right (by simp)).here
@@ -106,7 +112,16 @@ theorem at_out (hj : Settled ρ st) (hf : Finds g ρ st p r t false) (ht : t.int
         | cons => trivial
     rcases hn with rfl | ⟨n, rfl⟩
     · refine .inr ⟨_, _, h1.trans (same_any.trans same_saw), by simp only [NumE.eval, h2, hv, bind, Got.bind, St.num]; rfl, ev _ fun x e => ?_⟩
-      exact absurd (hx x e) (hj x)
+      have read := hx x e
+      subst p
+      rw [place_var] at h2
+      cases he : ρ.lookup x with
+      | none => simp [Env.obj,he,bind,Got.bind] at h2
+      | some o =>
+        simp only [Env.obj,he,bind,Got.bind,Got.ok.injEq,Prod.mk.injEq] at h2
+        obtain ⟨rfl,rfl⟩ := h2
+        have et : (g.T o).ty = t := by simpa [tyAt] using hw.1
+        exact absurd read (hj x o he (by rw [et]; exact ht))
     · refine .inr ⟨n, _, h1.trans same_saw, by simp only [NumE.eval, h2, hv, bind, Got.bind, St.num]; rfl, ev _ fun x e ν hν => ?_⟩
       exact (hν.1 x n (hx x e)).symm
 /-- **How many.** -/
@@ -168,7 +183,7 @@ theorem len_out (hf : Finds g ρ st p r t false) (ht : (∃ u m, t = .slice u m)
 def There' (c : Cx) (g : Call) (ρ : Env) : Prop := ∀ {st : St} {p : Place} {t : Ty} {b : Bool}, Tab c g ρ st → Typ c g ρ st → Rooted g ρ p.root →
   wayTy g.S.D (rootTy c p.root, false) p.way = some (t, b) → (∀ i, .elem i ∈ p.way → okIdx c i) →
   Tri c (fun w => Cov g ρ st w.f) (there p) fun r w => Cov g ρ st w.f ∧ Finds g ρ st p r t b
-theorem tri_num_of (hT : There' c g ρ) (hb : Tab c g ρ st) (ht : Typ c g ρ st) (hj : Settled ρ st) (hn : NumTy c g ρ e) :
+theorem tri_num_of (hT : There' c g ρ) (hb : Tab c g ρ st) (ht : Typ c g ρ st) (hj : Settled g ρ st) (hn : NumTy c g ρ e) :
     Tri c (fun w => Cov g ρ st w.f) (num e) fun _ w => Cov g ρ st w.f ∧ Out ρ st e := by
   induction e generalizing st with
   | any => exact tri_pure fun _ h => ⟨h, .inr ⟨_, _, same_any, rfl, fun _ _ _ => trivial⟩⟩
@@ -189,7 +204,7 @@ theorem tri_num_of (hT : There' c g ρ) (hb : Tab c g ρ st) (ht : Typ c g ρ st
     rcases ha with e | ⟨x, st1, h1, h2, h3⟩
     · refine (ihb hb ht hj hn.2).post fun _ w hw => ⟨hw.1, .inl ?_⟩
       unfold NumE.eval; split <;> simp_all [bind, Got.bind]
-    · have hj1 : Settled ρ st1 := by simp only [Settled, h1.var]; exact hj
+    · have hj1 : Settled g ρ st1 := by simp only [Settled, h1.var]; exact hj
       refine ((ihb (h1.tab hb) (h1.typ ht) hj1 hn.2).pre fun w hw => h1.cov hw).post fun _ w hw => ⟨h1.symm.cov hw.1, ?_⟩
       have hb2 := hw.2.back h1
       by_cases h8 : op = 8
@@ -228,7 +243,7 @@ theorem tri_num_of (hT : There' c g ρ) (hb : Tab c g ρ st) (ht : Typ c g ρ st
           refine .inr ⟨_, _, k1.trans o1, by simp only [he, h2, Got.bind, k2]; rfl, fun ν hν hk => ⟨x, h3 ν hν hk, ?_⟩⟩
           simp only [h8, h9, h13, ite_false]; exact ⟨y, k3 ν hν hk, o2⟩
 /-- **The judge lets it pass, so the machine gets a number, or the program stops; and it is the number that is reasoned about.** -/
-theorem tri_num (hb : Tab c g ρ st) (ht : Typ c g ρ st) (hj : Settled ρ st) (hn : NumTy c g ρ e) :
+theorem tri_num (hb : Tab c g ρ st) (ht : Typ c g ρ st) (hj : Settled g ρ st) (hn : NumTy c g ρ e) :
     Tri c (fun w => Cov g ρ st w.f) (num e) fun _ w => Cov g ρ st w.f ∧ Out ρ st e := tri_num_of tri_there hb ht hj hn
 /-- So it is in the range that the judge has for it. -/
 theorem num_span (h : Num.Holds s ν) (hf : Num.fine e = true) (hr : Num.span s e = some r) (hν : numOf ρ st ν) (hk : Counts ρ st ν) (ho : Out ρ st e) :

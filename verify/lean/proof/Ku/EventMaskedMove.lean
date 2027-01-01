@@ -145,7 +145,7 @@ theorem masked_hand_move {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {w :
       (by rw [← he]; exact rule.aside o s hl hw)
   have ⟨typ,tab⟩ := move_typ_tab h.at_.typ h.at_.tab live.fine.mem hl (live.local_bound hl) hw last
   have fine := live.fine.write (live.fine.var_ty hl) (.none rfl) hw
-  have live' := live.grown_same_env (Grown.refl _) fine (write_asked hw) (write_small hw)
+  have live' := live.grown_same_env (Grown.refl _) fine (write_asked hw) (write_small hw) (Settled.write live.settled hw (fun _ _ _ => scalar_ready_none _))
   obtain ⟨d,b0,born,hv,hb0,hl0,hv0,ha0⟩ := h.pending.node
   have dne : d ≠ o := by
     intro eq

@@ -166,6 +166,7 @@ structure LiveBase (g : Call) (k : Nat) (ρ : Env) (st : St) : Prop where
     if g.mine x then g.start ≤ o else g.globs ≤ o ∧ o < g.start
   asked_shape : ∀ p a, st.asked = some (p,a) → ∃ q, Shape.place g.S k p = some q
   real : st.small = false
+  settled : Settled g ρ st
 
 theorem LiveBase.var_bound (h : LiveBase g k ρ st) (hx : ρ.lookup x = some o) : o < st.objs.length := by
   rw [h.fine.mem.size]; exact (h.fine.env x o hx).1
@@ -190,7 +191,7 @@ theorem LiveBase.mine_after (h : LiveBase g k ρ st) (hx : ρ.lookup x = some o)
   simpa [mine] using h.locals x o hx
 
 theorem LiveBase.same (h : LiveBase g k ρ st) (hs : Same st s) : LiveBase g k ρ s :=
-  {h with fine := h.fine.same hs,asked_shape := fun p a hp => h.asked_shape p a (hs.asked ▸ hp), real := hs.small.trans h.real}
+  {h with fine := h.fine.same hs,asked_shape := fun p a hp => h.asked_shape p a (hs.asked ▸ hp), real := hs.small.trans h.real, settled := h.settled.same hs}
 
 structure Form where
   cx : Nat → Cx

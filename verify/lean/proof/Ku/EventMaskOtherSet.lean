@@ -54,7 +54,7 @@ theorem mask_got2_other {c : Cx} {g : Call} {ρ : Env} {st : St} {v : Val} {t : 
 theorem fresh_set_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x y : Nat} {v : Val} {G : Judge.Got}
     (h : PendingAt c g ρ st w.f y) (live : LiveBase g k ρ st) (waiting : PendingFresh g ρ st y)
-    (fit : Fits g.S false g.T v (g.S.ty k x)) (world : g.S.ty k x = handTy c x)
+    (fit : Fits g.S false g.T v (g.S.ty k x)) (ready : ScalarReady (g.S.ty k x) v) (world : g.S.ty k x = handTy c x)
     (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
     (fresh : ρ.lookup x = none) (mine : g.mine x = true) (hx : x < w.f.vs.size) (ne : x ≠ y)
     (ok : Ok c (gets x G c w).2)
@@ -94,13 +94,13 @@ theorem fresh_set_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
   have wait' : PendingFresh (newVarG g k x) (newEnv ρ st x) (newSt st v) y :=
     ⟨o',born',new_var_forward fresh he',base⟩
   have grow : Grown g (newVarG g k x) := ⟨U,rfl,le⟩
-  exact ⟨grow,live.grown_new_env grow (fresh_set_fine_push live.fine fit fresh) mine rfl rfl,
+  exact ⟨grow,live.grown_new_env grow (fresh_set_fine_push live.fine fit fresh) mine ready,
     ⟨⟨cov,typ,tab⟩,hp,pendingFull⟩,wait'⟩
 
 theorem existing_set_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x y : Nat} {v : Val} {G : Judge.Got}
     (h : PendingAt c g ρ st w.f y) (live : LiveBase g k ρ st) (waiting : PendingFresh g ρ st y)
-    (fit : Fits g.S false g.T v (g.S.ty k x))
+    (fit : Fits g.S false g.T v (g.S.ty k x)) (ready : ScalarReady (g.S.ty k x) v)
     (world : g.S.ty k x = handTy c x)
     (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
     (dest : BaseExistingSlot c g ρ st x) (mine : g.mine x = true) (ne : x ≠ y)
@@ -136,7 +136,7 @@ theorem existing_set_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : S
   have size : U.n = g.T.n := by
     rw [← keep.mem.size,(write_objs wr.ok).1,same.objs,live.fine.mem.size]
   have ul : Objs.le U g.T := ⟨Nat.le_of_eq size,fun o ho => (le.2 o (by rwa [← size])).symm⟩
-  have live' := live.grown_same_env (Grown.refl _) (fine_le_same_size keep ul size) (set_asked_same he) (set_small he)
+  have live' := live.grown_same_env (Grown.refl _) (fine_le_same_size keep ul size) (set_asked_same he) (set_small he) (Settled.set_existing live.settled hl he (by rw [(live.fine.env x o hl).2.1]; exact ready))
   obtain ⟨d,b0,born,handle,hb0,hl0,hv0,ha0⟩ := h.pending.node
   obtain ⟨d0,bb,hd,hbb,hbl,hv⟩ := var_ok ρ st handle
   have hdne : d0 ≠ o := by
@@ -176,7 +176,7 @@ structure AssignOtherRule (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St)
 theorem assign_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x y : Nat} {v : Val} {G : Judge.Got}
     (h : PendingAt c g ρ st w.f y) (live : LiveBase g k ρ st) (waiting : PendingFresh g ρ st y)
-    (fit : Fits g.S false g.T v (g.S.ty k x)) (world : g.S.ty k x = handTy c x)
+    (fit : Fits g.S false g.T v (g.S.ty k x)) (ready : ScalarReady (g.S.ty k x) v) (world : g.S.ty k x = handTy c x)
     (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
     (rule : AssignOtherRule c g k ρ st w x y v G) (ne : x ≠ y)
     (ok : Ok c (gets x G c w).2) (pendingFull : ((gets x G c w).2.f.vs.getD y {}).has = .full) :
@@ -184,9 +184,9 @@ theorem assign_other_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
       ∃ g', Grown g g' ∧ s.var r x = .ok v ∧
         PendingAt c g' r s (gets x G c w).2.f y ∧ LiveBase g' k r s ∧ PendingFresh g' r s y := by
   rcases rule.dest with dest | ⟨fresh,hx⟩
-  · exact (existing_set_other_live h live waiting fit world said full dest rule.mine ne ok pendingFull rule.existingAside).map
+  · exact (existing_set_other_live h live waiting fit ready world said full dest rule.mine ne ok pendingFull rule.existingAside).map
       (fun (s,r) ⟨_,hv,hl,ha,hf⟩ => ⟨g,Grown.refl _,hv,ha,hl,hf⟩)
-  · obtain ⟨grow,hl,ha,hf⟩ := fresh_set_other_live h live waiting fit world said full fresh rule.mine hx ne ok pendingFull
+  · obtain ⟨grow,hl,ha,hf⟩ := fresh_set_other_live h live waiting fit ready world said full fresh rule.mine hx ne ok pendingFull
       (rule.oldAside fresh) (rule.newAside fresh)
     simp only [Base.set,fresh]
     have hv : (newSt st v).var (newEnv ρ st x) x = .ok v := by

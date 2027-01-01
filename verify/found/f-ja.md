@@ -450,3 +450,7 @@ Kind.walks の隠れた q$p (.ptr) を .lent として扱う検討は後続課�
 EventSmall.lean: Same に small の一致を足し、num/eval/place/part/makes・書き込み/掃除/変数作成・全 evE の保存を示した。step_small は rest の保存を帰納仮定として全 Todo に対して成り立ち、run_small、run_real で実行の最初が false なら最後も false。Base.Fun.does は任意のコールバックを表せるので、ここだけ OutsideSmall（G の契約）が要る。Promise.run は fills と Out.make の相互帰納法により promise_small が成り立ち、G がライブラリの Promise.run への対応を示せば outside_small_of_promises で出る。
 LiveBase に real : st.small = false を足したので、Live と mask の pre/clean/edge に同じ条件が入る。Same、実際の write/set/new/ends、arena_back から保たれる。呼び出しのフレームには small の保存が要るが、CallFrameRule と同じく G の帰納法で出す。EventSizeFull の SizeRules.real は削除し Live.real と eval_small から導出。EventCheck の改訂版は Live.real を使い、sure なら範囲内を示す I の omitted 条件から .bad に行かない。
 空の out から156ファイル（Event108個）を Lean 4.37.1 で再構築、すべて通過。sorryAx 0、標準公理のみ。f-small-build.log。旧ファイルの判定・機械は変更していない。
+
+## 数・bool の Settled と check・size の Live 出口
+
+EventSettled.lean で型付き変数の Settled を定義し、Same、実際の write/new、kill/ends/back の保存を証明。数と bool の裸の junk を禁止する ScalarReady を部品の出力から示し、LiveBase.settled（Live に継承）にした。begin で必要な条件は I、getter の new/set は実際の型と値で transport、G は呼び出しの戻りの Settled を保つ。NumLink.at_out は裸の変数の番地と Here の型から Settled を使用する。CheckNumbers.settled、SizeRules.settled、dead_part_num_rule の settled 仮定を削除。check・size は done_live_dead で次の事象へ Live を渡し、size の unique は Live.inj と I の mine から導出済み。lenRange と NoArenaAt は残る（後者は別の物の arena ID が参照先番地を指さない条件、型だけでは保証しない）。23事象の表 f-events-ja.md を追加。G の OutsideSmall は Promise の約束から出ると明記。157ファイル、Event109個、空の out から全件成功、sorry 0、標準公理のみ。

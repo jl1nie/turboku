@@ -44,6 +44,10 @@ theorem make_ready {g : Call} {ρ : Env} {st : St} {how : Make} {t : Ty} {vs : L
       | nil => exact wrap_built h₁ h₂ carry
       | cons => simp at lenG
 
+theorem make_ready_scalar {g : Call} {how : Make} {t : Ty} {ts : List Ty} {vs : List Val} {v : Val}
+    (h : MakeReady g how t ts vs) (ns : how ≠ .same) : ScalarReady t v := by
+  cases h <;> simp [ScalarReady,Ty.int] at *
+
 /-- Ordinary, non-numeric aggregate def: exact actual part list, Make,
 metadata, gets/assignment and tail. All continuation premises refer to
 actual intermediate judge states, not the whole event's safety. -/
@@ -95,7 +99,7 @@ theorem event_def_aggregate_live {M : Form} {pr : Prog} {rest : Rest} {fuel k i 
   have build := make_ready (all := mid.2.f.marks.map (·.var)) (ready g' vs s actual gr) lt lg hc'
   refine Safe.bind build fun v _ ⟨fit,said,full⟩ => ?_
   rw [← prep.2] at said full
-  refine Safe.bind (assign_dead ha' hl fit world' (world' ▸ said) full (assign g' v s gr) okGets) fun (s',ρ') _ ⟨g'',gr',_,ha'',hl'⟩ => ?_
+  refine Safe.bind (assign_dead ha' hl fit (make_ready_scalar (ready g' vs s actual gr) ns) world' (world' ▸ said) full (assign g' v s gr) okGets) fun (s',ρ') _ ⟨g'',gr',_,ha'',hl'⟩ => ?_
   have tail := defTail_at (x := x) (ps := ps) ns (known := w.f.nums) ha''
   exact done_live_dead (w := w) (i := i) (mid := (defTail c x how ps w.f.nums c (gets x p.1 c p.2).2).2) (gr.trans gr') tail hl' okClean (clean g'' s' ρ')
     (congrArg W.f (def_ordinary_after hj ordinary gone).symm) dead (guard ρ') (selected ρ') (edge ρ')

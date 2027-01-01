@@ -52,11 +52,11 @@ theorem def_parts_dead {c : Cx} {k : Nat} {extra ptr : Bool} {ρ : Env}
 
 
 theorem dead_part_num_rule {c : Cx} {k : Nat} {ρ : Env} {extra ptr : Bool} {d : List Nat} {e : NumE} {t : Ty} {w : W} {prior : List Judge.Got}
-    (types : ∀ (g : Call) (st : St), At c g ρ st w.f → Live g k ρ st d → Settled ρ st ∧ NumTy c g ρ e)
+    (types : ∀ (g : Call) (st : St), At c g ρ st w.f → Live g k ρ st d → NumTy c g ρ e)
     (ty : t.int = true ∨ t = .bool ∨ t = .void) : DeadPartRule c k extra ptr ρ (.num e) t d w prior := by
   intro g st l plan h live carry ok
-  obtain ⟨settled,numTy⟩ := types g st h live
-  exact (part_num_live h live carry settled numTy ty ok).map fun (v,s) ⟨ha,hl,hc⟩ =>
+  have numTy := types g st h live
+  exact (part_num_live h live carry live.settled numTy ty ok).map fun (v,s) ⟨ha,hl,hc⟩ =>
     ⟨g,Grown.refl _,ha,hl,hc⟩
 
 theorem dead_part_fn_rule {c : Cx} {k j : Nat} {ρ : Env} {extra ptr : Bool} {d : List Nat} {p : List Ty} {r : Ty} {w : W} {prior : List Judge.Got}

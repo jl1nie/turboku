@@ -34,7 +34,7 @@ a separate assumed success of Part.make. -/
 theorem part_num_live {c : Cx} {k : Nat} {extra ptr : Bool} {ρ : Env}
     {g : Call} {st : St} {w : W} {l : List (Val × Ty × VF)} {d : List Nat} {e : NumE} {t : Ty}
     (h : At c g ρ st w.f) (live : Live g k ρ st d) (carry : Carried g ρ st l)
-    (settled : Settled ρ st) (numTy : NumTy c g ρ e)
+    (settled : Settled g ρ st) (numTy : NumTy c g ρ e)
     (ty : t.int = true ∨ t = .bool ∨ t = .void)
     (ok : Ok c (defPartJ extra ptr (.num e) c w).2) :
     Safe (Part.make st ρ none (.num e)) fun (v,s) =>

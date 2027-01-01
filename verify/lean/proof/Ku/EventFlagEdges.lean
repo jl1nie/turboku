@@ -302,7 +302,7 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
 theorem flag_typed_of {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact}
-    {l : List (Nat × Bool)} (h : At c g ρ st f) (settled : Settled ρ st)
+    {l : List (Nat × Bool)} (h : At c g ρ st f) (settled : Settled g ρ st)
     (types : ∀ x m, (x,true) ∈ l → f.flags.lookup x = some m →
       (c.f.types.getD x .void).int = true ∨ c.f.types.getD x .void = .bool) :
     FlagTyped ρ st f l := by
@@ -318,7 +318,7 @@ theorem flag_typed_of {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact}
       cases fit <;> simp_all
       exact .inr ⟨_,hvv.symm⟩
   rcases shape with rfl | ⟨n,rfl⟩
-  · exact (settled x hv).elim
+  · exact (settled x o ho (by rw [(h.typ.vars x o ho).1]; exact types x m hx hm) hv).elim
   · unfold flagPass at hp
     simp only [hv] at hp
     refine ⟨n,hv,?_⟩

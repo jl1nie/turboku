@@ -12,7 +12,7 @@ theorem grown_said {g : Call} {U : Objs} {ρ : Env} {st : St} {v : Val} {A : VF}
 theorem fresh_set_at_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x : Nat} {v : Val} {G : Judge.Got}
     (h : At c g ρ st w.f) (live : LiveBase g k ρ st)
-    (fit : Fits g.S false g.T v (g.S.ty k x))
+    (fit : Fits g.S false g.T v (g.S.ty k x)) (ready : ScalarReady (g.S.ty k x) v)
     (world : g.S.ty k x = handTy c x)
     (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
     (fresh : ρ.lookup x = none) (mine : g.mine x = true) (hx : x < w.f.vs.size)
@@ -44,12 +44,12 @@ theorem fresh_set_at_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
   have typ := new_typ old.typ bound' slot
   have tab := new_tab (x := x) (v := v) old.tab bound'
   have grow : Grown g (newVarG g k x) := ⟨U,rfl,le⟩
-  exact ⟨grow,live.grown_new_env grow (fresh_set_fine_push live.fine fit fresh) mine rfl rfl,⟨cov,typ,tab⟩⟩
+  exact ⟨grow,live.grown_new_env grow (fresh_set_fine_push live.fine fit fresh) mine ready,⟨cov,typ,tab⟩⟩
 
 theorem existing_set_at_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x : Nat} {v : Val} {G : Judge.Got}
     (h : At c g ρ st w.f) (live : LiveBase g k ρ st)
-    (fit : Fits g.S false g.T v (g.S.ty k x))
+    (fit : Fits g.S false g.T v (g.S.ty k x)) (ready : ScalarReady (g.S.ty k x) v)
     (world : g.S.ty k x = handTy c x)
     (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
     (dest : BaseExistingSlot c g ρ st x) (mine : g.mine x = true)
@@ -85,7 +85,7 @@ theorem existing_set_at_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
   have size : U.n = g.T.n := by
     rw [← keep.mem.size,(write_objs wr.ok).1,same.objs,live.fine.mem.size]
   have ul : Objs.le U g.T := ⟨Nat.le_of_eq size,fun o ho => (le.2 o (by rwa [← size])).symm⟩
-  have live' := live.grown_same_env (Grown.refl _) (fine_le_same_size keep ul size) (set_asked_same he) (set_small he)
+  have live' := live.grown_same_env (Grown.refl _) (fine_le_same_size keep ul size) (set_asked_same he) (set_small he) (Settled.set_existing live.settled hl he (by rw [(live.fine.env x o hl).2.1]; exact ready))
   rw [he]
   exact ⟨rfl,hvar,live',⟨cov,typ,tab⟩⟩
 
@@ -103,15 +103,15 @@ structure AssignLiveRule (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St)
 theorem assign_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x : Nat} {v : Val} {G : Judge.Got}
     (h : At c g ρ st w.f) (live : LiveBase g k ρ st)
-    (fit : Fits g.S false g.T v (g.S.ty k x)) (world : g.S.ty k x = handTy c x)
+    (fit : Fits g.S false g.T v (g.S.ty k x)) (ready : ScalarReady (g.S.ty k x) v) (world : g.S.ty k x = handTy c x)
     (said : Said g ρ st v (handTy c x) G.v) (full : G.v.has = .full)
     (rule : AssignLiveRule c g k ρ st w x v G) (ok : Ok c (gets x G c w).2) :
     Safe (Base.set st ρ x v) fun (s,r) =>
       ∃ g', Grown g g' ∧ s.var r x = .ok v ∧ At c g' r s (gets x G c w).2.f ∧ LiveBase g' k r s := by
   rcases rule.dest with dest | ⟨fresh,hx⟩
-  · exact (existing_set_at_live h live fit world said full dest rule.mine ok rule.existingAside).map
+  · exact (existing_set_at_live h live fit ready world said full dest rule.mine ok rule.existingAside).map
       (fun (s,r) ⟨_,hv,hl,ha⟩ => ⟨g,Grown.refl _,hv,ha,hl⟩)
-  · obtain ⟨grow,hl,ha⟩ := fresh_set_at_live h live fit world said full fresh rule.mine hx ok
+  · obtain ⟨grow,hl,ha⟩ := fresh_set_at_live h live fit ready world said full fresh rule.mine hx ok
       (rule.oldAside fresh) (rule.newAside fresh)
     simp only [Base.set,fresh]
     have hv : (newSt st v).var (newEnv ρ st x) x = .ok v := by
@@ -163,7 +163,7 @@ theorem event_def_literal_live {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [def_literal_machine hf he hw]
   have fit : Fits g.S false g.T (.int n) (g.S.ty k x) := by rw [world]; exact .int (.inl ty)
-  have hh := assign_live (w := reset w i) h live fit world literal_said rfl rule ok
+  have hh := assign_live (w := reset w i) h live fit (scalar_ready_int _) world literal_said rfl rule ok
   refine Safe.bind hh fun (s,ρ') hs ⟨g',grow,value,hat,hl⟩ => ?_
   obtain ⟨ν,hν,hnum,hrange⟩ := numbers s ρ' hs
   have hnum' := Num.give_right (full := fullOf (M.cx k).f.types) (k := .var x) hν (e := .lit n) (by rfl) (by rfl) hrange

@@ -1,5 +1,5 @@
 import Ku.EventJoin
-import Ku.EventCore
+import Ku.EventLiveControl
 namespace Ku.Event
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -121,7 +121,7 @@ theorem check_num_fact {c : Cx} {w : W} {a n : NumE} {le sure : Bool}
 /-- The two judge reads may weaken facts. E proves Cov of their actual
 output, not that the facts remain unchanged. -/
 theorem check_reads {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
-    {a n : NumE} (h : Before c g ρ st w) (settled : Settled ρ st)
+    {a n : NumE} (h : Before c g ρ st w) (settled : Settled g ρ st)
     (ta : NumTy c g ρ a) (tn : NumTy c g ρ n)
     (oa : Ok c (num a c w).2) (on : Ok c (checkRead c w a n)) :
     Cov g ρ st (checkRead c w a n).f ∧ Ku.Cover.Out ρ st a ∧
@@ -130,7 +130,7 @@ theorem check_reads {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
   have hcn := (tri_num h.tab h.typ settled tn).spec (num a c w).2 hca on
   refine ⟨hcn.1,ha,?_⟩
   intro s hs
-  have hsettled : Settled ρ s := by simpa only [Settled, hs.var] using settled
+  have hsettled : Settled g ρ s := by simpa only [Settled, hs.var] using settled
   exact ((tri_num (hs.tab h.tab) (hs.typ h.typ) hsettled tn).spec
      (num a c w).2 (hs.cov hca) on).2
 
@@ -143,7 +143,6 @@ structure CheckNumbers (c : Cx) (g : Call) (ρ : Env) (st : St)
   counts : Counts ρ st ν
   holds : Num.Holds (checkRead c w a n).f.nums ν
   enabled : c.nums = true
-  settled : Settled ρ st
   tyA : NumTy c g ρ a
   tyN : NumTy c g ρ n
   okA : Ok c (num a c w).2
@@ -159,7 +158,7 @@ theorem event_check {pr : Prog} {rest : Rest} {fuel k i : Nat}
     {c : Cx} {g : Call} {w : W} {ν : Num.Key → Int} {Q : Val × St → Prop}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
     (hw : e.what = .check a n le sure) (h : Before c g ρ st w)
-    (num : CheckNumbers c g ρ st w a n le sure ν)
+    (settled : Settled g ρ st) (num : CheckNumbers c g ρ st w a n le sure ν)
     (okClean : Ok c ((cleanJ e.gone c) ((checkThen a n le sure (pure ()) c) w).2).2)
     (clean : ∀ s, CleanRule c rest g ρ s ((checkThen a n le sure (pure ()) c) w).2 e.gone)
     (guard : ∀ s, GuardRule ρ s e)
@@ -180,7 +179,7 @@ theorem event_check {pr : Prog} {rest : Rest} {fuel k i : Nat}
     | stop => rfl
     | bad z => rfl
   rw [eq]
-  obtain ⟨hc,ha,hn⟩ := check_reads h num.settled num.tyA num.tyN num.okA num.okN
+  obtain ⟨hc,ha,hn⟩ := check_reads h settled num.tyA num.tyN num.okA num.okN
   exact Safe.bind (check_eval ha hn num.value num.counts) fun (x,y,s) _ ⟨hs,hx,hy⟩ => by
     dsimp only
     by_cases h : 0 ≤ x ∧ x + (if le then 0 else 1) ≤ y
@@ -220,10 +219,11 @@ theorem event_check {pr : Prog} {rest : Rest} {fuel k i : Nat}
     (gone : c.f.gone.map (·.getD i []) = some e.gone)
     (num : CheckNumbers c g ρ st w0 a n le sure ν)
     (okClean : Ok c ((cleanJ e.gone c) ((checkThen a n le sure (pure ()) c) w0).2).2)
-    (clean : ∀ s, LocalCleanRule c rest g ρ s ((checkThen a n le sure (pure ()) c) w0).2 e.gone)
+    (clean : ∀ s, CleanRule c k rest g ρ s ((checkThen a n le sure (pure ()) c) w0).2 e.gone (M.dead k i))
+    (dead : DeadEdges M k e (M.dead k i))
     (guard : GuardRule c ρ e (judgeAfter c i w).f)
     (selected : SelectedRule c i w ρ e)
-    (edge : LocalEdgeRule M rest k i w g ρ) :
+    (edge : EdgeRule M rest k i w g ρ) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   subst c
   subst w0
@@ -242,7 +242,7 @@ theorem event_check {pr : Prog} {rest : Rest} {fuel k i : Nat}
     | stop => rfl
     | bad z => rfl
   rw [eq]
-  obtain ⟨hc,ha,hn⟩ := check_reads ⟨haAt.cov,haAt.typ,haAt.tab⟩ num.settled num.tyA num.tyN num.okA num.okN
+  obtain ⟨hc,ha,hn⟩ := check_reads ⟨haAt.cov,haAt.typ,haAt.tab⟩ live.settled num.tyA num.tyN num.okA num.okN
   exact Safe.bind (check_eval ha hn num.value num.counts) fun (x,y,s) _ ⟨hs,hx,hy⟩ => by
     dsimp only
     by_cases h : 0 ≤ x ∧ x + (if le then 0 else 1) ≤ y
@@ -251,9 +251,9 @@ theorem event_check {pr : Prog} {rest : Rest} {fuel k i : Nat}
       have hcov' : Cov g ρ s ((checkThen a n le sure (pure ()) (M.cx k)) (reset w i)).2.f := by
         rw [check_num_fact num.enabled hj]
         exact hs.cov hcov
-      exact done_cov (w := w) (i := i) ⟨hcov',hs.typ haAt.typ,hs.tab haAt.tab⟩ okClean (clean s)
+      exact done_live_dead (w := w) (i := i) (Grown.refl _) ⟨hcov',hs.typ haAt.typ,hs.tab haAt.tab⟩ (live.same hs) okClean (clean s)
         (by unfold judgeAfter; rw [gone,check_judge hjNode,check_seq a n le sure (cleanJ e.gone)]; rfl)
-        guard selected edge (by intro p hp; rw [hw] at hp; cases hp)
+        dead guard selected edge (by intro p hp; rw [hw] at hp; cases hp)
     · rw [ite_eq_right h, hs.small, live.real]
       rcases check_guard num.holds num.fineA num.fineN num.omitted hx hy with he | he
       · exact (h he).elim

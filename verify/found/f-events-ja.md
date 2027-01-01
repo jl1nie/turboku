@@ -1,0 +1,40 @@
+# F の23事象の進捗（2027-01-01）
+
+○ は実際の Live を入口に取り、done_live_dead または同等の出口へ返す。△ は一部の形／LiveBase のみ／局所 At のみ。— はまだ Live へ接続していない。局所証明が通ることと、全事象の帰納定理が通ることは別である。
+
+| 事象 | Live を受け取る | Live を返す | 残った仮定・次の仕事 |
+|---|---|---|---|
+| join | ○ | ○ | I: DeadEdges/選択/EdgeFacts、H/G: 掃除 |
+| either | ○ | ○ | 同上、I: 分岐選択 |
+| head | ○ | ○ | 同上、I: ループ辺 |
+| out | ○ | ○ | 同上 |
+| point | ○ | ○ | 同上 |
+| begin | ○ | ○ | I: mine、型に合う初期値・ScalarReady、NoVarOuts、H/I: Aside |
+| def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、World 固定、I: prior/型/ScalarReady |
+| put | — | — | 局所証明あり、Live で書込/hand/掃除を接続 |
+| swap | — | — | 局所証明あり、old/new の ScalarReady、Live への接続 |
+| fill | △ | △ | root node の形は LiveBase、nested fill と full Live 化 |
+| look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
+| aim | ○ | ○ | I: 型と辺、G/H: 掃除 |
+| tag | — | — | 局所証明あり、tag の辺・asked の保持 |
+| check | ○ | ○ | I: numTy/Ok、fine/enabled、omitted 範囲、数: counts/valuation |
+| size | ○ | ○ | I: mine（unique は Live.inj から）、numTy/Ok、fine/enabled、数: counts、lenRange、H: NoArenaAt |
+| change | — | — | 局所証明あり、Live の書込保存 |
+| open | — | — | 局所証明あり、名前付けの ScalarReady と Kind.walks/.lent |
+| call | — | — | G: CallFrameRule、caller の Settled/real 保存、外の関数は Promise.run の証明から OutsideSmall |
+| drop | — | — | 局所証明あり、G/H: 掃除 |
+| end | ○ | ○ | I: mine、dead、H/G: 掃除、Live.inj |
+| turn | — | — | end と同じ部品、ループ辺 |
+| fail | — | — | end と同じ部品、失敗辺 |
+| ret | — | — | G: 呼出しの戻りと CallFrameRule |
+
+## 新しい Settled
+Settled g ρ st は ρ.lookup x = some o で、(g.T o).ty が整数または bool の変数だけ。NumLink.at_out は裸の変数の実際の番地と Here の型を使う。LiveBase.settled に持ち、Same・write・new_env・kill/ends/back の保存を証明する。実際の新しい値が数または bool の変数に入る場合は ScalarReady を要する。直接の数、参照、none、数型でない集成はその場で証明。begin では I の settledBegin 相当の条件を用いる。G の戻りでは caller の Settled 保存が残る。
+
+## SizeRules
+* unique: own の x に関して Live.inj と捕捉変数の番地が base 未満であることから導出済み。
+* settled: Live.settled から導出済み。
+* lenRange: 参照長の保存を Live に加える未完項目。型の長さ上限、実際の借用元と数値の長さ、library/text の契約に接続する。
+* arena: NoArenaAt は「x の物そのものが node でない」より強い。別の物 b の arena の整数が x の番地の arena と一致しないという条件で、Fits.slice や Typ.vars が b.arena の由来を決めない。H のアリーナ識別子と所有場所の対応から消す。今は名前付きで残す。
+* numTy / numOk / usableOk: I の型検査・判定 Ok。fine / enabled: 数の式の I チェックと nums が有効なモード。counts: NumOf の長さ対応、数の契約。
+* G OutsideSmall: 任意コールバックには保存契約が要るが、Promise.run の場合は outside_small_of_promises で証明済み（約束から出る）。

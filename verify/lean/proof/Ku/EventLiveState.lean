@@ -1,4 +1,5 @@
 import Ku.EventSetType
+import Ku.EventSettled
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -38,23 +39,28 @@ theorem LiveBase.assignment_disjoint {c : Cx} {g : Call} {k : Nat} {ρ : Env} {s
 
 theorem LiveBase.grown_same_env {g g' : Call} {k : Nat} {ρ : Env} {st s : St}
     (h : LiveBase g k ρ st) (grow : Grown g g') (fine : Fine g'.S g'.T k ρ s)
-    (asked : s.asked = st.asked) (small : s.small = st.small) : LiveBase g' k ρ s := by
+    (asked : s.asked = st.asked) (small : s.small = st.small) (settled : Settled g' ρ s) : LiveBase g' k ρ s := by
   obtain ⟨U,rfl,le⟩ := grow
   exact ⟨fine,Nat.le_trans h.base_le le.1,h.globals_le,h.outs_before,h.locals,
-    fun p a hp => h.asked_shape p a (by rwa [asked] at hp), small.trans h.real⟩
+    fun p a hp => h.asked_shape p a (by rwa [asked] at hp), small.trans h.real,settled⟩
 
-theorem LiveBase.grown_new_env {g g' : Call} {k x : Nat} {ρ : Env} {st s : St}
+theorem LiveBase.grown_new_env {g g' : Call} {k x : Nat} {ρ : Env} {st : St} {v : Val}
     (h : LiveBase g k ρ st) (grow : Grown g g')
-    (fine : Fine g'.S g'.T k (newEnv ρ st x) s)
-    (mine : g.mine x = true) (asked : s.asked = st.asked) (small : s.small = st.small) : LiveBase g' k (newEnv ρ st x) s := by
+    (fine : Fine g'.S g'.T k (newEnv ρ st x) (newSt st v))
+    (mine : g.mine x = true) (ready : ScalarReady (g'.S.ty k x) v) :
+    LiveBase g' k (newEnv ρ st x) (newSt st v) := by
+  have hs : Settled g' (newEnv ρ st x) (newSt st v) := by
+    apply Settled.new_env h.settled grow (fun y o ho => (h.fine.env y o ho).1) h.fine.mem.size.symm
+    rw [(fine.env x _ (new_lookup_self ρ st x)).2.1]
+    exact ready
   obtain ⟨U,rfl,le⟩ := grow
   refine ⟨fine,Nat.le_trans h.base_le le.1,h.globals_le,h.outs_before,?_,
-    fun p a hp => h.asked_shape p a (by rwa [asked] at hp), small.trans h.real⟩
+    h.asked_shape,h.real,hs⟩
   intro y o ho
   by_cases e : y = x
   · subst y
     rw [new_lookup_self] at ho; cases ho
-    change (if g.mine x then g.start ≤ st.objs.length else _) 
+    change (if g.mine x then g.start ≤ st.objs.length else _)
     rw [mine,ite_eq_left rfl,h.fine.mem.size]; exact h.base_le
   · rw [new_lookup_other e] at ho
     exact h.locals y o ho
