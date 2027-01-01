@@ -52,6 +52,8 @@ EventMaskOtherSet.lean: pending と異なる変数への代入に対して mask_
 
 EventDefParts.lean: defPartJ / defPartsJ は Judge.does の非クロージャ部分の actual mapM を分解した。def_parts_live は実際の Base.makes の list induction で各 PartRule を合成、値列と Got 列を同じ順で結び Carried（途中の値の strict Fits・Said・full）を維持する。PartsOk は実際の連続する prefix のみの Ok。各 PartRule は未証明の個別条件として残すが、part_literal_rule と part_fn_rule（数リテラルと名前付き関数）は証明済み。Grown と At/Live を全部渡す。一般 def の完成には他の Part の証明、built の strict Fits/Said、実際の gets 前 metadata と後段の接続が必要。
 
+EventDefBuild.lean: Judge の実際の Got.and の fold で各部品の loans/codes が残ること、Carried と整列した値・型・Got の列から付合せを得ることを証明。aggregate_val / aggregate_said は refsL / codesL を各値へ戻し、構築値の Val' と Said（node loan の存在も含む）を導く。strict Fits と併せて struct_built、array_built、alt_built、own_built の4種類が通った。各 field/variant/配列型の対応は既存 Shape の条件。一般 def の残りは他の Part、残る Make、actual metadata prefix/tail の接続。
+
 ## NoVarOuts は I の表の性質
 
 EventInitOut.lean: 実際の Judge.begins を開き、数の入口の二重ループと引数・捕捉変数の初期化ループに対して forIn_id_inv を適用し、begins_noVar を証明した。TableNoVar は Form.F の全 Fact に対する性質であり At には加えない。table_outOff は各出来事で必要な OutOff を直接導く。tableFact_noVar は入口・保存する辺・Fact.join による生成の帰納法。残る I の仕事は実際の flow の表（meet を含む）と受理された goes の保存則をこの帰納法につなげること。ここも sorry / 新しい公理なし。
