@@ -356,3 +356,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 - begin：EventPastBegin の実際の割当、再束縛、Cov と型表拡張、Live の dead から x を外す処理が新 AtCore で通った。beginJ の gone による More 消去も証明。これで新境界10/23事象（begin, join/either/head/out/point/drop/end/turn/fail）接続。ほか def/put/fill/swap/check は部分。
 
 22:32: `EventPastTag.lean` の tag を新 AtCore/Live に接続。実際の enum 読みから Fits.alt により tag < many を導き、選んだ枝が prune されないことと free/asked の更新を Cov だけから証明。More、TypCore、Tab、Live を個別に保存。判定の gone=[] を I で確かめることを条件に、空の .vars は Base.step の直接の等式 `empty_vars_step` を使い、TagLiveClean は不要。`event_tag_core_no_to` は no-to の実読取りで通り、一般の .to は check と同じ未解決の E/ThereCoreFor に限る。tag は部分移行に数え、全形10/23は据え置き。Lean4.37.1、sorry・新公理なし（標準3公理以内）。
+
+22:34: EventPastLook.lean に found_read_core/readP_safe_core（zero slice は TypCore.first の実在から読む）、shallow/deep の read→実 step→clean→edge を追加。More は there/deepTail の Fact 保存から、TypCore/Tab/Live は Same から返る。no-toの具体形も通った。deep は従来の DeepReady と一般 .to は E の ThereCoreFor が残るので部分移行。標準3公理以内。
