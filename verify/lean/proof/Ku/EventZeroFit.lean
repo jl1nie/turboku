@@ -295,7 +295,7 @@ set_option autoImplicit true
 
 /-- The exact initial value emitted by Mean.begin_. -/
 def beginValue (D : Defs) (t : Ty) : Val :=
-  if Mean.hasArray D t then Mean.zero D Defs.deep t else .none
+  if Mean.hasArray D t && !Mean.unmade D Defs.deep t then Mean.zero D Defs.deep t else .none
 
 theorem begin_value (c : Mean.Cfg) (s : Mean.St) (x : Nat) :
     Mean.begin_ x c s =
@@ -304,11 +304,11 @@ theorem begin_value (c : Mean.Cfg) (s : Mean.St) (x : Nat) :
   rfl
 
 theorem begin_value_fits {S : World} {T : Objs} {t : Ty}
-    (h : Mean.hasArray S.D t = true → zeroReady S.D Defs.deep t = true) :
+    (h : (Mean.hasArray S.D t && !Mean.unmade S.D Defs.deep t) = true → zeroReady S.D Defs.deep t = true) :
     Fits S true T (beginValue S.D t) t ∧
     (beginValue S.D t ≠ .none → Fits S false T (beginValue S.D t) t) := by
   unfold beginValue
-  by_cases ha : Mean.hasArray S.D t = true
+  by_cases ha : (Mean.hasArray S.D t && !Mean.unmade S.D Defs.deep t) = true
   · rw [ite_eq_left ha]
     exact ⟨zero_fits_deep (h ha), fun _ => zero_fits_deep (h ha)⟩
   · rw [ite_eq_right ha]
@@ -326,6 +326,10 @@ theorem begin_value_scalar (D : Defs) (t : Ty) :
   cases t <;> intro ht <;> try (rcases ht with ht | ht <;> contradiction)
   all_goals intro he; cases he
 
+theorem begin_value_owned_none {D : Defs} {t : Ty} (h : Mean.unmade D Defs.deep t = true) :
+    beginValue D t = .none := by simp [beginValue,h]
+
+#print axioms begin_value_owned_none
 #print axioms begin_value
 #print axioms begin_value_fits
 #print axioms begin_value_refs_codes

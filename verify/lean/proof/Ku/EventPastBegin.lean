@@ -22,7 +22,7 @@ theorem event_begin_core {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
     (init : v = beginValue g.S.D (g.S.ty k x))
-    (zeroCheck : Mean.hasArray g.S.D (g.S.ty k x) = true → zeroReady g.S.D Defs.deep (g.S.ty k x) = true)
+    (zeroCheck : (Mean.hasArray g.S.D (g.S.ty k x) && !Mean.unmade g.S.D Defs.deep (g.S.ty k x)) = true → zeroReady g.S.D Defs.deep (g.S.ty k x) = true)
     (world : g.S.ty k x = handTy (M.cx k) x)
     (mine : g.mine x = true) (hx : x < w.f.vs.size)
     (outs : NoVarOuts w.f)
