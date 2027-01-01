@@ -16,7 +16,7 @@ def entryCall (c c' : Cx) (g : Call) (st : St) (l : List Nat) (vs : List Val) : 
   start := st.objs.length
   globs := g.globs
   outs := outsAt st (firstOf l vs)
-  firm := firmAt c g st (firstOf l vs)
+  near := nearAt c g st (firstOf l vs)
   mine := fun x => c'.f.mine.getD x true
   hot := Seen c'
   asks := fun n => n ∈ c'.said.needs
@@ -85,7 +85,7 @@ theorem Enters.firm (h : Enters c c' g k ρ st f d k' l vs used B) (ho : r.o < s
 
 /-- What this function looks at behind its parameters is there. -/
 theorem Enters.touched (h : Enters c c' g k ρ st f d k' l vs used B) (hs : Seen c' (.out x e)) :
-    ∃ m : List Loan, Told g ρ st (outsAt st (firstOf l vs) x e) m ∧ (∀ l', firmAt c g st (firstOf l vs) x e l' → Hits g m l') ∧ ∀ a ∈ m, Seen c a.loc ∧ Whole' f a.loc ∧ Ready c f a.loc := by
+    ∃ m : List Loan, Told g ρ st (outsAt st (firstOf l vs) x e) m ∧ (∀ l', nearAt c g st (firstOf l vs) x e l' → Hits g m l') ∧ ∀ a ∈ m, Seen c a.loc ∧ Whole' f a.loc ∧ Ready c f a.loc := by
   rcases hs with h1 | h1 | h1
   · cases h1
   · rw [h.clo] at h1; cases h1
@@ -270,13 +270,14 @@ theorem Enters.cov' (h : Enters c c' g k ρ st f d k' l vs used B)
       have rdy := h.uses.needs n need
       exact entry_there (glob _ (.inl ⟨rfl, (rdy.asks n rfl).imp id (h.typ.asks n)⟩) rdy (h.glob_seen hot))
     · obtain ⟨m, _, h4, h5⟩ := h.touched hot
+      obtain ⟨n0, h2, e2⟩ := h2
       obtain ⟨a, ha, h6⟩ := h4 _ h2
       obtain ⟨s1, _, s3⟩ := h5 a ha
-      rcases h6 with h6 | ⟨y, e', h6, h7⟩
-      · rw [h6] at s1 s3
+      rcases h6 with ⟨h6, _⟩ | ⟨y, e', h6, _, h7⟩
+      · rw [h6, e2] at s1 s3
         exact entry_there (glob _ (.inl ⟨rfl, (s3.asks n rfl).imp id (h.typ.asks n)⟩) s3 s1)
       · rw [h6] at s1 s3
-        exact entry_there (glob _ (.inr ⟨y, e', rfl, h7, h.own.deep _ _ _ h7⟩) s3 s1)
+        exact entry_there (glob _ (.inr ⟨y, e', rfl, ⟨_, h7, e2⟩, h.own.deep _ _ _ ⟨_, h7, rfl⟩⟩) s3 s1)
 /-- **Types, tables and numbers where the function begins.** -/
 theorem Enters.core (h : Enters c c' g k ρ st f d k' l vs used B) (past : EntryPast c' g') (cov : Cov g' ρ' st' (begins c')) : AtCore c' g' ρ' st' (begins c') := by
   have names := entry_names h.gives.nodup h.gives.size (st := st)
@@ -306,11 +307,11 @@ theorem Enters.core (h : Enters c c' g k ρ st f d k' l vs used B) (past : Entry
     iterate 3 cases e1
     obtain ⟨a, h2, h3⟩ := h.tab.nodes v h1 r hr
     exact ⟨a, by rw [h.t]; exact h2, h.tells_still h3 (h.tab.onlyN a h2) old⟩
-  · refine firmAt_far h1 ?_
-    have e : ∀ k0 l0, On c' k0 l0 → On c k0 l0 := by intro k0 l0; unfold On; rw [h.t]; exact id
+  · obtain ⟨_, h1, rfl⟩ := h1; refine firmAt_far h1 ?_
+    have e : ∀ k0 l0, InT c' k0 l0 → InT c k0 l0 := by intro k0 l0; unfold InT; rw [h.t]; exact id
     exact e _ _ h2
 theorem Enters.tbl (h : Enters c c' g k ρ st f d k' l vs used B) (ho : o < st.objs.length) (ht : Tbl c' g' o l0) : Tbl c g o l0 := by
-  have e : ∀ k0 l0, On c' k0 l0 → On c k0 l0 := by intro k0 l0; unfold On; rw [h.t]; exact id
+  have e : ∀ k0 l0, InT c' k0 l0 → InT c k0 l0 := by intro k0 l0; unfold InT; rw [h.t]; exact id
   rcases ht with ⟨h1, h2⟩ | ⟨h1, h2⟩
   · exact .inl ⟨h1, e _ _ h2⟩
   · rw [h.ty_old ho] at h1; exact .inr ⟨h1, e _ _ h2⟩
@@ -327,8 +328,8 @@ theorem Enters.own' (h : Enters c c' g k ρ st f d k' l vs used B) : Own c' g' �
     · rw [h.ty_old lt] at ho ⊢; exact h.own.text o ho
     · exact (entryT_high (size ▸ lt)).2
   · match d with
-    | 0 => exact hf.elim
-    | 1 => exact hf.elim
+    | 0 => exact hf.elim fun _ h => h.1.elim
+    | 1 => exact hf.elim fun _ h => h.1.elim
     | _ + 2 => omega
 /-- **Its variables are there, and no two of them are the same.** -/
 theorem Enters.live' (h : Enters c c' g k ρ st f d k' l vs used B) (d' : List Nat) : Live g.S g' k' ρ' st' d' := by

@@ -1,0 +1,68 @@
+### field
+struct S { a: []u8, b: []u8 }
+let b0: [2]u8 = [7, 8]
+let b1: [2]u8 = [5, 6]
+var g: []u8
+var h: S
+fn put(p: &S) { g = p.a }
+fn main() { h = S(b0[..], b1[..])
+ put(&h)
+ print("{g[0]} ") }
+### option
+let b0: [2]u8 = [7, 8]
+var g: []u8
+var h: Option<[]u8>
+fn put(p: &Option<[]u8>) { if let Some(x) = p.* { g = x } }
+fn main() { h = Some(b0[..])
+ put(&h)
+ print("{g[0]} ") }
+### elem
+let b0: [2]u8 = [7, 8]
+var g: []u8
+var h: [2][]u8
+fn put(p: &[2][]u8) { g = p[1] }
+fn main() { h[0] = b0[..]
+ h[1] = b0[..]
+ put(&h)
+ print("{g[0]} ") }
+### slice1
+let b0: [2]u8 = [7, 8]
+var g: []u8
+var h: [2][]u8
+fn put(p: [][]u8) { g = p[1] }
+fn main() { h[0] = b0[..]
+ h[1] = b0[..]
+ put(h[..])
+ print("{g[0]} ") }
+### deep
+let b0: [2]u8 = [7, 8]
+var g: Option<&u8>
+var h: []u8
+fn put(p: &[]u8) { g = Some(&p[1]) }
+fn main() { h = b0[..]
+ put(&h) }
+### tofield
+struct S { a: []u8, b: []u8 }
+let b0: [2]u8 = [7, 8]
+var g: S
+var h: []u8
+fn put(p: &[]u8) { g.b = p.* }
+fn main() { h = b0[..]
+ put(&h)
+ print("{g.b[0]} ") }
+### part
+let b0: [3]u8 = [7, 8, 9]
+var g: []u8
+var h: []u8
+fn put(p: &[]u8) { g = p[1..] }
+fn main() { h = b0[1..]
+ put(&h)
+ print("{g[0]} ") }
+### elem of elem
+let b0: [2][2]u8 = [[7, 8], [1, 2]]
+var g: []u8
+var h: [][2]u8
+fn put(p: &[][2]u8) { g = p[1][..] }
+fn main() { h = b0[..]
+ put(&h)
+ print("{g[0]} ") }

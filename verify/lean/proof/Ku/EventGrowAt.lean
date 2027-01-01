@@ -8,6 +8,15 @@ set_option autoImplicit true
 theorem grown_spot {g : Call} {U : Objs} {l : Loc} {k : Ref} (key : U k.o = g.T k.o) (h : Spot g l k) : Spot {g with T := U} l k := by
   cases l <;> simpa only [Spot,key] using h
 
+theorem grown_near {g : Call} {U : Objs} {a : Loan} {k : Ref} (key : U k.o = g.T k.o) (h : Near g a k) : Near {g with T := U} a k := by
+  obtain ⟨⟨r, t, w, h1, h2, h3, h4, h5, h6⟩, h7⟩ := h
+  refine ⟨⟨r, t, w, ?_, h2, h3, h4, by simpa only [key] using h5, h6⟩, h7⟩
+  have key' : U r.o = g.T r.o := by rw [h2, key]
+  cases e : a.loc <;> simpa only [Start, e, key'] using h1
+
+theorem grown_byOther {g : Call} {U : Objs} {x d : Nat} {l : Loc} {k : Ref} (key : U k.o = g.T k.o) (h : ByOther g x d l k) :
+    ByOther {g with T := U} x d l k := have ⟨a, h1, h2, h3⟩ := h; ⟨a, h1, h2, grown_near key h3⟩
+
 theorem grown_tells {g : Call} {ρ : Env} {U : Objs} {r : Ref} {l : Loan}
     (le : Objs.le g.T U) (bound : r.o < g.T.n) (h : Tells g ρ l r) :
     Tells {g with T := U} ρ l r := by
@@ -16,7 +25,7 @@ theorem grown_tells {g : Call} {ρ : Env} {U : Objs} {r : Ref} {l : Loan}
   have key' := le.2 _ bound
   have hfrom : From {g with T := U} ρ l.loc k := by
     cases hloc : l.loc <;> simp only [From,hloc,Firm,key] at hf ⊢ <;>
-      first | exact hf | exact hf.imp id fun ⟨l,a,b,s,d⟩ => ⟨l,a,b,grown_spot key s,d⟩
+      first | exact hf | exact hf.imp id fun ⟨l,a,b,s,d⟩ => ⟨l,grown_byOther key a,b,grown_spot key s,d⟩
   exact ⟨⟨k,t,rest,hfrom,ho,hw,hs,by simpa only [key'] using ht,ha⟩,h2,h3⟩
 
 theorem grown_firm {g : Call} {U : Objs} {r : Ref}
@@ -79,7 +88,7 @@ theorem grown_way {g : Call} {ρ : Env} {U : Objs} {l : Loan} {b : Bool} {o : Na
   have key' := le.2 _ bound
   have hfrom : From {g with T := U} ρ l.loc k := by
     cases hloc : l.loc <;> simp only [From,hloc,Firm,key] at hf ⊢ <;>
-      first | exact hf | exact hf.imp id fun ⟨l,a,b,s,d⟩ => ⟨l,a,b,grown_spot key s,d⟩
+      first | exact hf | exact hf.imp id fun ⟨l,a,b,s,d⟩ => ⟨l,grown_byOther key a,b,grown_spot key s,d⟩
   exact ⟨k,t,rest,hfrom,ho,hw,hs,by simpa only [key'] using ht,ha⟩
 
 theorem grown_cov {g : Call} {U : Objs} {ρ : Env} {st : St} {f : Fact}

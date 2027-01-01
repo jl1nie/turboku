@@ -105,9 +105,9 @@ structure Call where
   globs : Nat
   /-- the references by which `x` of the caller leads there: `d` of them, one after the other -/
   outs : Nat → Nat → Ref → Prop
-  /-- by `d` references `x` of the caller may lead to this place, where nothing turns into something else (`Firm`), if somebody else put a
-  reference there since: behind a global variable or a node lies what the tables say -/
-  firm : Nat → Nat → Loc → Prop
+  /-- by `d` references `x` of the caller may lead to where this loan leads, and nothing turns into something else there (`Firm`), if somebody
+  else put a reference there since: behind a global variable or a node lies what the tables say -/
+  near : Nat → Nat → Loan → Prop
   /-- the variables of this call; the others are of somebody else -/
   mine : Nat → Bool
   /-- the places whose references are looked at here, and those of this call; of the others nobody knows whether something is there still -/
@@ -119,6 +119,8 @@ structure Call where
   S : World
   /-- the type of each object -/
   T : Objs
+/-- By `d` references `x` may lead to this place by somebody else's hands. -/
+def Call.firm (g : Call) (x d : Nat) (l : Loc) : Prop := ∃ a, g.near x d a ∧ a.loc = l
 variable (g : Call) (ρ : Env) (st : St)
 /-- The object is one of those that `l` stands for. -/
 def Is : Loc → Nat → Prop
@@ -187,17 +189,29 @@ def Spot : Loc → Ref → Prop
   | .text, k => (g.T k.o).text = true
   | .node, k => (g.T k.o).node = true
   | _, _ => False
+/-- What a reference shows: one thing, or some of them, one like the other. -/
+def Sees (D : Defs) (t : Ty) (k : Ref) (u : Ty) : Prop := ∃ v, tyAt D t k.way = some v ∧ if k.s.isSome then ∃ e, tySel D v (.idx 0) = some e ∧ u = .arr 0 e else u = v
+/-- Where the way of a loan of the tables begins. -/
+def Start : Loc → Ref → Prop
+  | .glob n, k => k.o = n ∧ n < g.globs ∧ k.way = [] ∧ k.s = none
+  | .text, k => (g.T k.o).text = true ∧ k.way = [] ∧ k.s = none
+  | .node, k => (g.T k.o).node = true ∧ Plain g.S.D (g.T k.o).ty k
+  | _, _ => False
+/-- This loan of the tables tells this reference. -/
+def Near (a : Loan) (k : Ref) : Prop := (∃ k0 t r, Start g a.loc k0 ∧ k0.o = k.o ∧ k.way = k0.way ++ r ∧ (k0.s.isSome = true → r = [] → k.s.isSome = true) ∧
+  Sees g.S.D (g.T k.o).ty k0 t ∧ Along g.S.D k.s.isSome t a.way r) ∧ insides a.way = []
+/-- So it may be that `x` leads to it by somebody else's hands. -/
+def ByOther (x d : Nat) (l : Loc) (k : Ref) : Prop := ∃ a, g.near x d a ∧ a.loc = l ∧ Near g a k
+theorem ByOther.firm {g : Call} (h : ByOther g x d l k) : g.firm x d l := have ⟨a, h1, h2, _⟩ := h; ⟨a, h1, h2⟩
 /-- Where the way of a loan begins. -/
 def From : Loc → Ref → Prop
   | .var x, k => ρ.lookup x = some k.o ∧ k.way = [] ∧ k.s = none
   | .glob n, k => k.o = n ∧ n < g.globs ∧ k.way = [] ∧ k.s = none
   | .text, k => (g.T k.o).text = true ∧ k.way = [] ∧ k.s = none
   -- what lies there may have been put there by the hands of somebody else (`Firm`)
-  | .out x d, k => g.outs x d k ∨ ∃ l, g.firm x d l ∧ 2 ≤ d ∧ Spot g l k ∧ Firm g k
+  | .out x d, k => g.outs x d k ∨ ∃ l, ByOther g x d l k ∧ 2 ≤ d ∧ Spot g l k ∧ Firm g k
   | .node, k => (g.T k.o).node = true ∧ Plain g.S.D (g.T k.o).ty k
   | .raw, _ => False
-/-- What a reference shows: one thing, or some of them, one like the other. -/
-def Sees (D : Defs) (t : Ty) (k : Ref) (u : Ty) : Prop := ∃ v, tyAt D t k.way = some v ∧ if k.s.isSome then ∃ e, tySel D v (.idx 0) = some e ∧ u = .arr 0 e else u = v
 /-- The way of this loan is this one. `b`: a slice leads there. -/
 def Way (l : Loan) (b : Bool) (o : Nat) (way : List Sel) : Prop := ∃ k t r, From g ρ l.loc k ∧ k.o = o ∧ way = k.way ++ r ∧ (k.s.isSome = true → r = [] → b = true) ∧
   Sees g.S.D (g.T o).ty k t ∧ Along g.S.D b t l.way r

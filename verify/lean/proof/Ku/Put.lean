@@ -8,12 +8,12 @@ variable {c : Cx} {g : Call} {ρ : Env} {st st' : St} {a : Base.At} {x : Val} {q
 structure Rely (c : Cx) (g : Call) (ρ : Env) : Prop where
   /-- if by another name somebody here looks at what is put there, then it is where nothing turns into something else -/
   over : ∀ l m, (l, m) ∈ c.said.stores → ∀ (q : Loan) (a : Base.At), q.loc = l → Listed c q → Way g ρ q false a.o a.way → ∀ y d k, g.hot (.out y d) → g.outs y d k → k.o = a.o → Over a.way k.way → l ≠ .out y d →
-    ∀ r, Tells g ρ m r → Firm g r ∧ 1 ≤ d ∧ ∃ l, g.firm y (min (d + 1) 3) l ∧ Spot g l r
+    ∀ r, Tells g ρ m r → Firm g r ∧ 1 ≤ d ∧ ∃ l, ByOther g y (min (d + 1) 3) l r ∧ Spot g l r
   tabs : ∀ l m, (l, m) ∈ c.said.stores → ∀ (q : Loan) (a : Base.At), q.loc = l → Way g ρ q false a.o a.way → ∀ r, Tells g ρ m r →
     (a.o < g.globs → ∃ l' ∈ (c.t.globs.getD a.o {}).loans, Tells g ρ l' r) ∧ ((g.T a.o).node = true → ∃ l' ∈ c.t.nodes.loans, Tells g ρ l' r)
   /-- and where somebody here looks at a global variable or a node, there is what the tables say -/
   shown : ∀ y d k, g.outs y d k → k.o < g.globs ∨ (g.T k.o).node = true → 1 ≤ d ∧
-    ∀ l, (k.o < g.globs ∧ On c (.glob k.o) l) ∨ ((g.T k.o).node = true ∧ On c .node l) → g.firm y (min (d + 1) 3) l
+    ∀ a, (k.o < g.globs ∧ InT c (.glob k.o) a) ∨ ((g.T k.o).node = true ∧ InT c .node a) → g.near y (min (d + 1) 3) a
   locals : ∀ x o, ρ.lookup x = some o → g.globs ≤ o ∧ (g.T o).node = false
   kinds : ∀ o, o < g.globs → (g.T o).node = false
 theorem Free.fit {D : Defs} {t : Ty} {G : Got} (h : Free c q es G.v.loans) : Free c q es (fitG D t G).v.loans := by
@@ -97,10 +97,10 @@ theorem Lay.firm (h : Lay c g ρ st a x q A) (hb : Tab c g ρ st) (ha : a.o < g.
   · obtain ⟨l, h1, h2⟩ := (h.told r hr).1 ha; exact firm_of_still h2 (hb.only _ l h1)
   · obtain ⟨l, h1, h2⟩ := (h.told r hr).2 ha; exact firm_of_still h2 (hb.onlyN l h1)
 theorem Lay.led (h : Lay c g ρ st a x q A) (hb : Tab c g ρ st) (ha : a.o < g.globs ∨ (g.T a.o).node = true) (hr : r ∈ refs x) :
-    ∃ l, ((a.o < g.globs ∧ On c (.glob a.o) l) ∨ ((g.T a.o).node = true ∧ On c .node l)) ∧ Spot g l r := by
+    ∃ l, ((a.o < g.globs ∧ InT c (.glob a.o) l) ∨ ((g.T a.o).node = true ∧ InT c .node l)) ∧ Tells g ρ l r ∧ Still l.loc := by
   rcases ha with ha | ha
-  · obtain ⟨l, h1, h2⟩ := (h.told r hr).1 ha; exact ⟨l.loc, .inl ⟨ha, l, h1, rfl⟩, here_of_still h2 (hb.only _ l h1)⟩
-  · obtain ⟨l, h1, h2⟩ := (h.told r hr).2 ha; exact ⟨l.loc, .inr ⟨ha, l, h1, rfl⟩, here_of_still h2 (hb.onlyN l h1)⟩
+  · obtain ⟨l, h1, h2⟩ := (h.told r hr).1 ha; exact ⟨l, .inl ⟨ha, h1⟩, h2, hb.only _ l h1⟩
+  · obtain ⟨l, h1, h2⟩ := (h.told r hr).2 ha; exact ⟨l, .inr ⟨ha, h1⟩, h2, hb.onlyN l h1⟩
 /-- **What is put into a node leads to where nothing turns into something else.** -/
 theorem Lay.node (h : Lay c g ρ st a x q A) (hb : Tab c g ρ st) (hn : (g.T a.o).node = true) : ∀ r ∈ refs x, There st r ∧ Firm g r := fun r hr => by
   have hf := h.firm hb (.inr hn) hr
@@ -218,13 +218,13 @@ theorem put_cov (hc : Cov g ρ st f) (W : Wr c g ρ st a x st' q tw) (R : Rely c
     · right
       exact ⟨fun h => by rw [← h1.rest.1] at h; exact (h2.stale _ h).resolve_left hw, fun h => by rw [← h1.rest.2.2.1]; exact (h2.renew _ h).resolve_left hw, fun h => by rw [← h1.rest.2.2.2]; exact (h2.fresh _ h).resolve_left hw⟩
   · obtain ⟨m, g4, g5⟩ := good r hr
-    have far : Firm g r ∧ 1 ≤ d ∧ (∃ l, g.firm y (min (d + 1) 3) l ∧ Spot g l r) → ∃ l, (l = loan (.out y (min (d + 1) 3)) true ∨ ∃ u, (Loc.out y d, u) ∈ f2.outs ∧ l ∈ u.loans) ∧ Good g ρ st' r l := by
+    have far : Firm g r ∧ 1 ≤ d ∧ (∃ l, ByOther g y (min (d + 1) 3) l r ∧ Spot g l r) → ∃ l, (l = loan (.out y (min (d + 1) 3)) true ∨ ∃ u, (Loc.out y d, u) ∈ f2.outs ∧ l ∈ u.loans) ∧ Good g ρ st' r l := by
       rintro ⟨e1, e3, n, e2, e4⟩
       obtain ⟨u, hu⟩ := refs_sees W.new hr
       exact ⟨_, .inl rfl, tells_out (l := loan (.out y (min (d + 1) 3)) true) (.inr ⟨n, e2, by omega, e4, e1⟩) hu rfl (fun h => h), fun _ => g5.2 (.inr e1)⟩
-    have still : a.o < g.globs ∨ (g.T a.o).node = true → Firm g r ∧ 1 ≤ d ∧ (∃ l, g.firm y (min (d + 1) 3) l ∧ Spot g l r) := fun h => by
-      have ⟨n, i1, i2⟩ := Y.led W.tab h hr; have ⟨j1, j2⟩ := R.shown y d k hk (by rw [ho]; exact h)
-      exact ⟨Y.firm W.tab h hr, j1, n, j2 n (by rw [ho]; exact i1), i2⟩
+    have still : a.o < g.globs ∨ (g.T a.o).node = true → Firm g r ∧ 1 ≤ d ∧ (∃ l, ByOther g y (min (d + 1) 3) l r ∧ Spot g l r) := fun h => by
+      have ⟨n, i1, i2, i3⟩ := Y.led W.tab h hr; have ⟨j1, j2⟩ := R.shown y d k hk (by rw [ho]; exact h)
+      exact ⟨Y.firm W.tab h hr, j1, n.loc, byOther_of (j2 n (by rw [ho]; exact i1)) i2 i3, here_of_still i2 i3⟩
     unfold Kept at hK
     cases e : q.loc with
     | var z =>

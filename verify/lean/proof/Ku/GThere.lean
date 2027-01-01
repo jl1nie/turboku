@@ -78,7 +78,7 @@ theorem next_there (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ 
         obtain ⟨v1, g3, g4⟩ := Got.bind_ok hu'
         rw [g1] at g3; cases g3
         exact refs_of g4 q hq'
-      exact late hold x d k0 q h1 ⟨b, v0, by rw [h2]; exact ho, hl, g1, hq'⟩ hnode (e ▸ seen) (e ▸ rdy.clean) (e ▸ rdy.past)
+      exact late hold x d k0 q (.inl h1) ⟨b, v0, by rw [h2]; exact ho, hl, g1, hq'⟩ hnode (e ▸ seen) (e ▸ rdy.clean) (e ▸ rdy.past)
     rcases h1 with h1 | ⟨hp, hf1, hd, hh, hfirm⟩
     · rw [h3, get_app] at hu
       obtain ⟨v0, g1, g2⟩ := Got.bind_ok hu
@@ -92,7 +92,7 @@ theorem next_there (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ 
       obtain ⟨_, _, _, h5⟩ := hc.outs x d v0 hot ⟨k0, b, h1, h2 ▸ ho, hl, g1⟩ q hq'
       exact h5 h4.1 renew (.inr hf)
     · rcases here_cases hh with ⟨e, h6⟩ | ⟨e, h6⟩ | ⟨e, h6⟩
-      · exact hc.stale (.out x d) _ k0.o (.inr ⟨x, d, rfl, e ▸ hf1, hd⟩) ⟨k0.o, b, ⟨rfl, h6⟩, h2 ▸ ho, hl, rfl⟩ hot h4.1 q hq fun hold hnode => .inr (renew hold hnode)
+      · exact hc.stale (.out x d) _ k0.o (.inr ⟨x, d, rfl, e ▸ hf1.firm, hd⟩) ⟨k0.o, b, ⟨rfl, h6⟩, h2 ▸ ho, hl, rfl⟩ hot h4.1 q hq fun hold hnode => .inr (renew hold hnode)
       · have hT : (g.T k.o).text = true := h2 ▸ h6
         rcases ht.typed.fits k.o b ho with e | e
         · rw [e] at hq; simp [refs] at hq
@@ -117,7 +117,7 @@ theorem stale_there (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ
       · rw [← g2, ht.text _ g1.1] at hN; simp at hN
     · exact .inl ⟨rfl, h5⟩
   · obtain ⟨o, b, ⟨rfl, hn⟩, hb1, hl1, rfl⟩ := hl
-    exact .inr (late hold x d ⟨o, [], false, none, 0, false⟩ q (.inr ⟨_, h1, h2, ⟨rfl, hn⟩, ⟨.inl hn, plain_nil rfl rfl⟩⟩) ⟨b, b.val, hb1, hl1, rfl, hq⟩ hnode seen rdy.clean rdy.past)
+    exact .inr (late hold x d ⟨o, [], false, none, 0, false⟩ q (.inr ⟨_, h1, h2, rfl, hn⟩) ⟨b, b.val, hb1, hl1, rfl, hq⟩ hnode seen rdy.clean rdy.past)
 #print axioms next_there
 #print axioms stale_there
 end Ku.G

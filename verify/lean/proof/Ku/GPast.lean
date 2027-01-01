@@ -55,18 +55,19 @@ theorem Enters.past (h : Enters c c' g k ρ st f d k' l vs used B) (past : Past 
       · exact past.entry y i k0 hy g1
       · cases l1 <;> first | exact i2.elim | skip
         · rw [show k0.o = _ from i2.1]; exact (h.own.kinds _ i2.2).1
-        · exact absurd i1 (past.firm y i hy)
+        · exact absurd i1.firm (past.firm y i hy)
         · exact h.own.text _ i2
     · exact absurd rfl h4.1
     · exact h.own.text _ g1.1
     · exact g1.elim
   · intro x e hp hf
     obtain ⟨b, ⟨m, rfl, _, h1⟩, h2⟩ := told _ hp
+    obtain ⟨n, hf, hn⟩ := hf
     obtain ⟨a, ha, h3⟩ := h1 _ hf
     have h4 : a.loc ≠ .node ∧ (mineB c a.loc = true ∨ a.loc ∈ c.said.past) := (h2 _ (List.mem_map_of_mem (f := fun a : Loan => ({ a.then_ { loc := Loc.out x e } with w := a.w && ({ loc := Loc.out x e } : Loan).w } : Loan)) ha) : _)
-    rcases h3 with h3 | ⟨y, i, h3, h5⟩
-    · exact h4.1 h3
-    · rw [h3] at h4; exact past.firm y i (h4.2.resolve_left (by simp [mineB])) h5
+    rcases h3 with ⟨h3, _⟩ | ⟨y, i, h3, _, h5⟩
+    · exact h4.1 (h3.trans hn)
+    · rw [h3] at h4; exact past.firm y i (h4.2.resolve_left (by simp [mineB])) ⟨n, h5, hn⟩
 #print axioms Enters.past
 #print axioms tri_callPast
 end

@@ -10,21 +10,21 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
 /-- What the tables say of an object. -/
-def Tbl (c : Cx) (g : Call) (o : Nat) (l : Loc) : Prop := (o < g.globs ∧ On c (.glob o) l) ∨ ((g.T o).node = true ∧ On c .node l)
+def Tbl (c : Cx) (g : Call) (o : Nat) (l : Loan) : Prop := (o < g.globs ∧ InT c (.glob o) l) ∨ ((g.T o).node = true ∧ InT c .node l)
 /-- One reference on. -/
-def Further (c : Cx) (g : Call) (P : Ref → Prop) (F : Loc → Prop) (l : Loc) : Prop := (∃ r, P r ∧ Tbl c g r.o l) ∨ ∃ k, F k ∧ On c k l
+def Further (c : Cx) (g : Call) (P : Ref → Prop) (F : Loan → Prop) (l : Loan) : Prop := (∃ r, P r ∧ Tbl c g r.o l) ∨ ∃ k, F k ∧ InT c k.loc l
 /-- By `n` references from `P` and `F` on. -/
-def Led (c : Cx) (g : Call) (st : St) (P : Ref → Prop) (F : Loc → Prop) : Nat → Loc → Prop
+def Led (c : Cx) (g : Call) (st : St) (P : Ref → Prop) (F : Loan → Prop) : Nat → Loan → Prop
   | 0 => F
   | n + 1 => Further c g (By st P n) (Led c g st P F n)
 /-- By any number of them. -/
-inductive LedAny (c : Cx) (g : Call) (st : St) (P : Ref → Prop) (F : Loc → Prop) : Loc → Prop
+inductive LedAny (c : Cx) (g : Call) (st : St) (P : Ref → Prop) (F : Loan → Prop) : Loan → Prop
   | here : F l → LedAny c g st P F l
   | tab : Any st P r → Tbl c g r.o l → LedAny c g st P F l
-  | on : LedAny c g st P F k → On c k l → LedAny c g st P F l
-def None' : Loc → Prop := fun _ => False
-/-- **`Call.firm` of a function when it begins**; `first x`: as in `outsAt`. -/
-def firmAt (c : Cx) (g : Call) (st : St) (first : Nat → Ref → Prop) (x : Nat) : Nat → Loc → Prop
+  | on : LedAny c g st P F k → InT c k.loc l → LedAny c g st P F l
+def None' : Loan → Prop := fun _ => False
+/-- **`Call.near` of a function when it begins**; `first x`: as in `outsAt`. -/
+def nearAt (c : Cx) (g : Call) (st : St) (first : Nat → Ref → Prop) (x : Nat) : Nat → Loan → Prop
   | 2 => Led c g st (first x) None' 1
   | 3 => LedAny c g st (By st (first x) 2) (Led c g st (first x) None' 2)
   | _ => None'
@@ -36,32 +36,36 @@ theorem led_flip : Led c g st (fun r => ∃ k, P k ∧ Next st k r) (Further c g
     · exact fun h => h.imp (fun ⟨r, h, h1⟩ => ⟨r, by_flip.mp h, h1⟩) fun ⟨k, h, h1⟩ => ⟨k, ih.mp h, h1⟩
     · exact fun h => h.imp (fun ⟨r, h, h1⟩ => ⟨r, by_flip.mpr h, h1⟩) fun ⟨k, h, h1⟩ => ⟨k, ih.mpr h, h1⟩
 
-/-- This place, or one behind a parameter of the caller from where it may be reached. -/
-def Hits (g : Call) (b : List Loan) (l : Loc) : Prop := ∃ a ∈ b, a.loc = l ∨ ∃ y e, a.loc = .out y e ∧ g.firm y e l
+/-- The places of it. -/
+def firmAt (c : Cx) (g : Call) (st : St) (first : Nat → Ref → Prop) (x d : Nat) (l : Loc) : Prop := ∃ a, nearAt c g st first x d a ∧ a.loc = l
+/-- The same place and way. -/
+def Alike (a b : Loan) : Prop := a.loc = b.loc ∧ a.way = b.way
+/-- This loan, or one behind a parameter of the caller from where it may be reached. -/
+def Hits (g : Call) (b : List Loan) (l : Loan) : Prop := ∃ a ∈ b, Alike a l ∨ ∃ y e, a.loc = .out y e ∧ a.way = [] ∧ g.near y e l
 theorem Hits.mono (h : Hits g b l) (hs : ∀ a ∈ b, a ∈ r) : Hits g r l := have ⟨a, ha, hi⟩ := h; ⟨a, hs a ha, hi⟩
 /-- What was promised to the caller itself, for what it looks at (`Rely`). -/
 structure Own (c : Cx) (g : Call) (ρ : Env) : Prop where
-  shown : ∀ y d k, g.outs y d k → ∀ l, Tbl c g k.o l → g.firm y (min (d + 1) 3) l
+  shown : ∀ y d k, g.outs y d k → ∀ l, Tbl c g k.o l → g.near y (min (d + 1) 3) l
   locals : ∀ x o, ρ.lookup x = some o → g.globs ≤ o ∧ (g.T o).node = false
   kinds : ∀ o, o < g.globs → (g.T o).node = false ∧ (g.T o).text = false
   text : ∀ o, (g.T o).text = true → (g.T o).node = false
   deep : ∀ x d l, g.firm x d l → 2 ≤ d
 /-- What `inLoc` answers for one place. -/
-def Onto (c : Cx) (l : Loc) (r : List Loan) : Prop := (∀ l', On c l l' → ∃ m ∈ r, m.loc = l') ∧ ∀ y e, l = .out y e → ∃ m ∈ r, m.loc = .out y (min (e + 1) 3)
-theorem Onto.mono (h : Onto c l b) (hs : ∀ a ∈ b, ∃ a' ∈ r, a'.loc = a.loc) : Onto c l r := by
+def Onto (c : Cx) (l : Loc) (r : List Loan) : Prop := (∀ l', InT c l l' → ∃ m ∈ r, Alike m l') ∧ ∀ y e, l = .out y e → ∃ m ∈ r, m.loc = .out y (min (e + 1) 3) ∧ m.way = []
+theorem Onto.mono (h : Onto c l b) (hs : ∀ a ∈ b, ∃ a' ∈ r, Alike a' a) : Onto c l r := by
   refine ⟨fun l' h' => ?_, fun y e h' => ?_⟩
-  · obtain ⟨m, hm, e⟩ := h.1 l' h'; obtain ⟨m', h1, h2⟩ := hs m hm; exact ⟨m', h1, h2.trans e⟩
-  · obtain ⟨m, hm, e⟩ := h.2 y e h'; obtain ⟨m', h1, h2⟩ := hs m hm; exact ⟨m', h1, h2.trans e⟩
+  · obtain ⟨m, hm, e⟩ := h.1 l' h'; obtain ⟨m', h1, h2⟩ := hs m hm; exact ⟨m', h1, h2.1.trans e.1, h2.2.trans e.2⟩
+  · obtain ⟨m, hm, e⟩ := h.2 y e h'; obtain ⟨m', h1, h2⟩ := hs m hm; exact ⟨m', h1, h2.1.trans e.1, h2.2.trans e.2⟩
 
-variable {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact} {P : Ref → Prop} {F : Loc → Prop} {l b : List Loan}
-theorem hits_on (hb : Tab c g ρ st) (h : Hits g b k) (ho : On c k l') (hr : ∀ a ∈ b, Onto c a.loc r) : Hits g r l' := by
-  obtain ⟨a, ha, e | ⟨y, e, h1, h2⟩⟩ := h
-  · obtain ⟨m, hm, e'⟩ := (hr a ha).1 l' (e ▸ ho); exact ⟨m, hm, .inl e'⟩
-  · obtain ⟨m, hm, e'⟩ := (hr a ha).2 y e h1; exact ⟨m, hm, .inr ⟨y, _, e', hb.far _ _ _ _ h2 ho⟩⟩
+variable {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact} {P : Ref → Prop} {F : Loan → Prop} {l b : List Loan}
+theorem hits_on (hb : Tab c g ρ st) (h : Hits g b k) (ho : InT c k.loc l') (hr : ∀ a ∈ b, Onto c a.loc r) : Hits g r l' := by
+  obtain ⟨a, ha, e | ⟨y, e, h1, _, h2⟩⟩ := h
+  · obtain ⟨m, hm, e'⟩ := (hr a ha).1 l' (e.1 ▸ ho); exact ⟨m, hm, .inl e'⟩
+  · obtain ⟨m, hm, e1, e2⟩ := (hr a ha).2 y e h1; exact ⟨m, hm, .inr ⟨y, _, e1, e2, hb.far _ _ _ _ ⟨_, h2, rfl⟩ ho⟩⟩
 theorem hits_tbl (own : Own c g ρ) (hb : Tab c g ρ st) (ha : a ∈ b) (h : Tells g ρ a q) (ho : Tbl c g q.o l') (hr : ∀ a ∈ b, Onto c a.loc r) : Hits g r l' := by
   obtain ⟨k0, _, _, h1, h2, _⟩ := h.1
   rw [← h2] at ho
-  have spot : ∀ n, Spot g n k0 → On c n l' := by
+  have spot : ∀ n, Spot g n k0 → InT c n l' := by
     intro n hn
     rcases here_cases hn with ⟨rfl, h3⟩ | ⟨rfl, h3⟩ | ⟨rfl, h3⟩ <;> rcases ho with ⟨h4, h5⟩ | ⟨h4, h5⟩
     · exact h5
@@ -77,8 +81,8 @@ theorem hits_tbl (own : Own c g ρ) (hb : Tab c g ρ st) (ha : a ∈ b) (h : Tel
   · obtain ⟨m, hm, e'⟩ := (hr a ha).1 l' (e ▸ spot (.glob _) ⟨h1.1, h1.2.1⟩); exact ⟨m, hm, .inl e'⟩
   · rename_i y d
     rcases h1 with h1 | ⟨n, h1, _, h3, _⟩
-    · obtain ⟨m, hm, e'⟩ := (hr a ha).2 y d e; exact ⟨m, hm, .inr ⟨y, _, e', own.shown _ _ _ h1 _ ho⟩⟩
-    · obtain ⟨m, hm, e'⟩ := (hr a ha).2 y d e; exact ⟨m, hm, .inr ⟨y, _, e', hb.far _ _ _ _ h1 (spot n h3)⟩⟩
+    · obtain ⟨m, hm, e1, e2⟩ := (hr a ha).2 y d e; exact ⟨m, hm, .inr ⟨y, _, e1, e2, own.shown _ _ _ h1 _ ho⟩⟩
+    · obtain ⟨m, hm, e1, e2⟩ := (hr a ha).2 y d e; exact ⟨m, hm, .inr ⟨y, _, e1, e2, hb.far _ _ _ _ h1.firm (spot n h3)⟩⟩
   · obtain ⟨m, hm, e'⟩ := (hr a ha).1 l' (e ▸ spot .node h1.1); exact ⟨m, hm, .inl e'⟩
   · obtain ⟨m, hm, e'⟩ := (hr a ha).1 l' (e ▸ spot .text h1.1); exact ⟨m, hm, .inl e'⟩
   · exact h1.elim
@@ -88,14 +92,14 @@ theorem tri_inLoc_onto {l : Loc} : Tri c (fun w => w.f = f) (inLoc l) fun r w =>
   refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks' fun _ => ?_
   cases l with
   | var x => exact by_seq (tri_usable.post fun _ _ h => h.1) fun _ => by_vf fun _ => tri_pure fun _ hw => ⟨hw.2.1, fun _ h => h.elim, fun _ _ h => by cases h⟩
-  | glob n => exact by_read (tri_pure fun _ h => ⟨h.1, fun _ ⟨a, ha, e⟩ => ⟨_, List.mem_map_of_mem ha, e⟩, fun _ _ h => by cases h⟩)
+  | glob n => exact by_read (tri_pure fun _ h => ⟨h.1, fun _ ha => ⟨_, List.mem_map_of_mem ha, rfl, rfl⟩, fun _ _ h => by cases h⟩)
   | out x d =>
     refine by_get fun k0 => by_seq ((tri_forM (Z := fun _ => True) fun a _ => ?_).post fun _ _ h => h.1) fun _ =>
-      by_behind (tri_pure fun _ hw => ⟨hw.2.1, fun _ h => h.elim, fun y e h => by cases h; exact ⟨_, loans_un.mpr (.inl (List.mem_singleton.mpr rfl)), rfl⟩⟩)
+      by_behind (tri_pure fun _ hw => ⟨hw.2.1, fun _ h => h.elim, fun y e h => by cases h; exact ⟨_, loans_un.mpr (.inl (List.mem_singleton.mpr rfl)), rfl, rfl⟩⟩)
     split
     · exact tri_err
     · exact tri_pure fun _ h => ⟨h, trivial⟩
-  | node => exact by_read (tri_pure fun _ h => ⟨h.1, fun _ ⟨a, ha, e⟩ => ⟨_, List.mem_map_of_mem ha, e⟩, fun _ _ h => by cases h⟩)
+  | node => exact by_read (tri_pure fun _ h => ⟨h.1, fun _ ha => ⟨_, List.mem_map_of_mem ha, rfl, rfl⟩, fun _ _ h => by cases h⟩)
   | text => exact tri_pure fun _ h => ⟨h.1, fun _ h => h.elim, fun _ _ h => by cases h⟩
   | raw => exact tri_pure fun _ h => ⟨h.1, fun _ h => h.elim, fun _ _ h => by cases h⟩
 theorem tri_ahead_onto : Tri c (fun w => w.f = f) (ahead l) fun r w => w.f = f ∧ ∀ a ∈ l, Onto c a.loc r := by
@@ -106,15 +110,15 @@ theorem tri_ahead_onto : Tri c (fun w => w.f = f) (ahead l) fun r w => w.f = f �
     · rw [show (a.loc == Loc.text) = false by simpa using e]
       refine tri_bind (Q := fun r w => w.f = f ∧ Onto c a.loc r.1) tri_inLoc_onto fun r => tri_pure fun w hw => ⟨hw.1, ?_⟩
       split
-      · exact hw.2.mono fun m hm => ⟨_, List.mem_map_of_mem hm, rfl⟩
+      · exact hw.2.mono fun m hm => ⟨_, List.mem_map_of_mem hm, rfl, rfl⟩
       · exact hw.2
   · obtain ⟨m, hm, h⟩ := hw.2 a ha
-    exact h.mono fun n hn => ⟨n, mem_uns.mpr (.inr ⟨m, hm, hn⟩), rfl⟩
+    exact h.mono fun n hn => ⟨n, mem_uns.mpr (.inr ⟨m, hm, hn⟩), rfl, rfl⟩
 theorem further_hits (own : Own c g ρ) (hb : Tab c g ρ st) (h : Told g ρ st P b) (hF : ∀ l, F l → Hits g b l) (hr : ∀ a ∈ b, Onto c a.loc r) : ∀ l, Further c g P F l → Hits g r l := by
   rintro l (⟨q, h1, h2⟩ | ⟨k, h1, h2⟩)
   · obtain ⟨a, ha, h3, _⟩ := h q h1; exact hits_tbl own hb ha h3 h2 hr
   · exact hits_on hb (hF k h1) h2 hr
-theorem tri_aheadBy_led (own : Own c g ρ) (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (late : Renewed c g ρ st f) : ∀ {n l} {P : Ref → Prop} {F : Loc → Prop},
+theorem tri_aheadBy_led (own : Own c g ρ) (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (late : Renewed c g ρ st f) : ∀ {n l} {P : Ref → Prop} {F : Loan → Prop},
     Told g ρ st P l → (∀ k, F k → Hits g l k) → Tri c (fun w => w.f = f) (aheadBy n l) fun r w => w.f = f ∧ Told g ρ st (By st P n) r ∧ ∀ k, Led c g st P F n k → Hits g r k
   | 0, _, _, _, h, hF => tri_pure fun _ hw => ⟨hw, h, hF⟩
   | n + 1, l, P, F, h, hF => by
@@ -130,7 +134,7 @@ theorem tri_aheadAll_onto : ∀ {n l}, Tri c (fun w => w.f = f) (aheadAll n l) f
   | 0, _ => tri_bind (Q := fun _ _ => False) tri_err fun _ => tri_pure fun _ h => h.elim
   | n + 1, l => by
     unfold aheadAll
-    refine tri_bind tri_ahead_onto fun r => tri_ite (fun e => tri_pure fun w hw => ⟨hw.1, fun a ha => (hw.2 a ha).mono fun m hm => ⟨m, sub_mem e m (mem_un.mpr (.inr hm)), rfl⟩, fun _ h => h⟩) fun _ =>
+    refine tri_bind tri_ahead_onto fun r => tri_ite (fun e => tri_pure fun w hw => ⟨hw.1, fun a ha => (hw.2 a ha).mono fun m hm => ⟨m, sub_mem e m (mem_un.mpr (.inr hm)), rfl, rfl⟩, fun _ h => h⟩) fun _ =>
       ((tri_aheadAll_onto (n := n) (l := un l r)).pre fun _ h => h.1).post fun _ w h => ⟨h.1, h.2.1, fun a ha => h.2.2 a (mem_un.mpr (.inl ha))⟩
 theorem tri_aheadAll_led (own : Own c g ρ) (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (late : Renewed c g ρ st f) (h : Told g ρ st P l) (hF : ∀ k, F k → Hits g l k) :
     Tri c (fun w => w.f = f) (aheadAll n l) fun r w => w.f = f ∧ Told g ρ st (Any st P) r ∧ ∀ k, LedAny c g st P F k → Hits g r k :=
@@ -155,7 +159,7 @@ theorem tri_aheadFrom_led (own : Own c g ρ) (ht : TypCore c g ρ st) (hb : Tab 
 theorem places_key {as_ : List (Nat × Judge.Got)} {via : List Loan} {ρ' : Env} {first : Nat → Ref → Prop} (hh : Handed g ρ st as_ via ρ' first) (x d : Nat) :
     ∃ P : Ref → Prop, Told g ρ st P (whence as_ via x d).1 ∧
       (∀ r, outsAt st first x d r → if d ≥ 3 then Any st (By st P (whence as_ via x d).2) r else By st P (whence as_ via x d).2 r) ∧
-      ∀ k, firmAt c g st first x d k → if d ≥ 3 then LedAny c g st (By st P (whence as_ via x d).2) (Led c g st P None' (whence as_ via x d).2) k else Led c g st P None' (whence as_ via x d).2 k := by
+      ∀ k, nearAt c g st first x d k → if d ≥ 3 then LedAny c g st (By st P (whence as_ via x d).2) (Led c g st P None' (whence as_ via x d).2) k else Led c g st P None' (whence as_ via x d).2 k := by
   unfold whence
   cases hx : as_.lookup x with
   | some v =>
@@ -208,21 +212,21 @@ theorem places_key {as_ : List (Nat × Judge.Got)} {via : List Loan} {ρ' : Env}
 theorem tri_seenAs_led (own : Own c g ρ) (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (late : Renewed c g ρ st f) {as_ : List (Nat × Judge.Got)} {via : List Loan}
     {ρ' : Env} {first : Nat → Ref → Prop} (hh : Handed g ρ st as_ via ρ' first) {a : Loan} (e : a.loc = .out x d) :
     Tri c (fun w => w.f = f) (seenAs as_ via a) fun r w => w.f = f ∧
-      ∃ b, r = b.map (fun m => { m.then_ a with w := m.w && a.w }) ∧ Told g ρ st (outsAt st first x d) b ∧ ∀ k, firmAt c g st first x d k → Hits g b k := by
+      ∃ b, r = b.map (fun m => { m.then_ a with w := m.w && a.w }) ∧ Told g ρ st (outsAt st first x d) b ∧ ∀ k, nearAt c g st first x d k → Hits g b k := by
   have key := places_key (c := c) hh x d
   obtain ⟨P, h1, h2, h3⟩ := key
   unfold seenAs
   rw [e]
   exact tri_bind (tri_aheadFrom_led own ht hb hc late h1) fun r => tri_pure fun w hw => ⟨hw.1, r, rfl, fun q hq => hw.2.1 q (h2 q hq), fun k hk => hw.2.2 k (h3 k hk)⟩
 /-- It is as `Tab.far` and `Rely.shown` ask for it. -/
-theorem firmAt_shown (h : outsAt st first x d k) (ho : Tbl c g k.o l') : firmAt c g st first x (min (d + 1) 3) l' := by
+theorem firmAt_shown (h : outsAt st first x d k) (ho : Tbl c g k.o l') : nearAt c g st first x (min (d + 1) 3) l' := by
   match d with
   | 0 => exact h.elim
   | 1 => exact .inl ⟨k, h, ho⟩
   | 2 => exact .here (.inl ⟨k, h, ho⟩)
   | 3 => exact .tab h ho
   | _ + 4 => exact h.elim
-theorem firmAt_far (h : firmAt c g st first x d k) (ho : On c k l') : firmAt c g st first x (min (d + 1) 3) l' := by
+theorem firmAt_far (h : nearAt c g st first x d k) (ho : InT c k.loc l') : nearAt c g st first x (min (d + 1) 3) l' := by
   match d with
   | 0 => exact h.elim
   | 1 => exact h.elim

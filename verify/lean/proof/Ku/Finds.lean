@@ -49,6 +49,13 @@ def On (c : Cx) : Loc → Loc → Prop
   | .glob n, l => ∃ a ∈ (c.t.globs.getD n {}).loans, a.loc = l
   | .node, l => ∃ a ∈ c.t.nodes.loans, a.loc = l
   | _, _ => False
+/-- This is a loan that the tables have for this place. -/
+def InT (c : Cx) : Loc → Loan → Prop
+  | .glob n, a => a ∈ (c.t.globs.getD n {}).loans
+  | .node, a => a ∈ c.t.nodes.loans
+  | _, _ => False
+theorem on_iff : On c k l ↔ ∃ a, InT c k a ∧ a.loc = l := by
+  cases k <;> first | exact Iff.rfl | exact ⟨fun h => h.elim, fun ⟨_, h, _⟩ => h.elim⟩
 /-- The tables are right: what a global variable, or a node, leads to. -/
 structure Tab (c : Cx) (g : Call) (ρ : Env) (st : St) : Prop where
   globs : ∀ n v, Lies g ρ st (.glob n) v → ∀ r ∈ refs v, ∃ l ∈ (c.t.globs.getD n {}).loans, Tells g ρ l r
@@ -56,7 +63,7 @@ structure Tab (c : Cx) (g : Call) (ρ : Env) (st : St) : Prop where
   only : ∀ n l, l ∈ (c.t.globs.getD n {}).loans → Still l.loc
   onlyN : ∀ l, l ∈ c.t.nodes.loans → Still l.loc
   /-- what the tables lead to is also where somebody else may have led to -/
-  far : ∀ x d k l, g.firm x d k → On c k l → g.firm x (min (d + 1) 3) l
+  far : ∀ x d k a, g.firm x d k → InT c k a → g.near x (min (d + 1) 3) a
 theorem refs_junk (z : Shp) : refs z.junk = [] := by
   induction z with
   | num => rfl
@@ -249,22 +256,22 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
       have hk := refs_of hg k hk
       have hcl := hw.1.2.2.1 (by simp) (by simp) (by simp)
       -- What lies in such a place leads to such a place.
-      have fin : (∃ L : List Loan, ∃ a ∈ L, Still a.loc ∧ On c hp a.loc ∧ Tells g ρ a k) → There st k → ∃ a ∈ (k0.f.outs.filter (·.1 == Loc.out x d)).map (·.2) |>.foldl (fun l v => un l v.loans) [loan (.out x (min (d + 1) 3)) true], Tells g ρ a k ∧ (g.hot a.loc ∨ Firm g k → There st k) := by
+      have fin : (∃ L : List Loan, ∃ a ∈ L, Still a.loc ∧ InT c hp a ∧ Tells g ρ a k) → There st k → ∃ a ∈ (k0.f.outs.filter (·.1 == Loc.out x d)).map (·.2) |>.foldl (fun l v => un l v.loans) [loan (.out x (min (d + 1) 3)) true], Tells g ρ a k ∧ (g.hot a.loc ∨ Firm g k → There st k) := by
         rintro ⟨_, a, _, h4, hon, h5⟩ h6
         obtain ⟨u, hu⟩ := sees k hk
-        exact ⟨_, loans_un.mpr (.inl (List.mem_singleton.mpr rfl)), tells_out (l := loan (.out x (min (d + 1) 3)) true) (.inr ⟨a.loc, hb.far _ _ _ _ hf hon, by omega, here_of_still h5 h4, firm_of_still h5 h4⟩) hu rfl (fun h => h), fun _ => h6⟩
+        exact ⟨_, loans_un.mpr (.inl (List.mem_singleton.mpr rfl)), tells_out (l := loan (.out x (min (d + 1) 3)) true) (.inr ⟨a.loc, byOther_of (hb.far _ _ _ _ hf.firm hon) h5 h4, by omega, here_of_still h5 h4, firm_of_still h5 h4⟩) hu rfl (fun h => h), fun _ => h6⟩
       rcases here_cases hh with ⟨e, h4⟩ | ⟨e, h4⟩ | ⟨e, h4⟩
       · have hlies : Lies g ρ st (.glob r0.o) b.val := ⟨r0.o, b, ⟨rfl, h4⟩, ho, hl, rfl⟩
         obtain ⟨a, ha, ht1⟩ := hb.globs _ _ hlies k hk
-        refine fin ⟨_, a, ha, hb.only _ a ha, by rw [e]; exact ⟨a, ha, rfl⟩, ht1⟩ (hc.stale (.out x d) _ r0.o (.inr ⟨x, d, rfl, e ▸ hf, hd⟩) hlies (ht.hot _ hw.1.2.2.2) hcl.1 k hk fun hold hnode => ?_)
+        refine fin ⟨_, a, ha, hb.only _ a ha, by rw [e]; exact ha, ht1⟩ (hc.stale (.out x d) _ r0.o (.inr ⟨x, d, rfl, e ▸ hf.firm, hd⟩) hlies (ht.hot _ hw.1.2.2.2) hcl.1 k hk fun hold hnode => ?_)
         rcases hcl.2 hold with h2 | h2
         · exact .inr h2
-        · exact absurd hnode (ht.outs x d _ (.inr ⟨x, d, _, rfl, e ▸ hf, hlies⟩) h2 k hk)
+        · exact absurd hnode (ht.outs x d _ (.inr ⟨x, d, _, rfl, e ▸ hf.firm, hlies⟩) h2 k hk)
       · rw [text h4] at hk; simp at hk
       · have h5 := (ht.typed.node _ _ ho).mp h4
         have hlies : Lies g ρ st .node b.val := ⟨r0.o, b, ⟨b, ho, h5⟩, ho, hl, rfl⟩
         obtain ⟨a, ha, ht1⟩ := hb.nodes _ hlies k hk
-        exact fin ⟨_, a, ha, hb.onlyN a ha, by rw [e]; exact ⟨a, ha, rfl⟩, ht1⟩ (hn h5 k hk)
+        exact fin ⟨_, a, ha, hb.onlyN a ha, by rw [e]; exact ha, ht1⟩ (hn h5 k hk)
   | node =>
     refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks_legacy' fun _ => ?_
     rw [e] at h1

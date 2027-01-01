@@ -72,7 +72,7 @@ theorem tri_inLoc_next (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g
     rw [h3, get_app] at hu'
     obtain ⟨v0, g1, g2⟩ := Got.bind_ok hu'
     rw [e] at h1 hw ⊢
-    exact late hold x d k0 q h1 ⟨b, v0, by rw [h2]; exact ho, hl, g1, refs_of g2 q hq⟩ hnode hw.2.1.2.2 hw.2.1.2.1 hw.2.2.2
+    exact late hold x d k0 q (.inl h1) ⟨b, v0, by rw [h2]; exact ho, hl, g1, refs_of g2 q hq⟩ hnode hw.2.1.2.2 hw.2.1.2.1 hw.2.2.2
   · exact seen.post fun r w hw => absurd (good (.inl (ht.hot _ hw.1.2.2))) hT
 /-- **One reference on**: what the judge says leads on tells all that the machine finds. -/
 theorem tri_ahead (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (late : Renewed c g ρ st f) (h : Told g ρ st P l) :

@@ -32,7 +32,7 @@ theorem Told.names (h : Told g ρ st P l) : Names g ρ P l := fun r hr => have �
 theorem Names.mono (h : Names g ρ P l) (hs : ∀ a ∈ l, a ∈ k) : Names g ρ P k := fun r hr => have ⟨a, ha, hi⟩ := h r hr; ⟨a, hs a ha, hi⟩
 
 section
-variable {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact} {P : Ref → Prop} {F : Loc → Prop} {l : List Loan}
+variable {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact} {P : Ref → Prop} {F : Loan → Prop} {l : List Loan}
 theorem tri_inLoc_wide (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) {a : Loan} :
     Tri c (fun w => Wide f w.f) (inLoc a.loc) fun r w => Wide f w.f ∧ ∀ k, Tells g ρ a k → ∀ q, Next st k q → ∃ m ∈ r.1, Tells g ρ m q := by
   have sees : ∀ {o : Nat} {b : Obj}, st.objs[o]? = some b → ∀ k ∈ refs b.val, ∃ u, Sees g.S.D (g.T k.o).ty k u := by
@@ -79,17 +79,17 @@ theorem tri_inLoc_wide (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g
       · exact loans_un.mpr (.inl (List.mem_singleton.mpr rfl))
       · obtain ⟨u1, i3, i4⟩ := hw.outs _ _ hu
         exact loans_un.mpr (.inr ⟨u1, List.mem_map.mpr ⟨_, List.mem_filter.mpr ⟨i3, by simp⟩, rfl⟩, i4 a' ha⟩)
-    · have fin : (∃ a : Loan, Still a.loc ∧ On c hp a.loc ∧ Tells g ρ a q) → ∃ m ∈ ((w.f.outs.filter (·.1 == Loc.out x d)).map (·.2)).foldl (fun l v => un l v.loans) [loan (.out x (min (d + 1) 3)) true], Tells g ρ m q := by
+    · have fin : (∃ a : Loan, Still a.loc ∧ InT c hp a ∧ Tells g ρ a q) → ∃ m ∈ ((w.f.outs.filter (·.1 == Loc.out x d)).map (·.2)).foldl (fun l v => un l v.loans) [loan (.out x (min (d + 1) 3)) true], Tells g ρ m q := by
         rintro ⟨a, h4, hon, h5⟩
         obtain ⟨u, hu⟩ := sees ho q hk
-        exact ⟨_, loans_un.mpr (.inl (List.mem_singleton.mpr rfl)), tells_out (l := loan (.out x (min (d + 1) 3)) true) (.inr ⟨a.loc, hb.far _ _ _ _ hf hon, by omega, here_of_still h5 h4, firm_of_still h5 h4⟩) hu rfl (fun h => h)⟩
+        exact ⟨_, loans_un.mpr (.inl (List.mem_singleton.mpr rfl)), tells_out (l := loan (.out x (min (d + 1) 3)) true) (.inr ⟨a.loc, byOther_of (hb.far _ _ _ _ hf.firm hon) h5 h4, by omega, here_of_still h5 h4, firm_of_still h5 h4⟩) hu rfl (fun h => h)⟩
       rw [← h2] at ho
       rcases here_cases hh with ⟨e, h4⟩ | ⟨e, h4⟩ | ⟨e, h4⟩
       · obtain ⟨a, ha, ht1⟩ := hb.globs _ _ ⟨r0.o, b, ⟨rfl, h4⟩, ho, hl, rfl⟩ q hk
-        exact fin ⟨a, hb.only _ a ha, by rw [e]; exact ⟨a, ha, rfl⟩, ht1⟩
+        exact fin ⟨a, hb.only _ a ha, by rw [e]; exact ha, ht1⟩
       · rw [text ho h4] at hk; simp at hk
       · obtain ⟨a, ha, ht1⟩ := hb.nodes _ ⟨r0.o, b, ⟨b, ho, (ht.typed.node _ _ ho).mp h4⟩, ho, hl, rfl⟩ q hk
-        exact fin ⟨a, hb.onlyN a ha, by rw [e]; exact ⟨a, ha, rfl⟩, ht1⟩
+        exact fin ⟨a, hb.onlyN a ha, by rw [e]; exact ha, ht1⟩
   | glob n =>
     refine by_seq (tri_touch' (fun f' => Wide f f')) fun _ => by_seq lw fun _ => by_read (tri_pure fun w hw => ⟨hw, fun k hk q hn => ?_⟩)
     obtain ⟨b, u, ho, hl, hg, hq⟩ := hn
@@ -148,7 +148,7 @@ theorem wide_hits (own : Own c g ρ) (hb : Tab c g ρ st) (h : Names g ρ P b) (
   rintro l (⟨q, h1, h2⟩ | ⟨k, h1, h2⟩)
   · obtain ⟨a, ha, h3⟩ := h q h1; exact hits_tbl own hb ha h3 h2 hr
   · exact hits_on hb (hF k h1) h2 hr
-theorem tri_aheadBy_wide (own : Own c g ρ) (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) : ∀ {n l} {P : Ref → Prop} {F : Loc → Prop},
+theorem tri_aheadBy_wide (own : Own c g ρ) (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) : ∀ {n l} {P : Ref → Prop} {F : Loan → Prop},
     Names g ρ P l → (∀ k, F k → Hits g l k) → Tri c (fun w => Wide f w.f) (aheadBy n l) fun r w => Wide f w.f ∧ Names g ρ (By st P n) r ∧ ∀ k, Led c g st P F n k → Hits g r k
   | 0, _, _, _, h, hF => tri_pure fun _ hw => ⟨hw, h, hF⟩
   | n + 1, l, P, F, h, hF => by
@@ -165,7 +165,7 @@ theorem tri_aheadAll_wide (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Co
   | 0, _ => tri_bind (Q := fun _ _ => False) tri_err fun _ => tri_pure fun _ h => h.elim
   | n + 1, l => by
     unfold aheadAll
-    refine tri_bind (tri_ahead_wide ht hb hc) fun r => tri_ite (fun e => tri_pure fun w hw => ⟨hw.1, fun a ha k hk q hn => ?_, fun a ha => (hw.2.2 a ha).mono fun m hm => ⟨m, sub_mem e m (mem_un.mpr (.inr hm)), rfl⟩, fun _ h => h⟩) fun _ =>
+    refine tri_bind (tri_ahead_wide ht hb hc) fun r => tri_ite (fun e => tri_pure fun w hw => ⟨hw.1, fun a ha k hk q hn => ?_, fun a ha => (hw.2.2 a ha).mono fun m hm => ⟨m, sub_mem e m (mem_un.mpr (.inr hm)), rfl, rfl⟩, fun _ h => h⟩) fun _ =>
       ((tri_aheadAll_wide ht hb hc (n := n) (l := un l r)).pre fun _ h => h.1).post fun _ w h => ⟨h.1, h.2.1, h.2.2.1, fun a ha => h.2.2.2 a (mem_un.mpr (.inl ha))⟩
     obtain ⟨m, hm, t⟩ := hw.2.1 a ha k hk q hn
     exact ⟨m, sub_mem e m (mem_un.mpr (.inr hm)), t⟩
@@ -192,7 +192,7 @@ theorem tri_aheadFrom_wide (own : Own c g ρ) (ht : TypCore c g ρ st) (hb : Tab
     | on _ h1 ih => exact hits_on hb ih h1 hw.2.2.1
 /-- What a place of the callee stands for, without a word of what is there. -/
 def Covers (c : Cx) (g : Call) (ρ : Env) (st : St) (first : Nat → Ref → Prop) (l : Loan) (b : List Loan) : Prop := match l.loc with
-  | .out x d => ∃ m : List Loan, b = m.map (fun a => { a.then_ l with w := a.w && l.w }) ∧ Names g ρ (outsAt st first x d) m ∧ ∀ k, firmAt c g st first x d k → Hits g m k
+  | .out x d => ∃ m : List Loan, b = m.map (fun a => { a.then_ l with w := a.w && l.w }) ∧ Names g ρ (outsAt st first x d) m ∧ ∀ k, nearAt c g st first x d k → Hits g m k
   | .var _ => True
   | _ => b = [l]
 /-- **All that a place of the callee led to when the call began is told, when more is known.** -/

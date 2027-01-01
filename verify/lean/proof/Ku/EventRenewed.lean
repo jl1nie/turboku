@@ -11,9 +11,12 @@ set_option autoImplicit true
 /-- `r` lies where `k` leads. Of a slice: in all of what it is a slice of. -/
 def Next (st : St) (k r : Ref) : Prop := ∃ b u, st.objs[k.o]? = some b ∧ b.live = true ∧ b.val.get k.way = .ok u ∧ r ∈ refs u
 
+/-- `x` leads there by `d` references, or into the same global variable by somebody else's hands. -/
+def Behind (g : Call) (ρ : Env) (x d : Nat) (k : Ref) : Prop := From g ρ (.out x d) k ∨ ∃ n, g.firm x d (.glob n) ∧ 2 ≤ d ∧ k.o = n ∧ n < g.globs
+
 /-- (H) If an arena began again in the caller, then a node is found behind one of its parameters only in a place that got another value since:
 `looks` asks for that by the type (`Clean`). Before, there is nothing to ask. -/
-def Renewed (c : Cx) (g : Call) (ρ : Env) (st : St) (f : Fact) : Prop := f.old = true → ∀ x d k r, From g ρ (.out x d) k → Next st k r → OfNode st r →
+def Renewed (c : Cx) (g : Call) (ρ : Env) (st : St) (f : Fact) : Prop := f.old = true → ∀ x d k r, Behind g ρ x d k → Next st k r → OfNode st r →
   Seen c (.out x d) → Clean c f (.out x d) → PastRecorded c f (.out x d) → .out x d ∈ f.renew
 end Ku.G
 namespace Ku.Cover
@@ -65,6 +68,6 @@ theorem renewed_ready {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact} {l : L
   rw [h3, get_app] at g3
   obtain ⟨u, g4, g5⟩ := Got.bind_ok g3
   rw [e] at h1 clean seen past ⊢
-  exact hr old x d k r h1 ⟨b0, u, by rw [h2]; exact g1, g2, g4, refs_of g5 r hv⟩ node seen clean past
+  exact hr old x d k r (.inl h1) ⟨b0, u, by rw [h2]; exact g1, g2, g4, refs_of g5 r hv⟩ node seen clean past
 
 end Ku.Cover

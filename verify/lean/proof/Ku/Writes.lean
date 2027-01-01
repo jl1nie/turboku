@@ -768,7 +768,7 @@ theorem tells_safe {c : Cx} {q l : Loan} (hA : Apart c g ρ q (turns g.S.D tw)) 
       · refine .inr (.inr (safe_plain (plain_from h3 h4 h5 h6 ?_ (by rw [← h2]; exact h7.2))))
         apply List.eq_nil_iff_forall_not_mem.mpr; intro m hm
         have := i2 (by rw [e]; rfl) m hm; rw [e] at this
-        exact hA.noin _ _ _ m h1 this
+        exact hA.noin _ _ _ m h1.firm this
     · exact h1.elim
   have h1' := h1
   obtain ⟨k0', t', ra, q1, q2, q3, q4, q5, q6⟩ := hq

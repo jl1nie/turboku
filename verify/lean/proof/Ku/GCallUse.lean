@@ -56,7 +56,7 @@ def Whole' (f : Fact) (l : Loc) : Prop := ∀ y, l = .var y → ∀ w, (f.vs.get
 /-- What `seenAs` makes of a loan of the callee: for the references that it finds at its place, and from there on by its way. -/
 def Stands (c : Cx) (g : Call) (ρ : Env) (st : St) (first : Nat → Ref → Prop) (l : Loan) (b : List Loan) : Prop := match l.loc with
   | .out x d => ∃ m : List Loan, b = m.map (fun a => { a.then_ l with w := a.w && l.w }) ∧ Told g ρ st (outsAt st first x d) m ∧
-      ∀ k, firmAt c g st first x d k → Hits g m k
+      ∀ k, nearAt c g st first x d k → Hits g m k
   | .var _ => True
   | _ => b = [l]
 /-- This is by one name what is used by another one, and a write there changes what lies there. -/

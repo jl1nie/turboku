@@ -218,6 +218,19 @@ theorem here_of_still (h : Tells g ρ l k) (hs : Still l.loc) : Spot g l.loc k :
   · exact ⟨h2.symm.trans h1.1, h1.2.1⟩
   · show (g.T k.o).node = true; rw [← h2]; exact h1.1
   · show (g.T k.o).text = true; rw [← h2]; exact h1.1
+/-- What the tables tell, and nothing but that. -/
+theorem near_of_tells (h : Tells g ρ l k) (hs : Still l.loc) : Near g l k := by
+  obtain ⟨⟨r, t, w, h1, h2, h3, h4, h5, h6⟩, h7, _⟩ := h
+  refine ⟨⟨r, t, w, ?_, h2, h3, h4, h5, h6⟩, h7 hs⟩
+  cases e : l.loc <;> rw [e] at h1 hs <;> first | exact h1 | exact hs.elim
+theorem tells_of_near (h : Near g l k) : Tells g ρ l k := by
+  obtain ⟨⟨r, t, w, h1, h2, h3, h4, h5, h6⟩, h7⟩ := h
+  refine ⟨⟨r, t, w, ?_, h2, h3, h4, h5, h6⟩, fun _ => h7, fun _ m hm => by rw [h7] at hm; cases hm⟩
+  cases e : l.loc <;> rw [e] at h1 <;> first | exact h1 | exact h1.elim
+theorem still_of_near (h : Near g l k) : Still l.loc := by
+  obtain ⟨⟨_, _, _, h1, _⟩, _⟩ := h
+  cases e : l.loc <;> rw [e] at h1 <;> first | trivial | exact h1.elim
+theorem byOther_of (h : g.near x d a) (ht : Tells g ρ a k) (hs : Still a.loc) : ByOther g x d a.loc k := ⟨a, h, rfl, near_of_tells ht hs⟩
 theorem here_cases (h : Spot g l k) : (l = .glob k.o ∧ k.o < g.globs) ∨ (l = .text ∧ (g.T k.o).text = true) ∨ (l = .node ∧ (g.T k.o).node = true) := by
   cases l with
   | glob n => exact .inl ⟨by rw [h.1], by rw [h.1]; exact h.2⟩

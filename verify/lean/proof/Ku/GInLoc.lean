@@ -94,20 +94,20 @@ theorem tri_inLoc_from (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g
       have hk := refs_of hg k hk
       have hcl := hw.1.2.2.1 (by simp) (by simp) (by simp)
       -- What lies in such a place leads to such a place.
-      have fin : (∃ L : List Loan, ∃ a ∈ L, Still a.loc ∧ On c hp a.loc ∧ Tells g ρ a k) → (OutRenewReady st f (.out x d) k → There st k) → ∃ a ∈ (k0.f.outs.filter (·.1 == Loc.out x d)).map (·.2) |>.foldl (fun l v => un l v.loans) [loan (.out x (min (d + 1) 3)) true], Tells g ρ a k ∧ (OutRenewReady st f (.out x d) k → g.hot a.loc ∨ Firm g k → There st k) := by
+      have fin : (∃ L : List Loan, ∃ a ∈ L, Still a.loc ∧ InT c hp a ∧ Tells g ρ a k) → (OutRenewReady st f (.out x d) k → There st k) → ∃ a ∈ (k0.f.outs.filter (·.1 == Loc.out x d)).map (·.2) |>.foldl (fun l v => un l v.loans) [loan (.out x (min (d + 1) 3)) true], Tells g ρ a k ∧ (OutRenewReady st f (.out x d) k → g.hot a.loc ∨ Firm g k → There st k) := by
         rintro ⟨_, a, _, h4, hon, h5⟩ h6
         obtain ⟨u, hu⟩ := sees k hk
-        exact ⟨_, loans_un.mpr (.inl (List.mem_singleton.mpr rfl)), tells_out (l := loan (.out x (min (d + 1) 3)) true) (.inr ⟨a.loc, hb.far _ _ _ _ hf hon, by omega, here_of_still h5 h4, firm_of_still h5 h4⟩) hu rfl (fun h => h), fun ready _ => h6 ready⟩
+        exact ⟨_, loans_un.mpr (.inl (List.mem_singleton.mpr rfl)), tells_out (l := loan (.out x (min (d + 1) 3)) true) (.inr ⟨a.loc, byOther_of (hb.far _ _ _ _ hf.firm hon) h5 h4, by omega, here_of_still h5 h4, firm_of_still h5 h4⟩) hu rfl (fun h => h), fun ready _ => h6 ready⟩
       rcases here_cases hh with ⟨e, h4⟩ | ⟨e, h4⟩ | ⟨e, h4⟩
       · have hlies : Lies g ρ st (.glob r0.o) b.val := ⟨r0.o, b, ⟨rfl, h4⟩, ho, hl, rfl⟩
         obtain ⟨a, ha, ht1⟩ := hb.globs _ _ hlies k hk
-        refine fin ⟨_, a, ha, hb.only _ a ha, by rw [e]; exact ⟨a, ha, rfl⟩, ht1⟩ (fun ready => hc.stale (.out x d) _ r0.o (.inr ⟨x, d, rfl, e ▸ hf, hd⟩) hlies (ht.hot _ hw.1.2.2.2) hcl.1 k hk fun hold hnode => ?_)
+        refine fin ⟨_, a, ha, hb.only _ a ha, by rw [e]; exact ha, ht1⟩ (fun ready => hc.stale (.out x d) _ r0.o (.inr ⟨x, d, rfl, e ▸ hf.firm, hd⟩) hlies (ht.hot _ hw.1.2.2.2) hcl.1 k hk fun hold hnode => ?_)
         exact .inr (ready x d rfl hold hnode)
       · rw [text h4] at hk; simp at hk
       · have h5 := (ht.typed.node _ _ ho).mp h4
         have hlies : Lies g ρ st .node b.val := ⟨r0.o, b, ⟨b, ho, h5⟩, ho, hl, rfl⟩
         obtain ⟨a, ha, ht1⟩ := hb.nodes _ hlies k hk
-        exact fin ⟨_, a, ha, hb.onlyN a ha, by rw [e]; exact ⟨a, ha, rfl⟩, ht1⟩ (fun _ => hn h5 k hk)
+        exact fin ⟨_, a, ha, hb.onlyN a ha, by rw [e]; exact ha, ht1⟩ (fun _ => hn h5 k hk)
   | node =>
     refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks' fun _ => ?_
     rw [e] at h1

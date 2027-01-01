@@ -40,15 +40,15 @@ theorem tri_callWrite {s : Judge.Sum} {fn : FunI} {args : List (Nat × Got)} {kn
       exact tri_bind (Tri.frame (Tri.frame (tri_act_told (F := fun f' => Sm f f') fun _ _ h => h.trans sm_actOn))) fun _ => tri_pure fun w h => ⟨⟨⟨h.1.1.1, h.1.2⟩, h.2⟩, h.1.1.2, _, rfl⟩
     split <;> first | exact rest _ | (split <;> exact rest _)
 
-theorem on_still (hb : Tab c g ρ st) (h : On c k l) : Still l := by
+theorem on_still (hb : Tab c g ρ st) (h : InT c k l) : Still l.loc := by
   cases k <;> first | exact h.elim | skip
-  · obtain ⟨a, ha, rfl⟩ := h; exact hb.only _ a ha
-  · obtain ⟨a, ha, rfl⟩ := h; exact hb.onlyN a ha
-theorem tbl_still (hb : Tab c g ρ st) (h : Tbl c g o l) : Still l := h.elim (fun h => on_still hb h.2) fun h => on_still hb h.2
-theorem led_still (hb : Tab c g ρ st) : ∀ {n l}, Led c g st P None' n l → Still l
+  · exact hb.only _ l h
+  · exact hb.onlyN l h
+theorem tbl_still (hb : Tab c g ρ st) (h : Tbl c g o l) : Still l.loc := h.elim (fun h => on_still hb h.2) fun h => on_still hb h.2
+theorem led_still (hb : Tab c g ρ st) : ∀ {n l}, Led c g st P None' n l → Still l.loc
   | 0, _, h => h.elim
   | _ + 1, _, h => h.elim (fun ⟨_, _, h⟩ => tbl_still hb h) fun ⟨_, _, h⟩ => on_still hb h
-theorem firmAt_still (hb : Tab c g ρ st) {first : Nat → Ref → Prop} (h : firmAt c g st first x d l) : Still l := by
+theorem nearAt_still (hb : Tab c g ρ st) {first : Nat → Ref → Prop} (h : nearAt c g st first x d l) : Still l.loc := by
   match d with
   | 0 => exact h.elim
   | 1 => exact h.elim
@@ -65,21 +65,21 @@ to be looked up in what the judge says of a program. -/
 theorem firm_noin {s : Judge.Sum} {first : Nat → Ref → Prop} {B : Loan → List Loan} (hb : Tab c g ρ st) (stands : ∀ p ∈ s.inner, Stands c g ρ st first { loc := p.1 } (B { loc := p.1 })) (passed : Passed c s B)
     (plain : ∀ l m, (l, m) ∈ c.said.inner → ¬ Still l) (inner : g.inner = c.said.inner) (noin : ∀ x d l m, g.firm x d l → (.out x d, m) ∉ g.inner) :
     ∀ x d l m, firmAt c g st first x d l → (.out x d, m) ∉ s.inner := by
-  intro x d l m h hm
+  rintro x d _ m ⟨l, h, rfl⟩ hm
   obtain ⟨b', e0, _, h1⟩ := stands _ hm
   have h2 := passed _ hm
   rw [e0] at h2
   obtain ⟨a, ha, h3⟩ := h1 l h
   have key := h2 _ (List.mem_map_of_mem ha)
-  rcases h3 with h3 | ⟨y, e, h3, h4⟩
-  · have hs := firmAt_still hb h
+  rcases h3 with ⟨h3, _⟩ | ⟨y, e, h3, _, h4⟩
+  · have hs := nearAt_still hb h
     rw [show ∀ (p : Loan) w, ({ p with w := w } : Loan).loc = p.loc from fun _ _ => rfl, show (a.then_ { loc := .out x d }).loc = a.loc from rfl, h3] at key
     rcases key with key | key
-    · cases l <;> first | exact hs.elim | cases key
+    · cases e : l.loc <;> rw [e] at hs key <;> first | exact hs.elim | cases key
     · exact plain _ _ key hs
   · rw [show ∀ (p : Loan) w, ({ p with w := w } : Loan).loc = p.loc from fun _ _ => rfl, show (a.then_ { loc := .out x d }).loc = a.loc from rfl, h3] at key
     rcases key with key | key
     · cases key
-    · exact noin y e l m h4 (inner ▸ key)
+    · exact noin y e l.loc m ⟨_, h4, rfl⟩ (inner ▸ key)
 #print axioms firm_noin
 end Ku.G

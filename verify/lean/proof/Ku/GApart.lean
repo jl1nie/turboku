@@ -39,7 +39,7 @@ theorem from_cases {l : Loc} {k0 : Ref} (h : From g ρ l k0) : (∃ x, l = .var 
   cases l with
   | var x => exact .inl ⟨x, rfl, h⟩
   | glob n => obtain ⟨h1, h2, h3, h4⟩ := h; exact .inr (.inr (.inr ⟨trivial, .inl (h1 ▸ h2), plain_nil h3 h4⟩))
-  | out x d => exact h.elim (fun h => .inr (.inl ⟨x, d, rfl, h⟩)) fun ⟨l, h1, _, _, h2⟩ => .inr (.inr (.inl ⟨x, d, l, rfl, h1, h2⟩))
+  | out x d => exact h.elim (fun h => .inr (.inl ⟨x, d, rfl, h⟩)) fun ⟨l, h1, _, _, h2⟩ => .inr (.inr (.inl ⟨x, d, l, rfl, h1.firm, h2⟩))
   | node => exact .inr (.inr (.inr ⟨trivial, .inr (.inr h.1), h.2⟩))
   | text => exact .inr (.inr (.inr ⟨trivial, .inr (.inl h.1), plain_nil h.2.1 h.2.2⟩))
   | raw => exact h.elim

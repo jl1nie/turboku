@@ -321,13 +321,13 @@ theorem put_cov_node_or_nested (hc : Cov g ρ st f) (W : Wr c g ρ st a x st' q 
     · right
       exact ⟨fun h => by rw [← h1.rest.1] at h; exact (h2.stale _ h).resolve_left hw, fun h => by rw [← h1.rest.2.2.1]; exact (h2.renew _ h).resolve_left hw, fun h => by rw [← h1.rest.2.2.2]; exact (h2.fresh _ h).resolve_left hw⟩
   · obtain ⟨m, g4, g5⟩ := good r hr
-    have far : Firm g r ∧ 1 ≤ d ∧ (∃ l, g.firm y (min (d + 1) 3) l ∧ Spot g l r) → ∃ l, (l = loan (.out y (min (d + 1) 3)) true ∨ ∃ u, (Loc.out y d, u) ∈ f2.outs ∧ l ∈ u.loans) ∧ Good g ρ st' r l := by
+    have far : Firm g r ∧ 1 ≤ d ∧ (∃ l, ByOther g y (min (d + 1) 3) l r ∧ Spot g l r) → ∃ l, (l = loan (.out y (min (d + 1) 3)) true ∨ ∃ u, (Loc.out y d, u) ∈ f2.outs ∧ l ∈ u.loans) ∧ Good g ρ st' r l := by
       rintro ⟨e1, e3, n, e2, e4⟩
       obtain ⟨u, hu⟩ := refs_sees W.new hr
       exact ⟨_, .inl rfl, tells_out (l := loan (.out y (min (d + 1) 3)) true) (.inr ⟨n, e2, by omega, e4, e1⟩) hu rfl (fun h => h), fun _ => g5.2 (.inr e1)⟩
-    have still : a.o < g.globs ∨ (g.T a.o).node = true → Firm g r ∧ 1 ≤ d ∧ (∃ l, g.firm y (min (d + 1) 3) l ∧ Spot g l r) := fun h => by
-      have ⟨n, i1, i2⟩ := Y.led W.tab h hr; have ⟨j1, j2⟩ := R.shown y d k hk (by rw [ho]; exact h)
-      exact ⟨Y.firm W.tab h hr, j1, n, j2 n (by rw [ho]; exact i1), i2⟩
+    have still : a.o < g.globs ∨ (g.T a.o).node = true → Firm g r ∧ 1 ≤ d ∧ (∃ l, ByOther g y (min (d + 1) 3) l r ∧ Spot g l r) := fun h => by
+      have ⟨n, i1, i2, i3⟩ := Y.led W.tab h hr; have ⟨j1, j2⟩ := R.shown y d k hk (by rw [ho]; exact h)
+      exact ⟨Y.firm W.tab h hr, j1, n.loc, byOther_of (j2 n (by rw [ho]; exact i1)) i2 i3, here_of_still i2 i3⟩
     unfold Kept at hK
     cases e : q.loc with
     | var z =>
