@@ -317,3 +317,5 @@ EventPastContract.past_all_from_firm_conflict は、単純な「past の out に
 
 21:49: 新しい TypCore を導入。Typ のうち旧 outs 以外を持ち、固定した EntryPast を加えた。旧 Typ の投影は移行用で、outs 自体は一切使わない。nested_write_typ_core が通った。入れ子の書込みで新しい値の参照先が node でないという前提を一切要求せず、型保存・global/first の値の存在を示す。TypCore.same も通った。EventPastUse の tri_act_past は実際の act の「actOn より前」の Fact について past 記録を引き出し、tri_past_loans は outgoing loans 全件について同じ記録を出す。past_recorded_entry_nonnode は非例外の実際の直接入口番地に適用する。4+3補題 Lean4.37.1、sorryなし・標準3公理以内。
 Finds.Clean を PastClean にし、新 tri_stales/tri_looks/tri_looks' が使うようにした。旧 inLoc の証明は LegacyClean 明記の移行中の条件付き経路として残る（Typ.outs を使うため完成ではない）。Moves は Up.past と passed のFact保存に適応しコンパイル済み。次は TypCore の全局所保存と E の inLoc/step/there を移し、put/fill/swap の WriteOutSafe を実際のイベント定理から除く。
+
+- root_write_typ_core：根への書込みも WriteOutSafe なし。Wr.back と Wr.new の厳密な Fits から Typed を直接示し、global/first を保存。TypCore.grow も通り、元の番地の型表を保ちながら EntryPast も保存（vars/outs/globs の番地上限は Live/Fine から出す）。いずれも Lean4.37.1 標準3公理以内。再構築の Acts/Fitted も past 追加後に通ったので機械的なUp欄・passed保存の修正を記録する。

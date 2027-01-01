@@ -67,6 +67,82 @@ theorem nested_write_typ_core {c : Cx} {g : Call} {ρ : Env} {st s : St}
     obtain ⟨b',hb',_,_⟩ := (write_objs wr.ok).2 0 b hb
     exact ⟨b',hb',(wr.lasts 0 b b' hb hb').trans hl⟩
 
+/-- The whole-object write case also needs no WriteOutSafe. Its
+strict type information follows from the real write and Wr.new. -/
+theorem root_write_typ_core {c : Cx} {g : Call} {ρ : Env} {st s : St}
+    {a : Base.At} {v : Val} {q : Loan} {t : Ty}
+    (wr : Wr c g ρ st a v s q t) (h : TypCore c g ρ st)
+    (root : a.way = []) : TypCore c g ρ s := by
+  have ty : (g.T a.o).ty = t := by simpa [root,tyAt] using wr.ty
+  have typed : Typed g.S g.T s := by
+    refine ⟨?_,?_,?_⟩
+    · intro o b hb
+      obtain ⟨b0,hb0,_,_,hv⟩ := wr.back hb
+      rcases hv with ⟨_,eq⟩ | ⟨rfl,_,he⟩
+      · rw [eq]; exact h.typed.fits _ _ hb0
+      · rw [root] at he
+        simp only [Val.set,Got.ok.injEq] at he
+        rw [← he,ty]
+        exact .inr wr.new
+    · intro o b hb
+      obtain ⟨b0,hb0,ha,_,_⟩ := wr.back hb
+      rw [ha]; exact h.typed.node _ _ hb0
+    · intro o b hb ht
+      obtain ⟨b0,hb0,_,_,_⟩ := wr.back hb
+      exact h.typed.text _ _ hb0 ht
+  refine {h with typed := typed, full := ?_, first := ?_}
+  · intro n hn
+    obtain ⟨b,hb,hl,hv⟩ := h.full n hn
+    obtain ⟨b',hb',_,he⟩ := (write_objs wr.ok).2 n b hb
+    have live := wr.lasts n b b' hb hb'
+    rcases he with ⟨_,eq⟩ | ⟨_,_,hs⟩
+    · exact ⟨b',hb',live.trans hl,eq ▸ hv⟩
+    · exact ⟨b',hb',live.trans hl,by rw [root] at hs; simp only [Val.set,Got.ok.injEq] at hs; rw [← hs]; exact wr.new.some⟩
+  · obtain ⟨b,hb,hl⟩ := h.first
+    obtain ⟨b',hb',_,_⟩ := (write_objs wr.ok).2 0 b hb
+    exact ⟨b',hb',(wr.lasts 0 b b' hb hb').trans hl⟩
+
+/-- Extending the table is independent of what is stored through out.
+The existing object types, including the entry nodes, are unchanged. -/
+theorem TypCore.grow {c : Cx} {g : Call} {U : Objs} {ρ : Env} {st : St}
+    (h : TypCore c g ρ st) (le : Objs.le g.T U) (mem : Mem g.S g.T st)
+    (varsBound : ∀ x o, ρ.lookup x = some o → o < g.T.n)
+    (outsBound : ∀ x d r, g.outs x d r → r.o < g.T.n)
+    (globBound : g.globs ≤ g.T.n)
+    (kinds : ∀ o, (U o).text = true → (U o).node = false) :
+    TypCore c {g with T := U} ρ st := by
+  refine ⟨h.mine,h.inner,h.hot,h.D,?_,?_,h.full,h.first,?_,kinds,?_,h.entry.grow le outsBound⟩
+  · refine ⟨?_,?_,?_⟩
+    · intro o b hb
+      rcases h.typed.fits o b hb with hv | hv
+      · exact .inl hv
+      · have ho := (List.getElem?_eq_some_iff.mp hb).1
+        rw [mem.size] at ho
+        exact .inr (by rw [show U o = g.T o from le.2 o ho]; exact fits_le le hv)
+    · intro o b hb
+      have ho := (List.getElem?_eq_some_iff.mp hb).1
+      rw [mem.size] at ho
+      change (U o).node = true ↔ b.arena.isSome = true
+      rw [le.2 o ho]; exact h.typed.node o b hb
+    · intro o b hb ht
+      have ho := (List.getElem?_eq_some_iff.mp hb).1
+      rw [mem.size] at ho
+      change (U o).text = true at ht
+      rw [le.2 o ho] at ht
+      obtain ⟨n,hn⟩ := h.typed.text o b hb ht
+      exact ⟨n,by change (U o).ty = _; rw [le.2 o ho,hn]⟩
+  · intro x o ho
+    change (U o).ty = _ ∧ (U o).node = false
+    rw [le.2 o (varsBound x o ho)]; exact h.vars x o ho
+  · intro n hn
+    change (U n).ty = _
+    rw [le.2 n (Nat.lt_of_lt_of_le hn globBound)]; exact h.globTy n hn
+  · intro n hn
+    change (U n).node = false
+    rw [le.2 n (Nat.lt_of_lt_of_le hn globBound)]; exact h.globs n hn
+
+#print axioms TypCore.grow
+#print axioms root_write_typ_core
 #print axioms Typ.core
 #print axioms TypCore.same
 #print axioms nested_root_present

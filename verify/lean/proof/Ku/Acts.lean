@@ -94,7 +94,7 @@ theorem Free.of_eq {L L' : List Loan} (h : Free c q es L) (e : L' = L) : Free c 
 /-- **`act` where something is put**: also who is on the way leads nowhere there. -/
 theorem tri_write {by_ : List Nat} {H : List VF} : Tri c (fun w => w.f = f ∧ w.held = H) (act q (.of es) by_) fun _ w => Acted c q es f w.f ∧ w.held = H ∧ Told c q (.of es) ∧ ∀ v ∈ H, Free c q es v.loans := by
   unfold act
-  refine tri_bind (tri_told' (F := fun w => w.f = f ∧ w.held = H) fun _ _ h => h) fun _ => by_read (by_get fun w0 => ?_)
+  refine tri_bind (tri_told' (F := fun w => w.f = f ∧ w.held = H) fun _ _ h => h) fun _ => by_seq (tri_passed_frame fun _ _ h => h) fun _ => by_read (by_get fun w0 => ?_)
   refine tri_bind (Q := fun _ w => Acted c q es f w.f ∧ w.held = H ∧ Told c q (.of es)) (tri_upd fun w hw => ⟨by rw [hw.2.1.1]; exact acted _ _, hw.2.1.2, hw.2.2⟩) fun _ => ?_
   simp only [Option.all_none, ite_true]
   unfold holders
