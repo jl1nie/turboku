@@ -484,3 +484,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 00:56: EventMakeShapeReady追加。実makes成功で値列長=Part列長、GrownでMakeReady保存、Shape.makeから型列とShape.partsを固定し任意の実成功makes/Grown後MakeReadyを導出（shape_make_ready_after_parts）。F ordinary defのMakeReady仮定の消去に使える。標準3以下。
 
 00:59: EventMakeShapeReadyのmakeTypesを実World・Make・型・partsの関数として定義し、Shape.makeが通ればその**固定された**tsでShape.partsと任意の実値列にMakeReadyが成り立つことを証明（shape_make_types_ready）。任意の型列に対するparts ruleを要求しない。標準3公理のみ。
+
+00:59: EventPastDefMeta。実event_def_ordinary_metadata_coreでnoPtr（参照型全除外）をなくし、実post-partsのmetadataRaw=falseだけでBase.step/Judge全def接続。event_def_ordinary_shape_coreではMakeReadyを仮定から消し、実Shape.make及び具体的makeTypesに固定したDeadCorePartsRulesから証明。既存makes/Grown/実assign/cleanup/edgeでAtCore/Liveを返す。標準3公理のみ。ReadyScalar/AssignDeadRule/数・G/H/I条件は残る。
