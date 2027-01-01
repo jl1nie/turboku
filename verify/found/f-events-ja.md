@@ -409,3 +409,6 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 23:12: EventPastDefLendSome。空の .some_ が実stepで.stopとなる修正の上で、.some_と実 .elem .any の等式、選んだ要素のFound'/strict Fits/Said、More/Live保持、Judgeの実 usable から root full を導き、DeadCorePartRule へ接続した。Shape.part の iterator-specific な形の包括検査はIに残る。標準3公理のみ。
 
 23:12: 深いlook修正版再比較 13844例、新受理6051、拒否7222、木なし571、bad/lost=0/0、判定差0、受理ok0=74。比較継続。
+
+23:15: EventPastDefClosure（167e307）とEventPastDefClosureEvent。実の captures forIn/getsFuns の探索を通って全捕捉変数が full、Fact不変を証明。実 .code の capture 番地を EnvT と static capture 型から strict Fits/Said に結び、実Base.step/Judge.does の .clo（parts空、Meanが出力する形）を set→cleanup/edgeまでAtCore/Live保存。Gのclosure呼出し・gets summaryの意味は別の契約、Iの parts空はMean 260行の生成由来。標準3公理のみ。
+新Judge下の再構築は既存依存318ファイル全部通過、追加証明込み332ファイルまで再構築成功（このclosure追加前）。
