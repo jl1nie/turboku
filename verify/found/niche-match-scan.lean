@@ -59,6 +59,12 @@ def main (args : List String) : IO Unit := do
       match load row 1 with
       | .error _ => missing := missing+1
       | .ok p =>
+        -- Match fullroom-old-all and owned-begin-audit: a partial tree is
+        -- not an executable program for the corpus comparison.
+        if !p.fs.any (fun f => f.name == "main" || f.name.startsWith "t_") ||
+            p.fs.any (fun f => (f.name == "main" || f.name.startsWith "t_") && f.evs.isEmpty) then
+          missing := missing+1
+          continue
         programs := programs+1
         let n := bareCount p
         if n == 0 then continue
@@ -96,6 +102,8 @@ def main (args : List String) : IO Unit := do
           if !new && machineClean newRun then
             let extra := q.runs r2 96 2500
             IO.println s!"RECHECK {p.name} {extra}"
+        if old && !machineClean oldRun then
+          throw (IO.userError s!"STOP old accepted bad/lost: {p.name} {oldRun}")
         if new && !machineClean newRun then
           throw (IO.userError s!"STOP new accepted bad/lost: {q.name} {newRun}")
   IO.println s!"SUM programs {programs} missing {missing} targets {targets} changedPrograms {changedPrograms} bareOld {bareOld} bareRemaining {bareRemaining} oldAccept {oldAccept} newAccept {newAccept} oldAcceptNewReject {oldYesNewNo} oldRejectNewAccept {oldNoNewYes} oldShapeOk {oldOk} newShapeOk {newOk} pairedOldOk {pairedOldOk} pairedNewOk {pairedNewOk} machineRuns {machineRuns} oldAcceptedBadLost {oldAcceptedBadLost} newRejectedBadLost {newRejectedBadLost} oldAcceptNewRejectBadLost {oldAcceptNewRejectBadLost}"
