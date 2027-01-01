@@ -1,0 +1,6 @@
+2027-01-01T17:18:08.7491853Z SUM programs 792 missing 8 accepted 345 mismatch 0 graphBad 0 eventBad 0 scopedShapeOk 303
+2027-01-01T17:18:08.7492533Z ALL { events := 575598, failedOld := 8992, failedNew := 8992, okOld := 0, okNew := 0 }
+2027-01-01T17:18:08.7493220Z REACHED { events := 40826, failedOld := 128, failedNew := 128, okOld := 258, okNew := 258 }
+2027-01-01T17:18:08.7493815Z MARK_ONLY { events := 40466, failedOld := 68, failedNew := 68, okOld := 303, okNew := 303 }
+2027-01-01T17:18:08.7494566Z BARE_STATIC_POTENTIAL { events := 40466, failedOld := 68, failedNew := 43, okOld := 303, okNew := 328 } (not verified active tags)
+2027-01-01T17:18:08.7495791Z CONDITIONAL { events := 35615, failedOld := 68, failedNew := 68, okOld := 303, okNew := 303 }
