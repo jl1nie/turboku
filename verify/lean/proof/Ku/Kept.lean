@@ -130,10 +130,10 @@ def Ready (S : World) (pr : Prog) (seen : Nat → Nat → Bool) (T : Objs) (st :
   | .call k args vars => FitL S T args (S.params k) ∧ EnvT S T k vars
   | .clean l => ∀ v ∈ l, ∃ t, Fit_ S T v t
   | .vars _ ρ => ∃ k, EnvT S T k ρ
-def Out (S : World) (U : Objs) (v : Val) : Todo → Prop | .ev k .. | .call k .. => Fit_ S U v (S.ret k) | _ => True
+def OutFit (S : World) (U : Objs) (v : Val) : Todo → Prop | .ev k .. | .call k .. => Fit_ S U v (S.ret k) | _ => True
 def isEv : Todo → Bool | .ev .. => true | _ => false
 def Keeps (S : World) (pr : Prog) (seen : Nat → Nat → Bool) (rest : Rest) : Prop := ∀ (todo : Todo) (st : St) (T : Objs) (v : Val) (st' : St), Mem S T st → GlobT S T → Ready S pr seen T st todo → rest todo st = .ok (v, st') →
-  ∃ U, Objs.le T U ∧ Mem S U st' ∧ (isEv todo = false → st'.asked = st.asked) ∧ Out S U v todo
+  ∃ U, Objs.le T U ∧ Mem S U st' ∧ (isEv todo = false → st'.asked = st.asked) ∧ OutFit S U v todo
 /-- How an event comes out. -/
 def Ends (S : World) (T : Objs) (k : Nat) (r : Got (Val × St)) : Prop := ∀ v st', r = .ok (v, st') → ∃ U, Objs.le T U ∧ Mem S U st' ∧ Fit_ S U v (S.ret k)
 theorem Ends.le (hl : Objs.le T U) (h : Ends S U k r) : Ends S T k r := fun v st' e => by obtain ⟨V, h1, h2⟩ := h v st' e; exact ⟨V, hl.trans h1, h2⟩
@@ -409,7 +409,7 @@ theorem step_keeps (hp : Fit S pr seen) (hr : Keeps S pr seen rest) : Keeps S pr
     cases l with
     | nil => simp only [step, Got.ok.injEq, Prod.mk.injEq] at ok; obtain ⟨rfl, rfl⟩ := ok; exact ⟨T, .refl, hm, fun _ => rfl, trivial⟩
     | cons w l =>
-      have key : ∀ {s1 : St} {U : Objs}, Objs.le T U → Mem S U s1 → s1.asked = st.asked → rest (.clean l) s1 = .ok (v, st') → ∃ U, Objs.le T U ∧ Mem S U st' ∧ (isEv (.clean (w :: l)) = false → st'.asked = st.asked) ∧ Out S U v (.clean (w :: l)) := by
+      have key : ∀ {s1 : St} {U : Objs}, Objs.le T U → Mem S U s1 → s1.asked = st.asked → rest (.clean l) s1 = .ok (v, st') → ∃ U, Objs.le T U ∧ Mem S U st' ∧ (isEv (.clean (w :: l)) = false → st'.asked = st.asked) ∧ OutFit S U v (.clean (w :: l)) := by
         intro s1 U h1 h2 h3 h4
         obtain ⟨V, k1, k2, k3, _⟩ := hr (.clean l) s1 U v st' h2 (hg.le h1) (fun u hu => by obtain ⟨t, h⟩ := hd u (List.mem_cons_of_mem _ hu); exact ⟨t, fits_le h1 h⟩) h4
         exact ⟨V, h1.trans k1, k2, fun _ => (k3 rfl).trans h3, trivial⟩
@@ -432,7 +432,7 @@ theorem step_keeps (hp : Fit S pr seen) (hr : Keeps S pr seen rest) : Keeps S pr
     | cons x l =>
       obtain ⟨x, m⟩ := x
       have h0 : Fine S T k ρ { st with asked := none } := ⟨⟨hm.size, hm.first, hm.plain, hm.fits, hm.node, hm.text⟩, he, hg, .none⟩
-      have key : ∀ {s1 : St} {U : Objs}, Objs.le T U → Mem S U s1 → s1.asked = st.asked → rest (.vars l ρ) s1 = .ok (v, st') → ∃ U, Objs.le T U ∧ Mem S U st' ∧ (isEv (.vars ((x, m) :: l) ρ) = false → st'.asked = st.asked) ∧ Out S U v (.vars ((x, m) :: l) ρ) := by
+      have key : ∀ {s1 : St} {U : Objs}, Objs.le T U → Mem S U s1 → s1.asked = st.asked → rest (.vars l ρ) s1 = .ok (v, st') → ∃ U, Objs.le T U ∧ Mem S U st' ∧ (isEv (.vars ((x, m) :: l) ρ) = false → st'.asked = st.asked) ∧ OutFit S U v (.vars ((x, m) :: l) ρ) := by
         intro s1 U h1 h2 h3 h4
         obtain ⟨V, k1, k2, k3, _⟩ := hr (.vars l ρ) s1 U v st' h2 (hg.le h1) ⟨k, he.le h1⟩ h4
         exact ⟨V, h1.trans k1, k2, fun _ => (k3 rfl).trans h3, trivial⟩
@@ -447,7 +447,7 @@ theorem step_keeps (hp : Fit S pr seen) (hr : Keeps S pr seen rest) : Keeps S pr
         exact key k2 k3 ((k4 rfl).trans (write_asked h3)) ok
   | call k args vars =>
     obtain ⟨h1, h2⟩ := hd
-    have num : ∀ {s1 : St} {n : Int}, Mem S T s1 → s1.asked = st.asked → isNum (S.ret k) = true → (Got.ok (Val.int n, s1) : Got (Val × St)) = .ok (v, st') → ∃ U, Objs.le T U ∧ Mem S U st' ∧ (isEv (.call k args vars) = false → st'.asked = st.asked) ∧ Out S U v (.call k args vars) := by
+    have num : ∀ {s1 : St} {n : Int}, Mem S T s1 → s1.asked = st.asked → isNum (S.ret k) = true → (Got.ok (Val.int n, s1) : Got (Val × St)) = .ok (v, st') → ∃ U, Objs.le T U ∧ Mem S U st' ∧ (isEv (.call k args vars) = false → st'.asked = st.asked) ∧ OutFit S U v (.call k args vars) := by
       intro s1 n h3 h4 h5 h6; simp only [Got.ok.injEq, Prod.mk.injEq] at h6; obtain ⟨rfl, rfl⟩ := h6
       exact ⟨T, .refl, h3, fun _ => h4, isNum_fits h5⟩
     simp only [step] at ok; split at ok
