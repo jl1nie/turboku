@@ -209,3 +209,5 @@ EventDefTakePlain.dead_part_take_plain_rule: 所有物・参照・関数の meta
 EventNewFreshDead.event_new_fresh_live_dead: .def x .same [.new] の fresh 変数について actual pending node allocation→表の Grown→fresh variable→mask→掃除/辺を full Live で接続。古い物の live bit は allocation で変わらず、新変数は Live.new_env で単射/生存を保つ。DeadEdges で次の集合へ弱める。標準3公理のみ。
 
 EventNewExistingDead.event_new_existing_live_dead: .new の再利用される mine 変数の形も actual Base.set→mask→掃除→次の辺を full Live で接続。ExistingSlot の place は Live.alive から出し、VarOutDisjoint は Live の呼び出し境界と mine から出す（captured 条件不要）。標準3公理のみ。
+
+EventDefScalarMore.assign_dead_scalar_more: put と change の間に入る scalar の def は実際の gets の more 保持/消去と既存 More の scalar-frame（fresh/再束縛の両方）から AtMore/Live を返す。more=none を仮定しない。標準3公理のみ。
