@@ -10,7 +10,7 @@
 | out | ○ | ○ | 同上 |
 | point | ○ | ○ | 同上 |
 | begin | ○ | ○ | I: mine、初期化する型の zeroReady、NoVarOuts、H/I: Aside（Fits・ScalarReady・参照/コードなしは zero から導出） |
-| def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
+| def | △ | △ | 一般 ordinary/same（actual gets.more=none）・数式def（More保持）・empty（machineWhat の差まで）・new fresh/既存（mask + full Live）を接続済み。Part は num/fn/裸take/all・cut・one lend/text/plain 部分take。残りの参照を含む部分take、rest/some_/other・extra/ptr、mark/clo Make 等。I: prior/型/ScalarReady、G/H: closure/mark/arena 条件 |
 | put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elem put は非空実番地に加えて root/global まで全事象接続済み。終端elem一般も全事象接続済み。裸の mine 変数への非arena put は AtMore/Live 入口と出口まで証明済み（more が残る場合も含む）。裸の捕捉変数も非arenaで全事象接続済み。arena 全体は残り |
 | swap | △ | △ | 非arena は whole/非whole の両方を actual Base.step/Judge.does から AtMore/Live の次の辺まで接続済み。root/nested と H の mark 局所契約を含む。arena reset の接続が残り。G: 旧 closure codes, move/掃除、H/I: Aside/OutSafe/ScalarReady、I: Shape/型/Ok/辺 |
 | fill | △ | △ | 普通の nested fill は event_fill_nested_live で actual Base.step/Judge.does→AtMore/Liveの次の辺まで接続済み。入る時の more=none を I で検査する。pending root node も event_fill_node_live_dead で full Live と mask の次の辺まで接続済み。pending 側の AtMore 移行と対象形の全網羅確認が残る |
@@ -221,3 +221,5 @@ EventDefNumMore.part_num_more_live: 数の Part（数式評価を含む）を ac
 EventDefNumEvent.event_def_num_more_live は .def x .same [.num e]（数式一般）の actual Base.step と Judge.does を最後の辺まで接続。実 Part の評価、metadata が default full、実結果が .int、literal の情報一致を証明し、scalar assignment の More frame を使用。put-last と change の間の +1 の数を作る def でも AtMore を失わない。Live/Grown を返し、数の valuation/範囲と局所型・辺の I 条件を残す。標準3公理のみ。
 
 EventDefOrdinaryMore.event_def_ordinary_more_none_live は ordinary def の same を含む MakeReady の全形を、actual parts/Make/gets/flags/nums/掃除/辺と結び、AtMore/Live を返す。actual gets の後の more=none を I の局所条件として使う。scalar def の more が残る形は別の event_def_num_more_live で証明済み。parts が機械と判定で異なる .empty は次に分離する。標準3公理のみ。
+
+EventDefEmptyLive.event_def_empty_live: .empty の actual Mean.machineWhat とJudge の ps=[] の違いを分離。numbers の要素は shape の junk スロット、非numbers は実際の dummy [.num (.lit 0)] で none スロット。空リストの Fits/Said、Base.set/gets/tail/clean/辺を AtMore/Live まで接続した（actual gets.more=none は I 条件）。機械の ps と Judge の ps の一致は仮定しない。標準3公理のみ。
