@@ -374,3 +374,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 22:40: EventPastDef.lean に実際の defPartsJ の prior と途中状態に固定した DeadCorePartRule/DeadCorePartsRules を移植。数（no-to）、関数値、変数全体 take の copy/move（priorOff 実検査から前の搬送を保存）を新 AtCore と Live で証明。ordinary def は parts→make_ready→assign_core→flags/number→cleanup/edge まで接続。More を空と仮定せず実際の数・flag保持と代入の結果を受け渡す。残りの Part（部分 take/lend各 view/new/closureなど）と非ordinary Make/mask は未証明、def は部分移行。標準3公理のみ。
 
 22:42: EventPastChange.lean の LenFrame.typ_core と count_write_fit_core は旧 Typ.outs を参照せずリスト長変化の型保存を実 write から示す。change の全 R1 場合分け（数のみ、0、短縮、More の +1）と実際の Base.step / Judge.writes / Cleanup を新 AtCore/Live に接続した。一般の数式・placeの .to 読取りは共通 E/ThereCoreFor が残る。More 消去は実判定から導出。標準3公理以内。
+
+22:43: EventPastSizeMore は、size が More の根であるスライス自身を書き換える場合でも、.part の列と先頭 .to の実番地の物・道は変わらないため More が保存されることを証明。スライス型の物自身は list の番地ではないので他の場所の値は変わらない。EventPastSize は数式評価→実際の slice 長の write→LenFrameの型・Cov・Tab保存→Live→cleanupを新境界に接続。従来の SizeRules（lenRange はまだ Live へ統合前、arena は H の所属契約、数の一般 E 読取り）を区別して残す。標準3公理のみ。
