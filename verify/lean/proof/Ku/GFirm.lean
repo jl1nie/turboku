@@ -151,62 +151,65 @@ theorem tri_aheadFrom_led (own : Own c g ρ) (ht : TypCore c g ρ st) (hb : Tab 
     refine tri_bind pl fun m => ?_
     simpa only [ite_eq_left e] using tri_aheadAll_led (n := m) own ht hb hc late hr.1 hr.2
 
+/-- Where the callee's place begins here, and by how many references it goes on. -/
+theorem places_key {as_ : List (Nat × Judge.Got)} {via : List Loan} {ρ' : Env} {first : Nat → Ref → Prop} (hh : Handed g ρ st as_ via ρ' first) (x d : Nat) :
+    ∃ P : Ref → Prop, Told g ρ st P (whence as_ via x d).1 ∧
+      (∀ r, outsAt st first x d r → if d ≥ 3 then Any st (By st P (whence as_ via x d).2) r else By st P (whence as_ via x d).2 r) ∧
+      ∀ k, firmAt c g st first x d k → if d ≥ 3 then LedAny c g st (By st P (whence as_ via x d).2) (Led c g st P None' (whence as_ via x d).2) k else Led c g st P None' (whence as_ via x d).2 k := by
+  unfold whence
+  cases hx : as_.lookup x with
+  | some v =>
+    refine ⟨first x, hh.told x v hx, fun r hr => ?_, fun r hr => ?_⟩
+    · match d with
+      | 0 => exact hr.elim
+      | 1 => exact hr
+      | 2 => exact hr
+      | 3 => exact hr
+      | _ + 4 => exact hr.elim
+    · match d with
+      | 0 => exact hr.elim
+      | 1 => exact hr.elim
+      | 2 => exact hr
+      | 3 => exact hr
+      | _ + 4 => exact hr.elim
+  | none =>
+    let P : Ref → Prop := fun m => ∃ o, ρ'.lookup x = some o ∧ m = slot o
+    have one : ∀ r, first x r → ∃ k, P k ∧ Next st k r := fun r h =>
+      have ⟨o, h1, h2⟩ := hh.first x r hx h; ⟨_, ⟨o, h1, rfl⟩, h2⟩
+    have up : ∀ n r, By st (first x) n r → By st P (n + 1) r := by
+      intro n
+      induction n with
+      | zero => exact one
+      | succ n ih => exact fun r ⟨k, h1, h2⟩ => ⟨k, ih k h1, h2⟩
+    have upL : ∀ n l, Led c g st (first x) None' n l → Led c g st P None' (n + 1) l := by
+      intro n
+      induction n with
+      | zero => exact fun _ h => h.elim
+      | succ n ih => exact fun l h => h.imp (fun ⟨r, h1, h2⟩ => ⟨r, up n r h1, h2⟩) fun ⟨k, h1, h2⟩ => ⟨k, ih k h1, h2⟩
+    refine ⟨P, fun m ⟨o, h1, h2⟩ => hh.outer x o hx h1 m h2, fun r hr => ?_, fun l hl => ?_⟩
+    · match d with
+      | 0 => exact hr.elim
+      | 1 => exact up 0 r hr
+      | 2 => exact up 1 r hr
+      | 3 => exact Any.mono (fun r h => .here (up 2 r h)) hr
+      | _ + 4 => exact hr.elim
+    · match d with
+      | 0 => exact hl.elim
+      | 1 => exact hl.elim
+      | 2 => exact upL 1 l hl
+      | 3 =>
+        show LedAny c g st (By st P 3) (Led c g st P None' 3) l
+        induction hl with
+        | here h => exact .here (upL 2 _ h)
+        | tab h1 h2 => exact .tab (Any.mono (fun r h => .here (up 2 r h)) h1) h2
+        | on _ h1 ih => exact .on ih h1
+      | _ + 4 => exact hl.elim
 /-- **The places of one who is called, as in `tri_seenAs_out`, and among them all that somebody else may have led to.** -/
 theorem tri_seenAs_led (own : Own c g ρ) (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (late : Renewed c g ρ st f) {as_ : List (Nat × Judge.Got)} {via : List Loan}
     {ρ' : Env} {first : Nat → Ref → Prop} (hh : Handed g ρ st as_ via ρ' first) {a : Loan} (e : a.loc = .out x d) :
     Tri c (fun w => w.f = f) (seenAs as_ via a) fun r w => w.f = f ∧
       ∃ b, r = b.map (fun m => { m.then_ a with w := m.w && a.w }) ∧ Told g ρ st (outsAt st first x d) b ∧ ∀ k, firmAt c g st first x d k → Hits g b k := by
-  have key : ∃ P : Ref → Prop, Told g ρ st P (whence as_ via x d).1 ∧
-      (∀ r, outsAt st first x d r → if d ≥ 3 then Any st (By st P (whence as_ via x d).2) r else By st P (whence as_ via x d).2 r) ∧
-      ∀ k, firmAt c g st first x d k → if d ≥ 3 then LedAny c g st (By st P (whence as_ via x d).2) (Led c g st P None' (whence as_ via x d).2) k else Led c g st P None' (whence as_ via x d).2 k := by
-    unfold whence
-    cases hx : as_.lookup x with
-    | some v =>
-      refine ⟨first x, hh.told x v hx, fun r hr => ?_, fun r hr => ?_⟩
-      · match d with
-        | 0 => exact hr.elim
-        | 1 => exact hr
-        | 2 => exact hr
-        | 3 => exact hr
-        | _ + 4 => exact hr.elim
-      · match d with
-        | 0 => exact hr.elim
-        | 1 => exact hr.elim
-        | 2 => exact hr
-        | 3 => exact hr
-        | _ + 4 => exact hr.elim
-    | none =>
-      let P : Ref → Prop := fun m => ∃ o, ρ'.lookup x = some o ∧ m = slot o
-      have one : ∀ r, first x r → ∃ k, P k ∧ Next st k r := fun r h =>
-        have ⟨o, h1, h2⟩ := hh.first x r hx h; ⟨_, ⟨o, h1, rfl⟩, h2⟩
-      have up : ∀ n r, By st (first x) n r → By st P (n + 1) r := by
-        intro n
-        induction n with
-        | zero => exact one
-        | succ n ih => exact fun r ⟨k, h1, h2⟩ => ⟨k, ih k h1, h2⟩
-      have upL : ∀ n l, Led c g st (first x) None' n l → Led c g st P None' (n + 1) l := by
-        intro n
-        induction n with
-        | zero => exact fun _ h => h.elim
-        | succ n ih => exact fun l h => h.imp (fun ⟨r, h1, h2⟩ => ⟨r, up n r h1, h2⟩) fun ⟨k, h1, h2⟩ => ⟨k, ih k h1, h2⟩
-      refine ⟨P, fun m ⟨o, h1, h2⟩ => hh.outer x o hx h1 m h2, fun r hr => ?_, fun l hl => ?_⟩
-      · match d with
-        | 0 => exact hr.elim
-        | 1 => exact up 0 r hr
-        | 2 => exact up 1 r hr
-        | 3 => exact Any.mono (fun r h => .here (up 2 r h)) hr
-        | _ + 4 => exact hr.elim
-      · match d with
-        | 0 => exact hl.elim
-        | 1 => exact hl.elim
-        | 2 => exact upL 1 l hl
-        | 3 =>
-          show LedAny c g st (By st P 3) (Led c g st P None' 3) l
-          induction hl with
-          | here h => exact .here (upL 2 _ h)
-          | tab h1 h2 => exact .tab (Any.mono (fun r h => .here (up 2 r h)) h1) h2
-          | on _ h1 ih => exact .on ih h1
-        | _ + 4 => exact hl.elim
+  have key := places_key (c := c) hh x d
   obtain ⟨P, h1, h2, h3⟩ := key
   unfold seenAs
   rw [e]
