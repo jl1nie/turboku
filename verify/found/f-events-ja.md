@@ -370,3 +370,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 22:38: `EventPastFillNested.lean` の tri_find_core_ready は no-to 又は old=false の実 find を共通化。実 hand から先の入れ子 fill を E の find / store / 実 write / cleanup / edge まで AtCore と Live でつないだ。WriteOutSafe は廃止。実際の書込み先が node の場合だけ There/Firm。More=none は I 検査、根の Shared/mask と old=true/.to は残件。fill は部分移行。標準3公理以内。
 
 22:39: EventPastSwapOther.lean で非 whole の実 swap を新境界へ接続。実際の there/old-value read→inLoc gather→書込み→old値の Said 保存→印の付替え→Base.set への返却→cleanup/edge。旧 Typ.outs/WriteOutSafe は不要。GatherReady は実際に読み出す旧値のローンについて OutRenewReady（old=false なら無条件）、一般の old=true の実来歴とコードの G 契約は残件。SwapCoreMarkRule は H、marky=false では自動で成り立つ。swap の whole 分岐は別。標準3公理のみ。
+
+22:40: EventPastDef.lean に実際の defPartsJ の prior と途中状態に固定した DeadCorePartRule/DeadCorePartsRules を移植。数（no-to）、関数値、変数全体 take の copy/move（priorOff 実検査から前の搬送を保存）を新 AtCore と Live で証明。ordinary def は parts→make_ready→assign_core→flags/number→cleanup/edge まで接続。More を空と仮定せず実際の数・flag保持と代入の結果を受け渡す。残りの Part（部分 take/lend各 view/new/closureなど）と非ordinary Make/mask は未証明、def は部分移行。標準3公理のみ。
