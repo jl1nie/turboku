@@ -195,3 +195,5 @@ EventMaskedHandDead.masked_hand_live_dead: pending mask のままで actual hand
 EventFillRootDead.fill_root_live_dead: pending root node の fill Root は旧 LiveBase の Cov/Typ/Tab を再利用し、実 write と C の Fine から full Live（inj/alive を含む）を保存。node の番地は変数の番地でないため ScalarReady の追加条件は不要。標準3公理のみ。
 
 EventFillRootEventDead.event_fill_node_live_dead は pending root node の actual fill を full Live で hand→node write→unmask→掃除→MaskEdgeRule に接続。DeadEdges で次の集合に弱める。既存の LiveBase だけの定理から inj/alive も渡せるようにした。標準3公理のみ。pending AtMore と対象形の網羅確認は別に行う。
+
+EventDefLendSlice.dead_part_lend_slice_rule: def の lend .all/.cut（通常の判定 extra=false/ptr=false）を実際の Base.Part.make / Judge.lend に接続。配列/list の Fits と実際の count、既存の bare/zero slice の長さから Bad を除外し、E の lend_val と C の part_keeps で strict Fits/Said/At/Live と以前の Carried を保つ。rootFull は actual lend の usableAt から導出し、仮定しない。Seeable/Shape、数の対応は局所 I 条件。標準3公理のみ。
