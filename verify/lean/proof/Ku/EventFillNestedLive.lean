@@ -52,6 +52,50 @@ theorem fill_nested_write_live {S : World} {c : Cx} {g : Call} {k : Nat}
   have live' := live.write at_.toAt (live.fine.write ty (fits_relax fit) hw) hw (fun _ _ he => (nested he).elim)
   exact ⟨s,hw,AtMore.no_more ⟨cov,typ,tab⟩ ((fill_stores_more ok).trans more),live'⟩
 
+theorem fill_nested_place_live {S : World} {c : Cx} {g : Call} {k : Nat}
+    {ρ : Env} {st : St} {d : List Nat} {w : W} {v : Val} {G : Judge.Got}
+    {p : Place} {t : Ty}
+    (at_ : AtMore c g ρ st w.f) (live : Live S g k ρ st d)
+    (ty : ReadType c g ρ p t false)
+    (rootFull : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
+    (said : Said g ρ st v t G.v) (fit : Fits g.S false g.T v t) (full : G.v.has = .full)
+    (okFind : Ok c (fillFind c w p).2)
+    (okStores : Ok c (fillPost c w p G))
+    (nested : ∀ a s, st.place ρ p = .ok (a,s) → a.way ≠ [])
+    (rely : Rely c g ρ)
+    (free : FillFree c (fillFind c w p).1.at_ (turns g.S.D t) (fillFind c w p).2.f)
+    (apart : ∀ q ∈ (fillFind c w p).1.at_, Apart c g ρ q (turns g.S.D t))
+    (freeV : ∀ q ∈ (fillFind c w p).1.at_, Free c q (turns g.S.D t) G.v.loans)
+    (node : ∀ a s, st.place ρ p = .ok (a,s) → (g.T a.o).node = true → ∀ r ∈ refs v, There s r ∧ Firm g r)
+    (outSafe : ∀ a s, st.place ρ p = .ok (a,s) → WriteOutSafe c g s a v)
+    (aside : ∀ a s s', st.place ρ p = .ok (a,s) → s.write a v = .ok s' → Aside g ρ s' (fillPost c w p G).f)
+    (more : w.f.more = none) :
+    Safe ((st.place ρ p).bind fun (a,s) => s.write a v) fun s =>
+      AtMore c g ρ s (fillPost c w p G).f ∧ Live S g k ρ s d := by
+  obtain ⟨hr,ht,hi⟩ := ty
+  obtain ⟨hfact,hfind⟩ := (tri_find at_.tab at_.typ at_.cov hr ht hi rootFull).spec w rfl okFind
+  rcases hfind with hstop | ⟨a,s,hs,he,hfound⟩
+  · simp [hstop,Got.bind,Safe]
+  · rcases hfound with found | ⟨hfalse,_⟩
+    · obtain ⟨u,hu,_,hty⟩ := found.here
+      obtain ⟨q,hq,way⟩ := found.loan
+      have aty := here_ty found.here
+      have rty := found.ty
+      have hat : AtMore c g ρ s (fillFind c w p).2.f := hfact.symm ▸ at_.same hs
+      have hm : (fillFind c w p).2.f.more = none := by rw [show (fillFind c w p).2.f = w.f from hfact]; exact more
+      obtain ⟨s',hw,after,later⟩ := fill_nested_write_live
+        (w := (fillFind c w p).2) (r := (fillFind c w p).1) (p := p)
+        hat (live.same hs) hu (nested a s he) (rty.symm ▸ aty)
+        (rty.symm ▸ fit) way (rty.symm ▸ apart q hq) (node a s he)
+        rely hq (rty.symm ▸ Ku.Event.same_said hs said) full (rty.symm ▸ free)
+        (rty.symm ▸ freeV q hq) okStores (outSafe a s he) (aside a s · he) hm
+      rw [he,Got.bind]
+      dsimp only
+      rw [hw]
+      exact ⟨after,later⟩
+    · cases hfalse
+
+#print axioms fill_nested_place_live
 #print axioms fill_stores_more
 #print axioms fill_nested_write_live
 end Ku.Event.Revised
