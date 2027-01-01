@@ -6,7 +6,7 @@ oldbin=pathlib.Path(os.environ["OLD_DUMPER"]); batch=int(os.environ.get('BATCH',
 for src in sys.argv[2:]:
  p=pathlib.Path(src);corpus=(lzma.open(p,'rt') if p.suffix=='.xz' else p.open()).read().split('### ')[1:]
  print('START',p.name,len(corpus),flush=True)
- counts=dict(programs=0,compiler_accepted=0,no_tree=0,judge_taken=0,judge_refused=0,mean_events=0,mean_functions=0,untyped_takes=0,prior_candidates=0,prior_functions=0,prior_events=0,verdict_equal=0,machine_equal=0,machine_changed_long=0,with_long=0,without_long=0,ok_changed=0,stop_changed=0,changed_changed=0,bad_equal=0)
+ counts=dict(programs=0,compiler_accepted=0,no_tree=0,judge_taken=0,judge_refused=0,mean_events=0,mean_functions=0,untyped_takes=0,prior_candidates=0,prior_functions=0,prior_events=0,verdict_equal=0,machine_equal=0,machine_checked=0,machine_changed_long=0,with_long=0,without_long=0,ok_changed=0,stop_changed=0,changed_changed=0,bad_equal=0)
  end=min(len(corpus),start+limit) if limit else len(corpus)
  for i in range(start,end,batch):
   if stop.exists():print('STOPPED',p.name,i,json.dumps(counts),flush=True);sys.exit(1)
@@ -44,6 +44,8 @@ for src in sys.argv[2:]:
     _,name,v,u=l.split('\t');newv[name]=v;unt[name]=int(u)
   for exp,row in zip(sub,rows):
    name=exp.splitlines()[0];lines=row.splitlines();assert lines[0]==name
+   if not empty_only and oldrows[sub.index(exp)].splitlines()[1]!=lines[1]:
+    print('COMPILER_VERDICT_CHANGED',name,oldrows[sub.index(exp)].splitlines()[1],lines[1],flush=True);stop.touch();sys.exit(1)
    if lines[1]=='! CRASH':print('CRASH',name,flush=True);stop.touch();sys.exit(2)
    if name not in cases:break
    status,me,mf,pc,pf,pe,b=cases[name]
@@ -69,7 +71,7 @@ for src in sys.argv[2:]:
     failure=bad.get(name,[])+([f'VERDICT_CHANGED old={ov} new={nv}'] if not empty_only and nv!=ov else [])+([f'MACHINE_CHANGED old={om.get(name)} new={nm.get(name)} long={long.get(name)}'] if machineBad else [])
     (root/f'failure-{runid}.ku').write_text(exp.partition('\n')[2]);(root/f'failure-{runid}.txt').write_text(f'corpus={p.name} index={i+sub.index(exp)} compiler={said} judge={status}\n'+ '\n'.join(failure)+'\n'+row)
     print('PRE_FAILURE_COUNTS',json.dumps(counts),flush=True);print('FAILED',p.name,name,said,status,*failure,sep='\n',flush=True);sys.exit(1)
-   counts['programs']+=1;counts['compiler_accepted']+=lines[1]=='=';counts['no_tree']+=status=='no_tree';counts['judge_taken']+=status=='taken';counts['judge_refused']+=status=='refused';counts['mean_events']+=me;counts['mean_functions']+=mf;counts['untyped_takes']+=unt.get(name,0);counts['prior_candidates']+=pc;counts['prior_functions']+=pf;counts['prior_events']+=pe;counts['verdict_equal']+=not empty_only;counts['machine_equal']+=not empty_only and name in nm
+   counts['programs']+=1;counts['compiler_accepted']+=lines[1]=='=';counts['no_tree']+=status=='no_tree';counts['judge_taken']+=status=='taken';counts['judge_refused']+=status=='refused';counts['mean_events']+=me;counts['mean_functions']+=mf;counts['untyped_takes']+=unt.get(name,0);counts['prior_candidates']+=pc;counts['prior_functions']+=pf;counts['prior_events']+=pe;counts['verdict_equal']+=not empty_only;counts['machine_checked']+=not empty_only and name in nm;counts['machine_equal']+=not empty_only and name in nm and not changed
   if len(cases)!=len(sub):print('MISMATCH',len(cases),len(sub),js.stdout[-2000:],flush=True);stop.touch();sys.exit(2)
-  if i==0 or (i//batch)%10==0:print('progress',counts['programs'],json.dumps(counts),flush=True)
+  if True:print('progress',counts['programs'],json.dumps(counts),flush=True)
  print('DONE',p.name,json.dumps(counts),flush=True)

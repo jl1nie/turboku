@@ -8,3 +8,5 @@
 - 過去の empty-shape-room-inspect.lean は d9c9b00 に固定された診断用であり、storageRoomCheck を削除した新版では使わない。
 
 155ファイル（Event 107個）の空の out からの再コンパイル完了。エラー・sorry 0、標準公理のみ。fullroom-proof-build.log に保存。5回帰で旧/新を同条件12種で比べた集計は一致（list1000 は ok 9 stop 3、その他 ok 12 stop 0、全 bad 0）。以前の2,318件には empty-only を実行し、c2_near index=270 から独立した旧新比較を再開した。
+
+過去の2,318件の empty-room 再検査をすべて終了: tab 640、fm 576、new 512、unset 320、near 270。不一致0。c2_near の停止例を越え、最初の96件の比較では判定96件一致、受理32件の bad/lost 一致、長い型を含む16件で ok/stop の集計が変化。changed の差0。短い型だけの例はこの96件の受理分にはない。残りを実行中。
