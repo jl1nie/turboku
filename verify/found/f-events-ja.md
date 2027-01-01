@@ -444,3 +444,6 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 
 
 23:43: EventReachedWrite。実actの書き換えで旧ローングラフの全辺が残ることと、成功した書き込みで書く前の全HeldReachローンにhitsが無いことを証明（tri_write_reached）。標準3公理のみ。
+
+
+23:43: EventReachedGone。実move-outは変数の行を消した後に検査するが、その変数に達する経路は消えた行を辿る前に検出される。実tri_leaves_reachedで書く前の全HeldReachローンが移動変数を指さないことを証明。標準3公理のみ。
