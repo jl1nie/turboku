@@ -72,3 +72,72 @@ theorem new_def_machine {pr : Prog} {rest : Rest} {fuel k i x : Nat}
 #print axioms new_def_after
 #print axioms new_def_machine
 end Ku.Event.Revised
+
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
+theorem new_tail_fact {c : Cx} {x : Nat} {w : W} :
+    (newDefTail c x w).f = (if x < c.f.names.size then {w.f with flags := w.f.flags.filter (·.1 != x)}
+      else {w.f with lit := none}) := by
+  unfold newDefTail
+  by_cases hx : x < c.f.names.size <;> simp only [hx,ite_true,ite_false] <;> rfl
+
+theorem new_tail_pending {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W} {x : Nat}
+    (h : PendingAt c g ρ st w.f x) :
+    PendingAt c g ρ st (newDefTail c x w).f x := by
+  rw [new_tail_fact]
+  split
+  · exact ⟨⟨{h.at_.cov with flags := fun y l hl => h.at_.cov.flags y l (List.mem_filter.mp hl).1},h.at_.typ,h.at_.tab⟩,h.pending,h.full⟩
+  · exact ⟨⟨{h.at_.cov with size := h.at_.cov.size},h.at_.typ,h.at_.tab⟩,h.pending,h.full⟩
+
+theorem Pending.same {ρ : Env} {st s : St} {x : Nat} (h : Pending ρ st x) (hs : Same st s) :
+    Pending ρ s x := by
+  obtain ⟨o,b,born,he,hb,hl,hv,ha⟩ := h.node
+  exact ⟨⟨o,b,born,by rw [hs.var]; exact he,by rw [hs.objs]; exact hb,hl,hv,ha⟩⟩
+
+theorem PendingAt.same {c : Cx} {g : Call} {ρ : Env} {st s : St} {f : Fact} {x : Nat}
+    (h : PendingAt c g ρ st f x) (hs : Same st s) : PendingAt c g ρ s f x :=
+  ⟨h.at_.same hs,h.pending.same hs,h.full⟩
+
+def PendingCleanRule (c : Cx) (rest : Rest) (g : Call) (ρ : Env)
+    (st : St) (w : W) (l : List (Nat × Bool)) (x : Nat) : Prop :=
+  PendingAt c g ρ st w.f x → Ok c ((cleanJ l c) w).2 →
+    Safe (rest (.vars l ρ) st) fun (_,s') =>
+      ∃ g', Grown g g' ∧ PendingAt c g' ρ s' ((cleanJ l c) w).2.f x
+
+/-- The straight-through selector after new needs the ordinary cleanup
+induction contract with the same pending handle, and an I static-plan edge.
+The actual edge is proved by goes_any rather than assumed. -/
+theorem pending_done_any {M : MaskForm} {rest : Rest} {k i x : Nat} {e : Ev}
+    {g g' : Call} {ρ : Env} {st : St} {w mid : W}
+    (grown : Grown g g') (h : PendingAt (M.cx k) g' ρ st mid.f x)
+    (eq : judgeAfter (M.cx k) i w = (cleanJ e.gone (M.cx k) mid).2)
+    (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k) mid).2))
+    (clean : PendingCleanRule (M.cx k) rest g' ρ st mid e.gone x)
+    (hb : e.by_ = .any) (hj : ((M.cx k).f.evs.getD i default).by_ = .any)
+    (ht : ((M.cx k).f.evs.getD i default).to = e.to)
+    (ends : (judgeAfter (M.cx k) i w).ends = false)
+    (plan : ∀ t ∈ e.to, M.pending k t = some x)
+    (edge : MaskEdgeRule M rest k i w g ρ)
+    (notTag : ∀ p, e.what ≠ .tag p) :
+    Safe (doneE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
+  unfold doneE
+  refine Safe.bind (clean h ok) fun (_,s) _ ⟨g'',gr,hp⟩ => ?_
+  rw [on_pick notTag]
+  simp only [pick,hb]
+  refine Safe.bind (pickAny_safe e s) fun (j,s') _ hs => ?_
+  unfold goE
+  split
+  · rename_i t hm
+    have mem : (t,(judgeAfter (M.cx k) i w).f) ∈ (goes (M.cx k) i w).2 := by
+      rw [goes_any hj ends,ht]
+      exact List.mem_map.mpr ⟨t,List.mem_of_getElem? hm,rfl⟩
+    refine edge g'' s' t _ (grown.trans gr) mem ?_
+    rw [plan t (List.mem_of_getElem? hm),eq]
+    exact hp.same hs
+  · trivial
+
+#print axioms new_tail_pending
+#print axioms pending_done_any
+end Ku.Event.Revised

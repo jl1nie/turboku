@@ -18,6 +18,8 @@ EventTypeKeep.lean: C の mem_write と E の強い Fits の差を明示した�
 
 EventNewPart.lean: Judge.part .new が marks だけを変え、実際に full + node loan を返すことを judge_new_fact で確認した。new_part_at は新節点追加とその marks 更新を含む At を導く。def x same [new] の両側の実際の分解 new_def_after / new_def_machine も通った。前段 Part.new と代入の mask の接続が可能になった。残る C の表成長と cleanup/edge の pending 予定への接続は未完。
 
+5c5df2a を merge（7b90482）。Kept.OutFit と NumLink.Out の同時 import 成功。EventCLink.lean: set_fine_grown は C の実際の set_keeps、cleanup_fine_grown は Keeps.vars を適用し、U を Grown と Fine に変換する。new_part_fine_grown は C の grows_push で空の node の追加、表の成長、厳密な shared Fits を同時に導く。EventNewPart.lean の new_tail_pending は実際の gets 後の flags/lit の更新で PendingAt を保存する。pending_done_any は実際の清掃・goes_any・MaskEdgeRule を合成する（静的予定は I 側、PendingCleanRule は G/H/I 側）。新たな sorry や公理なし。
+
 ## NoVarOuts は I の表の性質
 
 EventInitOut.lean: 実際の Judge.begins を開き、数の入口の二重ループと引数・捕捉変数の初期化ループに対して forIn_id_inv を適用し、begins_noVar を証明した。TableNoVar は Form.F の全 Fact に対する性質であり At には加えない。table_outOff は各出来事で必要な OutOff を直接導く。tableFact_noVar は入口・保存する辺・Fact.join による生成の帰納法。残る I の仕事は実際の flow の表（meet を含む）と受理された goes の保存則をこの帰納法につなげること。ここも sorry / 新しい公理なし。
