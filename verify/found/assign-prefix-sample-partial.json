@@ -1,0 +1,319 @@
+{
+  "groups": {
+    "assign-1.log": {
+      "programs": 100,
+      "accepted": 64,
+      "stages": {
+        "def.prepare": {
+          "count": 32453,
+          "bad": 0,
+          "withDead": 5823,
+          "withArena": 773
+        },
+        "call.cleared": {
+          "count": 3154,
+          "bad": 0,
+          "withDead": 495,
+          "withArena": 276
+        },
+        "open.numeric.serial": {
+          "count": 984,
+          "bad": 0,
+          "withDead": 122,
+          "withArena": 0
+        },
+        "open.single": {
+          "count": 1060,
+          "bad": 0,
+          "withDead": 122,
+          "withArena": 2
+        },
+        "open.delayed": {
+          "count": 1060,
+          "bad": 0,
+          "withDead": 122,
+          "withArena": 2
+        },
+        "mark.parts": {
+          "count": 123,
+          "bad": 0,
+          "withDead": 0,
+          "withArena": 0
+        }
+      },
+      "bare": [
+        6,
+        6,
+        0
+      ]
+    },
+    "assign-2.log": {
+      "programs": 100,
+      "accepted": 48,
+      "stages": {
+        "call.cleared": {
+          "count": 2098,
+          "bad": 0,
+          "withDead": 356,
+          "withArena": 170
+        },
+        "def.prepare": {
+          "count": 20860,
+          "bad": 0,
+          "withDead": 3883,
+          "withArena": 587
+        },
+        "open.single": {
+          "count": 770,
+          "bad": 0,
+          "withDead": 82,
+          "withArena": 4
+        },
+        "open.numeric.serial": {
+          "count": 680,
+          "bad": 0,
+          "withDead": 82,
+          "withArena": 1
+        },
+        "open.delayed": {
+          "count": 778,
+          "bad": 0,
+          "withDead": 82,
+          "withArena": 4
+        },
+        "mark.parts": {
+          "count": 58,
+          "bad": 0,
+          "withDead": 0,
+          "withArena": 0
+        },
+        "swap.other": {
+          "count": 1,
+          "bad": 0,
+          "withDead": 0,
+          "withArena": 0
+        }
+      },
+      "bare": [
+        24,
+        3,
+        0
+      ]
+    },
+    "assign-3.log": {
+      "programs": 100,
+      "accepted": 32,
+      "stages": {
+        "call.cleared": {
+          "count": 1555,
+          "bad": 0,
+          "withDead": 254,
+          "withArena": 85
+        },
+        "def.prepare": {
+          "count": 15338,
+          "bad": 0,
+          "withDead": 2842,
+          "withArena": 316
+        },
+        "open.single": {
+          "count": 606,
+          "bad": 0,
+          "withDead": 64,
+          "withArena": 0
+        },
+        "open.delayed": {
+          "count": 622,
+          "bad": 0,
+          "withDead": 64,
+          "withArena": 0
+        },
+        "open.numeric.serial": {
+          "count": 521,
+          "bad": 0,
+          "withDead": 64,
+          "withArena": 0
+        },
+        "mark.parts": {
+          "count": 26,
+          "bad": 0,
+          "withDead": 0,
+          "withArena": 0
+        }
+      },
+      "bare": [
+        16,
+        4,
+        0
+      ]
+    },
+    "assign-0.log": {
+      "programs": 100,
+      "accepted": 13,
+      "stages": {
+        "call.cleared": {
+          "count": 456,
+          "bad": 0,
+          "withDead": 58,
+          "withArena": 145
+        },
+        "def.prepare": {
+          "count": 3782,
+          "bad": 0,
+          "withDead": 566,
+          "withArena": 393
+        },
+        "open.numeric.serial": {
+          "count": 81,
+          "bad": 0,
+          "withDead": 10,
+          "withArena": 0
+        },
+        "open.single": {
+          "count": 92,
+          "bad": 0,
+          "withDead": 10,
+          "withArena": 0
+        },
+        "open.delayed": {
+          "count": 96,
+          "bad": 0,
+          "withDead": 10,
+          "withArena": 0
+        },
+        "mark.parts": {
+          "count": 19,
+          "bad": 0,
+          "withDead": 0,
+          "withArena": 0
+        },
+        "swap.other": {
+          "count": 10,
+          "bad": 0,
+          "withDead": 0,
+          "withArena": 6
+        },
+        "swap.whole": {
+          "count": 2,
+          "bad": 0,
+          "withDead": 0,
+          "withArena": 2
+        }
+      },
+      "bare": [
+        3,
+        3,
+        0
+      ]
+    },
+    "assign-4.log": {
+      "programs": 100,
+      "accepted": 22,
+      "stages": {
+        "call.cleared": {
+          "count": 1134,
+          "bad": 0,
+          "withDead": 163,
+          "withArena": 199
+        },
+        "def.prepare": {
+          "count": 9829,
+          "bad": 0,
+          "withDead": 1822,
+          "withArena": 686
+        },
+        "open.numeric.serial": {
+          "count": 301,
+          "bad": 0,
+          "withDead": 40,
+          "withArena": 0
+        },
+        "open.single": {
+          "count": 322,
+          "bad": 0,
+          "withDead": 40,
+          "withArena": 0
+        },
+        "open.delayed": {
+          "count": 322,
+          "bad": 0,
+          "withDead": 40,
+          "withArena": 0
+        },
+        "mark.parts": {
+          "count": 41,
+          "bad": 0,
+          "withDead": 0,
+          "withArena": 0
+        }
+      },
+      "bare": [
+        1,
+        1,
+        0
+      ]
+    }
+  },
+  "total": {
+    "programs": 500,
+    "accepted": 179,
+    "stages": {
+      "def.prepare": {
+        "count": 82262,
+        "bad": 0,
+        "withDead": 14936,
+        "withArena": 2755
+      },
+      "call.cleared": {
+        "count": 8397,
+        "bad": 0,
+        "withDead": 1326,
+        "withArena": 875
+      },
+      "open.numeric.serial": {
+        "count": 2567,
+        "bad": 0,
+        "withDead": 318,
+        "withArena": 1
+      },
+      "open.single": {
+        "count": 2850,
+        "bad": 0,
+        "withDead": 318,
+        "withArena": 6
+      },
+      "open.delayed": {
+        "count": 2878,
+        "bad": 0,
+        "withDead": 318,
+        "withArena": 6
+      },
+      "mark.parts": {
+        "count": 267,
+        "bad": 0,
+        "withDead": 0,
+        "withArena": 0
+      },
+      "swap.other": {
+        "count": 11,
+        "bad": 0,
+        "withDead": 0,
+        "withArena": 6
+      },
+      "swap.whole": {
+        "count": 2,
+        "bad": 0,
+        "withDead": 0,
+        "withArena": 2
+      }
+    },
+    "bare": [
+      50,
+      17,
+      0
+    ]
+  },
+  "artifact": 18412802580,
+  "dump_sha256": "aabbb0394afe27475b0fbe3203b05562b2760e5247880816ad065bbec44325f9",
+  "partial": true
+}
