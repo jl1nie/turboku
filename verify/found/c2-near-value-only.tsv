@@ -1,0 +1,60 @@
+name	compiler	judge	machine	reason	checks
+甲 元=グローバル 間の事=自分を見る値を入れる 道の形=forの中 しまう所=ノードの欄 中身=値のあるenum	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 元=グローバル 見方=鎖 enumerate 中身=配列 しまう所=グローバル	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 元=グローバル 見方=鎖 enumerate 間の事=片付く 出る道=replaceの値 中身=配列 しまう所=グローバル	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 元=グローバル 見方=鎖 filter 間の事=クロージャを作る 数=いっぱい しまう所=ノードの欄 中身=配列	=	taken	ok 3 stop 3 changed 2 lost 0 bad [] 0		134 81 95
+甲 元=ノード 見方=鎖 enumerate 間の事=replace 中身=配列 体=片付ける関数 歩み=参照の先 いつ=二項の右	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 元=ノード 見方=鎖 map 間の事=一部を書く だれが=クロージャの中 歩み=参照の先 中身=配列 体=鎖のクロージャ	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 元=関数がくれる参照 見方=鎖 filter 間の事=一部を書く 中身=書ける参照 出る道=break値	! 40: this may lead where 'w' from line 37 leads, which is used later: one of them has to go first	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		73 31 39
+乙 元=関数がくれる参照 見方=鎖 filter 間の事=一部を書く 中身=書ける参照 出る道=break値	! 41: this may lead where a value on its way from line 37 leads, which is used later: one of them has to go first	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		73 31 39
+甲 元=関数がくれる参照 見方=鎖 step_by 間の事=&mutで貸す しまう所=グローバル 中身=配列 だれが=渡したクロージャ	=	taken	ok 3 stop 3 changed 2 lost 0 bad [] 0		134 81 95
+甲 中身=数のリスト 見方=鎖 filter 間の事=短いリストに替える 歩み=配列の要素 替える名前=ノードの中の参照ごし 元=グローバル しまう所=グローバル だれが=渡したクロージャ	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 しまう所=グローバル 間の事=クロージャを作る 数=いっぱい 元=グローバル 歩み=一部	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 しまう所=グローバル 出る道=fromの結果 間の事=クロージャを作る 替える名前=ノードの中の参照ごし 中身=数だけのenum 元=グローバル	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=グローバル 出る道=fromに無い物を返す 間の事=一部を書く だれが=もらったクロージャ 元=関数がくれる参照	! 38: this leads into 'p', which 'from' does not name	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		70 31 39
+甲 しまう所=グローバル 出る道=クロージャ 間の事=足す代入 中身=整数 替える名前=ノードの中の参照ごし 元=グローバル	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=グローバル 出る道=&fnの引数 間の事=一部を書く 元=グローバル 歩み=欄の欄 だれが=先の関数	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=グローバル 出る道=&fnの引数 間の事=クロージャを作る だれが=先の関数 元=グローバル	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=グローバル 出る道=break値 間の事=足す代入 元=グローバル 中身=整数 数=0 体=クロージャ だれが=表の関数	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=グローバル 出る道=? 道の形=forの中 歩み=配列の要素 替える名前=ノードの中の参照ごし 元=グローバル	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 しまう所=グローバル 出る道=分解 間の事=別の形にする 中身=Option参照 元=関数がくれる参照 体=鎖のクロージャ 使い方=関数へ	=	taken	ok 3 stop 3 changed 2 lost 0 bad [] 0		134 81 95
+甲 しまう所=グローバル 出る道=分解 間の事=自分を見る値を入れる 中身=値のあるenum だれが=nextの関数 元=関数がくれる参照 数=1	! 44: this may lead where a value on its way from line 44 leads, which is used later: one of them has to go first	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		70 31 39
+甲 しまう所=グローバル 出る道=if letで受ける 間の事=replace だれが=もらったクロージャ 元=グローバル 数=いっぱいの1つ外	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=グローバル 出る道=matchで受ける 間の事=足す代入 中身=整数 替える名前=ノードの中の参照ごし 元=グローバル	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=グローバル 出る道=matchで受ける 間の事=&mutで貸す だれが=渡したクロージャ 元=グローバル 中身=値のあるenum	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=グローバル 出る道=while letで受ける 数=いっぱいの1つ外 元=関数がくれる参照 道の形=return の手前	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 だれが=先の関数 替える名前=ノードの中の参照ごし 元=グローバル 中身=bool	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=return 間の事=自分を見る値を入れる 体=鎖のクロージャ 数=1 だれが=再帰 元=関数がくれる参照	! 41: this may lead where a value on its way from line 41 leads, which is used later: one of them has to go first	taken	ok 3 stop 3 changed 2 lost 0 bad [] 0		70 31 39
+甲 しまう所=ノードの欄 出る道=return 間の事=クロージャを作る 替える名前=ノードの中の参照ごし だれが=直の関数 元=グローバル 数=空	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=先の関数へ 間の事=別の形にする 道の形=whileの次の回 中身=値のあるenum 元=関数がくれる参照	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=クロージャ 間の事=一部を書く 元=グローバル 体=main 使い方=関数へ	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=fnの値 間の事=&mutで貸す 元=関数がくれる参照 使い方=貸し直す	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=&fnの引数 間の事=&mutで貸す 替える名前=ノードの中の参照ごし 数=上限の1つ外 だれが=表の関数 元=グローバル	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=break値 間の事=自分を見る値を入れる 体=片付ける関数 道の形=whileの次の回 使い方=関数へ 数=0 元=グローバル	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=break値 間の事=クロージャを作る 替える名前=ノードの中の参照ごし 元=グローバル	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=? 間の事=replace 替える名前=ノードの中の参照ごし 元=グローバル	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=? 間の事=クロージャを作る 数=空 元=グローバル 体=クロージャ	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=let else 間の事=足す代入 中身=整数 替える名前=ノードの中の参照ごし 元=グローバル	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=分解 間の事=replace 替える名前=ノードの中の参照ごし 数=いっぱい 元=グローバル 使い方=関数へ	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=分解 間の事=自分を見る値を入れる だれが=片付ける関数 数=0 元=関数がくれる参照	! 43: this may lead where a value on its way from line 43 leads, which is used later: one of them has to go first	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		70 31 39
+甲 しまう所=ノードの欄 出る道=クロージャの本体の値 間の事=自分を見る値を入れる 歩み=一部 体=クロージャ 替える名前=ノードの中の参照ごし 元=グローバル	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=クロージャの本体の値 間の事=クロージャを作る 体=クロージャ 替える名前=ノードの中の参照ごし 元=グローバル	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 しまう所=ノードの欄 出る道=if letで受ける 間の事=片付く 中身=値のあるenum 体=鎖のクロージャ 元=関数がくれる参照	=	taken	ok 3 stop 3 changed 2 lost 0 bad [] 0		134 81 95
+甲 出る道=先の関数へ だれが=もらったクロージャ 間の事=replace 元=グローバル しまう所=グローバル 数=いっぱいの1つ外	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 出る道=クロージャ だれが=もらったクロージャ 間の事=自分を見る値を入れる しまう所=グローバル 元=グローバル 中身=値のあるenum	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 出る道=fnの値 だれが=もらったクロージャ 間の事=足す代入 中身=整数 元=グローバル 数=1 しまう所=グローバル	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 出る道=ifやmatchの値 だれが=もらったクロージャ しまう所=ノードの欄 元=グローバル	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 出る道=replaceの値 だれが=もらったクロージャ 間の事=一部を書く 元=グローバル しまう所=グローバル 中身=数のリスト	=	taken	ok 2 stop 4 changed 2 lost 0 bad [] 0		136 81 95
+甲 出る道=分解 だれが=もらったクロージャ 道の形=forの中 しまう所=グローバル 元=グローバル	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 出る道=while letで受ける だれが=再帰 間の事=自分を見る値を入れる しまう所=グローバル 元=関数がくれる参照	! 40: this may lead where a value on its way from line 40 leads, which is used later: one of them has to go first	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		70 31 39
+甲 出る道=while letで受ける だれが=再帰 間の事=クロージャを作る 替える名前=ノードの中の参照ごし 道の形=loopとbreak しまう所=グローバル 中身=読む参照 体=main 数=上限の1つ外 元=グローバル	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 出る道=while letで受ける だれが=もらったクロージャ 間の事=一部を書く しまう所=ノードの欄 元=グローバル	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 いつ=条件の中 だれが=クロージャの中 間の事=一部を書く 替える名前=ノードの中の参照ごし 元=グローバル 中身=書ける参照 見方=鎖 step_by しまう所=欄	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		136 81 95
+甲 出る道=fromに無い物を返す 間の事=別の形にする 中身=値のあるenum 替える名前=ノードの中の参照ごし 元=グローバル しまう所=グローバル	! 39: this leads into 'p', which 'from' does not name	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		70 31 39
+甲 体=クロージャ 出る道=fnの値 間の事=片付く しまう所=グローバル 元=関数がくれる参照 歩み=一部 道の形=loopとbreak	=	taken	ok 3 stop 3 changed 3 lost 0 bad [] 0		134 81 95
+甲 替える名前=ノードの中の参照ごし 見方=for & 間の事=足す代入 中身=整数 しまう所=ノードの欄 道の形=loopとbreak 歩み=配列の要素 だれが=先の関数 元=グローバル	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 替える名前=ノードの中の参照ごし 見方=鎖 enumerate 間の事=一部を書く 出る道=先の関数へ 中身=書ける参照 元=グローバル 数=空	=	taken	ok 1 stop 5 changed 1 lost 0 bad [] 0		138 81 95
+甲 替える名前=ノードの中の参照ごし 見方=鎖 enumerate 間の事=replace 元=グローバル しまう所=ノードの欄 中身=配列	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 替える名前=ノードの中の参照ごし だれが=再帰 間の事=足す代入 数=型の端 しまう所=ノードの欄 元=グローバル 中身=整数 道の形=matchの枝 体=main	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 替える名前=ノードの中の参照ごし だれが=表の関数 間の事=一部を書く しまう所=グローバル 元=グローバル 道の形=loopとbreak 歩み=一部 数=1 いつ=条件の中	=	taken	ok 3 stop 3 changed 1 lost 0 bad [] 0		134 81 95
+甲 いつ=printの中 見方=鎖 filter 間の事=クロージャを作る 中身=配列 元=ノード 歩み=参照の先 数=空	=	taken	ok 3 stop 3 changed 2 lost 0 bad [] 0		134 81 95
