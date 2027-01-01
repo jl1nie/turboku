@@ -1,0 +1,1 @@
+CallSite / call_name_event を追加。実引数列と WhoReady、到達scopeの whoScopeCheck、ScopedCallCoreRule と CallFrameRule（Gの名前付き契約）、戻り値代入の assignSiteCheck、掃除・辺により call の局所定理を dispatcher に接続。12/23名を接続、残11名。G/H/I の条件が残る点は変更なし。Lean 4.37.1、標準3公理、sorry なし。

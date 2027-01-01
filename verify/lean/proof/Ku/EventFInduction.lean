@@ -3,6 +3,7 @@ import Ku.EventPastEnds
 import Ku.EventPastDrop
 import Ku.EventPastRet
 import Ku.EventPastBegin
+import Ku.EventScopeCall
 import Ku.EventPastHead
 import Ku.EventPastOut
 import Ku.EventPastPoint
@@ -376,8 +377,65 @@ theorem begin_name_event {B : ScopedBoundary} {pr : Prog}
     site.init site.zeroCheck site.world site.mine site.hx site.outs site.oldAside site.ok site.aside
     site.okClean site.clean site.dead site.guard site.selected edge
 
+structure CallSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
+  fn : Fun
+  e : Ev
+  r : Nat
+  f : Who
+  args : List Nat
+  fact : w.f = B.M.F k i
+  pending : B.M.pending k i = none
+  hf : pr.funs[k]? = some fn
+  he : fn.evs[i]? = some e
+  hw : e.what = .call r f args
+  hj : ((B.M.cx k).f.evs.getD i default).what = .call r f args
+  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
+  world : g.S.ty k r = handTy (B.M.cx k) r
+  okArgs : Ok (B.M.cx k) (argsRun (B.M.cx k) args (reset w i)).2
+  argRules : ArgsLiveRules (B.M.cx k) g ρ (pr.solo k) args st (reset w i) []
+  whoType : WhoReady (B.M.cx k) (argsRun (B.M.cx k) args (reset w i)).2 f
+  callRule : ScopedCallCoreRule B.scope B.M.S (B.M.cx k) g k ρ st (reset w i) rest (pr.solo k) f args r (B.M.dead k i)
+  scopeCheck : whoScopeCheck B.scope (argsRun (B.M.cx k) args (reset w i)).2 f = true
+  frame : ∀ vs s j vars, args.foldlM (argE (pr.solo k) ρ) ([],st) = .ok (vs,s) →
+        whoE s ρ f = .ok (j,vars) → CallFrameRule rest g ρ s j vs vars
+  assign : ∀ g' v s, Grown g g' → Called (B.M.cx k) g' ρ s (reset w i) f args r v →
+        AssignAfterContracts (B.M.cx k) g' k ρ s (callCleared (B.M.cx k) (reset w i) f args) r v
+          (callG (B.M.cx k) (reset w i) f args)
+  check : assignSiteCheck (B.M.cx k).f fn e (B.M.dead k i)
+        (callCleared (B.M.cx k) (reset w i) f args).f = true ∧
+        arenaNamesCheck (callCleared (B.M.cx k) (reset w i) f args).f = true
+  ready : ∀ g' v s, Grown g g' → Called (B.M.cx k) g' ρ s (reset w i) f args r v →
+        ScalarReady (g'.S.ty k r) v
+  okGets : callComes (B.M.cx k) (reset w i) f args = true → Ok (B.M.cx k) (callStored (B.M.cx k) (reset w i) f args r)
+  okClean : callComes (B.M.cx k) (reset w i) f args = true →
+        Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (callStored (B.M.cx k) (reset w i) f args r)).2
+  clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
+        (callStored (B.M.cx k) (reset w i) f args r) e.gone (B.M.dead k i)
+  dead : DeadEdges M k e (B.M.dead k i)
+  guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
+  selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
+  facts : MaskEdgeFacts B.M k i w
+  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
+
+theorem call_name_event {B : ScopedBoundary} {pr : Prog}
+    (sites : EventSites B pr .call (CallSite B pr)) : Theorems.event pr B.inv .call := by
+  apply site_name_event sites
+  intro rest n k i ρ st g w ih scope h site
+  have ha : AtCore (B.M.cx k) g ρ st w.f := by
+    rw [site.fact]
+    have ha := h.1
+    rw [site.pending] at ha
+    exact ha
+  have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
+    fun _ => scoped_core_edge ih scope site.facts site.next
+  exact event_call_scoped_core site.hf site.he site.hw site.hj site.gone ha h.2.1
+    site.world site.okArgs site.argRules site.whoType site.callRule site.scopeCheck site.frame
+    site.assign site.check site.ready site.okGets site.okClean site.clean site.dead
+    site.guard site.selected edge
+
 /-- F assembly has separate obligations for every remaining name. This
-is a conditional induction, not a claim that those 12 cases are proved.
+is a conditional induction, not a claim that those 11 cases are proved.
 G/H give call and cleanup steps and I rules out missing event indices. -/
 structure RemainingF (B : ScopedBoundary) (pr : Prog) : Prop where
   sites : ControlSites B pr
@@ -393,7 +451,7 @@ structure RemainingF (B : ScopedBoundary) (pr : Prog) : Prop where
   check : Theorems.event pr B.inv .check
   size : Theorems.event pr B.inv .size
   open_ : Theorems.event pr B.inv .open_
-  call : Theorems.event pr B.inv .call
+  call : EventSites B pr .call (CallSite B pr)
   drop : EventSites B pr .drop (DropSite B pr)
   ends : EndSites B pr
   ret : EventSites B pr .ret (RetSite B pr)
@@ -423,7 +481,7 @@ theorem scoped_parts {B : ScopedBoundary} {pr : Prog} (h : RemainingF B pr) :
   | .check => h.check
   | .size => h.size
   | .open_ => h.open_
-  | .call => h.call
+  | .call => call_name_event h.call
   | .drop => drop_name_event h.drop
   | .end_ => end_name_event (m := .end_) h.ends rfl
   | .turn => end_name_event (m := .turn) h.ends rfl
@@ -436,6 +494,7 @@ theorem scoped_run_does {B : ScopedBoundary} {pr : Prog} (h : RemainingF B pr) (
     B.inv.does (Base.run pr fuel) :=
   Theorems.run_does (scoped_parts h) fuel
 
+#print axioms call_name_event
 #print axioms begin_name_event
 #print axioms site_name_event
 #print axioms drop_name_event
