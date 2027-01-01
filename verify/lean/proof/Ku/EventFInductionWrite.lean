@@ -1,5 +1,6 @@
 import Ku.EventFInductionOpen
 import Ku.EventPastPutWholeEvent
+import Ku.EventPastPutLastEvent
 import Ku.EventPastSwapOther
 import Ku.EventPastSwapWholeEvent
 namespace Ku.Event.Revised
@@ -244,10 +245,70 @@ theorem wholeSwap_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     fun _ => scoped_core_edge ih scope site.facts site.next
   exact swap_whole_event_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.agree site.move site.okHand site.mine site.arena site.sameTy site.typeRead site.okThere site.okWas site.ghostRule site.okGet site.okBind site.side site.okClean site.clean site.dead site.guard site.selected edge
 
+structure LastPutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
+  fn : Fun
+  e : Ev
+  room : Nat
+  x : Nat
+  p : Place
+  fact : w.f = B.M.F k i
+  pending : B.M.pending k i = none
+  hf : pr.funs[k]? = some fn
+  he : fn.evs[i]? = some e
+  hw : e.what = .put (lastPlace p) x
+  hj : ((B.M.cx k).f.evs.getD i default).what = .put (lastPlace p) x
+  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
+  shape : MorePlace p
+  agree : pr.solo k x = (B.M.cx k).D.own (handTy (B.M.cx k) x)
+  move : pr.solo k x = true → HandMoveRule (B.M.cx k) g ρ st (reset w i) x
+  okHand : Ok (B.M.cx k) (putHand (B.M.cx k) (reset w i) x).2
+  okClean : Ok (B.M.cx k) (putCleanW (B.M.cx k) (reset w i) x e.gone)
+  clean : ∀ v s, st.hand ρ x (pr.solo k x) = .ok (v,s) →
+        PutCarryCleanCore B.M.S (B.M.cx k) k rest g ρ s (putHand (B.M.cx k) (reset w i) x).2
+          e.gone v (handTy (B.M.cx k) x) (putHand (B.M.cx k) (reset w i) x).1 (B.M.dead k i)
+  arena : arenaTy (B.M.cx k).D (handTy (B.M.cx k) x) = false
+  okFind : let wc := putCleanW (B.M.cx k) (reset w i) x e.gone
+        Ok (B.M.cx k) (find (lastPlace p) false (B.M.cx k) wc).2
+  okPrep : let c := B.M.cx k; let wc := putCleanW c (reset w i) x e.gone
+        let (r,fw) := find (lastPlace p) false c wc; Ok c (putPrepW c r fw)
+  okWrites : let c := B.M.cx k; let wc := putCleanW c (reset w i) x e.gone
+        let (r,fw) := find (lastPlace p) false c wc
+        Ok c (putWritesW c r (putHand c (reset w i) x).1 (putPrepW c r fw))
+  okStores : let c := B.M.cx k; let wc := putCleanW c (reset w i) x e.gone
+        let (r,fw) := find (lastPlace p) false c wc
+        let bw := putBaseW c (lastPlace p) r (putWritesW c r (putHand c (reset w i) x).1 (putPrepW c r fw))
+        Ok c (putStoresW c r (putHand c (reset w i) x).1 bw.1 bw.2)
+  side : ∀ g' s v, Grown g g' →
+        AtCore (B.M.cx k) g' ρ s (putCleanW (B.M.cx k) (reset w i) x e.gone).f →
+        Live B.M.S g' k ρ s (B.M.dead k i) →
+        PutLastCoreSide (B.M.cx k) g' ρ s (putCleanW (B.M.cx k) (reset w i) x e.gone)
+          p room (handTy (B.M.cx k) x) v (putHand (B.M.cx k) (reset w i) x).1
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
+  guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
+  selected : CoreSelectedRule (B.M.cx k) i w ρ e
+  facts : MaskEdgeFacts B.M k i w
+  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
+
+theorem lastPut_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
+    {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
+    (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
+    (site : LastPutSite B pr rest k i ρ st g w) :
+    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
+  have ha : AtCore (B.M.cx k) g ρ st w.f := by
+    rw [site.fact]
+    have ha := h.1
+    rw [site.pending] at ha
+    exact ha
+  have edge := scoped_core_edge ih scope site.facts site.next (g := g) (ρ := ρ)
+  exact put_last_event_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.shape site.agree site.move site.okHand site.okClean site.clean site.arena site.okFind site.okPrep site.okWrites site.okStores site.side site.dead site.guard site.selected edge
+
 inductive PutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) : Type
   | minePut : MinePutSite B pr rest k i ρ st g w → PutSite B pr rest k i ρ st g w
   | capturePut : CapturePutSite B pr rest k i ρ st g w → PutSite B pr rest k i ρ st g w
+  | lastPut : LastPutSite B pr rest k i ρ st g w → PutSite B pr rest k i ρ st g w
 
 theorem put_name_event {B : ScopedBoundary} {pr : Prog}
     (sites : EventSites B pr .put (PutSite B pr)) : Theorems.event pr B.inv .put := by
@@ -256,6 +317,7 @@ theorem put_name_event {B : ScopedBoundary} {pr : Prog}
   cases site with
   | minePut site => exact minePut_induction ih scope h site
   | capturePut site => exact capturePut_induction ih scope h site
+  | lastPut site => exact lastPut_induction ih scope h site
 inductive SwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) : Type
   | otherSwap : OtherSwapSite B pr rest k i ρ st g w → SwapSite B pr rest k i ρ st g w
@@ -268,6 +330,7 @@ theorem swap_name_event {B : ScopedBoundary} {pr : Prog}
   cases site with
   | otherSwap site => exact otherSwap_induction ih scope h site
   | wholeSwap site => exact wholeSwap_induction ih scope h site
+#print axioms lastPut_induction
 #print axioms minePut_induction
 #print axioms capturePut_induction
 #print axioms otherSwap_induction
