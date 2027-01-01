@@ -417,3 +417,5 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - `def_ordinary_parts` / `def_ordinary_split` が通った。実際の Judge.does を defPrepare（実際の Part 列＋metadata）、gets、defTail、cleanJ に分けられる。 #print axioms は標準公理のみ。
 
 - Make.same、empty、wrap の実際の built と Fits/Said を証明。bare は Shape.make が false。empty の未使用スロットが none である場合、数を保持すべき要素型でないことは Shape.make の現状から直接出ないため I の EmptyRoomRule を残した。 #print axioms は標準公理のみ。
+
+- `defMetadata_merge` はポインタ型でない宛先の場合、実際の metadata の find は Fact を保ち、結合した Got をそのまま返すことを証明。`defPrepare_merge` と `def_ordinary_after` で実際の Judge.does の前半から後半まで接続し、same 以外の `defTail_at` は Cov/Typ/Tab を保つ。ポインタへの raw metadata と same の counts は別の義務。標準公理のみ。
