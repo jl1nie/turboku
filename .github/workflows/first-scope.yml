@@ -1,0 +1,50 @@
+name: Programs in the scope of the first whole proof
+on:
+  push:
+    branches: [verify-codex-proof]
+    paths:
+      - '.github/workflows/first-scope.yml'
+      - 'verify/found/first-scope-scan.lean'
+      - 'verify/lean/proof/Ku/FirstScope.lean'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53167553078
+          github-token: ${{ github.token }}
+          name: shape-scope-sample
+          path: ${{ runner.temp }}/shape-original
+      - name: Install Lean
+        run: |
+          curl --fail --location --retry 3 https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+      - name: Count, on the fixed sample of 800
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$GITHUB_WORKSPACE"
+          W="$RUNNER_TEMP/first-scope"
+          mkdir -p "$W"/{out/Ku,nat,results}
+          echo 'aabbb0394afe27475b0fbe3203b05562b2760e5247880816ad065bbec44325f9  sample.dump.txt' | (cd "$RUNNER_TEMP/shape-original"; sha256sum -c -)
+          cp -r "$ROOT/verify/lean/proof/Ku" "$W/"
+          cp "$ROOT/verify/found/first-scope-scan.lean" "$W/MachineAudit.lean"
+          (cd "$W"; LEAN_PATH=out python3 "$ROOT/verify/found/holders-native-build.py") > "$W/results/build.log" 2>&1 || { tail -30 "$W/results/build.log"; exit 1; }
+          "$W/nat/MachineAudit" "$RUNNER_TEMP/shape-original/sample.dump.txt" | tee "$W/results/scope.log"
+          echo "::notice title=first scope::$(python3 -c 'import sys;print(open(sys.argv[1]).read().replace("%","%25").replace("\n","%0A"))' "$W/results/scope.log")"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-scope
+          path: ${{ runner.temp }}/first-scope/results/
+          retention-days: 7
