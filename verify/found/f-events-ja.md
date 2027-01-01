@@ -239,3 +239,5 @@ EventOpenHead.open_prefix_uncached: cached discriminant が無い時は実 St.fi
 EventOpenJudge.open_judge: Judge.does の open を、there と取得した asked/marks、実際の Part 列 openPartsJ、全結果を後で登録する openBindJ、moveOut/marks/clean の openFinishJ に分けた。同値は実際の Judge.does を展開して証明済み。機械の openE は各 Part の直後に set するのに対し、Judge は parts 全ての後で gets するため、先行名前の実値が後続の読取りと干渉しない枠の証明が必要。標準3公理のみ。
 
 EventOpenBind.openBindJ_forM: 実際の all.filter/holds.any の印判定は、対象の名前が all に含まれるため、その名前の型の marky と等価である。実際の openBindJ を名前ごとの openBindOneJ の forM に分解した。全リストを仮定する必要がなくなり、逐次 set と遅延 gets の対応を証明する部品になる。標準3公理のみ。
+
+EventOpenParts.openPartsFrom_cons / names / took: open の Part 列を実 Judge の前段と asked のリセットを固定した再帰へ展開した。得られる Got の名前列は入力と同じ順で、took は実際の Part.take true の有無に一致する。これで後の gets の入力を任意のリストでなく実際の計算結果に固定できる。標準3公理のみ。
