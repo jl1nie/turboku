@@ -12,6 +12,7 @@
 - join は実際の `Judge.goes` の前処理（now/ends/gone の初期化と固定 cleanup）との等式 `join_after`、および `event_join`、`join_any_of_IH` を Lean 4.37.1 で通した。無条件枝では SelectedRule と EdgeRule を仮定せず構成する。
 - Revised.event_either も Lean 4.37.1 で通過（実際の判定後 Fact、At と Grown、共通の実辺の接続）。
 - Revised.event_head も Lean 4.37.1 で通過（実際の判定後 Fact、At と Grown、共通の実辺の接続）。
+- Revised.event_out も Lean 4.37.1 で通過（実際の判定後 Fact、At と Grown、共通の実辺の接続）。
 - end も EventEndFrame.lean の `ends_back/ends_keep/ends_typ/ends_tab/ends_at` で Cov に加え Typ と Tab の保持を実証し、`end_after` で判定の実際の goes 前処理に接続、`Revised.event_end` が Lean 4.37.1 で通った。`EndLocal` (I: 終了対象はグローバルと object zero ではない) を追加。端の選択は共通の SelectedRule を使用。旧形の15件は移行済みとは数えない。全体の Theorems.event/Parts の完成数は0のまま。新しい基準の Val' が verify-lean に入るまで再束縛と new/fill には着手しない。
 
 ## 共通の文の形のレビュー依頼（過去の記録）
