@@ -1,13 +1,11 @@
-import Ku.NumLink
-import Ku.Lend
-import Ku.Steps
-import Ku.Theorems
 import Ku.Kept
-import Ku.EventSmall
+import Ku.Lend
+import Ku.NumLink
 
 /-! F: the local boundary between the judge and the machine.
 The continuation is an induction hypothesis, not a proof that an arbitrary rest is safe.
 Cleaning and the numerical branch/edge checks are named interfaces to the other parts. -/
+
 namespace Ku.Event
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -108,28 +106,11 @@ theorem on_cov {rest : Rest} {k : Nat} {e : Ev} {g : Call}
       · exact go_cov hc edge
       · exact coin _
 
-/-- The common suffix: prove the local operation, apply cleaning, and hand the
-new Cov to the successor. The proof never asks the induction hypothesis about
-the original event. -/
-theorem done_cov {c : Cx} {rest : Rest} {k : Nat} {e : Ev} {g : Call}
-    {ρ : Env} {st : St} {w : W} {Q : Val × St → Prop}
-    (hc : Cov g ρ st w.f) (hj : Ok c ((cleanJ e.gone c) w).2)
-    (clean : CleanRule c rest g ρ st w e.gone)
-    (guard : ∀ s, GuardRule ρ s e)
-    (edge : ∀ g', EdgeRule rest k e g' ρ ((cleanJ e.gone c) w).2.f Q)
-    (notTag : ∀ p, e.what ≠ .tag p) :
-    Safe (doneE rest k e st ρ) Q := by
-  unfold doneE
-  exact Safe.bind (clean hc hj) fun (_, s) _ ⟨g', h⟩ =>
-    on_cov h (edge g') (guard s) notTag
-
-#print axioms go_cov
-#print axioms on_cov
-#print axioms done_cov
 end Ku.Event
 
 /-! Reviewed F interface. The preceding lemmas are retained for comparison
 with the previous local proofs; new proofs use this namespace. -/
+
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -138,10 +119,6 @@ structure At (c : Cx) (g : Call) (ρ : Env) (st : St) (f : Fact) : Prop where
   cov : Cov g ρ st f
   typ : Typ c g ρ st
   tab : Ku.Cover.Tab c g ρ st
-
-theorem At.has (hh : a.has b = true) (hs : a.vs.size = b.vs.size)
-    (h : At c g ρ st b) : At c g ρ st a :=
-  ⟨cov_has hh hs h.cov, h.typ, h.tab⟩
 
 theorem At.same (h : At c g ρ st f) (hs : Same st s) : At c g ρ s f :=
   ⟨hs.cov h.cov, hs.typ h.typ, hs.tab h.tab⟩
@@ -275,71 +252,9 @@ structure Form where
   Ret : Nat → Call → Val → St → Prop
   ret : Grown g g' → Ret k g' v st → Ret k g v st
 
-def Form.localPre (M : Form) (k i : Nat) (ρ : Env) (st : St) : Prop :=
-  ∃ g, At (M.cx k) g ρ st (M.F k i)
-
-def Form.localPost (M : Form) (k i : Nat) (ρ : Env) (st : St) (v : Val) (st' : St) : Prop :=
-  ∀ g, At (M.cx k) g ρ st (M.F k i) → M.Ret k g v st'
-
 def LocalEdgeRule (M : Form) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
   ∀ g' s t f, Grown g g' → (t,f) ∈ (goes (M.cx k) i w).2 →
     At (M.cx k) g' ρ s f → Safe (rest (.ev k t ρ) s) (fun (v,s') => M.Ret k g v s')
-
-/-- The full induction interface carries both the semantic fact and
-the C/G/I state invariant. The local proofs above remain individually
-checkable while their event bodies are migrated. -/
-def Form.basePre (M : Form) (k i : Nat) (ρ : Env) (st : St) : Prop :=
-  ∃ g, At (M.cx k) g ρ st (M.F k i) ∧ LiveBase M.S g k ρ st
-
-def Form.basePost (M : Form) (k i : Nat) (ρ : Env) (st : St) (v : Val) (st' : St) : Prop :=
-  ∀ g, At (M.cx k) g ρ st (M.F k i) → LiveBase M.S g k ρ st → M.Ret k g v st'
-
-def BaseEdgeRule (M : Form) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
-  ∀ g' s t f, Grown g g' → (t,f) ∈ (goes (M.cx k) i w).2 →
-    At (M.cx k) g' ρ s f → LiveBase M.S g' k ρ s →
-    Safe (rest (.ev k t ρ) s) (fun (v,s') => M.Ret k g v s')
-
-def BaseCleanRule (S : World) (c : Cx) (k : Nat) (rest : Rest) (g : Call) (ρ : Env)
-    (st : St) (w : W) (l : List (Nat × Bool)) : Prop :=
-  At c g ρ st w.f → LiveBase S g k ρ st → Ok c ((cleanJ l c) w).2 →
-  Safe (rest (.vars l ρ) st) fun (_,st') =>
-    ∃ g', Grown g g' ∧ At c g' ρ st' ((cleanJ l c) w).2.f ∧ LiveBase S g' k ρ st'
-
-/-- I's flow invariant: the fact at the target weakens each actual edge. -/
-def EdgeFacts (M : Form) (k i : Nat) (w : W) : Prop :=
-  ∀ t f, (t,f) ∈ (goes (M.cx k) i w).2 →
-    (M.F k t).vs.size = f.vs.size ∧ (M.F k t).has f = true
-
-theorem local_edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
-    (pre : ∀ k i ρ st, M.localPre k i ρ st → I.Pre (.ev k i ρ) st)
-    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.localPost k i ρ st v st')
-    (flow : EdgeFacts M k i w) : LocalEdgeRule M rest k i w g ρ := by
-  intro g' s t f grown mem h
-  obtain ⟨hs,hh⟩ := flow t f mem
-  have a := h.has hh hs
-  have := hI (.ev k t ρ) s (pre k t ρ s ⟨g', a⟩)
-  unfold Safe
-  split at this <;> simp_all
-  exact M.ret grown (post k t ρ s _ _ this g' a)
-
-theorem base_edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
-    (pre : ∀ k i ρ st, M.basePre k i ρ st → I.Pre (.ev k i ρ) st)
-    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.basePost k i ρ st v st')
-    (flow : EdgeFacts M k i w) : BaseEdgeRule M rest k i w g ρ := by
-  intro g' s t f grow hm h live
-  obtain ⟨hs,hh⟩ := flow t f hm
-  have a := h.has hh hs
-  have := hI (.ev k t ρ) s (pre k t ρ s ⟨g',a,live⟩)
-  unfold Safe
-  split at this <;> simp_all
-  exact M.ret grow (post k t ρ s _ _ this g' a live)
-
-/-- G/H/I: cleanup may only grow the current call's object table. -/
-def LocalCleanRule (c : Cx) (rest : Rest) (g : Call) (ρ : Env)
-    (st : St) (w : W) (l : List (Nat × Bool)) : Prop :=
-  At c g ρ st w.f → Ok c ((cleanJ l c) w).2 →
-  Safe (rest (.vars l ρ) st) fun (_,st') =>
-    ∃ g', Grown g g' ∧ At c g' ρ st' ((cleanJ l c) w).2.f
 
 /-- I need only prove a guard in a reachable, typed and covered state. -/
 def GuardRule (c : Cx) (ρ : Env) (e : Ev) (f : Fact) : Prop :=
@@ -431,11 +346,6 @@ def judgeAfter (c : Cx) (i : Nat) (w : W) : W :=
   ((does (c.f.evs.getD i default) (c.f.gone.map (·.getD i []))).run c).run
     {w with gone := [], ends := false, now := i} |>.2
 
-theorem goes_first (c : Cx) (i : Nat) (w : W) : (goes c i w).1 = judgeAfter c i w := by
-  unfold goes judgeAfter
-  dsimp only
-  split <;> rfl
-
 /-- Earlier At-only local lemmas use this stronger legacy contract.
 The Live interfaces below use SelectedRule, with explicit Settled. -/
 def SelectedAtRule (c : Cx) (i : Nat) (w : W) (ρ : Env) (e : Ev) : Prop :=
@@ -450,10 +360,6 @@ def SelectedRule (c : Cx) (i : Nat) (w : W) (ρ : Env) (e : Ev) : Prop :=
     Settled g ρ st → pick e ρ st = .ok (j,s) → e.to[j]? = some t →
     ∃ f, (t,f) ∈ (goes c i w).2 ∧ At c g ρ s f
 
-theorem SelectedAtRule.live (h : SelectedAtRule c i w ρ e) : SelectedRule c i w ρ e := by
-  intro g st j s t ha _ hp ht
-  exact h g st j s t ha hp ht
-
 /-- For an unconditional selector, the exact judge edges all carry the
 unchanged fact. No selected-edge premise is needed. -/
 theorem goes_any {c : Cx} {i : Nat} {w : W}
@@ -466,26 +372,6 @@ theorem goes_any {c : Cx} {i : Nat} {w : W}
     {w with gone := [], ends := false, now := i} |>.2).ends = false := he
   simp only [h0,Bool.false_eq_true,ite_false,hb]
   cases (c.f.evs.getD i default).what <;> rfl
-
-theorem selected_any_at {c : Cx} {i : Nat} {w : W} {ρ : Env} {e : Ev}
-    (hb : e.by_ = .any) (hj : (c.f.evs.getD i default).by_ = .any)
-    (ht : (c.f.evs.getD i default).to = e.to)
-    (he : (judgeAfter c i w).ends = false) : SelectedAtRule c i w ρ e := by
-  intro g st j s t h hp hm
-  have hs : Same st s := by
-    simp only [pick,hb] at hp
-    have hh := pickAny_safe e st
-    rw [hp] at hh
-    exact hh
-  refine ⟨_,?_,h.same hs⟩
-  rw [goes_any hj he,ht]
-  exact List.mem_map.mpr ⟨t,List.mem_of_getElem? hm,rfl⟩
-
-theorem selected_any {c : Cx} {i : Nat} {w : W} {ρ : Env} {e : Ev}
-    (hb : e.by_ = .any) (hj : (c.f.evs.getD i default).by_ = .any)
-    (ht : (c.f.evs.getD i default).to = e.to)
-    (he : (judgeAfter c i w).ends = false) : SelectedRule c i w ρ e :=
-  (selected_any_at hb hj ht he).live
 
 theorem on_cov {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}
     {ρ : Env} {st : St} {w : W}
@@ -503,38 +389,7 @@ theorem on_cov {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}
     obtain ⟨f,hm,hf⟩ := selected g' st j s t h hp ht
     exact edge g' s t f grown hm hf
 
-theorem done_cov {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g : Call}
-    {ρ : Env} {st : St} {w w0 : W}
-    (h : At (M.cx k) g ρ st w0.f)
-    (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) w0).2)
-    (clean : LocalCleanRule (M.cx k) rest g ρ st w0 e.gone)
-    (after : ((cleanJ e.gone (M.cx k)) w0).2.f = (judgeAfter (M.cx k) i w).f)
-    (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
-    (selected : SelectedAtRule (M.cx k) i w ρ e)
-    (edge : LocalEdgeRule M rest k i w g ρ)
-    (notTag : ∀ p, e.what ≠ .tag p) :
-    Safe (doneE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
-  unfold doneE
-  exact Safe.bind (clean h ok) fun (_,s) _ ⟨g',hg,ha⟩ =>
-    on_cov hg (after ▸ ha) guard selected edge notTag
-
-#print axioms At.has
-#print axioms At.same
-#print axioms Grown.trans
-#print axioms local_edge_of
-#print axioms base_edge_of
-#print axioms LiveBase.asked_bound
-#print axioms on_pick
-#print axioms pick_safe
-#print axioms goes_first
-#print axioms goes_any
-#print axioms selected_any
-#print axioms selected_any_at
-#print axioms SelectedAtRule.live
-#print axioms on_cov
-#print axioms done_cov
 end Ku.Event.Revised
-
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -573,13 +428,6 @@ theorem Live.same {S : World} (h : Live S g k ρ st d) (hs : Same st s) : Live S
 theorem Live.weaken {S : World} (h : Live S g k ρ st d) (sub : ∀ x ∈ d, x ∈ d') : Live S g k ρ st d' :=
   ⟨h.toLiveBase,h.injective,fun x o mine hx ho => h.alive x o mine (fun hm => hx (sub x hm)) ho⟩
 
-/-- The fact table carries the same static dead plan for every run. -/
-def Form.pre (M : Form) (k i : Nat) (ρ : Env) (st : St) : Prop :=
-  ∃ g, At (M.cx k) g ρ st (M.F k i) ∧ Live M.S g k ρ st (M.dead k i)
-
-def Form.post (M : Form) (k i : Nat) (ρ : Env) (st : St) (v : Val) (st' : St) : Prop :=
-  ∀ g, At (M.cx k) g ρ st (M.F k i) → Live M.S g k ρ st (M.dead k i) → M.Ret k g v st'
-
 def EdgeRule (M : Form) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
   ∀ g' s t f, Grown g g' → (t,f) ∈ (goes (M.cx k) i w).2 →
     At (M.cx k) g' ρ s f → Live M.S g' k ρ s (M.dead k t) →
@@ -596,19 +444,4 @@ local event (begin removes its new name, end/turn/fail add their list). -/
 def DeadEdges (M : Form) (k : Nat) (e : Ev) (after : List Nat) : Prop :=
   ∀ t ∈ e.to, ∀ x ∈ after, x ∈ M.dead k t
 
-theorem edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
-    (pre : ∀ k i ρ st, M.pre k i ρ st → I.Pre (.ev k i ρ) st)
-    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.post k i ρ st v st')
-    (flow : EdgeFacts M k i w) : EdgeRule M rest k i w g ρ := by
-  intro g' s t f grow hm h live
-  obtain ⟨hs,hh⟩ := flow t f hm
-  have a := h.has hh hs
-  have := hI (.ev k t ρ) s (pre k t ρ s ⟨g',a,live⟩)
-  unfold Safe
-  split at this <;> simp_all
-  exact M.ret grow (post k t ρ s _ _ this g' a live)
-
-#print axioms Live.same
-#print axioms Live.weaken
-#print axioms edge_of
 end Ku.Event.Revised

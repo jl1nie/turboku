@@ -1,5 +1,6 @@
+import Ku.EventPutNestedSuffix
 import Ku.EventPutRootSuffix
-import Ku.EventPutOrdinary
+import Ku.FPut
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true

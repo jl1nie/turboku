@@ -89,10 +89,7 @@ theorem at_stable_replay {st s end_ : St} {ρ : Env} {a b : Base.At} {w : List S
           | exact (stable.2 _ _ (List.mem_cons_self ..) hu).elim
           | (simp only [St.num]; exact ask h)
 
-#print axioms stable_steps_of_live
-#print axioms at_stable_replay
 end Ku.Event.Revised
-
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -108,120 +105,10 @@ theorem place_stable_replay {st s end_ : St} {ρ : Env} {p : Place} {a : Base.At
   · simp [St.place,ho,bind,Got.bind,hs]
   · simp [St.place,ho,Env.obj,hx,bind,Got.bind,hs]
 
-/-- The ListPlaceExact obligation of a shrinking change follows from an
-actual successful read and I's selector condition, not from the new
-length or a poststate hypothesis. -/
-theorem exact_list_of_read {st end_ : St} {ρ : Env} {p : Place} {a : Base.At}
-    {l : List Val} {k : Nat} (stable : StableSteps ρ st p.way)
-    (place : st.place ρ p = .ok (a,end_)) (read : end_.read a = .ok (.list l k)) :
-    ListPlaceExact ρ st p := by
-  have eq := (place_stable_replay stable rfl place).2
-  subst end_
-  refine ⟨a,l,k,fun s same => ⟨(place_stable_replay stable same place).1,?_⟩⟩
-  simpa only [St.read,St.obj,same] using read
-
-theorem More.exact_of_live {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
-    {d : List Nat} {p : Place} (h : More g ρ st f) (hm : f.more = some p)
-    (live : Live S g k ρ st d) (ty : Typ c g ρ st) : ListPlaceExact ρ st p := by
-  obtain ⟨clean,hw⟩ := h p hm
-  obtain ⟨a,l,n,room,t,v,hp,hr,ht,hb,hv,hn,hfit⟩ := hw st rfl
-  exact exact_list_of_read (stable_steps_of_live live ty clean.no_random (fun i hi => (clean.no_index i hi).elim)) hp hr
-
-#print axioms place_stable_replay
-#print axioms exact_list_of_read
-#print axioms More.exact_of_live
 end Ku.Event.Revised
-
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
-
-/-- A put ending in .last first resolves exactly the ordinary prefix
-place, then selects the slot at its list count. The machine's more flag
-does not widen any index in that prefix. -/
-theorem at_last_append_exact (st : St) (ρ : Env) (a : Base.At) (w : List Step)
-    (stable : ∀ q ∈ w, q ≠ .elem .any ∧ q ≠ .elem .near) :
-    st.at_ ρ true a (w ++ [.elem .last]) =
-      (st.at_ ρ false a w).bind (fun (a,s) => s.at_ ρ true a [.elem .last]) := by
-  induction w generalizing st a with
-  | nil => rfl
-  | cons x w ih =>
-    have tail : ∀ q ∈ w, q ≠ .elem .any ∧ q ≠ .elem .near :=
-      fun q hq => stable q (List.mem_cons_of_mem _ hq)
-    have hn : (w ++ [Step.elem Idx.last]).isEmpty = false := by cases w <;> rfl
-    have branch : ∀ {cond : Prop} [Decidable cond] {a' : Base.At} {sure : Bool} {s : St},
-        (if cond then s.at_ ρ true a' (w ++ [.elem .last]) else if sure then .bad .outside else .stop) =
-        (if cond then s.at_ ρ false a' w else if sure then .bad .outside else .stop).bind
-          (fun (a,s) => s.at_ ρ true a [.elem .last]) := by
-      intro cond _ a' sure s
-      by_cases hc : cond
-      · rw [ite_eq_left hc,ite_eq_left hc]
-        exact ih s a' tail
-      · rw [ite_eq_right hc,ite_eq_right hc]
-        cases sure <;> rfl
-    have last : ∀ {cond : Prop} [Decidable cond] {a' : Base.At} {s : St},
-        (if cond then s.at_ ρ true a' (w ++ [.elem .last]) else .stop) =
-        (if cond then s.at_ ρ false a' w else .stop).bind
-          (fun (a,s) => s.at_ ρ true a [.elem .last]) :=
-      by intro cond inst a0 s0; exact branch (sure := false)
-    cases x with
-    | part j => exact ih _ _ tail
-    | in_ j k r => exact ih _ _ tail
-    | to =>
-      simp only [List.cons_append,St.at_,bind]
-      cases h : st.read a <;> simp only [Got.bind]
-      rename_i v
-      cases v <;> try rfl
-      exact ih _ _ tail
-    | elem i =>
-      cases i with
-      | any => exact ((stable _ (List.mem_cons_self ..)).1 rfl).elim
-      | near => exact ((stable _ (List.mem_cons_self ..)).2 rfl).elim
-      | var x sure =>
-        simp only [List.cons_append,St.at_,bind,hn,Bool.and_false,Bool.false_and,Bool.false_eq_true,ite_false]
-        cases h : st.read a <;> simp only [Got.bind]
-        rename_i v
-        cases hs : a.s
-        all_goals try (cases hc : count v <;> try rfl)
-        all_goals try dsimp only
-        all_goals cases hvar : st.var ρ x <;> try rfl
-        all_goals try dsimp only
-        all_goals
-          rename_i v'
-          cases hnum : st.num v' <;> try rfl
-          try dsimp only
-          exact branch
-      | _ =>
-        all_goals
-          simp only [List.cons_append,St.at_,bind,hn,Bool.and_false,Bool.false_and,Bool.false_eq_true,ite_false]
-          cases h : st.read a <;> simp only [Got.bind]
-          rename_i v
-          cases hs : a.s
-        all_goals try (cases hc : count v <;> try rfl)
-        all_goals try dsimp only
-        all_goals try exact branch
-        all_goals try (cases v <;> try dsimp only <;> try rfl <;> exact last)
-        all_goals exact last
-
-#print axioms at_last_append_exact
-end Ku.Event.Revised
-
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-
-theorem place_last_append {st : St} {ρ : Env} {p : Place}
-    (stable : MorePlace p) :
-    st.place ρ {p with way := p.way ++ [.elem .last]} true =
-      (st.place ρ p false).bind (fun (a,s) => s.at_ ρ true a [.elem .last]) := by
-  cases p with
-  | mk root way =>
-    cases root with
-    | glob o => exact at_last_append_exact st ρ {o := o} way stable.no_random
-    | var x =>
-      simp only [St.place,bind]
-      cases h : ρ.obj x <;> simp only [Got.bind]
-      exact at_last_append_exact _ _ _ _ stable.no_random
 
 /-- For the actual last selector of a non-bare list, it points exactly
 at count and does not change the state. -/
@@ -242,25 +129,7 @@ theorem last_slot {st s : St} {ρ : Env} {a b : Base.At}
   · rw [ite_eq_right hk] at h
     cases h
 
-/-- Put's resolved address is the first empty slot of the ordinary list
-location. The caller supplies the non-bare type/shape fact for the
-prefix, not an assumed write or new invariant. -/
-theorem put_last_address {st s : St} {ρ : Env} {p : Place} {b : Base.At}
-    (stable : MorePlace p)
-    (nonbare : ∀ a t, st.place ρ p = .ok (a,t) → a.s = none)
-    (h : st.place ρ {p with way := p.way ++ [.elem .last]} true = .ok (b,s)) :
-    ∃ a t l k, st.place ρ p = .ok (a,t) ∧ t.read a = .ok (.list l k) ∧
-      k < l.length ∧ b = {a with way := a.way ++ [.idx k],s := none} ∧ s = t := by
-  rw [place_last_append stable] at h
-  obtain ⟨⟨a,t⟩,hp,hl⟩ := Got.bind_ok h
-  obtain ⟨l,k,hr,hb,he,hs⟩ := last_slot (nonbare a t hp) hl
-  exact ⟨a,t,l,k,hp,hr,hb,he,hs⟩
-
-#print axioms place_last_append
-#print axioms last_slot
-#print axioms put_last_address
 end Ku.Event.Revised
-
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -293,14 +162,4 @@ theorem more_place_replay {st s end_ : St} {ρ : Env} {a : Base.At} {p : Place}
     s.place ρ p = .ok (a,s) ∧ end_ = st :=
   place_stable_replay ⟨more.no_random,fun x sure h => (more.no_index (.var x sure) h).elim⟩ same h
 
-theorem exact_list_more_shape {st end_ : St} {ρ : Env} {a : Base.At} {p : Place}
-    {l : List Val} {k : Nat} (more : MorePlace p)
-    (place : st.place ρ p = .ok (a,end_)) (read : end_.read a = .ok (.list l k)) :
-    ListPlaceExact ρ st p :=
-  exact_list_of_read ⟨more.no_random,fun x sure h => (more.no_index (.var x sure) h).elim⟩ place read
-
-#print axioms at_parts_replay
-#print axioms place_parts_replay
-#print axioms more_place_replay
-#print axioms exact_list_more_shape
 end Ku.Event.Revised

@@ -1,5 +1,5 @@
 import Ku.EventIntSwap
-import Ku.EventMainEntry
+
 /-! # Programs of whole numbers
 
 A program whose variables are all whole numbers, with calls, loops and `replace`. What the judge says at each event is written down in
@@ -7,6 +7,7 @@ it (`IntFn.facts`); `IntProg.Checked` checks by computation that the judge itsel
 `FLocalContracts` asks for is so, and the program does not break: `int_right`, with no other hypothesis.
 
 It is no new judge: it shows that the conditions of F can be met together, by loops and calls too. -/
+
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit false
@@ -25,26 +26,37 @@ structure IntFn where
   sum : Judge.Sum := {}
 
 abbrev IntProg := List IntFn
+
 namespace IntProg
 
 def fn (p : IntProg) (k : Nat) : IntFn := (p[k]?).getD {}
+
 def D : Defs := {structs := #[],enums := #[],globals := #[],sigs := #[]}
+
 def mf (f : IntFn) : Base.Fun := {params := f.params,evs := f.evs}
+
 def pr (p : IntProg) : Prog := {funs := p.map mf,globs := [rawObj]}
+
 def jf (f : IntFn) : FunI :=
   { name := "", evs := (f.evs.map fun e => {what := e.what,to := e.to,by_ := e.by_}).toArray, types := f.types,
     mine := f.types.map fun _ => true, params := f.params, gone := some (f.evs.map fun _ => []).toArray }
+
 def cx (p : IntProg) (k : Nat) : Cx :=
   {D,fs := (p.map jf).toArray,code := id,t := {sums := (p.map (·.sum)).toArray,globs := #[{}],gets := (p.map fun _ => []).toArray},
    me := k,f := jf (p.fn k),o := {atUse := true},nums := true}
+
 def S (p : IntProg) : World :=
   {D,ty := fun k x => (p.fn k).types.getD x .void,params := fun k => (p.fn k).params.map fun x => (p.fn k).types.getD x .void,
    ret := fun k => (p.fn k).ret.getD .void,globs := 1,glob := fun _ => rawTy}
+
 def fact (p : IntProg) (k i : Nat) : Fact := ((p.fn k).facts[i]?).getD {vs := #[]}
+
 /-- What function `k` gives. -/
 def Gives (p : IntProg) (k : Nat) (v : Val) : Prop := ∀ t, (p.fn k).ret = some t → IsNum t v
+
 def M (p : IntProg) : MaskForm :=
   {S := p.S,cx := p.cx,F := p.fact,dead := fun _ _ => [],Ret := fun k _ v _ => p.Gives k v,ret := fun _ h => h,pending := fun _ _ => none}
+
 def other (p : IntProg) : Theorems.Inv where
   Pre := fun todo st => match todo with
     | .call j vs vars => j < p.length ∧ vars = [] ∧ (∃ T, GoodMem p.S T st) ∧ Args (p.fn j).params (p.S.ty j) vs
@@ -54,6 +66,7 @@ def other (p : IntProg) : Theorems.Inv where
     | .call j _ _ => p.Gives j v
     | .vars [] _ => s = st
     | _ => True
+
 def B (p : IntProg) : ScopedBoundary where
   M := p.M; scope := List.range p.length; other := p.other
   entry := fun k g _ => ApartEntry (p.cx k) g ∧ ∀ x d q, ¬ g.outs x d q
@@ -69,6 +82,7 @@ abbrev NextOk (p : IntProg) (k i : Nat) (e : Base.Ev) : Prop := match e.by_ with
   | .any => PlainNext p.B k i e {f := p.fact k i}
   | .when [] false n => WhenNext p.B k i e {f := p.fact k i} n
   | _ => False
+
 instance (p : IntProg) (k i : Nat) (e : Base.Ev) : Decidable (NextOk p k i e) := by unfold NextOk; split <;> infer_instance
 
 /-- Variable `x` holds a number of type `t`, by what is known. -/
@@ -126,17 +140,21 @@ abbrev Checked (p : IntProg) : Prop := (0 < p.length ∧ (p.fn 0).params = []) �
 /-! ## What follows from them -/
 
 section
+
 variable {p : IntProg}
 
 theorem fn_some {k : Nat} (h : k < p.length) : p[k]? = some (p.fn k) := by
   unfold fn; rw [List.getElem?_eq_getElem h]; rfl
+
 theorem pr_fn {k : Nat} (h : k < p.length) : p.pr.funs[k]? = some (mf (p.fn k)) := by
   simp only [pr,List.getElem?_map,fn_some h,Option.map_some]
+
 theorem pr_lt {k : Nat} {f : Base.Fun} (h : p.pr.funs[k]? = some f) : k < p.length ∧ f = mf (p.fn k) := by
   have : k < p.length := by
     have := (List.getElem?_eq_some_iff.mp h).1
     simpa [pr] using this
   rw [pr_fn this] at h; cases h; exact ⟨this,rfl⟩
+
 theorem solo (k x : Nat) : p.pr.solo k x = false := by
   unfold Prog.solo
   cases h : p.pr.funs[k]? with

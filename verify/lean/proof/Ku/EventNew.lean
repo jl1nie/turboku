@@ -1,12 +1,15 @@
-import Ku.EventBegin
-
-/-! F: transporting facts across allocation of a fresh variable. The
-environment grows at its front and the memory list grows at its end. -/
+import Ku.Kept
+import Ku.Lend
+import Ku.NumLink
 namespace Ku.Event
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
+/-! F: transporting facts across allocation of a fresh variable. The
+environment grows at its front and the memory list grows at its end. -/
+
 abbrev newSt (st : St) (v : Val) : St := { st with objs := st.objs ++ [{val := v}] }
+
 abbrev newEnv (ρ : Env) (st : St) (x : Nat) : Env := (x,st.objs.length) :: ρ
 
 theorem new_lookup_self (ρ : Env) (st : St) (x : Nat) :
@@ -150,168 +153,4 @@ theorem new_ofNode {st : St} {v : Val} {r : Ref} (h : OfNode (newSt st v) r) :
   obtain ⟨b,hb,hn⟩ := h
   exact ⟨b,new_node_back hb hn,hn⟩
 
-theorem initial_val {g : Call} {ρ : Env} {st : St} {v : Val}
-    (hr : refs v = []) (hc : codesOf v = []) :
-    Val' g ρ st v (initialVF v) := by
-  refine ⟨?_,?_,?_,?_,?_⟩
-  · cases v <;> simp [initialVF]
-  · cases v <;> simp [initialVF]
-  · simp [hr]
-  · simp [hc]
-  · simp [hr]
-
-/-- Fresh variable allocation, including the actual judge invalidation
-followed by its initialization. H/I mark and number facts are Aside,
-as in the E lemmas, not an assumed post-Cov. Existing names are preserved
-by the allocation; the re-binding case needs a separate theorem. -/
-theorem new_begin_cov {g : Call} {ρ : Env} {st : St} {x : Nat} {v : Val}
-    {f f' : Fact} (hc : Cov g ρ st f) (fresh : ρ.lookup x = none)
-    (hx : x < f.vs.size) (bound : NewBoundary g ρ st)
-    (hr : refs v = []) (hcode : codesOf v = []) (begun : Begun x v f f')
-    (aside : Aside g (newEnv ρ st x) (newSt st v) f') :
-    Cov g (newEnv ρ st x) (newSt st v) f' := by
-  obtain ⟨mid,hw,rfl⟩ := begun
-  obtain ⟨r1,r2,r3,r4⟩ := hw.rest
-  have hx' : x < mid.vs.size := by rwa [hw.size]
-  have other : ∀ y, y ≠ x → ((mid.vs.setIfInBounds x (initialVF v)).getD y {}) = mid.vs.getD y {} :=
-    fun y hy => by rw [getD_set, ite_eq_right (fun h => hy h.1.symm)]
-  refine ⟨?_,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_⟩
-  · intro y o hy
-    simp only [Array.size_setIfInBounds, hw.size]
-    by_cases h : y = x
-    · simpa [h] using hx
-    · rw [new_lookup_other h] at hy
-      exact hc.size y o hy
-  · intro y hy
-    by_cases h : y = x
-    · subst y
-      exact ⟨st.objs.length,{val := v},new_lookup_self ρ st x,new_obj_self st v,rfl⟩
-    · rw [other y h] at hy
-      obtain ⟨o,b,ho,hb,hl⟩ := hc.there y (by rw [← has_of_less (hw.vs y h).1 (.inl hy)]; exact hy)
-      exact ⟨o,b,new_lookup_forward fresh ho,new_obj_forward hb,hl⟩
-  · intro y o b hy hb hl
-    by_cases h : y = x
-    · subst y
-      rw [new_lookup_self] at hy; cases hy
-      rw [new_obj_self] at hb; cases hb
-      rw [getD_none, ite_eq_left hx']
-      exact initial_val hr hcode
-    · rw [new_lookup_other h] at hy
-      rw [new_obj_old (bound.vars y o hy)] at hb
-      rw [other y h]
-      exact new_val fresh ((hw.vs y h).1.val (hc.vars y o b hy hb hl))
-  · intro y d u hot hlu r hur
-    obtain ⟨l,hlo,ht,hg⟩ := hc.outs y d u hot (new_out_back bound hlu) r hur
-    refine ⟨l,?_,new_tells fresh ht,?_⟩
-    · rcases hlo with h | ⟨A,hA,hL⟩
-      · exact .inl h
-      · obtain ⟨B,hB,hLess,_⟩ := hw.outs _ _ hA
-        exact .inr ⟨B,hB,by rw [hLess.1]; exact hL⟩
-    · intro stale old safe hg'
-      apply new_there
-      refine hg (by rw [← r1]; exact stale) ?_ ?_ hg'
-      · intro hOld hNode
-        rw [← r3]
-        exact old (by rw [r2]; exact hOld) (by obtain ⟨b,hb,hn⟩ := hNode; exact ⟨b,new_obj_forward hb,hn⟩)
-      · intro A w hA hn
-        obtain ⟨B,hB,hLess,_⟩ := hw.outs _ _ hA
-        rcases hLess.2.2 with h | ⟨w',h⟩
-        · exact safe B w hB (h.trans hn)
-        · exact safe B w' hB h
-  · intro y l h
-    obtain ⟨hy,l',hl',he⟩ := hw.flags y l h
-    have hf := hc.flags y l' hl'
-    rcases he with ⟨rfl,rfl⟩ | ⟨k,k',rfl,rfl,hk⟩
-    · simp only [Flag, new_var_eq bound hy]
-      exact hf
-    · intro n hn hn0 z hz
-      rw [new_var_eq bound hy] at hn
-      obtain ⟨hz',hzx⟩ := hk z hz
-      rw [new_var_eq bound hzx]
-      exact hf n hn hn0 z hz'
-  · intro l u n h hlu hot stale r hur renew
-    apply new_there
-    refine hc.stale l u n h (new_glob_back bound hlu) hot (by rw [← r1]; exact stale) r hur ?_
-    intro old node
-    have hN : OfNode (newSt st v) r := by obtain ⟨b,hb,hn⟩ := node; exact ⟨b,new_obj_forward hb,hn⟩
-    rw [← r3, ← r4]
-    exact renew (by rw [r2]; exact old) hN
-  · rcases hw.asked with e | ⟨e,_⟩
-    · rw [e]; trivial
-    · rw [e]
-      have h := hc.asked
-      cases hq : f.asked with
-      | none => trivial
-      | some item =>
-        obtain ⟨p,t,L⟩ := item
-        rw [hq] at h
-        obtain ⟨a,ha,⟨l,hl,hot,way⟩,htags⟩ := h
-        exact ⟨a,ha,⟨l,hl,hot,new_way fresh way⟩,fun ht => by
-          obtain ⟨u,ls,hu,hm⟩ := htags ht
-          exact ⟨u,ls,new_read hu,hm⟩⟩
-
-/-- The actual begin event for a fresh name, with an initial value that
-carries no references or captured code. H/I construct the mark and number
-part, and G/I justify fresh-address bounds. -/
-theorem event_begin_fresh {pr : Prog} {rest : Rest} {fuel k i x : Nat}
-    {fn : Fun} {e : Ev} {v : Val} {ρ : Env} {st : St}
-    {c : Cx} {g : Call} {w : W} {Q : Val × St → Prop}
-    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
-    (hw : e.what = .begin_ x v)
-    (hc : Cov g ρ st w.f) (fresh : ρ.lookup x = none)
-    (hx : x < w.f.vs.size) (bound : NewBoundary g ρ st)
-    (hr : refs v = []) (hcode : codesOf v = [])
-    (ok : Ok c ((beginJ x v c) w).2)
-    (aside : Aside g (newEnv ρ st x) (newSt st v) ((beginJ x v c) w).2.f)
-    (okClean : Ok c ((cleanJ e.gone c) ((beginJ x v c) w).2).2)
-    (clean : CleanRule c rest g (newEnv ρ st x) (newSt st v) ((beginJ x v c) w).2 e.gone)
-    (guard : ∀ s, GuardRule (newEnv ρ st x) s e)
-    (edge : ∀ g', EdgeRule rest k e g' (newEnv ρ st x) ((cleanJ e.gone c) ((beginJ x v c) w).2).2.f Q) :
-    Safe (step pr rest fuel (.ev k i ρ) st) Q := by
-  rw [begin_machine hf he hw]
-  have begun := (tri_begin (c := c) (f := w.f) (H := w.held) (x := x) (v := v)).spec w ⟨rfl,rfl⟩ ok
-  exact done_cov (new_begin_cov hc fresh hx bound hr hcode begun.1 aside)
-    okClean clean guard edge (by intro p hp; rw [hw] at hp; cases hp)
-
-/-- Rebinding an existing name is fundamentally different: the old
-address can no longer be explained by that variable's loan. This is a
-property of the current Cov representation, not a counterexample to
-memory safety (a bad reference need not be usable). -/
-theorem rebound_tells_not {g : Call} {ρ : Env} {st : St} {x : Nat}
-    {l : Loan} {r : Ref} (hl : l.loc = .var x) (old : r.o < st.objs.length) :
-    ¬ Tells g (newEnv ρ st x) l r := by
-  intro h
-  obtain ⟨k,t,rest,hfrom,ho,_,_,_,_⟩ := h.1
-  rw [hl] at hfrom
-  have hlookup : (newEnv ρ st x).lookup x = some k.o := hfrom.1
-  rw [new_lookup_self] at hlookup
-  have hEq : st.objs.length = k.o := Option.some.inj hlookup
-  omega
-
-#print axioms rebound_tells_not
-
-#print axioms event_begin_fresh
-
-#print axioms new_var_eq
-#print axioms new_out_back
-#print axioms new_glob_back
-#print axioms new_ofNode
-#print axioms initial_val
-#print axioms new_begin_cov
-
-#print axioms new_lookup_self
-#print axioms new_lookup_other
-#print axioms new_lookup_forward
-#print axioms new_obj_old
-#print axioms new_obj_self
-#print axioms new_obj_forward
-#print axioms new_node_back
-#print axioms new_read
-#print axioms new_is
-#print axioms new_from
-#print axioms new_way
-#print axioms new_tells
-#print axioms new_reach_back
-#print axioms new_there
-#print axioms new_val
 end Ku.Event

@@ -1,4 +1,6 @@
-import Ku.EventPutPlace
+import Ku.Kept
+import Ku.Lend
+import Ku.NumLink
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -97,6 +99,4 @@ theorem place_put_append {st : St} {ρ : Env} {p : Place} {r : List Step} (nonem
       cases h : ρ.obj x <;> simp only [Got.bind]
       exact at_put_append nonempty
 
-#print axioms at_put_append
-#print axioms place_put_append
 end Ku.Event.Revised

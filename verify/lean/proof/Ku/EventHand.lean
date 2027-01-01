@@ -1,11 +1,13 @@
-import Ku.EventCore
+import Ku.Kept
+import Ku.Lend
+import Ku.NumLink
+namespace Ku.Event
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
 
 /-! F: shared variable transfer for put/fill/swap/call/ret.
 The machine cannot fail to read or replace a full variable. Invalidation
 uses E's gone_cov, subject to the arena/alias and numeric interfaces. -/
-namespace Ku.Event
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
 
 theorem hand_source {g : Call} {ρ : Env} {st : St} {f : Fact} {x : Nat}
     (hc : Cov g ρ st f) (hf : (f.vs.getD x {}).has = .full) :
@@ -37,24 +39,6 @@ theorem hand_write {ρ : Env} {st : St} {x o : Nat} {b : Obj}
   refine ⟨s,hs,?_⟩
   rcases hmove with hm | hm <;>
     simp [St.hand, hr, hv', hm, Env.obj, ho, hs, bind, Got.bind]
-
-/-- Pure operational result, independent of what the judge does with the
-value in transit. A full variable is always readable, and handing it is
-either a copy or a successful whole-variable write of none. -/
-theorem hand_safe {g : Call} {ρ : Env} {st : St} {f : Fact} {x : Nat}
-    (hc : Cov g ρ st f) (hf : (f.vs.getD x {}).has = .full) (own : Bool) :
-    Safe (st.hand ρ x own) fun (v,s) =>
-      v ≠ .none ∧ Val' g ρ st v (f.vs.getD x {}) ∧
-        (s = st ∨ ∃ o, ρ.lookup x = some o ∧ st.write {o := o} .none = .ok s) := by
-  obtain ⟨o,b,ho,hb,hl,hr,hv,hval⟩ := hand_source hc hf
-  by_cases h : b.val.owned.isEmpty = true ∧ own = false
-  · rw [h.2, hand_copy hr hv h.1]
-    exact ⟨hv,hval,.inl rfl⟩
-  · have hm : b.val.owned.isEmpty = false ∨ own = true := by
-      cases he : b.val.owned.isEmpty <;> cases own <;> simp_all
-    obtain ⟨s,hs,hh⟩ := hand_write ho hb hl hv hm
-    rw [hh]
-    exact ⟨hv,hval,.inr ⟨o,ho,hs⟩⟩
 
 /-- H: no object belongs to an arena whose handle is the variable being
 moved. Without this condition St.write can invalidate other objects. -/
@@ -93,15 +77,6 @@ theorem hand_write_lasts {st st' : St} {o : Nat}
     cases hi'
     rfl
 
-/-- E invalidation after the actual machine write, not a post-Cov premise. -/
-theorem hand_move_cov {c : Cx} {g : Call} {ρ : Env} {st st' : St}
-    {f f' : Fact} {x o : Nat}
-    (hc : Cov g ρ st f) (hw : st.write {o := o} .none = .ok st')
-    (ha : NoArenaAt st o) (lone : Lone g ρ x o) (tab : Tab c g ρ st)
-    (went : Went x f f') (aside : Aside g ρ st' f') :
-    Cov g ρ st' f' :=
-  gone_cov hc (write_left hw (hand_write_lasts hw ha)) lone tab went aside
-
 /-- The exact moveOut action in Judge.take; if the variable is not of
 this call, the judge rejects it before invalidation. -/
 theorem tri_moveOut {c : Cx} {f : Fact} {H : List VF} {x : Nat} {over : Bool} :
@@ -113,32 +88,4 @@ theorem tri_moveOut {c : Cx} {f : Fact} {H : List VF} {x : Nat} {over : Bool} :
   · exact by_seq tri_err fun _ => tri_leaves
   · exact tri_leaves
 
-/-- Actual judge moveOut and actual machine hand agree on the state
-after an owned transfer, modulo the same E/G/H/I obligations. -/
-theorem hand_move_prefix {c : Cx} {g : Call} {ρ : Env} {st : St}
-    {w : W} {x o : Nat} {b : Obj} {own : Bool}
-    (hc : Cov g ρ st w.f) (hf : (w.f.vs.getD x {}).has = .full)
-    (ho : ρ.lookup x = some o) (hb : st.objs[o]? = some b) (hl : b.live = true)
-    (hmove : b.val.owned.isEmpty = false ∨ own = true)
-    (ok : Ok c ((moveOut x false c) w).2)
-    (ha : NoArenaAt st o) (lone : Lone g ρ x o) (tab : Tab c g ρ st)
-    (aside : ∀ s, st.write {o := o} .none = .ok s →
-      Aside g ρ s ((moveOut x false c) w).2.f) :
-    Safe (st.hand ρ x own) fun (v,s) =>
-      v = b.val ∧ v ≠ .none ∧ Cov g ρ s ((moveOut x false c) w).2.f := by
-  have hv := (hc.vars x o b ho hb hl).full hf
-  obtain ⟨s,hs,hh⟩ := hand_write ho hb hl hv hmove
-  have hj := (tri_moveOut (c := c) (f := w.f) (H := w.held) (x := x) (over := false)).spec w ⟨rfl,rfl⟩ ok
-  rw [hh]
-  exact ⟨rfl,hv,hand_move_cov hc hs ha lone tab hj.1 (aside s hs)⟩
-
-#print axioms tri_moveOut
-#print axioms hand_move_prefix
-
-#print axioms hand_source
-#print axioms hand_copy
-#print axioms hand_write
-#print axioms hand_safe
-#print axioms hand_write_lasts
-#print axioms hand_move_cov
 end Ku.Event

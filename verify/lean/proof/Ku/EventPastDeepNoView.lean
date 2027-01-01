@@ -1,4 +1,3 @@
-import Ku.EventPastLook
 import Ku.EventDeepPlain
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover

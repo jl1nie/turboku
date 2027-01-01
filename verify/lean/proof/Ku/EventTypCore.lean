@@ -141,10 +141,4 @@ theorem TypCore.grow {c : Cx} {g : Call} {U : Objs} {ρ : Env} {st : St}
     change (U n).node = false
     rw [le.2 n (Nat.lt_of_lt_of_le hn globBound)]; exact h.globs n hn
 
-#print axioms TypCore.grow
-#print axioms root_write_typ_core
-#print axioms Typ.core
-#print axioms TypCore.same
-#print axioms nested_root_present
-#print axioms nested_write_typ_core
 end Ku.Cover

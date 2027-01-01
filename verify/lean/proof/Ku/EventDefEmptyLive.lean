@@ -1,4 +1,5 @@
-import Ku.EventDefOrdinaryMore
+import Ku.FDefMore
+import Ku.FSmallMore
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true

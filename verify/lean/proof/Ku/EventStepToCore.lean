@@ -1,5 +1,4 @@
 import Ku.EventInLocDeferred
-import Ku.EventFindCore
 namespace Ku.Cover
 open Ku.Base Ku.Judge
 set_option autoImplicit true
@@ -98,5 +97,5 @@ theorem step_to_core {names : Bool} (ht : TypCore c g ρ st) (hb : Tab c g ρ st
           | here => exact .on .here hb1 hn1 hk
           | on _ h6 h7 h8 ih => exact .on ih h6 h7 h8
         exact hth k' (this k' hk')
-#print axioms step_to_core
+
 end Ku.Cover

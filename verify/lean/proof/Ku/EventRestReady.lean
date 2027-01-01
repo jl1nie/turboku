@@ -1,3 +1,4 @@
+import Ku.EventPastAroundRest
 import Ku.EventRestFallback
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
@@ -39,20 +40,4 @@ theorem rest_ready_cases {c : Cx} {g : Call} {ρ : Env} {st : St} {p : Place} {r
   · left; intro a s v hp hv
     exact (exists_ ⟨a,s,v,hp,hv⟩).elim
 
-theorem dead_core_part_lend_rest_ready_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat}
-    {p : Place} {wr b : Bool} {t u : Ty} {w : W} {prior : List Judge.Got}
-    (path : .to ∉ p.way ∨ w.f.old = false)
-    (rules : ∀ g st, AtCore c g ρ st w.f → Live S g k ρ st d →
-      ReadType c g ρ p t b ∧ RestReady c g ρ st p (find p false c w).1 u wr ∧
-      ∃ ν, numOf ρ st ν ∧ Num.Holds (defPartJ false false (.lend p wr .rest) c w).2.f.nums ν) :
-    DeadCorePartRule S c k false false ρ (.lend p wr .rest) (.slice u wr) d w prior := by
-  intro g st l plan h live carry ok
-  obtain ⟨ty,ready,num⟩ := rules g st h live
-  have full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full := fun _ root => lend_rest_root_full root rfl ok
-  rcases rest_ready_cases ready with parent | fallback
-  · exact (part_lend_rest_core h live carry ty full path parent ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
-  · exact (part_lend_rest_fallback_core h live carry ty full path fallback ok num).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
-
-#print axioms rest_ready_cases
-#print axioms dead_core_part_lend_rest_ready_rule
 end Ku.Event.Revised

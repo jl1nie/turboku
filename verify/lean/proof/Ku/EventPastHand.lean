@@ -1,6 +1,6 @@
-import Ku.EventPastWrites
+import Ku.EventFindCore
 import Ku.EventHandMore
-import Ku.EventNumCore
+import Ku.EventPastControl
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -181,9 +181,4 @@ theorem hand_live_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st 
     have e : (hand x c w).2.f.more = none := by rw [← agree] at hm; exact hm
     exact ⟨⟨safe.1,typ,tab,More.none e⟩,live',safe.2.1,safe.2.2.1,safe.2.2.2,hne⟩
 
-#print axioms move_typ_tab_core
-#print axioms hand_meta_cov_core
-#print axioms hand_said_before_core
-#print axioms hand_general_core
-#print axioms hand_live_core
 end Ku.Event.Revised

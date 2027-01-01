@@ -1,4 +1,4 @@
-import Ku.EventPutRelations
+import Ku.EventPutJudge
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -77,10 +77,7 @@ theorem put_stores_more {c : Cx} {r : Found} {G : Judge.Got} {base : Judge.Base}
     exact by_seq tri_store_more fun _ => tri_pure fun _ h => h
   exact h.spec w rfl ok
 
-#print axioms tri_store_more
-#print axioms put_stores_more
 end Ku.Event.Revised
-
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -114,24 +111,4 @@ theorem tri_put_writes_none {c : Cx} {L : List Loan} {es : List Nat} {by_ : List
           tri_pure fun _ h => h
       exact t.pre fun _ h => h.1
 
-theorem put_writes_more_none {c : Cx} {r : Found} {G : Judge.Got} {w : W}
-    (nonempty : r.at_ ≠ []) (ok : Ok c (putWritesW c r G w)) :
-    (putWritesW c r G w).f.more = none := by
-  have h : Tri c (fun _ => True)
-      (bringing [G.v] (for a in r.at_ do write a (.of (turns c.D r.ty)) r.by_)) fun _ w => w.f.more = none := by
-    apply tri_bringing
-    · intro _ _ _; trivial
-    · intro w H hw; exact hw
-    · intro H
-      exact (tri_put_writes_none (c := c) (L := r.at_) (es := turns c.D r.ty) (by_ := r.by_) nonempty).pre fun _ _ => trivial
-  exact h.spec w trivial ok
-
-theorem put_more_none {c : Cx} {p : Place} {w : W} (last : p.way.getLast? ≠ some (.elem .last)) :
-    (putMoreJ p c w).2 = w := by
-  simp only [putMoreJ,beq_eq_false_iff_ne.mpr last,Bool.false_eq_true,ite_false]
-  rfl
-
-#print axioms tri_put_writes_none
-#print axioms put_writes_more_none
-#print axioms put_more_none
 end Ku.Event.Revised

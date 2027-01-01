@@ -1,13 +1,18 @@
-import Ku.EventFill
+import Ku.Kept
+import Ku.Lend
+import Ku.NumLink
 
 /-! F: E's put_cov with the single weakened premise required by fill.
 For a nested destination, successful Val.set itself demonstrates that
 the containing variable was not none, even if the target slot was none.
 The remainder of the E proof is unchanged; shared files are left intact. -/
+
 namespace Ku.Cover
 open Ku.Base Ku.Judge
 set_option autoImplicit true
+
 variable {c : Cx} {g : Call} {ρ : Env} {st st' : St} {a : Base.At} {x : Val} {q : Loan} {L : List Loan} {f f1 f2 : Fact} {tw : Ty} {A : VF} {strong : Bool}
+
 theorem put_cov_nested (hc : Cov g ρ st f) (W : Wr c g ρ st a x st' q tw) (R : Rely c g ρ) (hq : q ∈ L) (hs : strong = true → L = [q] ∧ q.way = [])
     (hx : Said g ρ st x tw A) (hh : A.has = .full) (h1 : Acts c L (turns g.S.D tw) f f1) (hF : Free c q (turns g.S.D tw) A.loans) (h2 : Sto c L A strong f1 f2) (hK : Kept c q A)
     (nested : a.way ≠ [] ∨ ∃ v, st.read a = .ok v ∧ v ≠ .none) (ha : Aside g ρ st' f2) : Cov g ρ st' f2 := by
@@ -143,68 +148,4 @@ theorem put_cov_nested (hc : Cov g ρ st f) (W : Wr c g ρ st a x st' q tw) (R :
       have := W.apart.alone z k0 e1 w1' l1.loc k (.inl g3) g4 (g5.trans (eo.trans w2.symm))
       exact e2 _ l V hz (this ▸ g2)
 
-#print axioms put_cov_nested
 end Ku.Cover
-
-namespace Ku.Event
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-
-theorem fill_judge {node : Ku.Mean.Node} {p : Place} {x : Nat}
-    (h : node.what = .fill p x) (gone : List (Nat × Bool)) :
-    Ku.Judge.does node (some gone) = (do
-      let G ← Ku.Judge.hand x
-      let r ← find p
-      fillStores r G p
-      cleanJ gone) := by
-  unfold Ku.Judge.does fillStores cleanJ
-  rw [h]
-  simp only [bind_assoc]
-  cases p with
-  | mk root way => cases root <;> rfl
-
-/-- I/G: a fill is into a slot which admits writing without invalidating
-other useful facts. The obligations below are about disjoint loans and
-flags, not correctness of the event or of its resulting Cov. -/
-structure FillFree (c : Cx) (L : List Loan) (es : List Nat) (f : Fact) : Prop where
-  vars : ∀ y, (f.vs.getD y {}).has = .full ∨ (f.vs.getD y {}).has = .maybe →
-    ∀ q ∈ L, Free c q es (f.vs.getD y {}).loans
-  outs : ∀ l u, (l,u) ∈ f.outs → (∀ w, u.has ≠ .bad w) →
-    ∀ q ∈ L, Free c q es u.loans
-  flags : ∀ p ∈ f.flags, ∀ q ∈ L, ∀ x, q.loc = .var x → p.1 ≠ x
-  asked : f.asked = none ∨ ∀ q ∈ L, ∃ x, q.loc = .var x ∧
-    ∀ p l v, f.asked = some (p,l,v) → .var x ∉ v
-
-theorem fill_acts {c : Cx} {L : List Loan} {es : List Nat} {f : Fact}
-    (h : FillFree c L es f) : Acts c L es f f := by
-  refine ⟨rfl, fun y => ⟨LessV.refl,h.vars y⟩,
-    fun l u hu => ⟨u,hu,LessV.refl,h.outs l u hu⟩,
-    fun p hp => ⟨hp,h.flags p hp⟩,⟨rfl,rfl,rfl,rfl⟩,?_⟩
-  rcases h.asked with h | h
-  · exact .inl h
-  · exact .inr ⟨rfl,h⟩
-
-/-- The actual judge stores loop and an actual successful nested write
-combine via E, including a previously empty slot. There is no assumption
-of a Cov after the write; H/I provide only the Aside fields. -/
-theorem fill_write_cov {c : Cx} {g : Call} {ρ : Env} {st st' : St}
-    {w : W} {r : Found} {p : Place} {G : Ku.Judge.Got}
-    {a : Base.At} {v : Val} {q : Loan} (hc : Cov g ρ st w.f)
-    (hD : g.S.D = c.D) (wr : Wr c g ρ st a v st' q r.ty)
-    (rely : Rely c g ρ) (hq : q ∈ r.at_) (hs : Said g ρ st v r.ty G.v)
-    (hfull : G.v.has = .full)
-    (free : FillFree c r.at_ (turns g.S.D r.ty) w.f)
-    (freeV : Free c q (turns g.S.D r.ty) G.v.loans)
-    (nested : a.way ≠ [])
-    (ok : Ok c ((fillStores r G p c) w).2)
-    (aside : Aside g ρ st' ((fillStores r G p c) w).2.f) :
-    Cov g ρ st' ((fillStores r G p c) w).2.f := by
-  obtain ⟨store,kept⟩ := (fill_store_tri (c := c) (r := r) (got := G) (p := p) (f := w.f)).spec w rfl ok
-  obtain ⟨val,hhas⟩ := said_fit hD wr.new hs
-  exact put_cov_nested hc wr rely hq (by intro h; cases h)
-    val (hhas.trans hfull) (fill_acts free) (Free.fit freeV) store (kept q hq) (.inl nested) aside
-
-#print axioms fill_judge
-#print axioms fill_acts
-#print axioms fill_write_cov
-end Ku.Event

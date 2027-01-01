@@ -39,5 +39,4 @@ theorem some_make_at_elem (st : St) (ρ : Env) (known : Option (Place × Base.At
         unfold St.coin
         split <;> cases a.since <;> rfl
 
-#print axioms some_make_at_elem
 end Ku.Event.Revised

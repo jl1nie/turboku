@@ -1,6 +1,5 @@
-import Ku.EventShapeMakeExtended
-import Ku.EventPastOpenCached
 import Ku.EventOpenCacheShape
+import Ku.EventPastOpenCached
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -59,41 +58,12 @@ theorem bare_empty_shared_boundary {g : Call} {ρ : Env} {st : St} {tag : Nat} {
   change ¬ Fits g.S false g.T (.int 0) (.ref t)
   exact bare_empty_shared_not_fits _ _ _
 
-theorem bare_active_said {g : Call} {ρ : Env} {st : St} {i tag : Nat} {a : List Ty}
-    {v : Val} {t : Ty} {G : Judge.Got} {all : List Nat}
-    (active : (g.S.D.variants i a)[tag]? = some [t])
-    (sharesEq : shares g.S.D (.enum i a) = shares g.S.D t)
-    (viewsEq : views g.S.D (.enum i a) = views g.S.D t)
-    (carry : Carried g ρ st (linked [.alt tag [v]] [.enum i a] [G])) :
-    Safe (built st ρ (.bare tag) [.alt tag [v]]) fun out =>
-      Fits g.S false g.T out t ∧ Said g ρ st out t (mergedGot [G] all).v ∧
-      (mergedGot [G] all).v.has = .full := by
-  obtain ⟨fit,said,full⟩ := same_built (all := all) carry
-  have hv : Fits g.S false g.T v t := by
-    obtain ⟨v',he,hv⟩ := bare_active_value active fit
-    simp only [List.cons.injEq] at he
-    cases he.1
-    exact hv
-  have notNone : v ≠ .none := by
-    intro h
-    subst v
-    cases hv
-    contradiction
-  have refsEq : refs (.alt tag [v]) = refs v := by simp [refs,refsL]
-  have codesEq : codesOf (.alt tag [v]) = codesOf v := by simp [codesOf,codesL]
-  have val : Val' g ρ st v (mergedGot [G] all).v := by
-    refine ⟨?_,fun _ => notNone,?_,?_,?_⟩
-    · intro he; rw [full] at he; cases he
-    · simpa [refsEq] using said.val.loans
-    · simpa [codesEq] using said.val.codes
-    · simpa [refsEq] using said.val.good
-  have hs : Said g ρ st v t (mergedGot [G] all).v :=
-    ⟨val,fun sh vw hr => said.node (sharesEq.trans sh) (viewsEq.trans vw) (by simpa [refsEq] using hr)⟩
-  simpa [built,Safe] using And.intro hv (And.intro hs full)
-
 -- For the root case, the singleton Asked fact supplies the missing
+
 -- active tag at the actual Part.make read. This is a sufficient condition,
+
 -- not a claim that all compiler-generated niche conversions use it.
+
 theorem bare_take_tag_from_asked {c : Cx} {g : Call} {ρ : Env} {st s : St}
     {w : W} {r : Root} {tag : Nat} {mv : Bool} {v : Val}
     (h : AtCore c g ρ st w.f) (shape : RootCacheShape st)
@@ -156,7 +126,9 @@ theorem bare_shape_type {S : World} {k tag : Nat} {t : Ty} {p : Place} {mv : Boo
             exact ⟨i,a,m,rfl,by simpa [Shape.variant] using variant,h.2.1.2,h.2.2⟩
 
 -- A named, executable I condition for the currently proven root
+
 -- source fragment. The root cache shape is maintained separately.
+
 def bareRootActiveCheck (f : Fact) (r : Root) (tag : Nat) : Bool :=
   f.asked == some (⟨r,[]⟩,[tag],[rootLoc r])
 
@@ -169,12 +141,4 @@ theorem bare_root_checked {c : Cx} {g : Call} {ρ : Env} {st s : St}
   apply bare_take_tag_from_asked h shape _ made
   simpa [bareRootActiveCheck] using check
 
-#print axioms bare_root_checked
-#print axioms bare_shape_type
-#print axioms bare_take_tag_from_asked
-#print axioms bare_active_said
-#print axioms bare_active_value
-#print axioms bare_active_built
-#print axioms bare_empty_shared_not_fits
-#print axioms bare_empty_shared_boundary
 end Ku.Event.Revised

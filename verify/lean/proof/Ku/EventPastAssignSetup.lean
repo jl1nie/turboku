@@ -1,5 +1,5 @@
-import Ku.EventPastSet
 import Ku.EventArenaWrite
+import Ku.EventPastSet
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -97,6 +97,4 @@ theorem assign_setup_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {
       simp [St.var,Env.obj,St.read,St.obj,bind,Got.bind,Val.get]
     exact ⟨newVarG g k x,grow,hv,ha,hl.weaken (fun _ hm => (List.mem_filter.mp hm).1)⟩
 
-#print axioms existing_set_no_live_core
-#print axioms assign_setup_core
 end Ku.Event.Revised

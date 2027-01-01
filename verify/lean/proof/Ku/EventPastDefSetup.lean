@@ -1,5 +1,4 @@
-import Ku.EventPastDefExact
-import Ku.EventPastAssignSetup
+import Ku.FAllMore
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true

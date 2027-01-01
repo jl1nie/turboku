@@ -1,5 +1,4 @@
-import Ku.EventOpenCached
-import Ku.EventLiveTag
+import Ku.EventLiveState
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -48,12 +47,6 @@ theorem RootCacheShape.tag {st s : St} {ρ : Env} {p : Place} {a : Base.At}
   obtain ⟨rfl,rfl⟩ := eq
   exact root_place_shape place
 
-theorem RootCacheShape.tag_clean {st s s' : St} {ρ : Env} {p : Place} {a : Base.At}
-    (read : readP st ρ p = .ok (a,s,v)) (keep : s'.asked = some (p,a)) :
-    RootCacheShape s' := by
-  have h := RootCacheShape.tag (readP_place read)
-  exact h.of_asked keep
-
 theorem RootCacheShape.write {st s : St} (h : RootCacheShape st)
     (write : st.write a v = .ok s) : RootCacheShape s :=
   h.of_asked (write_asked write)
@@ -78,9 +71,4 @@ theorem RootCacheShape.hand {st s : St} (h : RootCacheShape st)
     (hand : st.hand ρ x own = .ok (v,s)) : RootCacheShape s :=
   h.of_asked (hand_asked_same hand)
 
-#print axioms RootCacheShape.tag
-#print axioms RootCacheShape.tag_clean
-#print axioms RootCacheShape.write
-#print axioms RootCacheShape.set
-#print axioms RootCacheShape.hand
 end Ku.Event.Revised

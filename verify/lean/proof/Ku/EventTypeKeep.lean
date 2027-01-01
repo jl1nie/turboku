@@ -1,5 +1,6 @@
-import Ku.EventGetMask
-import Ku.EventFillCompleteNode
+import Ku.Kept
+import Ku.Lend
+import Ku.NumLink
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -40,95 +41,4 @@ theorem root_write_typed {S : World} {T : Objs} {st st' : St} {o : Nat} {v : Val
   · simp only [Val.set,Got.ok.injEq] at eq
     rw [← eq]; exact .inr fit
 
-/-- If a reference is held by an out of a non-node type, writing the
-fresh node must not introduce a node reference through that out.
-This is the remaining local G/I out correspondence, not post-Typ. -/
-def NodeOutDisjoint (c : Cx) (g : Call) (o : Nat) : Prop :=
-  ∀ x d k, g.outs x d k → k.o = o → toNode c.D 20 (c.f.types.getD x .void) = false → False
-
-theorem node_root_typ {c : Cx} {g : Call} {ρ : Env} {st st' : St} {o : Nat} {v : Val} {q : Loan} {t : Ty}
-    (h : Typ c g ρ st) (wr : Wr c g ρ st {o := o} v st' q t)
-    (node : (g.T o).node = true) (disjoint : NodeOutDisjoint c g o) : Typ c g ρ st' := by
-  have ty : (g.T o).ty = t := by simpa [tyAt] using wr.ty
-  have typed : Typed g.S g.T st' := root_write_typed h.typed wr.mem (ty.symm ▸ wr.new) wr.ok
-  refine {h with typed := typed,full := ?_,first := ?_,outs := ?_}
-  · intro n hn
-    obtain ⟨b,hb,hl,hv⟩ := h.full n hn
-    obtain ⟨b',hb',_,he⟩ := (write_objs wr.ok).2 n b hb
-    have live := wr.lasts n b b' hb hb'
-    rcases he with ⟨_,eq⟩ | ⟨e,_,_⟩
-    · exact ⟨b',hb',live.trans hl,eq ▸ hv⟩
-    · change n = o at e; rw [← e,h.globs n hn] at node; cases node
-  · obtain ⟨b,hb,hl⟩ := h.first
-    obtain ⟨b',hb',_,_⟩ := (write_objs wr.ok).2 0 b hb
-    exact ⟨b',hb',(wr.lasts 0 b b' hb hb').trans hl⟩
-  · intro x d u hu ht r hr hn
-    have old : Lies' g ρ st (.out x d) u := by
-      rcases hu with ⟨k,b,hk,hb,hl,hv⟩ | ⟨x',d',n,e,hf,hg⟩
-      · obtain ⟨b0,hb0,_,hbl,h⟩ := wr.back hb
-        rcases h with ⟨_,eq⟩ | ⟨e,_,_⟩
-        · exact .inl ⟨k,b0,hk,hb0,hbl ▸ hl,eq ▸ hv⟩
-        · exact (disjoint x d k hk e ht).elim
-      · obtain ⟨j,b,hi,hb,hl,hv⟩ := hg
-        obtain ⟨b0,hb0,_,hbl,h⟩ := wr.back hb
-        rcases h with ⟨_,eq⟩ | ⟨e0,_,_⟩
-        · exact .inr ⟨x',d',n,e,hf,⟨j,b0,hi,hb0,hbl ▸ hl,hv.trans eq⟩⟩
-        · obtain ⟨rfl,hj⟩ := hi
-          change j = o at e0; rw [← e0,h.globs j hj] at node; cases node
-    exact h.outs x d u old ht r hr (wr.ofNode.mp hn)
-
-/-- E's Lay/Rely/Kept tell the references in the actual new value.
-All old references in unchanged objects retain their existing witnesses. -/
-theorem node_root_tab {c : Cx} {g : Call} {ρ : Env} {st st' : St} {o : Nat} {v : Val} {q : Loan} {t : Ty} {A : VF}
-    (wr : Wr c g ρ st {o := o} v st' q t) (h : Tab c g ρ st)
-    (node : (g.T o).node = true) (kind : ∀ n, n < g.globs → (g.T n).node = false)
-    (R : Rely c g ρ) (said : Said g ρ st v t A) (full : A.has = .full) (kept : Kept c q A) :
-    Tab c g ρ st' := by
-  have told := lay R wr.way (said.val.good (.inl full)) kept
-  refine {h with globs := ?_,nodes := ?_}
-  · intro n u hu r hr
-    obtain ⟨k,b,hi,hb,hl,rfl⟩ := hu
-    obtain ⟨b0,hb0,_,hbl,hv⟩ := wr.back hb
-    rcases hv with ⟨_,eq⟩ | ⟨e,_,_⟩
-    · rw [eq] at hr
-      exact h.globs n b0.val ⟨k,b0,hi,hb0,hbl ▸ hl,rfl⟩ r hr
-    · obtain ⟨rfl,hn⟩ := hi
-      change k = o at e; rw [← e,kind k hn] at node; cases node
-  · intro u hu r hr
-    obtain ⟨k,b,hi,hb,hl,rfl⟩ := hu
-    obtain ⟨b0,hb0,har,hbl,hv⟩ := wr.back hb
-    rcases hv with ⟨_,eq⟩ | ⟨rfl,_,he⟩
-    · rw [eq] at hr
-      exact h.nodes b0.val ⟨k,b0,wr.is.mp hi,hb0,hbl ▸ hl,rfl⟩ r hr
-    · simp only [Val.set,Got.ok.injEq] at he
-      rw [← he] at hr
-      exact (told.told r hr).2 node
-
-theorem fill_node_unmask_keeps {c : Cx} {g : Call} {ρ : Env} {st st' : St}
-    {w : W} {r : Found} {p : Place} {G : Ku.Judge.Got}
-    {v : Val} {q : Loan} {x o born : Nat}
-    (hc : PendingAt c g ρ st w.f x) (hsize : x < w.f.vs.size)
-    (handle : st.var ρ x = .ok (.ref o [] true none born true))
-    (hD : g.S.D = c.D) (wr : Wr c g ρ st {o := o} v st' q r.ty)
-    (rely : Rely c g ρ) (hq : q ∈ r.at_) (node : q.loc = .node)
-    (kind : (g.T o).node = true)
-    (hs : Said g ρ st v r.ty G.v) (hfull : G.v.has = .full)
-    (free : Ku.Event.FillFree c r.at_ (turns g.S.D r.ty) w.f)
-    (freeV : Free c q (turns g.S.D r.ty) G.v.loans)
-    (ok : Ok c ((Ku.Event.fillStores r G p c) w).2)
-    (aside : Aside g ρ st' (mask x ((Ku.Event.fillStores r G p c) w).2.f))
-    (disjoint : NodeOutDisjoint c g o)
-    (loan_mem : loan .node true ∈ (w.f.vs.getD x {}).loans) :
-    At c g ρ st' ((Ku.Event.fillStores r G p c) w).2.f := by
-  obtain ⟨_,kept⟩ := (Ku.Event.fill_store_tri (c := c) (r := r) (got := G) (p := p) (f := w.f)).spec w rfl ok
-  obtain ⟨said,hhas⟩ := said_fit hD wr.new hs
-  have typ := node_root_typ hc.at_.typ wr kind disjoint
-  have tab := node_root_tab wr hc.at_.tab kind hc.at_.typ.globs rely said (hhas.trans hfull) (kept q hq)
-  exact fill_node_unmask hc hsize handle hD wr rely hq node kind hs hfull free freeV ok aside typ tab loan_mem
-
-#print axioms fits_relax
-#print axioms root_write_typed
-#print axioms node_root_typ
-#print axioms node_root_tab
-#print axioms fill_node_unmask_keeps
 end Ku.Event.Revised

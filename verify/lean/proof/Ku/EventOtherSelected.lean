@@ -1,7 +1,7 @@
 import Ku.EventTypCore
-import Ku.EventPastContract
-import Ku.EventCore
+import Ku.Kept
 import Ku.Lend
+import Ku.NumLink
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -86,7 +86,4 @@ theorem found_same_other {g : Call} {ρ : Env} {s s' : St} {a : Base.At} {r : Fo
     intro obj ho ar q hq
     exact frame.there.mpr (h.good obj ho ar q hq)
 
-#print axioms other_parent_pick
-#print axioms other_selected_fit_said
-#print axioms found_same_other
 end Ku.Event.Revised

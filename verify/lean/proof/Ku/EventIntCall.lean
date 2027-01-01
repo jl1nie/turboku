@@ -1,11 +1,13 @@
 import Ku.EventIntRun
+import Ku.FCall
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
 /-! # A call of a function of whole numbers
 
 What G has to show of a call, where the caller's variables and what goes to and fro are whole numbers. That the callee leaves the
 caller's variables alone comes from `ScopedBoundary.also`. -/
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
 
 /-- The judge keeps no global or node that leads anywhere. -/
 abbrev NoLoans (c : Cx) : Prop := (∀ v ∈ c.t.globs.toList, v.loans = []) ∧ c.t.nodes.loans = []
@@ -309,6 +311,7 @@ structure CallLinks (B : ScopedBoundary) (k i j : Nat) (r : Ty) (args : List Nat
   gives : ∀ {vs st v s}, B.other.Post (.call j vs []) st v s → IsNum r v
   calm : ∀ {rest vs st v s}, B.also rest → vs.length = args.length → (∀ u ∈ vs, Simple u) → Above st.objs.length st →
     rest (.call j vs []) st = .ok (v,s) → Calm st.objs.length st s
+
 theorem int_said {g : Call} {ρ : Env} {st : St} {n : Int} {t : Ty} {A : VF} (h : A.has = .full) : Said g ρ st (.int n) t A :=
   ⟨⟨(fun e => by rw [h] at e; cases e),(fun _ e => by cases e),(fun _ r hr => by cases hr),(fun r hr => by cases hr),
     (fun _ r hr => by cases hr)⟩,fun _ _ h => absurd rfl h⟩
@@ -422,7 +425,4 @@ theorem call_int_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e
     obtain ⟨_,n,rfl,_⟩ := links.gives hh
     simp
 
-#print axioms call_int_site
-#print axioms call_back
-#print axioms good_of
 end Ku.Event.Revised

@@ -1,4 +1,6 @@
-import Ku.EventPutElemLive
+import Ku.Kept
+import Ku.Lend
+import Ku.NumLink
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -6,6 +8,7 @@ set_option autoImplicit true
 def NumOnly (f f' : Fact) : Prop := f' = {f with nums := f'.nums}
 
 theorem NumOnly.refl (f : Fact) : NumOnly f f := by cases f; rfl
+
 theorem NumOnly.trans {f g h : Fact} (a : NumOnly f g) (b : NumOnly g h) : NumOnly f h := by
   unfold NumOnly at *
   rw [b,a]
@@ -56,44 +59,4 @@ def sayFact (c : Cx) (f : Fact) (x : Nat) (n : Option Int) : Fact :=
 theorem says_fact {c : Cx} {w : W} {y : Nat} {n : Option Int} :
     (says y n c w).2.f = sayFact c w.f y n := rfl
 
-theorem says_at {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact} {y : Nat} {n : Option Int}
-    (h : At c g ρ st f) (known : ∀ z, n = some z → st.var ρ y = .ok (.int z)) :
-    At c g ρ st (sayFact c f y n) := by
-  refine ⟨{h.cov with flags := ?_},h.typ,h.tab⟩
-  intro x l hm
-  unfold sayFact at hm
-  cases n with
-  | none => exact h.cov.flags x l (List.mem_filter.mp hm).1
-  | some z =>
-    have hv := known z rfl
-    by_cases zero : z = 0
-    · subst z
-      simp only at hm
-      rcases List.mem_cons.mp hm with he | he
-      · cases he
-        intro v he
-        rw [hv] at he
-        cases he; exact .inr rfl
-      · exact h.cov.flags x l (List.mem_filter.mp he).1
-    · have eq : (match some z with
-          | none => f.flags.filter (·.1 != y)
-          | some 0 => (y,none) :: f.flags.filter (·.1 != y)
-          | some _ => (y,some ((List.range c.f.names.size).filter fun x => (f.vs.getD x {}).has == .full)) :: f.flags.filter (·.1 != y)) =
-          (y,some ((List.range c.f.names.size).filter fun x => (f.vs.getD x {}).has == .full)) :: f.flags.filter (·.1 != y) := by
-        cases z with
-        | ofNat n => cases n <;> simp_all
-        | negSucc n => rfl
-      rw [eq] at hm
-      rcases List.mem_cons.mp hm with he | he
-      · cases he
-        intro n' hn _ x hx
-        have full : (f.vs.getD x {}).has = .full := by simpa using (List.mem_filter.mp hx).2
-        obtain ⟨o,b,ho,hb,hl⟩ := h.cov.there x full
-        have hv' : st.var ρ x = .ok b.val := by simp [St.var,Env.obj,ho,St.read,St.obj,hb,hl,bind,Got.bind,Val.get]
-        exact ⟨b.val,hv',(h.cov.vars x o b ho hb hl).full full⟩
-      · exact h.cov.flags x l (List.mem_filter.mp he).1
-
-#print axioms countsAs_only
-#print axioms says_fact
-#print axioms says_at
 end Ku.Event.Revised

@@ -1,4 +1,6 @@
-import Ku.EventSwapRead
+import Ku.Kept
+import Ku.Lend
+import Ku.NumLink
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -69,32 +71,4 @@ theorem tri_gather_refs {c : Cx} {g : Call} {ρ : Env} {st : St}
       rcases res with ⟨ls,ks⟩
       exact by_pure ((ih hq (b := (un b.1 ls,un b.2 ks))).pre fun w h => h.1)
 
-/-- The witness is the very loan supplied by the actual typed read,
-not an assumption that the accumulated loans happen to be enough. -/
-theorem tri_swap_gather {c : Cx} {g : Call} {ρ : Env} {st : St} {v : Val}
-    {a : Base.At} {r : Found} {t : Ty} {f : Fact}
-    (at_ : At c g ρ st f)
-    (found : Found' g ρ st a r t false)
-    (read : st.read a = .ok v) :
-    Tri c (fun w => w.f = f) (gatherJ r.at_ ([],[])) fun b w =>
-      w.f = f ∧ RefCovered g ρ st v b.1 := by
-  obtain ⟨q,hq,way⟩ := found.loan
-  unfold St.read at read
-  obtain ⟨obj,ho,hv⟩ := Got.bind_ok read
-  have hobj : st.objs[a.o]? = some obj ∧ obj.live = true := by
-    unfold St.obj at ho
-    split at ho
-    · rename_i b hb
-      split at ho
-      · rename_i hl
-        cases ho
-        exact ⟨hb,hl⟩
-      · cases ho
-    · cases ho
-  refine tri_gather_refs hq ?_
-  exact tri_inLoc at_.typ at_.tab at_.cov ⟨q,rfl,way⟩ hobj.1 hobj.2 hv (found.good obj hobj.1)
-
-#print axioms tri_swap_gather
-#print axioms tri_gather_keeps
-#print axioms tri_gather_refs
 end Ku.Event.Revised

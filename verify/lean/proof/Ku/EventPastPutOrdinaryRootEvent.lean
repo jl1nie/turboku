@@ -1,5 +1,4 @@
 import Ku.EventPastPutOrdinaryRoot
-import Ku.EventPastPutWholeEvent
 import Ku.EventPutOrdinaryRootLive
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover

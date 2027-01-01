@@ -1,4 +1,5 @@
 import Ku.EventPutOrdinaryAll
+import Ku.FPutMore
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true

@@ -1,4 +1,5 @@
-import Ku.EventMoreJudge
+import Ku.EventMorePlace
+import Ku.EventNew
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -38,7 +39,6 @@ theorem place_more_frame {st s : St} {ρ ρ' : Env} {a : Base.At} {p : Place}
   · simp [St.place,hx,Env.obj,lookup x hx,ho,bind,Got.bind,hr]
 
 end Ku.Event.Revised
-
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -125,14 +125,7 @@ theorem More.write_other {g : Call} {ρ : Env} {st s : St} {f f' : Fact} {a : Ba
   · intro p b l k hm hp hr
     exact write_read_other write lasts (list p b hm hp) hr
 
-#print axioms place_more_frame
-#print axioms More.transport
-#print axioms new_read_same
-#print axioms More.new_env
-#print axioms write_read_other
-#print axioms More.write_other
 end Ku.Event.Revised
-
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -145,90 +138,4 @@ theorem at_parts_obj {st s : St} {a b : Base.At} {w : List Step} {ρ : Env} {mor
     obtain ⟨n,rfl⟩ := parts q (List.mem_cons_self ..)
     exact ih (a := {a with way := a.way ++ [.part n],s := Option.none}) (fun q hq => parts q (List.mem_cons_of_mem _ hq)) h
 
-theorem scalar_tyAt_not_list {D : Defs} {t : Ty} {w : List Sel}
-    (scalar : t.int = true ∨ t = .bool) :
-    tyAt D t w ≠ some (.list n u) := by
-  cases w with
-  | nil => cases t <;> simp_all [tyAt,Ty.int]
-  | cons sel w => cases t <;> cases sel <;> simp_all [tyAt,tySel,Ty.int]
-
-theorem scalar_ref_not_fit {S : World} {T : Objs} {t : Ty}
-    (scalar : t.int = true ∨ t = .bool) :
-    ¬ Fits S false T (.ref o w wr sl b node) t := by
-  intro fit
-  cases fit <;> simp_all [Ty.int]
-
-theorem More.scalar_root_distinct {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact}
-    {p : Place} {o : Nat}
-    (h : More g ρ st f) (typ : Typ c g ρ st) (hm : f.more = some p)
-    (scalar : (g.T o).ty.int = true ∨ (g.T o).ty = .bool) :
-    ¬ (p.root = .glob o ∨ ∃ x, p.root = .var x ∧ ρ.lookup x = some o) := by
-  intro root
-  obtain ⟨shape,hh⟩ := h p hm
-  obtain ⟨a,l,k,room,t,v,hp,hr,ht,hb,hv,hn,hfit⟩ := hh st rfl
-  have hpath : st.at_ ρ false {o := o} p.way = .ok (a,st) := by
-    rcases root with ho | ⟨x,ho,hx⟩
-    · simpa [St.place,ho,bind,Got.bind] using hp
-    · simpa [St.place,ho,Env.obj,hx,bind,Got.bind] using hp
-  rcases shape with parts | ⟨w,hw,parts⟩
-  · have eq := at_parts_obj parts hpath
-    rw [eq] at ht
-    exact scalar_tyAt_not_list scalar ht
-  · rw [hw] at hpath
-    simp only [St.at_,bind] at hpath
-    obtain ⟨u,hu,hpath⟩ := Got.bind_ok hpath
-    cases u <;> try (simp at hpath; done)
-    obtain ⟨obj,hobj,_,hget⟩ := read_get hu
-    simp only [Val.get,Got.ok.injEq] at hget
-    rcases typ.typed.fits o obj hobj with he | hf
-    · rw [hget] at he; cases he
-    · rw [hget] at hf
-      exact scalar_ref_not_fit scalar hf
-
-theorem More.scalar_list_distinct {g : Call} {ρ : Env} {st : St} {f : Fact}
-    {p : Place} {o : Nat} {b : Base.At}
-    (h : More g ρ st f) (hm : f.more = some p)
-    (scalar : (g.T o).ty.int = true ∨ (g.T o).ty = .bool)
-    (hp : st.place ρ p = .ok (b,st)) : b.o ≠ o := by
-  intro eq
-  obtain ⟨shape,hh⟩ := h p hm
-  obtain ⟨a,l,k,room,t,v,hp',hr,ht,hb,hv,hn,hfit⟩ := hh st rfl
-  rw [hp] at hp'; cases hp'
-  rw [eq] at ht
-  exact scalar_tyAt_not_list scalar ht
-
-theorem More.new_scalar {S : World} {c : Cx} {g g' : Call} {ρ : Env} {st : St}
-    {f f' : Fact} {v : Val} {x k : Nat} {d : List Nat}
-    (h : More g ρ st f) (typ : Typ c g ρ st) (live : Live S g k ρ st d)
-    (grow : Grown g g') (keep : f'.more = f.more ∨ f'.more = Option.none)
-    (scalar : (g.S.ty k x).int = true ∨ g.S.ty k x = .bool) :
-    More g' (newEnv ρ st x) (newSt st v) f' := by
-  refine h.new_env grow live.fine.mem.size.symm keep ?_
-  intro p hm he
-  obtain ⟨_,hh⟩ := h p hm
-  obtain ⟨a,l,n,room,t,v,hp,hr,ht,hb,hv,hn,hfit⟩ := hh st rfl
-  cases hx : ρ.lookup x with
-  | none => simp [St.place,he,Env.obj,hx,bind,Got.bind] at hp
-  | some o =>
-    have hty := (live.fine.env x o hx).2.1
-    exact h.scalar_root_distinct typ hm (by rwa [hty]) (.inr ⟨x,he,hx⟩)
-
-theorem More.write_scalar {c : Cx} {g : Call} {ρ : Env} {st s : St} {f f' : Fact}
-    {o : Nat} {v : Val}
-    (h : More g ρ st f) (typ : Typ c g ρ st) (size : g.T.n = st.objs.length)
-    (hw : st.write {o := o} v = .ok s) (lasts : Lasts st s)
-    (keep : f'.more = f.more ∨ f'.more = Option.none)
-    (scalar : (g.T o).ty.int = true ∨ (g.T o).ty = .bool) :
-    More g ρ s f' := by
-  refine h.write_other size hw lasts keep ?_ ?_
-  · intro p o' hm root eq
-    subst o'
-    exact h.scalar_root_distinct typ hm scalar root
-  · intro p b hm hp
-    exact h.scalar_list_distinct hm scalar hp
-
-#print axioms More.scalar_root_distinct
-#print axioms More.scalar_list_distinct
-#print axioms More.new_scalar
-#print axioms More.write_scalar
 end Ku.Event.Revised

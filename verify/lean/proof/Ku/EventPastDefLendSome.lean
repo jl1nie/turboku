@@ -1,5 +1,5 @@
-import Ku.EventLendSomeMachine
-import Ku.EventPastDefLendSlice
+import Ku.EventDefLendFull
+import Ku.EventTypCore
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -74,60 +74,6 @@ theorem some_selected_said {c : Cx} {g : Call} {ρ : Env} {st : St} {a : Base.At
   · intro _ q hq
     rw [refs_one hq]; exact ⟨l',ml',tell,fun _ => there⟩
 
-
-/-- Full local .some_ part under its actual typed source/element
-conditions. This does not use Shape.part, which presently excludes
-the three iterator-specific views. The typed projection uses C. -/
-theorem part_lend_some_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
-    {w : W} {d : List Nat} {p : Place} {wr b m : Bool} {t u : Ty} {l : List (Val × Ty × VF)}
-    (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
-    (ty : ReadType c g ρ p t b)
-    (full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
-    (path : .to ∉ p.way ∨ w.f.old = false)
-    (source : Shape.place g.S k p = some (t,b,m))
-    (element : stepTy g.S.D (t,b) (.elem .any) = some (u,false))
-    (writable : (m || !wr) = true)
-    (views_ : views g.S.D (.lent u wr) = true)
-    (ok : Ok c (defPartJ false false (.lend p wr .some_) c w).2)
-    (numbers : ∃ ν, numOf ρ st ν ∧ Num.Holds (defPartJ false false (.lend p wr .some_) c w).2.f.nums ν) :
-    Safe (Part.make st ρ none (.lend p wr .some_)) fun (v,s) =>
-      AtCore c g ρ s (defPartJ false false (.lend p wr .some_) c w).2.f ∧ Live S g k ρ s d ∧
-        Carried g ρ s (l ++ [(v,.lent u wr,(defPartJ false false (.lend p wr .some_) c w).1.v)]) := by
-  have jEq : defPartJ false false (.lend p wr .some_) = lend p wr false .some_ := rfl
-  rw [jEq] at ok numbers ⊢
-  obtain ⟨hr,ht,hi⟩ := ty
-  obtain ⟨lent,r,find,firm,hfull,_,loans⟩ := (tri_lend_core h.tab h.typ h.cov hr ht path hi full (w := wr) (as := .some_)).spec w rfl ok
-  have cov := lent.cov h.cov numbers
-  rw [some_make_at_elem]
-  rcases find with stop | ⟨a,s,same,place,fnd⟩
-  · simp [St.find,stop,bind,Got.bind,Safe]
-  · have findEq : st.find ρ none p = .ok (a,s) := place
-    simp only [findEq,bind,Got.bind]
-    rcases fnd with found | ⟨hb,zero⟩
-    · refine Safe.bind (some_elem_found (h.typ.same same) found element) fun (a',s') hsel ⟨same',bare,hf⟩ => ?_
-      have shapeWay : wayM g.S.D (t,b,m) [.elem .any] = some (u,false,m) := by simp [wayM,element,mutOn]
-      have adr := find_adr live.fine.mem live.fine.env live.fine.glob (by simp [AskT]) source findEq
-      obtain ⟨_,a0,tx⟩ := at_typed (same.mem live.fine.mem) adr.1 adr.2 shapeWay hsel
-      have fit := ref_fit_strict (lent_fits ⟨a0,tx⟩ writable rfl (born := (match a'.since with | some t => t | none => s'.now)))
-      rw [bare] at fit
-      have val := some_selected_said (wr := wr) hf bare hfull h.typ.inner h.typ.mine firm loans
-      have said : Said g ρ s' (.ref a'.o a'.way wr none (match a'.since with | some t => t | none => s'.now) false)
-          (.lent u wr) (lend p wr false .some_ false c w).1.v :=
-        ⟨val,by intro _ hv; rw [views_] at hv; cases hv⟩
-      have sameAll := same.trans same'
-      have hm := (tri_lend_more (c := c) (m := w.f.more) (p := p) (wr := wr) (as := .some_)).spec w (.inl rfl) ok
-      have more : More g ρ st (lend p wr false .some_ false c w).2.f := by
-        intro q hq
-        rcases hm with e | e
-        · exact h.more q (e.symm.trans hq)
-        · rw [e] at hq; cases hq
-      exact ⟨⟨sameAll.cov cov,h.typ.same sameAll,sameAll.tab h.tab,more.same sameAll⟩,live.same sameAll,
-        carried_append (carry.same sameAll) fit said hfull⟩
-    · have read := found_read_core (h.typ.same same) (Or.inr ⟨hb,zero⟩ : FoundZ g ρ s a r t b)
-      obtain ⟨v,hv⟩ := read
-      obtain ⟨_,_,hs⟩ := zero
-      simp [St.at_,hv,hs,bind,Got.bind,Safe]
-
 theorem lend_some_split (p : Place) (wr : Bool) (as : View)
     (kind : as = .some_) :
     lend p wr false as false = (find p false >>= fun r => do
@@ -189,32 +135,4 @@ theorem lend_some_root_full {c : Cx} {p : Place} {w : W} {wr : Bool} {x : Nat} {
     have h := (tri_usable (c := c) (x := x) (P := fun u => u.f = w.f)).spec w rfl okBegun
     rw [h.1] at h; exact h.2
 
-
-/-- The element iterator borrowing rule is stated using the static source
-and element types; Shape.part's general iterator coverage is an I task. -/
-theorem dead_core_part_lend_some_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {d : List Nat}
-    {p : Place} {wr b m : Bool} {t u : Ty} {w : W} {prior : List Judge.Got}
-    (path : .to ∉ p.way ∨ w.f.old = false)
-    (source : Shape.place S k p = some (t,b,m))
-    (element : stepTy S.D (t,b) (.elem .any) = some (u,false))
-    (writable : (m || !wr) = true) (view : views S.D (.lent u wr) = true)
-    (rules : ∀ (g : Call) (st : St), AtCore c g ρ st w.f → Live S g k ρ st d →
-      ReadType c g ρ p t b ∧
-      ∃ ν, numOf ρ st ν ∧ Num.Holds (defPartJ false false (.lend p wr .some_) c w).2.f.nums ν) :
-    DeadCorePartRule S c k false false ρ (.lend p wr .some_) (.lent u wr) d w prior := by
-  intro g st l plan h live carry ok
-  obtain ⟨ty,nums⟩ := rules g st h live
-  have source' : Shape.place g.S k p = some (t,b,m) := by rw [live.world]; exact source
-  have element' : stepTy g.S.D (t,b) (.elem .any) = some (u,false) := by rw [live.world]; exact element
-  have view' : views g.S.D (.lent u wr) = true := by rw [live.world]; exact view
-  have full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full := fun _ root => lend_some_root_full root rfl ok
-  exact (part_lend_some_core h live carry ty full path source' element' writable view' ok nums).map fun (v,s) ⟨ha,hl,hc⟩ =>
-    ⟨g,Grown.refl _,ha,hl,hc⟩
-
-#print axioms part_lend_some_core
-#print axioms viewed_some_at
-#print axioms some_elem_found
-#print axioms some_selected_said
-#print axioms lend_some_root_full
-#print axioms dead_core_part_lend_some_rule
 end Ku.Event.Revised

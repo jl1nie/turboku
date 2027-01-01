@@ -1,4 +1,4 @@
-import Ku.EventPutPlaceEnd
+import Ku.EventCore
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -58,6 +58,4 @@ theorem put_list_elem {S : World} {T : Objs} {st : St} {ρ : Env} {a : Base.At}
     simp only [St.at_,hr,none,bind,Got.bind,count,hu,hnum,Nat.zero_add,List.isEmpty_nil,Bool.and_true,ite_true,Bool.false_eq_true,ite_false]
     exact ask m' s hs
 
-#print axioms put_list_elem
 end Ku.Event.Revised
-

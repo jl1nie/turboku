@@ -55,6 +55,4 @@ theorem More.write_empty_root {g : Call} {ρ : Env} {st s : St} {f f' : Fact}
     (fun p j hm hp e => h.empty_root_distinct hm (e.symm ▸ empty) hp)
     (fun p b hm hp => h.empty_list_distinct hm empty hp)
 
-#print axioms empty_root_not_list
-#print axioms More.write_empty_root
 end Ku.Event.Revised

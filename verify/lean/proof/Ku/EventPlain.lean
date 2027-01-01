@@ -1,12 +1,13 @@
 import Ku.EventAssignGrow
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
 /-! # A whole number goes into a variable
 
 What `def`, `put`, `swap` and `call` ask of marks and numbers behind an assignment (`Aside`) is an honest condition on the two
 facts of the judge when the value is a whole number: it leads nowhere and owns nothing. `carriesMarks` and `carriesNums` check
 the facts, `aside_int_old`/`aside_int_new` do the rest, for any state that the boundary lets through. -/
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
 
 /-- From `st` to `s` nothing happened but that `x` is the number `n` now. -/
 structure IntSet (g g' : Call) (ρ ρ' : Env) (st s : St) (x : Nat) (n : Int) : Prop where
@@ -406,7 +407,4 @@ theorem int_fresh (bound : ∀ y i, ρ.lookup y = some i → i < st.objs.length)
 theorem int_new {S : World} (live : Live S g k ρ st d) (ho : ρ.lookup x = none) :
     IntSet g (newVarG g k x) ρ (newEnv ρ st x) st (newSt st (.int n)) x n := int_fresh (fun _ _ => live.var_bound) ho
 
-#print axioms aside_int
-#print axioms int_old
-#print axioms int_new
 end Ku.Event.Revised

@@ -1,7 +1,5 @@
+import Ku.FCall
 import Ku.GFrame
-import Ku.EventLiveCallLink
-import Ku.EventPastCall
-import Ku.Library
 /-! # G 1, for the caller: `CallFrameRule`
 
 F asks of G that a call leaves the variables of the caller there (`EventLiveCallLink.lean`). It follows from `run_stays`. -/

@@ -1,8 +1,10 @@
-import Ku.EventCore
-import Ku.Runs
+import Ku.Kept
+import Ku.Lend
+import Ku.NumLink
 namespace Ku.Event
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
+
 theorem get_set_exists {v u : Val} {way : List Sel} (h : v.get way = .ok u) (x : Val) :
     ∃ v', v.set way x = .ok v' := by
   induction way generalizing v with
@@ -69,8 +71,5 @@ theorem nested_write_wr {c : Cx} {g : Call} {ρ : Env} {st : St}
     ∃ s, st.write a x = .ok s ∧ Wr c g ρ st a x s q t := by
   obtain ⟨s,hs⟩ := read_write_exists h x
   exact ⟨s,hs,⟨hm,hs,nested_write_lasts hs hn,ht,hf,way,tab,apart,node⟩⟩
-#print axioms get_set_exists
-#print axioms read_write_exists
-#print axioms nested_write_lasts
-#print axioms nested_write_wr
+
 end Ku.Event

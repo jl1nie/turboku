@@ -1,5 +1,4 @@
-import Ku.EventInLocCore
-import Ku.EventPastUse
+import Ku.EventTypCore
 namespace Ku.Cover
 open Ku.Base Ku.Judge
 set_option autoImplicit true
@@ -71,8 +70,4 @@ theorem out_read_renew_live {g : Call} {st : St} {f : Fact} {y e : Nat} {a : Loa
         g.hot a.loc ∨ Firm g r → There st r) : There st r :=
   covThere known (fun _ _ => renew) notBad hot
 
-#print axioms direct_out_nonnode
-#print axioms direct_out_recorded
-#print axioms out_read_direct_live
-#print axioms out_read_renew_live
 end Ku.Cover

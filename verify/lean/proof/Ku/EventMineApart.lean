@@ -96,7 +96,4 @@ theorem assign_entry_setup_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : 
       rule.oldAside,rule.newAside,rule.existingAside⟩
   exact assign_setup_core h live fit ready world said full setup ok
 
-#print axioms assign_entry_setup_core
-#print axioms mine_from_unique
-#print axioms apart_mine
 end Ku.Event.Revised

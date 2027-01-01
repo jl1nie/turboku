@@ -1,5 +1,5 @@
-import Ku.EventDeep
 import Ku.EventHandPlain
+import Ku.FLook
 namespace Ku.Event
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true

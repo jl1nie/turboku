@@ -1,4 +1,4 @@
-import Ku.EventLiveChange
+import Ku.EventCore
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -93,13 +93,6 @@ constructor is silently admitted to contain a More witness. -/
 structure AtMore (c : Cx) (g : Call) (ρ : Env) (st : St) (f : Fact) : Prop extends At c g ρ st f where
   more : More g ρ st f
 
-theorem AtMore.has (h : AtMore c g ρ st b) (hh : a.has b = true) (hs : a.vs.size = b.vs.size) :
-    AtMore c g ρ st a :=
-  ⟨h.toAt.has hh hs,h.more.has hh⟩
-
-theorem AtMore.same (h : AtMore c g ρ st f) (hs : Same st s) : AtMore c g ρ s f :=
-  ⟨h.toAt.same hs,h.more.same hs⟩
-
 theorem AtMore.no_more (h : At c g ρ st f) (none : f.more = Option.none) : AtMore c g ρ st f :=
   ⟨h,More.none none⟩
 
@@ -118,116 +111,4 @@ theorem More.next {p : Place} {a : Base.At} {st s : St} {l : List Val} {k room :
   rw [ht] at ht'; cases ht'
   exact ⟨v,hb,hv,hn,hfit⟩
 
-#print axioms More.none
-#print axioms More.same
-#print axioms More.has
-#print axioms More.actOn
-#print axioms More.join
-#print axioms More.same_objects
-#print axioms AtMore.has
-#print axioms AtMore.same
-#print axioms More.next
-end Ku.Event.Revised
-
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-
-/-- The fourth R1 case: the recorded place has a concrete nonempty slot
-at the count, so len(p)+1 really selects one more typed element.
-Neither the new count nor the new active slot is assumed. -/
-theorem More.inc_fit {p : Place} {a : Base.At} {st s s' : St} {l : List Val}
-    {old room : Nat} {t : Ty} {z : Int}
-    (h : More g ρ st f) (hm : f.more = some p)
-    (eval : (NumE.bin 0 (.len p) (.lit 1)).eval st ρ = .ok (z,s))
-    (place : s.place ρ p = .ok (a,s')) (read : s'.read a = .ok (.list l old))
-    (ty : tyAt g.S.D (g.T a.o).ty a.way = some (.list room t))
-    (fit : Fits g.S false g.T (.list l old) (.list room t)) :
-    z = (old : Int) + 1 ∧ Fits g.S false g.T (.list l z.toNat) (.list room t) := by
-  obtain ⟨_,witness⟩ := h p hm
-  obtain ⟨a0,l0,k0,r0,t0,v,hp,hr,ht,hb,hv,hn,hvfit⟩ := witness st rfl
-  have eval0 : (NumE.bin 0 (.len p) (.lit 1)).eval st ρ = .ok ((k0 : Int)+1,st) := by
-    simp [NumE.eval,hp,hr,bind,Got.bind,count,ops]
-  rw [eval0] at eval
-  have ez := (Prod.mk.inj (Got.ok.inj eval)).1
-  have es := (Prod.mk.inj (Got.ok.inj eval)).2
-  subst s
-  rw [hp] at place
-  have ea := (Prod.mk.inj (Got.ok.inj place)).1
-  have es' := (Prod.mk.inj (Got.ok.inj place)).2
-  subst a
-  subst s'
-  rw [hr] at read
-  have eq := Val.list.inj (Got.ok.inj read)
-  obtain ⟨rfl,rfl⟩ := eq
-  refine ⟨ez.symm,?_⟩
-  apply list_count_fit fit
-  · omega
-  · intro j hj hnew _
-    have e : j = k0 := by omega
-    subst j
-    intro bad
-    rw [hv] at bad
-    exact hn (Option.some.inj bad)
-
-#print axioms More.inc_fit
-end Ku.Event.Revised
-
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-
-theorem numeric_count_fit {S : World} {T : Objs} {l : List Val} {old n room : Nat} {t : Ty}
-    (fit : Fits S false T (.list l old) (.list room t)) (bound : n ≤ l.length)
-    (num : S.D.numbers Defs.deep t = true) :
-    Fits S false T (.list l n) (.list room t) :=
-  list_count_fit fit bound (by intro _ _ _ h; simp [num] at h)
-
-theorem zero_count_fit {S : World} {T : Objs} {l : List Val} {old room : Nat} {t : Ty}
-    (fit : Fits S false T (.list l old) (.list room t)) :
-    Fits S false T (.list l 0) (.list room t) :=
-  list_count_fit fit (Nat.zero_le _) (by intro _ _ h; omega)
-
-theorem shrink_count_fit {S : World} {T : Objs} {l : List Val} {old n room : Nat} {t : Ty}
-    (fit : Fits S false T (.list l old) (.list room t)) (hn : n ≤ old) :
-    Fits S false T (.list l n) (.list room t) := by
-  have ho : old ≤ l.length := by cases fit; assumption
-  exact list_count_fit fit (Nat.le_trans hn ho) (by intro _ _ h; omega)
-
-/-- The third R1 case: replay of the same exact place returns the very
-same list count. Deriving such replay from stable index variables and
-no nondeterministic selectors is a separate place lemma, not a fact
-about the resulting state. -/
-def ListPlaceExact (ρ : Env) (st : St) (p : Place) : Prop :=
-  ∃ a l k, ∀ (s : St), s.objs = st.objs →
-    s.place ρ p = .ok (a,s) ∧ s.read a = .ok (.list l k)
-
-theorem exact_sub_fit {g : Call} {p : Place} {a : Base.At} {st s s' : St} {l : List Val}
-    {old room : Nat} {t : Ty} {z k : Int}
-    (h : ListPlaceExact ρ st p) (nonneg : k ≥ 0)
-    (eval : (NumE.bin 1 (.len p) (.lit k)).eval st ρ = .ok (z,s))
-    (place : s.place ρ p = .ok (a,s')) (read : s'.read a = .ok (.list l old))
-    (fit : Fits g.S false g.T (.list l old) (.list room t)) :
-    z ≤ old ∧ Fits g.S false g.T (.list l z.toNat) (.list room t) := by
-  obtain ⟨a0,l0,k0,hw⟩ := h
-  obtain ⟨hp,hr⟩ := hw st rfl
-  have eval0 : (NumE.bin 1 (.len p) (.lit k)).eval st ρ = .ok ((k0 : Int)-k,st) := by
-    simp [NumE.eval,hp,hr,bind,Got.bind,count,ops]
-  rw [eval0] at eval
-  have ez := (Prod.mk.inj (Got.ok.inj eval)).1
-  have es := (Prod.mk.inj (Got.ok.inj eval)).2
-  subst s
-  rw [hp] at place
-  have ea := (Prod.mk.inj (Got.ok.inj place)).1
-  have es' := (Prod.mk.inj (Got.ok.inj place)).2
-  subst a
-  subst s'
-  rw [hr] at read
-  obtain ⟨rfl,rfl⟩ := Val.list.inj (Got.ok.inj read)
-  exact ⟨by omega,shrink_count_fit fit (by omega)⟩
-
-#print axioms numeric_count_fit
-#print axioms zero_count_fit
-#print axioms shrink_count_fit
-#print axioms exact_sub_fit
 end Ku.Event.Revised

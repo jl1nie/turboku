@@ -1,11 +1,12 @@
 import Ku.EventPastControl
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
 /-! # Where a program begins
 
 The boundary of F at the first event of a function without parameters, called by nobody: memory holds only what the program was
 loaded with. Here for a program without global variables. -/
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
 
 /-- Nothing in memory leads anywhere, is a function, or has to be cleaned up. -/
 def PlainSt (st : St) : Prop :=
@@ -69,6 +70,7 @@ theorem plain_tab {c : Cx} {g : Call} {ρ : Env} {st : St} (hp : PlainSt st)
 
 /-- object 0 of a loaded program (`BaseRead`): the raw memory in front of the globals -/
 def rawObj : Val := .tup (List.replicate 256 .junk)
+
 def rawTy : Ty := .arr 256 .u8
 
 /-- Memory when the program begins. -/
@@ -162,5 +164,4 @@ theorem main_entry {S : World} {c : Cx} {f : Fact} (h : MainFact S c f) (hD : S.
     · intro _ _ _ h; cases h
     · intro _ _ _ _ h; cases h
 
-#print axioms main_entry
 end Ku.Event.Revised

@@ -1,6 +1,5 @@
 import Ku.EventMoreControl
 import Ku.EventTypCore
-import Ku.EventEither
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -22,13 +21,6 @@ theorem AtCore.same (h : AtCore c g ρ st f) (hs : Same st s) :
     AtCore c g ρ s f :=
   ⟨hs.cov h.cov,h.typ.same hs,hs.tab h.tab,h.more.same hs⟩
 
-def Form.corePre (M : Form) (k i : Nat) (ρ : Env) (st : St) : Prop :=
-  ∃ g, AtCore (M.cx k) g ρ st (M.F k i) ∧ Live M.S g k ρ st (M.dead k i)
-
-def Form.corePost (M : Form) (k i : Nat) (ρ : Env) (st : St) (v : Val) (s : St) : Prop :=
-  ∀ g, AtCore (M.cx k) g ρ st (M.F k i) →
-    Live M.S g k ρ st (M.dead k i) → M.Ret k g v s
-
 /-- G/H/I cleanup: the new common boundary is the input and result,
 so this no longer assumes the discarded pointwise out restriction. -/
 def CoreCleanRule (S : World) (c : Cx) (k : Nat) (rest : Rest) (g : Call) (ρ : Env)
@@ -41,20 +33,6 @@ def CoreEdgeRule (M : Form) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : E
   ∀ g' s t f, Grown g g' → (t,f) ∈ (goes (M.cx k) i w).2 →
     AtCore (M.cx k) g' ρ s f → Live M.S g' k ρ s (M.dead k t) →
     Safe (rest (.ev k t ρ) s) (fun (v,s') => M.Ret k g v s')
-
-/-- The same induction hypothesis as before, now with the revised
-boundary. -/
-theorem core_edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
-    (pre : ∀ k i ρ st, M.corePre k i ρ st → I.Pre (.ev k i ρ) st)
-    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.corePost k i ρ st v st')
-    (flow : EdgeFacts M k i w) : CoreEdgeRule M rest k i w g ρ := by
-  intro g' s t f grow hm h live
-  obtain ⟨hs,hh⟩ := flow t f hm
-  have a := h.has hh hs
-  have := hI (.ev k t ρ) s (pre k t ρ s ⟨g',a,live⟩)
-  unfold Safe
-  split at this <;> simp_all
-  exact M.ret grow (post k t ρ s _ _ this g' a live)
 
 /-- A number that nobody set (`junk`) gives any number, which the judge does not reckon with: so `Settled` is needed here. -/
 def CoreGuardRule (c : Cx) (ρ : Env) (e : Ev) (f : Fact) : Prop :=
@@ -135,53 +113,4 @@ theorem done_core_live_dead {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' 
   exact Safe.bind (clean h live ok) fun (_,s) _ ⟨g'',gr,h',hl⟩ =>
     on_core_live_dead (grow.trans gr) (after ▸ h') hl dead guard selected edge notTag
 
-/-- The actual join event under the revised common boundary. -/
-theorem event_join_core {pr : Prog} {rest : Rest} {n k i : Nat}
-    {fn : Fun} {e : Ev} {ρ : Env} {st : St} {M : Form} {g : Call} {w : W}
-    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
-    (hw : e.what = .join) (hj : ((M.cx k).f.evs.getD i default).what = .join)
-    (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) (reset w i)).2)
-    (clean : CoreCleanRule M.S (M.cx k) k rest g ρ st (reset w i) e.gone (M.dead k i))
-    (dead : DeadEdges M k e (M.dead k i))
-    (guard : CoreGuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
-    (selected : CoreSelectedRule (M.cx k) i w ρ e)
-    (edge : CoreEdgeRule M rest k i w g ρ) :
-    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
-  rw [step_ev hf he]
-  simp only [evE,hw]
-  exact done_core_live_dead (w := w) (mid := reset w i) (i := i) (Grown.refl _) h live ok clean
-    (congrArg W.f (join_after hj gone).symm) dead guard selected edge
-    (by intro p hp; rw [hw] at hp; cases hp)
-
-#print axioms event_join_core
-/-- The actual either event under the revised common boundary. -/
-theorem event_either_core {pr : Prog} {rest : Rest} {n k i : Nat}
-    {fn : Fun} {e : Ev} {ρ : Env} {st : St} {M : Form} {g : Call} {w : W}
-    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
-    (hw : e.what = .either) (hj : ((M.cx k).f.evs.getD i default).what = .either)
-    (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) (reset w i)).2)
-    (clean : CoreCleanRule M.S (M.cx k) k rest g ρ st (reset w i) e.gone (M.dead k i))
-    (dead : DeadEdges M k e (M.dead k i))
-    (guard : CoreGuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
-    (selected : CoreSelectedRule (M.cx k) i w ρ e)
-    (edge : CoreEdgeRule M rest k i w g ρ) :
-    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
-  rw [step_ev hf he]
-  simp only [evE,hw]
-  exact done_core_live_dead (w := w) (mid := reset w i) (i := i) (Grown.refl _) h live ok clean
-    (congrArg W.f (either_after hj gone).symm) dead guard selected edge
-    (by intro p hp; rw [hw] at hp; cases hp)
-
-#print axioms event_either_core
-#print axioms AtCore.has
-#print axioms AtCore.same
-#print axioms core_edge_of
-#print axioms pick_core_safe
-#print axioms selected_any_core
-#print axioms on_core_live_dead
-#print axioms done_core_live_dead
 end Ku.Event.Revised

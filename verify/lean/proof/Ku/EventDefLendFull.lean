@@ -1,4 +1,3 @@
-import Ku.EventDefLend
 import Ku.EventDefTakeFull
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
@@ -92,9 +91,4 @@ theorem lend_one_root_full {c : Cx} {p : Place} {w : W} {wr : Bool} {x : Nat}
     have h := (tri_usable (c := c) (x := x) (P := fun u => u.f = w.f)).spec w rfl okBegun
     rw [h.1] at h; exact h.2
 
-#print axioms lend_one_split
-#print axioms lendOneRest_mono
-#print axioms lendOneTail_mono
-#print axioms find_begun_ok
-#print axioms lend_one_root_full
 end Ku.Event.Revised

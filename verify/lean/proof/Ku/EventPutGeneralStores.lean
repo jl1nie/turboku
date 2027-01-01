@@ -1,4 +1,5 @@
-import Ku.EventPutMoreNone
+import Ku.EventPutJudge
+import Ku.EventPutRelations
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -44,7 +45,4 @@ theorem put_stores_general {c : Cx} {r : Found} {G : Judge.Got}
   rw [eq] at ok ⊢
   exact h.spec w rfl ok
 
-#print axioms put_strong_member
-#print axioms put_strong_spec
-#print axioms put_stores_general
 end Ku.Event.Revised

@@ -1,3 +1,4 @@
+import Ku.EventHandGeneral
 import Ku.EventPutMoreNone
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
@@ -55,9 +56,5 @@ theorem tri_gets_more {c : Cx} {y : Nat} {G : Judge.Got} {f : Fact} :
 theorem gets_more_fact {c : Cx} {w : W} {y : Nat} {G : Judge.Got}
     (ok : Ok c (gets y G c w).2) : (gets y G c w).2.f.more = getsMore w.f y :=
   (tri_gets_more (c := c) (y := y) (G := G) (f := w.f)).spec w rfl ok
-
-#print axioms tri_clears_more
-#print axioms tri_gets_more
-#print axioms gets_more_fact
 
 end Ku.Event.Revised

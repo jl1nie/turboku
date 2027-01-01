@@ -1,5 +1,6 @@
-import Ku.EventGetsMore
 import Ku.EventLiveHand
+import Ku.EventMore
+import Ku.EventMoreJudge
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -68,7 +69,4 @@ theorem hand_live_more {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st 
     rw [hand_copy hr hne (by simp [howned])] at base ⊢
     exact ⟨⟨base.1,fun p hp => h.more p (e ▸ hp)⟩,base.2⟩
 
-#print axioms tri_move_more_none
-#print axioms hand_more_fact
-#print axioms hand_live_more
 end Ku.Event.Revised

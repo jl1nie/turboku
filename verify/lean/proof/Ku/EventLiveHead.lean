@@ -1,5 +1,5 @@
 import Ku.EventLiveControl
-import Ku.EventHead
+import Ku.FControl
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true

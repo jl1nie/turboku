@@ -1,5 +1,5 @@
 import Ku.EventPastPutArenaAfter
-import Ku.EventPastPutWholeEvent
+import Ku.EventPut
 import Ku.EventPutOrdinaryRootLive
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover

@@ -1,6 +1,6 @@
-import Ku.EventNew
+import Ku.EventCore
 import Ku.EventEnds
-import Ku.Writes
+import Ku.EventNew
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -11,8 +11,8 @@ def ScalarReady (t : Ty) (v : Val) : Prop :=
   (t.int = true ∨ t = .bool) → v ≠ .junk
 
 theorem scalar_ready_none (t : Ty) : ScalarReady t .none := by intro _ h; cases h
+
 theorem scalar_ready_ref (t : Ty) : ScalarReady t (.ref o w wr sl b nd) := by intro _ h; cases h
-theorem scalar_ready_int (t : Ty) : ScalarReady t (.int n) := by intro _ h; cases h
 
 theorem settled_read (h : Settled g ρ st) (ho : ρ.lookup x = some o)
     (hb : st.objs[o]? = some b) (hl : b.live = true)
@@ -104,16 +104,6 @@ theorem Settled.write {g : Call} {ρ : Env} {st s : St} {a : Base.At} {v : Val}
     exact h x o _ ho hb (write_live_back hw hb hb' hbl) ht
   · exact val_set_not_junk eq (fun hw => ready x ho hw ht)
 
-/-- Grown extends the object type table; existing variable types stay fixed. -/
-theorem Settled.grown_same_vars {g g' : Call} {ρ : Env} {st s : St}
-    (h : Settled g ρ st) (grow : Grown g g')
-    (bound : ∀ x o, ρ.lookup x = some o → o < g.T.n)
-    (vars : ∀ x, s.var ρ x = st.var ρ x) : Settled g' ρ s := by
-  obtain ⟨U,rfl,le⟩ := grow
-  intro x o ho ht
-  rw [vars]
-  exact h x o ho (by simpa only [le.2 _ (bound x o ho)] using ht)
-
 theorem Settled.new_env {g g' : Call} {ρ : Env} {st : St} {x : Nat} {v : Val}
     (h : Settled g ρ st) (grow : Grown g g')
     (bound : ∀ y o, ρ.lookup y = some o → o < g.T.n)
@@ -162,7 +152,4 @@ theorem Settled.set_existing {g : Call} {ρ : Env} {st s : St} {x o : Nat} {v : 
   cases hw
   exact Settled.write (h.same same_loses) hs (fun _ _ _ => ready)
 
-#print axioms settled_iff_objects
-#print axioms Settled.write
-#print axioms Settled.new_env
 end Ku.Event.Revised

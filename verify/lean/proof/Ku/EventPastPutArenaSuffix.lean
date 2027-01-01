@@ -1,6 +1,6 @@
 import Ku.EventPastArena
 import Ku.EventPastPutLast
-import Ku.EventPutRelations
+import Ku.FPut
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true

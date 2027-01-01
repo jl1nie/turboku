@@ -1,5 +1,4 @@
 import Ku.EventShapeIterator
-import Ku.EventMakeShapeReady
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -20,7 +19,6 @@ theorem parts_extended_repeat {S : World} {k : Nat} {u : Ty} {ps : List Part}
     simp only [List.length_cons,List.replicate_succ,partsShapeExtended,Bool.and_eq_true]
     exact ⟨h.1,ih h.2⟩
 
-
 def makeShapeExtended (S : World) (k : Nat) (t : Ty) (how : Make) (l : List Part) : Bool := match how with
   | .same => match l with | [p] => partShapeExtended S k t p | _ => false
   | .tup => match Shape.fields S t, Shape.element t with | some ts, _ => partsShapeExtended S k ts l | none, some (n, u) => l.length == n && l.all (partShapeExtended S k u) | none, none => false
@@ -35,98 +33,6 @@ def makeShapeExtended (S : World) (k : Nat) (t : Ty) (how : Make) (l : List Part
   | .mark .. => (Mean.isMark S.D t).isSome && match Shape.fields S t with | some ts => partsShapeExtended S k ts l | none => false
   | .clo j xs => same t (.clo (S.params j) (S.ret j)) && (xs.all fun x => same (S.ty k x) (S.ty j x)) && l.all (partShapeExtended S k .u8)
   | .bare _ => false
-
-theorem shape_make_extended_ready {g : Call} {k : Nat} {how : Make} {t : Ty} {ps : List Part}
-    (ordinary : defOrdinary how) (shape : makeShapeExtended g.S k t how ps = true) :
-    partsShapeExtended g.S k (makeTypes g.S t how ps) ps = true ∧ ∀ vs, vs.length = ps.length → MakeReady g how t (makeTypes g.S t how ps) vs := by
-  cases how with
-  | same =>
-    cases ps with
-    | nil => simp [makeShapeExtended] at shape
-    | cons p ps =>
-      cases ps with
-      | nil =>
-        simp only [makeTypes]
-        refine ⟨by simpa [makeShapeExtended,partsShapeExtended] using shape,?_⟩
-        intro vs len
-        have l : vs.length = 1 := by simpa using len
-        cases vs with
-        | nil => simp at l
-        | cons v vs =>
-          cases vs with
-          | nil => exact .same
-          | cons => simp at l
-      | cons => simp [makeShapeExtended] at shape
-  | tup =>
-    cases t <;> simp only [makeShapeExtended,Shape.fields,Shape.element] at shape <;> try contradiction
-    case struct i a => exact ⟨shape,fun _ _ => .struct⟩
-    case arr n u =>
-      simp only [Bool.and_eq_true,beq_iff_eq] at shape
-      exact ⟨by rw [← shape.1];exact parts_extended_repeat shape.2,fun _ _ => .array⟩
-  | alt tag =>
-    cases t <;> simp only [makeShapeExtended,Shape.variant] at shape <;> try contradiction
-    case enum i a =>
-      cases eq : (g.S.D.variants i a)[tag]? with
-      | none => simp [eq] at shape
-      | some ts => rw [eq] at shape; simp only [makeTypes,Shape.variant,eq,Option.getD_some]; exact ⟨shape,fun _ _ => .alt eq⟩
-  | own j =>
-    cases t <;> simp only [makeShapeExtended,Shape.fields,Bool.and_eq_true] at shape <;> try exact (Bool.noConfusion shape.2)
-    case struct i a =>
-      exact ⟨shape.2,fun _ _ => .own ⟨sameL_eq _ _ shape.1.1,shape.1.2⟩⟩
-  | empty room slot =>
-    cases t <;> simp only [makeShapeExtended,Shape.listed] at shape <;> try contradiction
-    case list n u =>
-      simp only [Bool.and_eq_true,beq_iff_eq] at shape
-      obtain ⟨⟨rfl,all⟩,h⟩ := shape
-      refine ⟨parts_extended_repeat all,?_⟩
-      intro vs len
-      refine .empty ?_
-      constructor
-      · intro empty
-        cases ps with
-        | nil => simpa [List.isEmpty,Bool.and_eq_true,beq_iff_eq] using h
-        | cons p ps => simp [empty] at len
-      · intro nonempty
-        cases ps with
-        | nil => have z : vs = [] := List.length_eq_zero_iff.mp (by simpa using len); exact (nonempty z).elim
-        | cons p ps => simpa [List.isEmpty] using h
-  | wrap tag =>
-    cases t <;> simp only [makeShapeExtended,Shape.variant] at shape <;> try contradiction
-    case enum i a =>
-      cases h1 : (g.S.D.variants i a)[tag]? with
-      | none => simp [h1] at shape
-      | some us =>
-        cases us with
-        | nil => simp [h1] at shape
-        | cons u us =>
-          cases us with
-          | cons => simp [h1] at shape
-          | nil =>
-            cases h2 : (g.S.D.variants i a)[1-tag]? with
-            | none => simp [h1,h2] at shape
-            | some ts =>
-              cases ts with
-              | cons => simp [h1,h2] at shape
-              | nil =>
-                cases ps with
-                | nil => simp [h1,h2] at shape
-                | cons p ps =>
-                  cases ps with
-                  | cons => simp [h1,h2] at shape
-                  | nil =>
-                    simp only [makeTypes,Shape.variant,h1,Option.getD_some]
-                    refine ⟨by simpa [h1,h2,partsShapeExtended] using shape,?_⟩
-                    intro vs len
-                    have l : vs.length = 1 := by simpa using len
-                    cases vs with
-                    | nil => simp at l
-                    | cons v vs =>
-                      cases vs with
-                      | nil => exact .wrap h1 h2
-                      | cons => simp at l
-  | clo => cases ordinary
-  | mark => cases ordinary
-  | bare => simp [makeShapeExtended] at shape
 
 theorem part_shape_extended_old {S : World} {k : Nat} {t : Ty} {p : Part}
     (h : Shape.part S k t p = true) : partShapeExtended S k t p = true := by
@@ -165,7 +71,9 @@ theorem make_shape_extended_old {S : World} {k : Nat} {t : Ty} {how : Make} {ps 
       | exact h
 
 -- The first event-level extension changes only the constructors that
+
 -- contain Parts. All other events use the established checker unchanged.
+
 def evShapeExtended (S : World) (k : Nat) : Do → Option String
   | .def_ x how ps => if makeShapeExtended S k (S.ty k x) how ps then none else some "def"
   | .open_ p names _ => if (Shape.place S k p).isSome &&
@@ -197,15 +105,17 @@ private def iteratorTestWorld : World :=
     params := fun _ => [], ret := fun _ => .void, globs := 0, glob := fun _ => .void }
 
 -- Exact positive and negative checker regressions. This is not an
+
 -- empirical corpus result and not a change to the production checker.
+
 example : evShapeExtended iteratorTestWorld 0 (.def_ 1 .same [.lend ⟨.var 0,[]⟩ false .some_]) = none := rfl
+
 example : evShapeExtended iteratorTestWorld 0 (.def_ 1 .same [.lend ⟨.var 0,[.elem (.lit 1 true)]⟩ false .other]) = none := rfl
+
 example : evShapeExtended iteratorTestWorld 0 (.def_ 2 .same [.lend ⟨.var 0,[.elem (.lit 1 true)]⟩ false .rest]) = none := rfl
+
 example : evShapeExtended iteratorTestWorld 0 (.def_ 3 .same [.lend ⟨.var 0,[]⟩ false .some_]) = some "def" := rfl
+
 example : evShapeExtended iteratorTestWorld 0 (.def_ 4 .same [.lend ⟨.var 0,[]⟩ false .some_]) = some "def" := rfl
 
-#print axioms ev_shape_extended_old
-#print axioms make_shape_extended_old
-#print axioms shape_make_extended_ready
-#print axioms parts_extended_repeat
 end Ku.Event.Revised

@@ -1,12 +1,15 @@
-import Ku.EventCore
+import Ku.Kept
+import Ku.Lend
+import Ku.NumLink
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
 /-! # What the names stand for, from one event to the next
 
 The continuation of an event is only asked at the events that `to` names, and only with an environment in which the names
 that this event binds (`binds`) stand for something and all others for what they stood for. So what is true of the
 environment alone is carried along once here (`guard`) and not in each of the 23 events. -/
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
 
 /-- The names that an event binds (`Fun.mine` without the parameters). -/
 def binds : Do → List Nat
@@ -226,5 +229,4 @@ theorem step_same {pr : Prog} {r r' : Rest} (hf : pr.funs[k]? = some f) (he : f.
     exact bind_same fun _ _ => h.on (by rw [hw]; exact .refl) _ (noDef (fun _ _ _ h => by rw [hw] at h; cases h) _ _)
   | ret x => simp only [vars]
 
-#print axioms step_same
 end Ku.Event.Revised

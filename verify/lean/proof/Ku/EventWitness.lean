@@ -1,16 +1,21 @@
 import Ku.EventIntRight
+
 /-! # The conditions of F can be met
 
 Four small programs with all that `FLocalContracts` asks for (`IntProg.contracts`), so that `Right` follows from `f_scoped_right` with no
 hypothesis left. Each ends with a run, so that the theorem is not about a machine that always stops. What stands in `facts` is what the
 judge says at each event; `decide` goes through its computations again. -/
+
 namespace Ku.Event.Revised.Witness
 open Ku Ku.Base Ku.Judge Ku.Cover Ku.Event Ku.Event.Revised
 set_option autoImplicit false
 
 def v (x : Nat) : NumE := .at_ ⟨.var x,[]⟩
+
 def i32 (a : NumE) : Part := .num (.cut (-2147483648) 2147483647 a)
+
 def any32 : Int × Int := (-2147483648,2147483647)
+
 /-- What is known: which variables have a value, and the numbers. -/
 def known (has : List Has) (span : List (Num.Key × Int × Int)) (lit : Option (Nat × Int) := none)
     (gap : List ((Num.Key × Num.Key) × Int) := []) : Fact :=
@@ -39,6 +44,7 @@ def main : IntProg := [{
   lit := [none,none,some (1,2)] }]
 
 theorem main_right : Right main.pr 0 := int_right (by decide +kernel)
+
 theorem main_runs : after main 10 = some [2,2] := by decide +kernel
 
 /-! ## `let mut x = 0; while x < 3 { x = x + 1; }`
@@ -68,6 +74,7 @@ def loop : IntProg := [{
   bound := [[],[0],[0],[0],[0],[0],[0],[]] }]
 
 theorem loop_right : Right loop.pr 0 := int_right (by decide +kernel)
+
 theorem loop_runs : after loop 40 = some [3,3] := by decide +kernel
 
 /-! ## `fn inc(n: i32) -> i32 { n + 1 }`, and `let x = 1; let y = inc(x);` -/
@@ -94,6 +101,7 @@ def calls : IntProg := [
       known [.full,.full] [(.var 1,any32),(.var 0,any32)]] }]
 
 theorem calls_right : Right calls.pr 0 := int_right (by decide +kernel)
+
 theorem calls_runs : after calls 10 = some [1,1,2,2] := by decide +kernel
 
 /-! ## `let mut y = 1; let old = replace(&mut y, 2);` -/
@@ -113,10 +121,15 @@ def swaps : IntProg := [{
   bound := [[],[0],[0],[]] }]
 
 theorem swaps_right : Right swaps.pr 0 := int_right (by decide +kernel)
+
 theorem swaps_runs : after swaps 10 = some [2,2,1] := by decide +kernel
 
 #print axioms main_right
+
 #print axioms loop_right
+
 #print axioms calls_right
+
 #print axioms swaps_right
+
 end Ku.Event.Revised.Witness

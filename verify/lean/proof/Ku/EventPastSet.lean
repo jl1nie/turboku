@@ -1,7 +1,9 @@
+import Ku.EventDef
+import Ku.EventFillStep
+import Ku.EventGetsMore
+import Ku.EventMoreEmptyFrame
 import Ku.EventPastWrites
-import Ku.EventPutCapturedSet
-import Ku.EventGrowAt
-import Ku.EventDefSetLive
+import Ku.EventSet
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -89,6 +91,7 @@ theorem new_typ_core {c : Cx} {g : Call} {ρ : Env} {st : St} {x : Nat} {v : Val
     exact ⟨b,new_obj_forward hb,hl,hv⟩
   · obtain ⟨b,hb,hl⟩ := ht.first
     exact ⟨b,new_obj_forward hb,hl⟩
+
 theorem push_kinds_core {c : Cx} {g : Call} {ρ : Env} {st : St}
     (h : TypCore c g ρ st) (slot : Is_) (kind : slot.text = true → slot.node = false) :
     ∀ o, (g.T.push slot o).text = true → (g.T.push slot o).node = false := by
@@ -174,9 +177,4 @@ theorem assign_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : S
       simp [St.var,Env.obj,St.read,St.obj,bind,Got.bind,Val.get]
     exact ⟨newVarG g k x,grow,hv,ha,hl.weaken (fun _ hm => (List.mem_filter.mp hm).1)⟩
 
-#print axioms assign_core
-#print axioms new_typ_core
-#print axioms push_kinds_core
-#print axioms fresh_set_core
-#print axioms existing_set_core
 end Ku.Event.Revised

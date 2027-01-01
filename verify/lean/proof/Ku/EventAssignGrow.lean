@@ -74,7 +74,9 @@ theorem aside_newVar_of_cov {g : Call} {ρ : Env} {st : St} {f : Fact} {k x : Na
       exact .inr ⟨l,t,o,hm,is_newVar_nontext hn hi,ha⟩
 
 -- Post-write mark/number obligations are still H/I. The old Aside
+
 -- is no longer a field of this shared assignment contract.
+
 structure AssignAfterContracts (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St)
     (w : W) (x : Nat) (v : Val) (G : Judge.Got) : Prop where
   entry : ApartEntry c g
@@ -110,9 +112,4 @@ theorem assign_checked_grow_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ :
     ⟨contract.entry,contract.noLive h.typ live,fun _ => aside_newVar_of_cov live.fine.mem h.cov check.2,
       contract.newAside,contract.existingAside⟩ ok
 
-#print axioms assign_checked_grow_core
-#print axioms lies_newVar_back
-#print axioms is_newVar_nontext
-#print axioms mark_newVar_of_check
-#print axioms aside_newVar_of_cov
 end Ku.Event.Revised

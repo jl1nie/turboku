@@ -1,3 +1,7 @@
+import Ku.Kept
+import Ku.Lend
+import Ku.Load
+import Ku.NumLink
 import Ku.EventBareMake
 import Ku.Load
 namespace Ku.Event.Revised
@@ -8,6 +12,7 @@ if (do { init x (cast option); x != 0 }) { yes } else { no }.
 The machine should inspect the enum tag *before* introducing the
 strictly typed x. Use the existing MatchE/Tag/Open mechanism instead
 of allowing an integer 0 in Fits for a Shared or lent. -/
+
 def nicheDestination : Ty → Bool
   | .ref _ | .lent _ false => true
   | _ => false
@@ -40,6 +45,7 @@ end
 /- Candidate normalization for statements only. It rejects cases where
 the binding occurs on the false arm or after the if in the same block.
 No changes to the existing Mean, Rust compiler or Judge. -/
+
 mutual
 partial def nicheBlock (D : Defs) (f : Fn) : List TS → List TS
   | [] => []
@@ -97,6 +103,7 @@ def loadNicheCandidate (c : String) (mode : Nat) : Except String Loaded := do
   return { name := l.headD "", said := l.getD 1 "", D := p.defs, fs, code := (code · 0), case := q, globs }
 
 -- Only an actual niche enum read by value can trigger the candidate.
+
 theorem niche_init_selected {D : Defs} {f : Fn} {cond : TE} {x tag : Nat} {src : TE}
     (h : nicheInit D f cond = some (x,tag,src)) :
     D.niche src.ty = some tag ∧ D.moves src.ty = false ∧ Mean.TE.isPlace src = true := by
@@ -128,8 +135,11 @@ theorem niche_init_selected {D : Defs} {f : Fn} {cond : TE} {x tag : Nat} {src :
   · simp at h
 
 -- The value test in Base.onE on a positive branch recognizes a nonnull
+
 -- reference, but the empty niche is encoded as integer zero. This
+
 -- establishes exactly the branch equivalence used by the rewriting.
+
 def nicheTruth : Val → Bool
   | .int n => n != 0
   | .none => false
@@ -152,7 +162,11 @@ theorem niche_empty_branch {st : St} {ρ : Env} {tag other : Nat} :
   exact ⟨rfl,rfl⟩
 
 #print axioms niche_ref_true
+
 #print axioms niche_active_branch
+
 #print axioms niche_empty_branch
+
 #print axioms niche_init_selected
+
 end Ku.Event.Revised

@@ -1,5 +1,4 @@
 import Ku.EventLiveState
-import Ku.EventLiveNew
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -54,6 +53,4 @@ theorem Live.new_env {S : World} {g g' : Call} {k x : Nat} {ρ : Env} {st : St} 
       obtain ⟨b,hb,hl⟩ := h.alive y o my hn ho
       exact ⟨b,new_obj_forward hb,hl⟩
 
-#print axioms Live.grown_same_env
-#print axioms Live.new_env
 end Ku.Event.Revised

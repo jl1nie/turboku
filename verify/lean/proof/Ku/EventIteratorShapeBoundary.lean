@@ -26,6 +26,4 @@ theorem shape_lend_ptr_false (S : World) (k : Nat) (p : Place) (t : Ty) (wr : Bo
     obtain ⟨u,b,m⟩ := q
     cases as <;> cases b <;> cases u <;> simp [Shape.part,e,Shape.gives,same]
 
-#print axioms iterator_lend_shape_false
-#print axioms shape_lend_ptr_false
 end Ku.Event.Revised

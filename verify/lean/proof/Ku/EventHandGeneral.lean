@@ -1,11 +1,13 @@
+import Ku.EventCore
+import Ku.EventHand
 import Ku.EventHandPlain
-
 namespace Ku.Event
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 set_option maxHeartbeats 2000000
 
 abbrev handTy (c : Cx) (x : Nat) : Ty := c.f.types.getD x .void
+
 def handMetaNeeded (c : Cx) (x : Nat) : Bool :=
   views c.D (handTy c x) || shares c.D (handTy c x) || fns c.D (handTy c x)
 
@@ -323,19 +325,4 @@ theorem hand_general {c : Cx} {g : Call} {ρ : Env} {st : St}
     rw [hh]
     exact ⟨hc,said_after_move hsaid left (r.lone o hl) h.tab r.off,hfull,hfit⟩
 
-#print axioms hand_value_eq
-#print axioms hand_state_eq
-#print axioms hand_said_before
-#print axioms hand_general
-
-#print axioms hand_eval
-#print axioms handMeta_ok
-#print axioms hand_meta_cov
-
-#print axioms tri_inLoc_var
-#print axioms raw_loan
-#print axioms raw_node
-#print axioms tells_loc_way
-#print axioms hand_raw_said
-#print axioms said_after_move
 end Ku.Event

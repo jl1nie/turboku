@@ -1,4 +1,5 @@
 import Ku.EventFindBeforeReset
+import Ku.EventInLocCore
 import Ku.EventPastUse
 namespace Ku.Cover
 open Ku.Base Ku.Judge

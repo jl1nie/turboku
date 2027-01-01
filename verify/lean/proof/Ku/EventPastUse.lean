@@ -1,5 +1,5 @@
-import Ku.Moves
 import Ku.EventPastContract
+import Ku.Moves
 namespace Ku.Cover
 open Ku.Base Ku.Judge
 set_option autoImplicit true
@@ -41,7 +41,4 @@ theorem past_recorded_entry_nonnode {c : Cx} {f : Fact} {g : Call} {st : St}
     (typed : Typed g.S g.T st) : ¬ OfNode st r :=
   entry.nonnode typed ((recorded old x d rfl).resolve_left notExempt) origin
 
-#print axioms tri_act_past
-#print axioms tri_past_loans
-#print axioms past_recorded_entry_nonnode
 end Ku.Cover

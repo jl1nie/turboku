@@ -1,9 +1,17 @@
+import Ku.EventBranches
 import Ku.EventPlain
-import Ku.EventFInductionAll
+import Ku.FControl
+import Ku.FDefMore
+import Ku.FEnds
+import Ku.FPut
+import Ku.FRet
+import Ku.FSwap
+
 /-! # Sites for whole numbers
 
 For functions whose variables are whole numbers the sites of F follow from checks on the judge's facts that `decide` can run
 (`Plain…`) and from `ApartEntry`. Nothing here speaks of one program. -/
+
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -47,6 +55,7 @@ theorem SameNum.num (h : SameNum t u) : numeric t := by
   cases t <;> simp [numCode] at h2 <;> simp [numeric,Ty.int]
 
 def isAny : Pick → Bool | .any => true | _ => false
+
 theorem isAny_eq (h : isAny b = true) : b = .any := by cases b <;> simp [isAny] at h; rfl
 
 /-- What a site says behind the event itself, for an event that cleans up nothing and does not look at a condition. -/
@@ -107,6 +116,7 @@ theorem PlainNext.next {B : ScopedBoundary} (h : PlainNext B k i e w) :
 
 theorem PlainNext.dead {B : ScopedBoundary} (h : PlainNext B k i e w) : DeadEdges B.M.toForm k e (B.M.dead k i) :=
   fun t ht => (h.2.2.2.2.2 t ht).2.1
+
 theorem PlainNext.leads {B : ScopedBoundary} (h : PlainNext B k i e w) : Leads B k i e w :=
   ⟨h.1,h.dead,fun _ => h.guard,fun _ => h.selected,h.facts,h.next⟩
 
@@ -625,11 +635,4 @@ theorem end_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e : Ba
           dead := by rw [List.append_nil]; exact next.dead
           guard := next.guard ρ, selected := next.selected ρ, facts := next.facts, next := next.next}⟩
 
-#print axioms def_int_site
-#print axioms put_int_site
-#print axioms ret_int_site
-#print axioms WhenNext.leads
-#print axioms def_num_site
-#print axioms control_site
-#print axioms end_site
 end Ku.Event.Revised

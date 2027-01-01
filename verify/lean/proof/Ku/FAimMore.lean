@@ -1,0 +1,57 @@
+import Ku.FAim
+
+/-! # Not used yet by `f_scoped_right`: what G, H and I need to give it what it asks for -/
+
+namespace Ku.Event
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
+theorem tri_aim {c : Cx} {g : Call} {ρ : Env} {st : St}
+    {p : Place} {t : Ty} {b : Bool}
+    (hb : Ku.Cover.Tab c g ρ st) (ht : Typ c g ρ st)
+    (ty : ReadType c g ρ p t b) :
+    Tri c (fun w => Cov g ρ st w.f) (aimJ p) fun r w =>
+      Cov g ρ st w.f ∧ Finds g ρ st p r t b := by
+  obtain ⟨hr, hs, hi⟩ := ty
+  have tail : ∀ (f : Fact) (r : Found), Tri c (fun w => w.f = f)
+      (aimLoans r.at_) fun _ w => w.f = f := by
+    intro f r
+    unfold aimLoans
+    exact tri_bind (Q := fun (_ : PUnit) w => w.f = f)
+      (tri_for (I := fun _ w => w.f = f) fun a _ _ => by
+        cases a.loc <;> simp only
+        · exact by_seq (tri_usable.post fun _ _ h => h.1) fun _ => tri_pure fun _ h => h
+        all_goals exact tri_pure fun _ h => h) fun _ => tri_pure fun _ h => h
+  unfold aimJ
+  refine tri_fix (P0 := fun _ => False) (Q0 := fun _ _ => False)
+    (tri_bind (Q := fun _ _ => False) (find_f (f := default)).no fun r =>
+      tri_bind (Q := fun _ _ => False) (tail default r).no fun _ => tri_pure fun _ h => h)
+    fun f hc => ?_
+  by_cases hu : ∀ x, p.root = .var x → (f.vs.getD x {}).has = .full
+  · refine tri_bind (tri_find hb ht hc hr hs hi hu) fun r => ?_
+    refine (tri_pull (P := fun w => w.f = f) (Q0 := fun _ w => w.f = f) (tri_bind (tail f r) fun _ => tri_pure fun _ h => h) fun h =>
+      (tri_bind (tail f r) fun _ => tri_pure fun w hw => ⟨by rw [hw]; exact hc, h⟩))
+  · simp only [Classical.not_forall] at hu
+    obtain ⟨x, hx, hn⟩ := hu
+    obtain ⟨root, way⟩ := p
+    dsimp only at hx; subst hx
+    have no : ∀ {Z : Unit → W → Prop}, Tri c (fun w => w.f = f) (usable x) Z := ⟨tri_usable.mono (P := fun _ => True) (c := c), fun w hw he => absurd ((tri_usable (P := fun w => w.f = f)).spec w hw he).2 (by rw [((tri_usable (P := fun w => w.f = f)).spec w hw he).1]; exact hn)⟩
+    cases way with
+    | cons s way =>
+      refine tri_bind (Q := fun _ _ => False) ?_ fun r =>
+        tri_bind (Q := fun _ _ => False) (tail f r).no fun _ => tri_pure fun _ h => h.elim
+      unfold find
+      exact tri_bind (Q := fun _ _ => False) no fun _ => by_read (tri_bind (Q := fun _ _ => False) (steps_f (f := default)).no fun _ => tri_bind (Q := fun _ _ => False) (forM_touch (f := default)).no fun _ => tri_pure fun _ h => h)
+    | nil =>
+      refine tri_bind (Q := fun r w => w.f = f ∧ r.at_ = [{ loc := .var x, w := true }]) ?_ fun r => ?_
+      · unfold find
+        exact by_seq begun_f fun _ => by_read (by_pure (by_seq (forM_touch.post fun _ _ h => h.1) fun _ => tri_pure fun _ h => ⟨h, rfl⟩))
+      · refine tri_pull' (P := fun w => w.f = f)
+          (tri_bind (Q := fun _ _ => False) (tail f r).no fun _ => tri_pure fun _ h => h.elim) fun eq => ?_
+        rw [eq]
+        unfold aimLoans
+        simp only [List.forIn_cons, List.forIn_nil]
+        exact tri_bind (Q := fun _ _ => False) (tri_bind (Q := fun _ _ => False) no fun _ =>
+          tri_pure fun _ h => h.elim) fun _ => tri_pure fun _ h => h.elim
+
+end Ku.Event

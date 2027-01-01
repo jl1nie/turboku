@@ -1,5 +1,4 @@
 import Ku.EventPutElement
-
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -60,6 +59,4 @@ theorem put_elem_here {S : World} {T : Objs} {st : St} {ρ : Env} {a : Base.At}
       | junk h => rcases h with h | h | h <;> simp [Ty.int] at h
       | code h => rcases h with h | h <;> cases h
 
-#print axioms put_elem_same
-#print axioms put_elem_here
 end Ku.Event.Revised

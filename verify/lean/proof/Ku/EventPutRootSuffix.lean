@@ -1,4 +1,10 @@
-import Ku.EventPutNestedSuffix
+import Ku.EventFillCov
+import Ku.EventLiveAssign
+import Ku.EventMore
+import Ku.EventPutGeneralStores
+import Ku.EventPutTables
+import Ku.EventSet
+import Ku.EventWrite
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -77,6 +83,4 @@ theorem put_root_suffix {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env}
   have live' := live.write at_ (live.fine.write ty (fits_relax fit) hw) hw (fun x hx _ => ready x hx)
   exact ⟨s,hw,AtMore.no_more ⟨cov,typ,tab⟩ more,live'⟩
 
-#print axioms root_write_typ
-#print axioms put_root_suffix
 end Ku.Event.Revised

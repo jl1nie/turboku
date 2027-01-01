@@ -1,4 +1,4 @@
-import Ku.EventPastDefLendSome
+import Ku.EventPastLook
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -82,8 +82,4 @@ theorem lend_around_machine_safe_core {c : Cx} {g : Call} {ρ : Env} {st : St}
       rw [hz]
       exact (hs.trans same_coin).trans same_coin
 
-#print axioms read_idx_parent
-#print axioms last_index_shape
-#print axioms around_exists
-#print axioms lend_around_machine_safe_core
 end Ku.Event.Revised

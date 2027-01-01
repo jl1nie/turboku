@@ -1,5 +1,7 @@
-import Ku.EventChangeMoreLive
 import Ku.EventDefTakeFull
+import Ku.EventLiveWrite
+import Ku.EventMaskedMove
+import Ku.EventSmall
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -38,5 +40,4 @@ theorem hand_live {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
       (Settled.write live.settled hw (fun _ _ _ => scalar_ready_none _)) last (live.arenas.write hw)
     exact ⟨⟨safe.1,typ,tab⟩,live',safe.2.1,safe.2.2.1,safe.2.2.2,hne⟩
 
-#print axioms hand_live
 end Ku.Event.Revised

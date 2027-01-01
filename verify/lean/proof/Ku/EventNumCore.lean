@@ -1,4 +1,4 @@
-import Ku.EventFindCore
+import Ku.EventTypCore
 import Ku.NumLink
 namespace Ku.Cover
 open Ku.Base Ku.Judge
@@ -20,9 +20,6 @@ def ThereCoreFor (c : Cx) (g : Call) (ρ : Env) (P : Place → Prop) : Prop :=
     (∀ i, .elem i ∈ p.way → okIdx c i) → P p →
     Tri c (fun w => Cov g ρ st w.f) (there p) fun r w =>
       Cov g ρ st w.f ∧ Finds g ρ st p r t b
-
-theorem there_core_no_to : ThereCoreFor c g ρ (fun p => .to ∉ p.way) :=
-  fun hb ht hr hs hi noTo => tri_there_no_to hb ht hr hs noTo hi
 
 theorem tri_num_core_of {P : Place → Prop} (hT : ThereCoreFor c g ρ P) (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hj : Settled g ρ st) (hn : NumTy c g ρ e) (places : NumPlaces P e) :
     Tri c (fun w => Cov g ρ st w.f) (num e) fun _ w => Cov g ρ st w.f ∧ Out ρ st e := by
@@ -84,14 +81,4 @@ theorem tri_num_core_of {P : Place → Prop} (hT : ThereCoreFor c g ρ P) (hb : 
           refine .inr ⟨_, _, k1.trans o1, by simp only [he, h2, Got.bind, k2]; rfl, fun ν hν hk => ⟨x, h3 ν hν hk, ?_⟩⟩
           simp only [h8, h9, h13, ite_false]; exact ⟨y, k3 ν hν hk, o2⟩
 
-theorem tri_num_core_no_to (hb : Tab c g ρ st) (ht : TypCore c g ρ st)
-    (hj : Settled g ρ st) (hn : NumTy c g ρ e)
-    (places : NumPlaces (fun p => .to ∉ p.way) e) :
-    Tri c (fun w => Cov g ρ st w.f) (num e) fun _ w =>
-      Cov g ρ st w.f ∧ Out ρ st e :=
-  tri_num_core_of there_core_no_to hb ht hj hn places
-
-#print axioms there_core_no_to
-#print axioms tri_num_core_of
-#print axioms tri_num_core_no_to
 end Ku.Cover

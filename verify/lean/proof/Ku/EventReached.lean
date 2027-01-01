@@ -124,10 +124,4 @@ theorem runningCut_none {w : W} {isClo : Nat → Bool} {a : Loan} (run : w.runni
     runningCut w isClo a = false := by
   cases e : a.loc <;> simp [runningCut,e,run]
 
-#print axioms runningCut_slot
-#print axioms runningCut_none
-#print axioms reachedStep_mem
-#print axioms reached_keeps
-#print axioms reached_covers
-#print axioms tri_holders_checked
 end Ku.Cover

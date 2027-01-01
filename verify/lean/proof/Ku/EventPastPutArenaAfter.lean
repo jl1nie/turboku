@@ -1,6 +1,4 @@
 import Ku.EventPastPutArenaSuffix
-import Ku.EventPastPutOrdinary
-import Ku.EventPastPutLast
 import Ku.EventPutOrdinaryRoot
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover

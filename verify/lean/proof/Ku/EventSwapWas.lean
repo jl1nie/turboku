@@ -54,43 +54,4 @@ def swapWasOtherJ (r : Found) : J Judge.Got := do
   let young ← ages r.via
   fit r.ty (swapWasRaw c r b young)
 
-def swapWasOtherActualJ (r : Found) : J Judge.Got := do
-  let mut loans : List Loan := []; let mut codes : List Nat := []
-  for a in r.at_ do let (l,k) ← inLoc a.loc; loans := un loans l; codes := un codes k
-  if ← ofD (shares · r.ty) then loans := un loans [loan .node true]
-  fit r.ty {v := {has := .full,loans,codes}, young := ← ages r.via}
-
-theorem swapWas_other_actual (r : Found) :
-    swapWasOtherActualJ r = swapWasOtherJ r := by
-  unfold swapWasOtherActualJ swapWasOtherJ gatherJ gatherStep swapWasRaw swapWasLoans
-  funext c w
-  simp only [bind,ReaderT.bind,StateT.bind,read,readThe,MonadReaderOf.read,ReaderT.read,
-    ofD,pure,ReaderT.pure,StateT.pure]
-  by_cases h : shares c.D r.ty = true <;> simp only [h,ite_true,ite_false,ReaderT.bind,StateT.bind] <;> rfl
-
-theorem swapWas_other_said {c : Cx} {g : Call} {ρ : Env} {st : St}
-    {v : Val} {a : Base.At} {r : Found} {t : Ty} {w : W}
-    (at_ : At c g ρ st w.f)
-    (found : Found' g ρ st a r t false)
-    (hr : st.read a = .ok v) (hn : v ≠ .none)
-    (hf : Fits g.S false g.T v t)
-    (codes : SwapOldCodes g ρ st v (gatherJ r.at_ ([],[]) c w).1)
-    (ok : Ok c (swapWasOtherJ r c w).2) :
-    (swapWasOtherJ r c w).2.f = w.f ∧
-      Said g ρ st v t (swapWasOtherJ r c w).1.v ∧
-      (swapWasOtherJ r c w).1.v.has = .full := by
-  let b := gatherJ r.at_ ([],[]) c w
-  have he : swapWasOtherJ r c w =
-      (fitG c.D r.ty (swapWasRaw c r b.1 ((ages r.via c b.2).1)), b.2) := rfl
-  rw [he] at ok ⊢
-  obtain ⟨hfact,hrefs⟩ := (tri_swap_gather at_ found hr).spec w rfl ok
-  have hraw := swapWas_raw_said (r := r) (young := (ages r.via c b.2).1) at_.typ.D hn hrefs codes
-  have ht := found.ty
-  rw [ht] at hraw ⊢
-  obtain ⟨hs,hfull⟩ := said_fit at_.typ.D hf hraw
-  exact ⟨hfact,hs,hfull⟩
-
-#print axioms swapWas_other_actual
-#print axioms swapWas_raw_said
-#print axioms swapWas_other_said
 end Ku.Event.Revised

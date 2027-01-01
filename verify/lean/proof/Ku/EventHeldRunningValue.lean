@@ -1,5 +1,4 @@
-import Ku.EventReached
-import Ku.EventPastCall
+import Ku.FCall
 namespace Ku.Cover
 open Ku.Base Ku.Judge Ku.Event
 set_option autoImplicit true

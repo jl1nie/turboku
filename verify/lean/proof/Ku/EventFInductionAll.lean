@@ -1,9 +1,20 @@
-import Ku.EventFInductionChecks
-import Ku.EventFInductionDef
-import Ku.EventFInductionFill
-import Ku.EventFInductionRead
-import Ku.EventFInductionOpen
-import Ku.EventFInductionWrite
+import Ku.FAim
+import Ku.FBegin
+import Ku.FCall
+import Ku.FChange
+import Ku.FCheck
+import Ku.FControl
+import Ku.FDef
+import Ku.FDrop
+import Ku.FEnds
+import Ku.FFill
+import Ku.FLook
+import Ku.FOpen
+import Ku.FPut
+import Ku.FRet
+import Ku.FSize
+import Ku.FSwap
+import Ku.FTag
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -91,6 +102,9 @@ theorem f_scoped_right {B : ScopedBoundary} {pr : Prog} {k : Nat}
   simp [bad] at safe
 
 #print axioms FLocalContracts.event
+
 #print axioms f_scoped_run_all
+
 #print axioms f_scoped_right
+
 end Ku.Event.Revised

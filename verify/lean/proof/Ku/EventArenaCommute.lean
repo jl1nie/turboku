@@ -35,5 +35,4 @@ theorem resetArena_write {st : St} {o : Nat} {b : Obj} {v : Val}
   change Got.ok {st with objs := _,now := st.now + 1} = Got.ok {st with objs := _,now := st.now + 1}
   exact congrArg (fun objs => Got.ok {st with objs := objs, now := st.now + 1}) lists
 
-#print axioms resetArena_write
 end Ku.Event.Revised

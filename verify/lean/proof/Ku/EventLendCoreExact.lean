@@ -1,4 +1,5 @@
-import Ku.EventLendCore
+import Ku.EventFindBeforeReset
+import Ku.Lend
 namespace Ku.Cover
 open Ku.Base Ku.Judge
 set_option autoImplicit true
@@ -59,6 +60,4 @@ theorem lend_core_exact {c : Cx} {g : Call} {ρ : Env} {st : St} {z : W}
   rw [lend_core_suffix_eq]
   exact ⟨out.1,found,out.2⟩
 
-#print axioms tri_lend_suffix_core
-#print axioms lend_core_exact
 end Ku.Cover

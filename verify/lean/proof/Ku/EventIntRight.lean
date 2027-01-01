@@ -1,10 +1,14 @@
+import Ku.EventFInductionAll
 import Ku.EventIntProg
+
 /-! # Programs of whole numbers: each event, and the theorem -/
+
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit false
 namespace IntProg
 section
+
 variable {p : IntProg}
 
 /-! ## All the sites -/
@@ -165,4 +169,5 @@ theorem int_right {p : IntProg} (h : p.Checked) : Right p.pr 0 := by
   exact ⟨List.nodup_nil,rfl,fun j x v h => by simp at h⟩
 
 #print axioms int_right
+
 end Ku.Event.Revised

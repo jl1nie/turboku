@@ -1,6 +1,5 @@
 import Ku.EventMineApart
 import Ku.EventMineCheck
-
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -67,7 +66,4 @@ theorem assign_checked_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env}
   assign_entry_setup_core h live fit ready world said full
     (assign_entry_of_site h.typ he hx check contract) ok
 
-#print axioms assignSite_checked
-#print axioms assign_entry_of_site
-#print axioms assign_checked_core
 end Ku.Event.Revised

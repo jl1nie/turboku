@@ -1,4 +1,6 @@
-import Ku.EventPutRootSuffix
+import Ku.Kept
+import Ku.Lend
+import Ku.NumLink
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -17,17 +19,6 @@ theorem resetArena_noLive (st : St) (o : Nat) : NoLiveArenaAt (Ku.Event.Revised.
   by_cases e : b0.arena.any (· / 256 == o) = true
   · simp [e]
   · simp [e] at h
-
-theorem Live.resetArena {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
-    {d : List Nat} {f : Fact} (h : Live S g k ρ st d) (at_ : At c g ρ st f) (o : Nat) :
-    Live S g k ρ (Ku.Event.Revised.resetArena st o) d := by
-  have fine : Fine g.S g.T k ρ (Ku.Event.Revised.resetArena st o) :=
-    ⟨kill_mem h.fine.mem,h.fine.env,h.fine.glob,h.fine.ask⟩
-  refine ⟨h.toLiveBase.grown_same_env (Grown.refl _) fine rfl rfl (Settled.kill h.settled _) (h.arenas.kill _),h.injective,?_⟩
-  intro x j mx hd ho
-  obtain ⟨b,hb,hl⟩ := h.alive x j mx hd ho
-  refine ⟨b,?_,hl⟩
-  simp [Ku.Event.Revised.resetArena,St.kill,List.getElem?_mapIdx,hb,var_no_arena at_ h ho hb]
 
 /-- The actual write keeps every live bit after the arena is already
 reset, even though dead arena objects remain in the table. -/
@@ -68,7 +59,4 @@ theorem whole_write_lasts_dead {st s : St} {o : Nat} {v : Val}
     · simp only [e,ite_false,Option.some.injEq] at hi'
       cases hi'; rfl
 
-#print axioms resetArena_noLive
-#print axioms Live.resetArena
-#print axioms whole_write_lasts_dead
 end Ku.Event.Revised

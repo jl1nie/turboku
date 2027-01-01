@@ -1,4 +1,6 @@
-import Ku.EventSet
+import Ku.Kept
+import Ku.Lend
+import Ku.NumLink
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -33,16 +35,6 @@ theorem erase_codes : ∀ v, codesOf (eraseCount v) = codesOf v := by
 theorem erase_codesL : ∀ l, codesL (eraseCounts l) = codesL l := by
   intro l
   cases l <;> simp [eraseCounts,codesL,erase_codes,erase_codesL]
-end
-
-mutual
-theorem erase_mark : ∀ v, (.mark k a s : Val) ∈ (eraseCount v).owned ↔ .mark k a s ∈ v.owned := by
-  intro v
-  cases v <;> try rfl
-  all_goals first | simp [eraseCount,Val.owned,erase_markL] | simp [eraseCount,Val.owned]
-theorem erase_markL : ∀ l, (.mark k a s : Val) ∈ ownedL (eraseCounts l) ↔ .mark k a s ∈ ownedL l := by
-  intro l
-  cases l <;> simp [eraseCounts,ownedL,erase_mark,erase_markL]
 end
 
 theorem erase_nth {l : List Val} {i : Nat} {why : Why} :
@@ -103,17 +95,6 @@ theorem erase_sel_forward {v v' u : Val} {s : Sel}
   rw [erase_sel] at e
   cases he : v'.sel s <;> simp_all [Got.bind]
 
-theorem erase_set_list {l : List Val} {v u : Val} {i : Nat}
-    (he : eraseCount v = eraseCount u) (h : l[i]? = some v) :
-    eraseCounts (l.set i u) = eraseCounts l := by
-  induction l generalizing i with
-  | nil => simp at h
-  | cons v' l ih =>
-    cases i
-    · simp at h; subst v'; simp [eraseCounts,he]
-    · simp only [List.getElem?_cons_succ] at h
-      simp [eraseCounts,ih h]
-
 /-- A junk value has no list at any path. Thus a mismatched raw enum
 branch cannot be the target of changing a list length. -/
 inductive NoList : Val → Prop
@@ -147,41 +128,4 @@ theorem NoList.get (h : NoList v) (he : v.get w = .ok u) : NoList u := by
       cases s <;> try cases hs
       all_goals exact ht _ (List.mem_of_getElem? (nth_ok hs))
 
-theorem list_count_set {v v' : Val} {w : List Sel} {l : List Val} {old new : Nat}
-    (h : v.get w = .ok (.list l old)) (hs : v.set w (.list l new) = .ok v') :
-    eraseCount v' = eraseCount v := by
-  induction w generalizing v v' with
-  | nil => cases h; cases hs; rfl
-  | cons s w ih =>
-    obtain ⟨u,hu,hget⟩ := Got.bind_ok h
-    cases v <;> cases s <;> try (simp [Val.sel] at hu; done)
-    all_goals try
-      (simp only [Val.set,hu,bind,Got.bind] at hs
-       obtain ⟨u',hset,ee⟩ := Got.bind_ok hs
-       cases ee
-       simp only [eraseCount]
-       rw [erase_set_list (ih hget hset).symm (nth_ok hu)]
-       done)
-    all_goals
-      rename_i t l0 tag j raw
-      by_cases he : t = tag
-      · simp only [Val.sel,he,ite_true] at hu
-        simp only [Val.set,Val.sel,he,ite_true,hu,bind,Got.bind] at hs
-        obtain ⟨u',hset,ee⟩ := Got.bind_ok hs
-        cases ee
-        simp only [eraseCount]
-        rw [erase_set_list (ih hget hset).symm (nth_ok hu),he]
-      · cases raw with
-        | none => simp [Val.sel,he] at hu
-        | some r =>
-          simp [Val.sel,he] at hu
-          subst u
-          have hh := (junk_no_list r).get hget
-          cases hh
-
-#print axioms erase_refs
-#print axioms erase_codes
-#print axioms erase_mark
-#print axioms erase_get_forward
-#print axioms list_count_set
 end Ku.Event.Revised

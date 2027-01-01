@@ -1,4 +1,4 @@
-import Ku.EventPutWholeRest
+import Ku.FPut
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true

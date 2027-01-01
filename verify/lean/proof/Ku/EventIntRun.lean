@@ -1,11 +1,13 @@
 import Ku.EventIntEntry
+import Ku.EventIntSite
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
 /-! # What a call leaves alone, for functions of whole numbers
 
 `ScopedBoundary.also` for programs whose events only make numbers, put them into variables and call functions of the same kind:
 of every run, what was there before a call is there after it, unchanged. Of the machine alone; the judge has no part in it. -/
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
 
 /-- Above object `b` memory holds numbers only, and what has an arena is of one below. -/
 structure Above (b : Nat) (st : St) : Prop where
@@ -22,10 +24,13 @@ structure Calm (b : Nat) (st s : St) : Prop where
   small : s.small = st.small
 
 theorem Calm.refl (h : Above b st) : Calm b st st := ⟨h,Nat.le_refl _,fun _ _ => rfl,rfl,rfl,rfl⟩
+
 theorem Calm.trans (h : Calm b st s) (j : Calm b s u) : Calm b st u :=
   ⟨j.mem,Nat.le_trans h.grow j.grow,fun o ho => (j.low o ho).trans (h.low o ho),j.asked.trans h.asked,j.last.trans h.last,
     j.small.trans h.small⟩
+
 theorem Above.same (h : Above b st) (hs : Same st s) : Above b s := ⟨hs.objs ▸ h.obj,hs.objs ▸ h.arena⟩
+
 theorem Calm.same (h : Above b st) (hs : Same st s) : Calm b st s :=
   ⟨h.same hs,by rw [hs.objs]; exact Nat.le_refl _,fun _ _ => by rw [hs.objs],hs.asked,hs.last,hs.small⟩
 
@@ -156,6 +161,7 @@ theorem set_calm (h : Above b st) (hb : b ≤ st.objs.length) (high : High b ρ)
     cases hs; exact this
 
 /-! ## Expressions -/
+
 def plainNum : NumE → Bool
   | .any | .lit _ => true
   | .at_ ⟨.var _,[]⟩ => true
@@ -498,5 +504,4 @@ theorem run_keeps {pr : Prog} (ip : IntPr pr) : ∀ n, Keeps pr (Base.run pr n)
   | 0 => ⟨(fun h => by cases h),(fun _ _ _ _ h => by cases h),(fun _ _ _ h => by cases h)⟩
   | n+1 => step_keeps ip (run_keeps ip n) n
 
-#print axioms run_keeps
 end Ku.Event.Revised

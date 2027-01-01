@@ -1,5 +1,4 @@
 import Ku.EventPutOrdinaryRoot
-import Ku.EventPutOrdinaryLive
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true

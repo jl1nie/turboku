@@ -1,3 +1,4 @@
+import Ku.EventCore
 import Ku.EventShapeMakeExtended
 import Ku.Load
 namespace Ku.Event.Revised
@@ -174,8 +175,11 @@ theorem event_scope_edge {f : FunI} {i j : Nat}
   scope_edge check hi hj
 
 -- The first external policy exempts only the ordinary-body arena.mark
+
 -- by exact name. Existing primitive calls still require known Library
+
 -- contracts and are not silently treated as verified ordinary bodies.
+
 def externalByPolicy (bodyNames : List String) (f : FunI) : Bool :=
   isExternalScope f && (f.prim != .no || bodyNames.contains f.name)
 
@@ -236,9 +240,13 @@ theorem arena_mark_exact_spec {f : FunI} (h : f.name = "arena.mark") :
   rfl
 
 -- This is the one named contract that permits the ordinary body of
+
 -- arena.mark to be left outside F's checked Shape scope. G/H must put
+
 -- the outlives/mark facts into the chosen I.Pre/I.Post. Neither the
+
 -- definition nor the name is proof of the actual-body contract.
+
 def ArenaMarkContract (p : Loaded) (pr : Prog) (I : Theorems.Inv) (k : Nat) : Prop :=
   scopePromise (p.fs.getD k default) = some arenaMarkSpec ∧ ExternalStepContract pr I k
 
@@ -250,18 +258,4 @@ theorem scoped_policy_arena_mark {p : Loaded} {pr : Prog} {I : Theorems.Inv}
   obtain ⟨_,_,_,step⟩ := scoped_arena_mark_contract h hk name
   exact ⟨arena_mark_exact_spec name,step⟩
 
-#print axioms arena_mark_exact_spec
-#print axioms scoped_policy_arena_mark
-#print axioms scoped_policy_event
-#print axioms scoped_arena_mark_contract
-#print axioms scoped_shape_event
-#print axioms event_scope_edge
-#print axioms scopeGrow_reachable
-#print axioms scopeClose_reachable
-#print axioms functionScope_exact
-#print axioms scope_root
-#print axioms scope_edge
-#print axioms scope_bound
-#print axioms scope_reachable
-#print axioms machine_named_in_scope
 end Ku.Event.Revised

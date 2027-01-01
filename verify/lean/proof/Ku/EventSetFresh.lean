@@ -1,6 +1,5 @@
+import Ku.EventHandGeneral
 import Ku.EventNew
-import Ku.EventSet
-
 namespace Ku.Event
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -151,30 +150,4 @@ theorem set_fresh_cov {c : Cx} {g : Call} {ρ : Env} {st : St}
   simp only [Base.set,fresh]
   exact fresh_gets_cov hc fresh hx bound hgot aside
 
-/-- G/H/I conditions for a general assignment destination, including
-an unallocated fresh name. Aside refers only to the mark/number fields. -/
-structure SetRule (c : Cx) (g : Call) (ρ : Env) (st : St)
-    (w : W) (x : Nat) (v : Val) (G : Ku.Judge.Got) : Prop where
-  dest : SetDestination c g ρ st x ∨
-    (ρ.lookup x = none ∧ x < w.f.vs.size ∧ NewBoundary g ρ st ∧ g.S.D = c.D)
-  aside : ∀ s r, Base.set st ρ x v = .ok (s,r) → Aside g r s (gets x G c w).2.f
-
-theorem set_cov {c : Cx} {g : Call} {ρ : Env} {st : St}
-    {w : W} {x : Nat} {v : Val} {G : Ku.Judge.Got}
-    (hc : Cov g ρ st w.f) (rule : SetRule c g ρ st w x v G)
-    (hf : Fits g.S false g.T v (handTy c x))
-    (hval : Said g ρ st v (handTy c x) G.v) (hfull : G.v.has = .full)
-    (ok : Ok c (gets x G c w).2) :
-    Safe (Base.set st ρ x v) fun (s,r) => Cov g r s (gets x G c w).2.f := by
-  rcases rule.dest with existing | ⟨fresh,hx,bound,hD⟩
-  · exact (set_existing_cov hc existing hf hval hfull ok (fun s h => rule.aside s ρ h)).map
-      fun (_,r) ⟨hr,_,hc'⟩ => by rw [hr]; exact hc'
-  · exact set_fresh_cov hc hD fresh hx bound hf hval hfull ok
-      (rule.aside (newSt st v) (newEnv ρ st x) (by simp [Base.set,fresh,new]))
-
-#print axioms set_cov
-#print axioms fresh_mid
-#print axioms new_var_forward
-#print axioms fresh_gets_cov
-#print axioms set_fresh_cov
 end Ku.Event

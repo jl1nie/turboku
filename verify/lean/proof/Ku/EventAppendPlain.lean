@@ -1,4 +1,4 @@
-import Ku.EventDefLendSlice
+import Ku.EventNew
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -83,25 +83,4 @@ theorem append_plain_tab {c : Cx} {g : Call} {ρ : Env} {st : St} {u : Val}
     have old := new_node_back hb hn
     exact h.nodes b.val ⟨o,b,⟨b,old,hn⟩,old,hl,rfl⟩ r hr
 
-theorem append_plain_typ {c : Cx} {g : Call} {ρ : Env} {st : St} {u : Val}
-    (h : Typ c g ρ st) (bound : NewBoundary g ρ st)
-    (typed : Typed g.S g.T (newSt st u)) :
-    Typ c g ρ (newSt st u) := by
-  refine {h with typed := typed,full := ?_,first := ?_,outs := ?_}
-  · intro n hn
-    obtain ⟨b,hb,hl,hv⟩ := h.full n hn
-    exact ⟨b,new_obj_forward hb,hl,hv⟩
-  · obtain ⟨b,hb,hl⟩ := h.first
-    exact ⟨b,new_obj_forward hb,hl⟩
-  · intro x d v hv ht r hr hn
-    have old : Lies' g ρ st (.out x d) v := by
-      rcases hv with hv | ⟨x',d',n,e,hf,hg⟩
-      · exact .inl (append_out_back bound hv)
-      · exact .inr ⟨x',d',n,e,hf,append_glob_back bound hg⟩
-    obtain ⟨b,hb,hn⟩ := hn
-    exact h.outs x d v old ht r hr ⟨b,new_node_back hb hn,hn⟩
-
-#print axioms append_plain_cov
-#print axioms append_plain_tab
-#print axioms append_plain_typ
 end Ku.Event.Revised

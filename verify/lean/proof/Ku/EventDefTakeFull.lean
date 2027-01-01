@@ -1,4 +1,4 @@
-import Ku.EventDefTake
+import Ku.EventHandGeneral
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -40,7 +40,4 @@ theorem hand_full_ok {c : Cx} {w : W} {x : Nat} (ok : Ok c (hand x c w).2) :
   · exact there_bare_full ((tri_inLoc_f (c := c) (f := default) (l := .var x)).mono _ h)
   · exact there_bare_full h
 
-#print axioms find_bare_var
-#print axioms there_bare_full
-#print axioms hand_full_ok
 end Ku.Event.Revised

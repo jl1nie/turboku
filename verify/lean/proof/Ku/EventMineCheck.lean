@@ -1,4 +1,6 @@
-import Ku.EventCore
+import Ku.Kept
+import Ku.Lend
+import Ku.NumLink
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -72,17 +74,15 @@ theorem mineCheck_dest {c : Cx} {g : Call} {ρ : Env} {st : St} {m : Fun}
 /-- The reported synthetic captured-slot endings are rejected by I, even
 if the old judgment accepts the event. -/
 def capturedI : FunI := { (default : FunI) with mine := #[false], caught := [0] }
+
 def oneEvent (d : Do) : Fun := { params := [], evs := [{what := d,to := []}] }
+
 example : mineCheck capturedI (oneEvent (.end_ [0])) = false := rfl
+
 example : mineCheck capturedI (oneEvent (.turn [0])) = false := rfl
+
 example : mineCheck capturedI (oneEvent (.fail [0])) = false := rfl
+
 example : mineCheck capturedI (oneEvent (.def_ 0 .same [.num (.lit 1)])) = false := rfl
 
-#print axioms mine_eq_slots
-
-#print axioms mineCheck_params
-#print axioms mineCheck_event
-#print axioms mineCheck_machine
-#print axioms mineCheck_no_overlap
-#print axioms mineCheck_dest
 end Ku.Event.Revised

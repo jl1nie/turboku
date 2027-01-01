@@ -1,7 +1,8 @@
-import Ku.EventPutTables
+import Ku.EventTypeKeep
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
+
 variable {S : World} {T : Objs} {st : St}
 
 theorem spoilt_strict (h : Fits S false T v t) : Fits S false T v.spoilt t := by
@@ -25,6 +26,7 @@ theorem spoilt_strict (h : Fits S false T v t) : Fits S false T v.spoilt t := by
   | slice h0 h1 h2 h3 => exact .slice h0 h1 h2 h3
   | zero => exact .zero
   | code h1 h2 h3 h4 h5 => exact .code h1 h2 h3 h4 h5
+
 theorem set_strict (h : Fits S false T v t) (hs : tyAt S.D t w = some u) (hx : Fits S false T x u) (he : v.set w x = .ok v') : Fits S false T v' t := by
   induction w generalizing v t v' with
   | nil => simp only [tyAt, Val.set, Option.some.injEq, Got.ok.injEq] at hs he; subst hs; subst he; exact hx
@@ -158,7 +160,4 @@ theorem nested_write_typed {S : World} {T : Objs} {st s : St} {a : Base.At}
       | cons hd tl => cases hd <;> simp [eq,Val.set] at he
     · exact .inr (set_strict hf ty fit he)
 
-#print axioms spoilt_strict
-#print axioms set_strict
-#print axioms nested_write_typed
 end Ku.Event.Revised

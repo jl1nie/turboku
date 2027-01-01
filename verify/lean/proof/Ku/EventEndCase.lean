@@ -1,4 +1,4 @@
-import Ku.EventEnds
+import Ku.FEndsMore
 namespace Ku.Event
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true

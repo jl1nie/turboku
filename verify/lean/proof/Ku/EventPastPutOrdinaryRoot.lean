@@ -1,4 +1,3 @@
-import Ku.EventPastPutOrdinary
 import Ku.EventPastPutLast
 import Ku.EventPutOrdinaryRoot
 namespace Ku.Event.Revised

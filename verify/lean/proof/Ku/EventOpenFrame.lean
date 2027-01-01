@@ -1,5 +1,5 @@
-import Ku.EventOpenNums
 import Ku.EventMoreFrame
+import Ku.EventSet
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -111,10 +111,4 @@ theorem open_cached_num_frame {st s old : St} {ρ r : Env} {x : Nat} {v u n : Va
     · simp [Part.make,findNew,read',hs',bind,Got.bind]
     · rw [saw_orc,saw_orc]; exact he
 
-#print axioms write_orc
-#print axioms open_set_read_frame
-#print axioms cached_find_field
-#print axioms cached_find_variant
-#print axioms num_read_frame
-#print axioms open_cached_num_frame
 end Ku.Event.Revised

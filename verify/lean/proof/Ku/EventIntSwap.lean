@@ -1,11 +1,13 @@
 import Ku.EventIntCall
+import Ku.FSwapMore
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
 /-! # `old := replace(&mut y, x)` of whole numbers
 
 The judge looks at it with nothing in `y` for a moment (`swapGhost`); what it says then, and behind it, is shown from what is known of
 the numbers before the event. -/
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
 
 /-- Nothing that this call can see leads anywhere. -/
 def Plainly (g : Call) (ρ : Env) (st : St) : Prop :=
@@ -272,5 +274,4 @@ theorem swap_int_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e
           cases e
           exact final (int_write (noT hoa) L.injective same_loses hoa hw')
 
-#print axioms swap_int_site
 end Ku.Event.Revised

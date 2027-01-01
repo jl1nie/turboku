@@ -1,6 +1,5 @@
 import Ku.EventPastPutElemFind
-import Ku.EventPastWrites
-import Ku.EventPutElemAfterClean
+import Ku.FSwap
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true

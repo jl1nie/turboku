@@ -1,6 +1,4 @@
 import Ku.EventCountShape
-import Ku.EventSet
-import Ku.EventCarry
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -257,15 +255,11 @@ theorem LenFrame.val (h : LenFrame st st') (hv : LenValue v v') (ha : Val' g ρ 
     refine ⟨l,hl,hrel.tells ht,fun h' => h.there hrel (hgood ?_)⟩
     exact h'.imp id hrel.firm.mp
 
-#print axioms Narrow.tells
-#print axioms LenValue.refs
-#print axioms LenFrame.there
-#print axioms LenFrame.val
 end Ku.Event.Revised
-
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
+
 variable {st st' : St}
 
 theorem LenFrame.flag (h : LenFrame st st') (hf : Flag ρ st x l) : Flag ρ st' x l := by
@@ -302,33 +296,6 @@ theorem LenFrame.asked_cov (h : LenFrame st st') {f : Fact}
     rw [he] at hu
     exact ⟨t,l',hu,hm⟩
 
-/-- Memory facts, loan paths, and all references reachable through nodes
-survive the length edit. The H/I fields are passed separately, as in E. -/
-theorem LenFrame.cov (h : LenFrame st st') {f : Fact} {ns : Num.State}
-    (hc : Cov g ρ st f) (aside : Aside g ρ st' {f with nums := ns}) :
-    Cov g ρ st' {f with nums := ns} := by
-  refine ⟨hc.size,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_⟩
-  · intro x hx
-    obtain ⟨o,b,ho,hb,hl⟩ := hc.there x hx
-    obtain ⟨b',hb',hl',_,_⟩ := h.forward o b hb
-    exact ⟨o,b',ho,hb',hl'.trans hl⟩
-  · intro x o b' ho hb' hl'
-    obtain ⟨b,hb,hl,_,rel⟩ := h.back o b' hb'
-    exact h.val rel (hc.vars x o b ho hb (hl.symm.trans hl'))
-  · intro x d v' hot hv' r' hr'
-    obtain ⟨v,hv,rel⟩ := h.lies hv'
-    obtain ⟨r,hr,hn⟩ := rel.refs hr'
-    obtain ⟨a,hm,ht,hgood⟩ := hc.outs x d v hot hv r hr
-    refine ⟨a,hm,hn.tells ht,fun hs ho hf hhot => h.there hn (hgood hs ?_ hf (hhot.imp id hn.firm.mp))⟩
-    exact fun old node => ho old ((h.ofNode hn).mpr node)
-  · intro x l hx
-    exact h.flag (hc.flags x l hx)
-  · intro l v' n he hv' hot stale r' hr' old
-    obtain ⟨v,hv,rel⟩ := h.lies hv'
-    obtain ⟨r,hr,hn⟩ := rel.refs hr'
-    exact h.there hn (hc.stale l v n he hv hot stale r hr (fun o node => old o ((h.ofNode hn).mpr node)))
-  · exact h.asked_cov hc.asked
-
 theorem LenFrame.tab (h : LenFrame st st') (ht : Tab c g ρ st) : Tab c g ρ st' := by
   refine ⟨?_,?_,ht.only,ht.onlyN⟩
   · intro n v' hv' r' hr'
@@ -342,173 +309,11 @@ theorem LenFrame.tab (h : LenFrame st st') (ht : Tab c g ρ st) : Tab c g ρ st'
     obtain ⟨l,hl,hh⟩ := ht.nodes v hv r hr
     exact ⟨l,hl,hn.tells hh⟩
 
-theorem LenFrame.typ (h : LenFrame st st') (ht : Typ c g ρ st)
-    (fit : ∀ o b', st'.objs[o]? = some b' → b'.val ≠ .none → Fits g.S false g.T b'.val (g.T o).ty) :
-    Typ c g ρ st' := by
-  refine ⟨ht.mine,ht.inner,ht.hot,ht.D,?_,ht.vars,?_,?_,ht.globTy,ht.text,ht.globs,?_⟩
-  · refine ⟨fun o b hb => by by_cases hn : b.val = .none; exact .inl hn; exact .inr (fit o b hb hn),?_,?_⟩
-    · intro o b' hb'
-      obtain ⟨b,hb,_,ha,_⟩ := h.back o b' hb'
-      rw [ha]; exact ht.typed.node o b hb
-    · intro o b' hb' hh
-      obtain ⟨b,hb,_,_,_⟩ := h.back o b' hb'
-      exact ht.typed.text o b hb hh
-  · intro n hn
-    obtain ⟨b,hb,hl,hv⟩ := ht.full n hn
-    obtain ⟨b',hb',hl',_,rel⟩ := h.forward n b hb
-    exact ⟨b',hb',hl'.trans hl,fun he => hv (rel.none.mp he)⟩
-  · obtain ⟨b,hb,hl⟩ := ht.first
-    obtain ⟨b',hb',hl',_,_⟩ := h.forward 0 b hb
-    exact ⟨b',hb',hl'.trans hl⟩
-  · intro x d v' hv' hn r' hr' node
-    rcases hv' with hv' | ⟨x',d',n,he,hf,hv'⟩
-    · obtain ⟨v,hv,rel⟩ := h.lies hv'
-      obtain ⟨r,hr,hrel⟩ := rel.refs hr'
-      exact ht.outs x d v (.inl hv) hn r hr ((h.ofNode hrel).mp node)
-    · obtain ⟨v,hv,rel⟩ := h.lies hv'
-      obtain ⟨r,hr,hrel⟩ := rel.refs hr'
-      exact ht.outs x d v (.inr ⟨x',d',n,he,hf,hv⟩) hn r hr ((h.ofNode hrel).mp node)
-
-theorem root_len_frame {o : Nat} {b : Obj} {v : Val}
-    (hb : st.objs[o]? = some b)
-    (hw : st.write {o := o} v = .ok st') (arena : NoArenaAt st o)
-    (rel : LenValue b.val v) (node : b.arena.isSome = true → refs v = refs b.val) :
-    LenFrame st st' := by
-  have lasts := whole_write_lasts hw arena
-  have objs := write_objs hw
-  have forward : ∀ (i : Nat) (a : Obj), st.objs[i]? = some a →
-      ∃ a', st'.objs[i]? = some a' ∧ a'.live = a.live ∧ a'.arena = a.arena ∧ LenValue a.val a'.val := by
-    intro i a ha
-    obtain ⟨a',ha',har,h⟩ := objs.2 i a ha
-    refine ⟨a',ha',lasts i a a' ha ha',har,?_⟩
-    rcases h with ⟨_,e⟩ | ⟨rfl,_,e⟩
-    · rw [e]; exact .same _
-    · rw [hb] at ha; cases ha
-      simp only [Val.set,Base.Got.ok.injEq] at e
-      rw [← e]; exact rel
-  refine ⟨forward,?_,?_,?_,?_⟩
-  · intro i a' ha'
-    have hi := (List.getElem?_eq_some_iff.mp ha').1
-    rw [objs.1] at hi
-    obtain ⟨a,ha⟩ : ∃ a, st.objs[i]? = some a := ⟨st.objs[i],List.getElem?_eq_getElem hi⟩
-    obtain ⟨a'',ha'',hl,har,hrel⟩ := forward i a ha
-    rw [ha'] at ha''; cases ha''
-    exact ⟨a,ha,hl,har,hrel⟩
-  · intro i a a' ha ha' hnode
-    obtain ⟨b',hb',har,h⟩ := objs.2 i a ha
-    rw [ha'] at hb'; cases hb'
-    rcases h with ⟨_,e⟩ | ⟨rfl,_,e⟩
-    · rw [e]
-    · rw [hb] at ha; cases ha
-      simp only [Val.set,Base.Got.ok.injEq] at e
-      rw [← e]; exact node (by rwa [← har])
-  · unfold St.write at hw
-    simp only [bind] at hw
-    obtain ⟨b0,hb0,hw⟩ := Got.bind_ok hw
-    obtain ⟨v0,hv0,hw⟩ := Got.bind_ok hw
-    cases hw; rfl
-  · unfold St.write at hw
-    simp only [bind] at hw
-    obtain ⟨b0,hb0,hw⟩ := Got.bind_ok hw
-    obtain ⟨v0,hv0,hw⟩ := Got.bind_ok hw
-    cases hw; rfl
-
-theorem root_len_fit {c : Cx} {g : Call} {ρ : Env} {o : Nat} {v : Val}
-    (ht : Typ c g ρ st) (hw : st.write {o := o} v = .ok st')
-    (hv : Fits g.S false g.T v (g.T o).ty) :
-    ∀ i b', st'.objs[i]? = some b' → b'.val ≠ .none → Fits g.S false g.T b'.val (g.T i).ty := by
-  intro i b' hb' hn
-  have objs := write_objs hw
-  have hi := (List.getElem?_eq_some_iff.mp hb').1
-  rw [objs.1] at hi
-  have hb : st.objs[i]? = some st.objs[i] := List.getElem?_eq_getElem hi
-  obtain ⟨a',ha',_,h⟩ := objs.2 i _ hb
-  rw [hb'] at ha'; cases ha'
-  rcases h with ⟨_,e⟩ | ⟨rfl,_,e⟩
-  · rw [e] at hn ⊢
-    exact (ht.typed.fits i _ hb).resolve_left hn
-  · simp only [Val.set,Base.Got.ok.injEq] at e
-    rw [← e]; exact hv
-
-#print axioms LenFrame.flag
-#print axioms LenFrame.asked_cov
-#print axioms LenFrame.cov
-#print axioms LenFrame.tab
-#print axioms LenFrame.typ
-#print axioms root_len_frame
-#print axioms root_len_fit
 end Ku.Event.Revised
-
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
+
 variable {st st' : St}
 
-theorem LenValue.mark_mem (h : LenValue v v') :
-    (.mark k a s : Val) ∈ v'.owned ↔ .mark k a s ∈ v.owned := by
-  cases h <;> try rfl
-  rename_i he
-  rw [← erase_mark v',← erase_mark v,he]
-
-theorem LenFrame.of (h : LenFrame st st') (hn : Narrow r r') :
-    Of st' a since r' ↔ Of st a since r := by
-  unfold Of
-  rw [hn.obj]
-  constructor
-  · rintro ⟨hi,b',hb',ha'⟩
-    obtain ⟨b,hb,_,ha,_⟩ := h.back r.o b' hb'
-    exact ⟨hi,b,hb,by rwa [← ha]⟩
-  · rintro ⟨hi,b,hb,ha⟩
-    obtain ⟨b',hb',_,ha',_⟩ := h.forward r.o b hb
-    exact ⟨hi,b',hb',by rwa [ha']⟩
-
-theorem LenFrame.mark (h : LenFrame st st') (hm : Mark' g ρ st m a since) :
-    Mark' g ρ st' m a since := by
-  refine ⟨?_,?_,?_⟩
-  · rcases hm.arena with h0 | ⟨l,t,o,h0,hi,ha⟩
-    · exact .inl h0
-    · exact .inr ⟨l,t,o,h0,h.is.mpr hi,ha⟩
-  · intro l v' hr ht hl r' hr' ho
-    obtain ⟨v,hv,rel⟩ := h.lies hl
-    obtain ⟨r,hr0,hn⟩ := rel.refs hr'
-    exact hm.young l v hr ht hv r hr0 ((h.of hn).mp ho)
-  · intro l x v' hx hl hs r' hr' ho
-    obtain ⟨v,hv,rel⟩ := h.lies hl
-    obtain ⟨r,hr,hn⟩ := rel.refs hr'
-    rw [hn.obj]
-    exact hm.sure l x v hx hv hs r hr ((h.ofNode hn).mp ho)
-
-theorem LenFrame.marks (h : LenFrame st st') {f : Fact} {ns : Num.State}
-    (hc : Cov g ρ st f) : MarksOk g ρ st' {f with nums := ns} := by
-  refine ⟨?_,?_,?_,?_⟩
-  · intro l n v' k a s hn hv' hm
-    obtain ⟨v,hv,rel⟩ := h.lies hv'
-    have hm' := rel.mark_mem.mp hm
-    obtain ⟨m,hm,hvar,hmark⟩ := hc.marks l n v k a s hn hv hm'
-    exact ⟨m,hm,hvar,h.mark hmark⟩
-  · obtain ⟨m,hm,hn,hy,hs⟩ := hc.made
-    refine ⟨m,hm,hn,?_,?_⟩
-    · intro l v' hr ht hv' r' hr' node hstart
-      obtain ⟨v,hv,rel⟩ := h.lies hv'
-      obtain ⟨r,hr0,hrel⟩ := rel.refs hr'
-      exact hy l v hr ht hv r hr0 ((h.ofNode hrel).mp node) (by rwa [← hrel.obj])
-    · intro l x v' hx hv' hs0 r' hr' node
-      obtain ⟨v,hv,rel⟩ := h.lies hv'
-      obtain ⟨r,hr,hrel⟩ := rel.refs hr'
-      rw [hrel.obj]
-      exact hs l x v hx hv hs0 r hr ((h.ofNode hrel).mp node)
-  · intro l v' a hl ht hv' r' hr' ho
-    obtain ⟨v,hv,rel⟩ := h.lies hv'
-    obtain ⟨r,hr,hn⟩ := rel.refs hr'
-    obtain ⟨m,hm,hclass,hy,harenas⟩ := hc.classes l v a hl ht hv r hr ((h.of hn).mp ho)
-    refine ⟨m,hm,hclass,hy,?_⟩
-    rcases harenas with e | ⟨l,t,o,h1,h2,h3⟩
-    · exact .inl e
-    · exact .inr ⟨l,t,o,h1,h.is.mpr h2,h3⟩
-  · rcases hc.last with e | ⟨l,t,o,h1,h2,h3⟩
-    · exact .inl e
-    · exact .inr ⟨l,t,o,h1,h.is.mpr h2,by rwa [h.last]⟩
-
-#print axioms LenFrame.mark
-#print axioms LenFrame.marks
 end Ku.Event.Revised

@@ -1,5 +1,4 @@
-import Ku.EventInLocCore
-import Ku.Moves
+import Ku.EventTypCore
 namespace Ku.Cover
 open Ku.Base Ku.Judge
 set_option autoImplicit true
@@ -7,6 +6,7 @@ set_option maxHeartbeats 800000
 
 /-! The real selector and reader for paths with no dereference.
 The .to case is kept separate until its actual-use contract is proved. -/
+
 theorem tri_idx_core (ht : TypCore c g ρ st) (hc : Cov g ρ st f) (h : okIdx c i) : Tri c (fun w => w.f = f) (idx i) fun _ w => w.f = f ∧ IdxOk st ρ i := by
   unfold idx
   cases i with
@@ -28,6 +28,7 @@ theorem tri_idx_core (ht : TypCore c g ρ st) (hc : Cov g ρ st f) (h : okIdx c 
   | last => exact h.elim
   | any => exact tri_pure fun w hw => ⟨hw, trivial⟩
   | near => exact tri_pure fun w hw => ⟨hw, trivial⟩
+
 theorem step_on_no_to {names : Bool} (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (h : Found' g ρ st a r t b) (hs : stepTy g.S.D (t, b) s = some (u, b'))
     (hi : ∀ i, s = .elem i → okIdx c i) (noTo : s ≠ .to) (hk : ∀ i n, s = .in_ i n none → names = true → ∃ l, st.read a = .ok (.alt i l)) :
     Tri c (fun w => w.f = f) (stepOn p names k r s) fun r' w => w.f = f ∧ Both g ρ st a s r' u b' := by
@@ -99,6 +100,7 @@ theorem step_on_no_to {names : Bool} (ht : TypCore c g ρ st) (hb : Tab c g ρ s
       refine by_get fun k => tri_ite (fun _ => tri_bind (Q := fun _ _ => False) tri_err fun _ => tri_pure fun w hw => hw.elim) fun hn => tri_pure fun w hw => fin w hw.2 fun hr => ?_
       · subst hr; revert hn; cases names <;> simp
   | to => exact (noTo rfl).elim
+
 theorem step_zero_core {names : Bool} (ht : TypCore c g ρ st) (hc : Cov g ρ st f) (h : Zero a) (hs : stepTy g.S.D (t, true) s = some (u, b')) (hi : ∀ i, s = .elem i → okIdx c i) :
     Tri c (fun w => w.f = f) (stepOn p names k r s) fun r' w => w.f = f ∧ Both g ρ st a s r' u b' := by
   obtain ⟨i, rfl⟩ : ∃ i, s = .elem i := by cases s <;> first | exact ⟨_, rfl⟩ | simp [stepTy] at hs
@@ -122,12 +124,14 @@ theorem step_zero_core {names : Bool} (ht : TypCore c g ρ st) (hc : Cov g ρ st
   have : ∀ q : Found, Tri c (fun w => w.f = f) (idx i >>= fun _ => pure q) fun r' w => w.f = f ∧ Both g ρ st ⟨0, [], some (0, 0), since⟩ (.elem i) r' u b' :=
     fun q => tri_bind (tri_idx_core ht hc (hi i rfl)) fun _ => tri_pure fun w hw => ⟨hw.1, fin q hw.2⟩
   cases i <;> first | exact absurd rfl hn | exact this _
+
 theorem step_onZ_no_to (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f) (h : FoundZ g ρ st a r t b) (hs : stepTy g.S.D (t, b) s = some (u, b'))
     (noTo : s ≠ .to) (hi : ∀ i, s = .elem i → okIdx c i) (hk : ∀ i n, s = .in_ i n none → False → ∃ l, st.read a = .ok (.alt i l)) :
     Tri c (fun w => w.f = f) (stepOn p false k r s) fun r' w => w.f = f ∧ Both g ρ st a s r' u b' := by
   rcases h with h | ⟨rfl, h⟩
   · exact step_on_no_to ht hb hc h hs hi noTo (by simp)
   · exact step_zero_core ht hc h hs hi
+
 theorem step_doom_core {names : Bool} (ht : TypCore c g ρ st) (h : Doomed g r) : Tri c (fun w => w.f = f) (stepOn p names k r s) fun r' w => w.f = f ∧ Doomed g r' := by
   obtain ⟨l, h1, h2⟩ := h
   have on : ∀ x t, Doomed g (r.on x t) := fun x t => ⟨_, List.mem_map_of_mem h1, h2⟩
@@ -147,10 +151,12 @@ theorem step_doom_core {names : Bool} (ht : TypCore c g ρ st) (h : Doomed g r) 
     · refine tri_bind (tri_mapM (Z := fun l _ => Seen c l.loc) fun l _ => tri_bind (tri_inLoc_f (f := f)) fun m => tri_pure fun w hw => hw) fun ms => tri_pure fun w hw => ?_
       obtain ⟨_, _, h3⟩ := hw.2 l h1
       exact absurd (ht.hot _ h3) h2
+
 theorem steps_doom_core {names : Bool} (ht : TypCore c g ρ st) (h : Doomed g r) : Tri c (fun w => w.f = f) (stepsOn p names k r l) fun r' w => w.f = f ∧ Doomed g r' := by
   induction l generalizing k r with
   | nil => exact tri_pure fun _ hw => ⟨hw, h⟩
   | cons s l ih => exact tri_bind (step_doom_core ht h) fun r1 => tri_pull steps_f fun h => ih h
+
 theorem steps_on_no_to (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hc : Cov g ρ st f) (h : FoundZ g ρ st a r t b) (hs : wayTy g.S.D (t, b) l = some (u, b'))
     (noTo : .to ∉ l) (hi : ∀ i, .elem i ∈ l → okIdx c i) :
     Tri c (fun w => w.f = f) (stepsOn p false k r l) fun r' w => w.f = f ∧ (Doomed g r' ∨ st.at_ ρ false a l = .stop ∨ ∃ a' st', Same st st' ∧ st.at_ ρ false a l = .ok (a', st') ∧ FoundZ g ρ st' a' r' u b') := by
@@ -172,6 +178,7 @@ theorem steps_on_no_to (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hc : Cov g
       · exact .inl e2
       · exact .inr (.inl e2)
       · exact .inr (.inr ⟨a2, st2, hst.trans h4, h5, h6⟩)
+
 theorem tri_find_no_to (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hc : Cov g ρ st f) (hr : Rooted g ρ p.root) (hs : wayTy g.S.D (rootTy c p.root, false) p.way = some (t, b))
     (noTo : .to ∉ p.way) (hi : ∀ i, .elem i ∈ p.way → okIdx c i) (hu : ∀ x, p.root = .var x → (f.vs.getD x {}).has = .full) :
     Tri c (fun w => w.f = f) (find p) fun r w => w.f = f ∧ Finds g ρ st p r t b := by
@@ -199,6 +206,7 @@ theorem tri_find_no_to (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hc : Cov g
   | glob n =>
     obtain ⟨b0, h2, h3, h4⟩ := ht.full n hr.2
     exact main n rfl ⟨rfl, hr.2⟩ ⟨b0, h2, h3, h4⟩ (ht.globTy n hr.1 hr.2) (ht.globs n hr.2)
+
 theorem tri_there_no_to (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hr : Rooted g ρ p.root) (hs : wayTy g.S.D (rootTy c p.root, false) p.way = some (t, b))
     (noTo : .to ∉ p.way) (hi : ∀ i, .elem i ∈ p.way → okIdx c i) :
     Tri c (fun w => Cov g ρ st w.f) (there p) fun r w => Cov g ρ st w.f ∧ Finds g ρ st p r t b := by
@@ -228,13 +236,5 @@ theorem tri_there_no_to (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hr : Root
       · refine tri_pull' (P := fun w => w.f = f) (rest r).no fun e => ?_
         rw [e]
         exact tri_bind (Q := fun _ _ => False) (tri_bind (Q := fun _ _ => False) (tri_bind (Q := fun _ _ => False) no fun _ => (tri_act_read hF).no) fun _ => tri_pure fun _ h => h) fun _ => tri_pure fun _ h => h.elim
-#print axioms tri_idx_core
-#print axioms step_onZ_no_to
-#print axioms step_on_no_to
-#print axioms step_zero_core
-#print axioms steps_doom_core
-#print axioms step_doom_core
-#print axioms steps_on_no_to
-#print axioms tri_find_no_to
-#print axioms tri_there_no_to
+
 end Ku.Cover

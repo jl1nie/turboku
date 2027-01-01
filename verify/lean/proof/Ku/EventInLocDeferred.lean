@@ -128,6 +128,7 @@ theorem tri_inLoc_deferred (ht : TypCore c g ρ st) (hb : Tab c g ρ st) (hc : C
     have hk := refs_of hg k hk
     rw [text h1.1] at hk; simp at hk
   | raw => rw [e] at h1; exact h1.elim
+
 /-- No arena reset, or a fully renewed source, trivially discharges
 the deferred condition. -/
 theorem out_ready_before_reset {st : St} {f : Fact} {l : Loc} {r : Ref}
@@ -159,8 +160,4 @@ theorem out_ready_direct_next {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact
   · rw [h.1] at past
     exact (direct_out_nonnode h entry typed past hn).elim
 
-#print axioms out_ready_before_reset
-#print axioms out_ready_renewed
-#print axioms out_ready_direct_next
-#print axioms tri_inLoc_deferred
 end Ku.Cover

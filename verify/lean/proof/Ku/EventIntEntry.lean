@@ -1,12 +1,13 @@
-import Ku.EventIntSite
 import Ku.EventMainEntry
+import Ku.EventPlain
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
 /-! # Where a function of whole numbers begins
 
 What G has to show for any program, here for functions whose parameters are whole numbers and for a memory that holds nothing
 else: the boundary of F at the first event of the function that is called. -/
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
 
 /-- A value that is no more than a number, or not there. -/
 def Simple (v : Val) : Prop := v = .none ∨ v = .junk ∨ ∃ n, v = .int n
@@ -100,6 +101,7 @@ def intCall (S : World) (c : Cx) (k : Nat) (T0 : Objs) : Call :=
 def startSpan (c : Cx) (l : List Nat) (p : Num.Key × Int × Int) : Prop := match p.1 with
   | .var x => x ∈ l ∧ p.2.1 ≤ (c.f.types.getD x .void).range.1 ∧ (c.f.types.getD x .void).range.2 ≤ p.2.2
   | .len _ => False
+
 instance (c : Cx) (l : List Nat) (p : Num.Key × Int × Int) : Decidable (startSpan c l p) := by unfold startSpan; split <;> infer_instance
 
 /-- What the judge has to begin with. `l`: the parameters. -/
@@ -343,5 +345,4 @@ theorem int_entry {S : World} {c : Cx} {f : Fact} {k : Nat} {l : List Nat} {vs :
       obtain ⟨n,h1,_⟩ := slot j x hj
       exact ⟨_,h1,rfl⟩
 
-#print axioms int_entry
 end Ku.Event.Revised

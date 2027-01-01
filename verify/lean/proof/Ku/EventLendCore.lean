@@ -4,6 +4,7 @@ namespace Ku.Cover
 open Ku.Base Ku.Judge
 set_option autoImplicit true
 set_option maxHeartbeats 2000000
+
 variable {c : Cx} {g : Call} {ρ : Env} {st st' : St} {f f1 f2 : Fact} {a : Base.At} {r : Found} {t : Ty}
 
 theorem tri_lend_core {p : Place} {w : Bool} {as : View} {b : Bool} (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hc : Cov g ρ st f) (hr : Rooted g ρ p.root) (hs : wayTy g.S.D (rootTy c p.root, false) p.way = some (t, b))
@@ -105,6 +106,4 @@ theorem lend_val_core {p : Place} {w : Bool} {as : View} {b : Bool} {G : Got} (h
         · exact k2
       rw [z1, z2, this] at hr; simp [refs] at hr
 
-#print axioms tri_lend_core
-#print axioms lend_val_core
 end Ku.Cover

@@ -1,4 +1,6 @@
-import Ku.EventCLink
+import Ku.EventAllocatePending
+import Ku.EventCore
+import Ku.EventNew
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -167,31 +169,4 @@ theorem push_kinds {c : Cx} {g : Call} {ρ : Env} {st : St}
   · simp only [e,ite_false] at ht ⊢
     exact h.text o ht
 
-/-- Allocation C and E now use one and the same pushed table. The only
-additional assumptions are the old address / asked bounds and H/I Aside. -/
-theorem new_part_grown_at {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {w : W} {t : Ty}
-    (h : At c g ρ st w.f) (fine : Fine g.S g.T k ρ st)
-    (bound : NewBoundary g ρ st)
-    (asked : ∀ p a, st.asked = some (p,a) → a.o < g.T.n)
-    (asideOld : Aside {g with T := g.T.push ⟨t,true,false⟩} ρ st w.f)
-    (asideNew : Aside {g with T := g.T.push ⟨t,true,false⟩} ρ (pendingSt st) (part .new false c w).2.f) :
-    let g' := {g with T := g.T.push ⟨t,true,false⟩}
-    Grown g g' ∧ At c g' ρ (pendingSt st) (part .new false c w).2.f ∧
-      Fine g'.S g'.T k ρ (pendingSt st) ∧ Fits g'.S false g'.T (pendingVal st) (.ref t) := by
-  let U := g.T.push ⟨t,true,false⟩
-  have le : Objs.le g.T U := Objs.le_push
-  have kind : U st.objs.length = ⟨t,true,false⟩ := by
-    rw [fine.mem.size]; simp [U,Objs.push]
-  have pos : st.objs.length < U.n := by
-    rw [fine.mem.size]; simp [U,Objs.push]
-  have old := grown_at le fine.mem h bound asked (push_kinds h.typ _ (by simp)) asideOld
-  have atNew := new_part_at old ⟨bound.vars,bound.outs,bound.globs⟩ (by rw [kind]) (oldRefBounds_of_mem fine.mem) asideNew
-  have memNew : Mem g.S U (pendingSt st) := mem_push fine.mem (.none rfl) (by simp) (by simp) rfl
-  have fineNew : Fine g.S U k ρ (pendingSt st) :=
-    ⟨memNew,fine.env.le le,fine.glob.le le,fine.ask.le le⟩
-  exact ⟨⟨U,rfl,le⟩,atNew,fineNew,.shared pos (by rw [kind]) (by rw [kind])⟩
-
-#print axioms grown_val
-#print axioms grown_at
-#print axioms new_part_grown_at
 end Ku.Event.Revised

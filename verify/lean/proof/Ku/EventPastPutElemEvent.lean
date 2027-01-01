@@ -1,6 +1,4 @@
 import Ku.EventPastPutElemAfter
-import Ku.EventPastPutWholeEvent
-import Ku.EventPutElemLive
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true

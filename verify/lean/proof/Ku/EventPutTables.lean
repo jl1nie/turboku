@@ -1,4 +1,6 @@
-import Ku.EventPutTyped
+import Ku.Kept
+import Ku.Lend
+import Ku.NumLink
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
@@ -95,7 +97,4 @@ theorem nested_write_typ {c : Cx} {g : Call} {ρ : Env} {st s : St}
           cases e
           exact safe.firm x hf (ej ▸ hj) ht r hr hn0
 
-#print axioms nested_write_tab
-#print axioms nested_set_nonempty
-#print axioms nested_write_typ
 end Ku.Event.Revised

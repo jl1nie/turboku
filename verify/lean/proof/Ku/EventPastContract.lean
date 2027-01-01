@@ -1,6 +1,4 @@
-import Ku.Logic
 import Ku.Keep
-
 namespace Ku.Cover
 open Ku.Base Ku.Judge
 
@@ -315,16 +313,4 @@ theorem mapped_way_cases {c : Cx} {g : Call} {ρ : Env} {st : St}
     | node => exact (check.1 e).elim
     | raw => rw [e] at from_; exact from_.elim
 
-#print axioms mapped_way_cases
-#print axioms tri_past_first_contract
-#print axioms seenAs_first
-#print axioms tri_past_first
-#print axioms mapped_entry_contract
-#print axioms mapped_is_nonnode
-#print axioms mapped_entry_nonnode
-#print axioms tri_past_mapped_all
-#print axioms tri_past_mapped
-#print axioms EntryPast.nonnode
-#print axioms EntryPast.grow
-#print axioms past_all_from_firm_conflict
 end Ku.Cover

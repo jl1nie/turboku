@@ -1,3 +1,4 @@
+import Ku.EventFindCore
 import Ku.EventStepToCore
 namespace Ku.Cover
 open Ku.Base Ku.Judge
@@ -42,6 +43,7 @@ theorem steps_on_before_reset (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hc 
       · exact .inl e2
       · exact .inr (.inl e2)
       · exact .inr (.inr ⟨a2, st2, hst.trans h4, h5, h6⟩)
+
 theorem tri_find_before_reset (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hc : Cov g ρ st f) (hr : Rooted g ρ p.root) (hs : wayTy g.S.D (rootTy c p.root, false) p.way = some (t, b))
     (old : f.old = false) (hi : ∀ i, .elem i ∈ p.way → okIdx c i) (hu : ∀ x, p.root = .var x → (f.vs.getD x {}).has = .full) :
     Tri c (fun w => w.f = f) (find p) fun r w => w.f = f ∧ Finds g ρ st p r t b := by
@@ -69,6 +71,7 @@ theorem tri_find_before_reset (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hc 
   | glob n =>
     obtain ⟨b0, h2, h3, h4⟩ := ht.full n hr.2
     exact main n rfl ⟨rfl, hr.2⟩ ⟨b0, h2, h3, h4⟩ (ht.globTy n hr.1 hr.2) (ht.globs n hr.2)
+
 theorem tri_there_before_reset (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hr : Rooted g ρ p.root) (hs : wayTy g.S.D (rootTy c p.root, false) p.way = some (t, b))
     (hi : ∀ i, .elem i ∈ p.way → okIdx c i) :
     Tri c (fun w => Cov g ρ st w.f ∧ w.f.old = false) (there p) fun r w => Cov g ρ st w.f ∧ Finds g ρ st p r t b := by
@@ -99,8 +102,5 @@ theorem tri_there_before_reset (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hr
       · refine tri_pull' (P := fun w => w.f = f) (rest r).no fun e => ?_
         rw [e]
         exact tri_bind (Q := fun _ _ => False) (tri_bind (Q := fun _ _ => False) (tri_bind (Q := fun _ _ => False) no fun _ => (tri_act_read hF).no) fun _ => tri_pure fun _ h => h) fun _ => tri_pure fun _ h => h.elim
-#print axioms step_onZ_before_reset
-#print axioms steps_on_before_reset
-#print axioms tri_find_before_reset
-#print axioms tri_there_before_reset
+
 end Ku.Cover

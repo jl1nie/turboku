@@ -1,5 +1,5 @@
-import Ku.EventBareMake
-import Ku.EventAssignSites
+import Ku.FDefMore
+import Ku.FOpen
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
