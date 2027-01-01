@@ -77,3 +77,7 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 - ret: ret_machine、ret_none_machine が通った。値なしの戻りで hand を省くこと、指定された mine の変数を終了する正確な機械の末尾を示した。値を持った戻りの hand、戻り値と清掃の整合、関数の postcondition (G/H/I) が残る。未完。
 
 全23件を一度通覧・分解した。共通仮定下の局所本体 7/23、部品まで16/23。全体の Parts.event の証明済み数はまだ0。検証に失敗した試行は提出せず、既存ファイルは変更なし。
+
+## tag の再試行（進展）
+- find/there の Tri に Seen を残す補題を追加。Typ.hot と Found'.loan から Asked の hot/Way を組み立て、enum の Fits から .alt を得た。tag_record で asked の変更以外の Cov を運び、tag_prefix は実際の readP と tagJ の後の Cov を示した。
+- event_tag は実際の Base.step の tag 分岐（Pick.tag の型付き場合）を示す。clean 後に remembered address と discriminant が同じであることは名前付き TagCleanRule（G/H/I の cleanup による保持）とした。型付きイベントと辺の接続を I が供給することが必要。共通・名前付き仮定下の本体は8/23（tag を加える）。全体の Parts への接続は未完。sorryAx なし。
