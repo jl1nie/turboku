@@ -3,11 +3,35 @@ namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
-/-- I: a place recorded by put's final .last never draws a fresh random
-index. Scalar variable indices are covered by Live.settled and their
-type check. -/
+/-- The compiler's exact location for a pending last-slot write.
+The final .last is not part of this prefix. Ordinary fields may follow
+either a root or exactly one dereference of the root. -/
+def PartSteps (w : List Step) : Prop := ∀ q ∈ w, ∃ n, q = .part n
+
 def MorePlace (p : Place) : Prop :=
-  ∀ i ∈ p.way, i ≠ .elem .any ∧ i ≠ .elem .near
+  PartSteps p.way ∨ ∃ w, p.way = .to :: w ∧ PartSteps w
+
+theorem MorePlace.no_random (h : MorePlace p) :
+    ∀ q ∈ p.way, q ≠ .elem .any ∧ q ≠ .elem .near := by
+  intro q hq
+  rcases h with h | ⟨w,hw,h⟩
+  · obtain ⟨n,rfl⟩ := h q hq
+    simp
+  · rw [hw] at hq
+    rcases List.mem_cons.mp hq with rfl | hq
+    · simp
+    · obtain ⟨n,rfl⟩ := h q hq
+      simp
+
+theorem MorePlace.no_index (h : MorePlace p) :
+    ∀ i, .elem i ∈ p.way → False := by
+  intro i hi
+  rcases h with h | ⟨w,hw,h⟩
+  · obtain ⟨n,hn⟩ := h _ hi; cases hn
+  · rw [hw] at hi
+    rcases List.mem_cons.mp hi with h0 | h0
+    · cases h0
+    · obtain ⟨n,hn⟩ := h _ h0; cases hn
 
 /-- Semantic meaning of one extra stored slot. The result is demanded
 for every memory-equivalent state, since reading the length first may

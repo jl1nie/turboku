@@ -178,15 +178,17 @@ namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
+def changeAllowed (c : Cx) (p : Place) (n : NumE) (r : Found) (w : W) : Bool :=
+  (match r.ty with | .list _ t => c.D.numbers Defs.deep t | _ => false) ||
+  match n with
+  | .lit 0 => true
+  | .bin 1 (.len q) (.lit k) => q == p && k ≥ 0
+  | .bin 0 (.len q) (.lit 1) => q == p && w.f.more == some p
+  | _ => false
+
 def changeGuard (c : Cx) (p : Place) (n : NumE) (r : Found) : J Unit := do
-  let numbers := match r.ty with | .list _ t => c.D.numbers Defs.deep t | _ => false
-  let pushed := (← get).f.more == some p
-  let ok := numbers || match n with
-    | .lit 0 => true
-    | .bin 1 (.len q) (.lit k) => q == p && k ≥ 0
-    | .bin 0 (.len q) (.lit 1) => q == p && pushed
-    | _ => false
-  if !ok then err "R1 more in the list than were put there"
+  let w ← get
+  if !changeAllowed c p n r w then err "R1 more in the list than were put there"
 
 def changeWrites (r : Found) : J PUnit :=
   forIn r.at_ PUnit.unit fun a _ => do
@@ -203,7 +205,7 @@ def changeJ (p : Place) (n : NumE) : J Unit := do
 theorem change_judge {node : Ku.Mean.Node} {p : Place} {n : NumE}
     (h : node.what = .change p n) (l : List (Nat × Bool)) :
     Ku.Judge.does node (some l) = (do changeJ p n; cleanJ l) := by
-  unfold Ku.Judge.does changeJ changeGuard cleanJ
+  unfold Ku.Judge.does changeJ changeGuard changeAllowed cleanJ
   rw [h]
   funext c w
   simp only [bind,ReaderT.bind,StateT.bind,read,readThe,MonadReaderOf.read,ReaderT.read,StateT.pure,ReaderT.pure,pure,get,getThe,MonadStateOf.get,liftM,monadLift,MonadLift.monadLift,StateT.get]
@@ -232,17 +234,18 @@ def changeMid (c : Cx) (w : W) (p : Place) (n : NumE) :=
 def changeW (c : Cx) (w : W) (p : Place) (n : NumE) :=
   (changeWrites (changeFind c w p).1 c (changeMid c w p n)).2
 
-theorem change_guard_fact (p : Place) (n : NumE) (r : Found) (c : Cx) (w : W) :
-    (changeGuard c p n r c w).2.f = w.f := by
+theorem change_guard_run (p : Place) (n : NumE) (r : Found) (c : Cx) (w : W) :
+    (changeGuard c p n r c w).2 =
+      (if !changeAllowed c p n r w then err "R1 more in the list than were put there" c w else ((),w)).2 := by
   simp only [changeGuard,bind,ReaderT.bind,StateT.bind,get,getThe,
     MonadStateOf.get,liftM,monadLift,MonadLift.monadLift,StateT.get,pure]
-  generalize hb : ((match r.ty with | .list _ t => c.D.numbers Defs.deep t | _ => false) ||
-          (match n with
-          | .lit 0 => true
-          | .bin 1 (.len q) (.lit k) => q == p && k ≥ 0
-          | .bin 0 (.len q) (.lit 1) => q == p && w.f.more == some p
-          | _ => false)) = test
-  cases test <;> rfl
+  cases h : changeAllowed c p n r w <;> rfl
+
+theorem change_guard_fact (p : Place) (n : NumE) (r : Found) (c : Cx) (w : W) :
+    (changeGuard c p n r c w).2.f = w.f := by
+  rw [change_guard_run]
+  cases h : changeAllowed c p n r w <;> rfl
+
 
 theorem change_acts {c : Cx} {w : W} {p : Place} {n : NumE}
     (ok : Ok c (changeW c w p n)) :

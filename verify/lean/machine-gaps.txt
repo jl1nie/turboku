@@ -112,4 +112,4 @@ print と format が呼ぶ関数(数、幅、32ビット、bool、文字)を、�
 「範囲 だれが=at 呼び出し=1と200 中身=[]u8」の0 okを追加確認した。実際の .check (function 54, event 3) は全12 seedで a=200、n=4、le=false、sure=false、remaining=2477。Base.step が stop を返す正しい範囲検査で、燃料切れや機械の破損ではない。verify/found/zero-stop-trace.lean と log に観測を残す。
 
 # セ (新発見、ダンプの文字列配列)
-2027-01-01: con.hexes と fmt.hexes は [16]u8 で宣言されるが G 行が ref 0 0 0 1 0 16 0 0（slice）を出す。zero-depth 回帰7例のユーザーグローバルは globalInputOk を通るが、このライブラリ2件は各例で失敗。verify/found/zero-type-mismatch.lean の no_ref_arr で型不一致を実証。分類: dumper/Load（機械初期値）で直す。定理の I の globalInputOk を全プログラムで成立させる前に、文字列配列を本物のバイトを持つ tup として出す必要がある。まだ直していない。
+2027-01-01: con.hexes と fmt.hexes は [16]u8 で宣言されるが G 行が ref 0 0 0 1 0 16 0 0（slice）を出す。zero-depth 回帰7例のユーザーグローバルは globalInputOk を通るが、このライブラリ2件は各例で失敗。verify/found/zero-type-mismatch.lean の no_ref_arr で型不一致を実証。2027-01-01 修正済み: f8bec7ee062c4a058d4def2015c18b931da098b9。dumper.first の [n]u8 文字列配列を実際の初期バイトと0埋めの tup に直した。回帰8例の配列 begin 69件・グローバル33件が全て型検査を通る。

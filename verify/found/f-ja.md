@@ -462,3 +462,6 @@ EventZeroFit.lean: zero_fits_deep と globalSlots_fits は同じ燃料に沿っ�
 
 ### more の意味（17:25 指示）
 EventMore.lean に More と AtMore (At + More) を追加。実際の場所、リストの k 番目の非none と型を記録し、同じ objs の状態に対する再評価の結果も要求。join/has、read の actOn 保存と非read の消去を示した。数だけ・0・縮小・len+1 の Fits の部品は通った。縮小は ListPlaceExact を I の添字と Live から導く仕事、伸長は put の実際の last 書込みから More を作って共通 At に移行する仕事が残る。まだ change/put の完全事象を済みに数えない。
+
+### 強い MorePlace と実際の last 書込み
+MorePlace は root の .part だけ、または root の .to の後に .part だけ。EventMorePlace の at_parts_replay, place_last_append, last_slot, put_last_address で実際の場所分解。EventMoreStore の list_slot_write_fit は実際の St.write、Typ、元の読み出しから l[n] に値があることと strict Fits、place_more_after は参照 root と list の入れ物が同じなら矛盾することから実番地不変、more_of_put_last で postplace の仮定なく More を作る。EventMoreJudge は tri_there_more / tri_num_more / tri_write_more_none と change_allowed を証明。独立コンパイルのすべてで標準3公理のみ。次は AtMore を done/Edge の入口出口に接続し、別の物の更新で More を保つ枠を示す。

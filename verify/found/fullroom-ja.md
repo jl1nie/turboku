@@ -34,3 +34,7 @@ STOP までの累積 2,215 例（near 576: index270–845、tab 391、fm 512、n
 7420004: Mean 3コピーの begin_ を zero c.D Defs.deep t に統一し、dumper.patch の6箇所を ZERO_DEPTH=60 に統一。実 compiler の回帰7本（停止2例を含む）全て、新で判定受理、12 seed ok 12/bad 0/lost 0。
 比較は停止した c2_unset index457 から再開。受理のとき新 bad/lost >0、旧 lost >0 または旧の bad 理由に empty 以外がある場合は停止する。旧だけ empty、新 bad/lost 0 は accepted_old_empty_fixed に集計し、新では通常の条件を適用する。拒否の96seed条件は維持。
 範囲の 0 ok 標本 (at / 1と200 / []u8) は全12 seedで実際に a=200、n=4 の sure=false の check で stop、残燃料2477。実行が不正なのではなく正しい範囲検査。
+
+## 17:41 指示: 文字列配列の初期値
+f8bec7e: con.hexes/fmt.hexes の [16]u8 を実バイトと0埋めの tup に出す。ゼロ深さ7例と新規 string-array の8例全て判定受理、ok 12、bad/lost/stop 0。実行可能な型条件も array begin 69/69、globals 33/33。旧ドライバの結果との混在を避けるため fullroom-zero2-checkpoint.json のバッチ境界で旧 dumper を終了し、新 dumper を別ビルドして同じ位置から比較を再開。比較停止事由ではなく版の切替。
+比較で同じ名前の標本が30/32になった衝突は @通し番号 を各ラベル前に入れて解消、途中の未確定バッチは除外。
