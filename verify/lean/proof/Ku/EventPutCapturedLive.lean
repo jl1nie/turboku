@@ -3,7 +3,7 @@ import Ku.EventPutWholeLive
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
-set_option maxHeartbeats 1000000
+set_option maxHeartbeats 3000000
 
 structure PutCaptureSide (c : Cx) (g : Call) (k : Nat) (ρ : Env)
     (st : St) (w : W) (d : List Nat) (y x : Nat) (v : Val) (G : Judge.Got) (known : Num.State) : Prop where

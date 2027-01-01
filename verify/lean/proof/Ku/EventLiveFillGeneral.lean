@@ -3,7 +3,7 @@ import Ku.EventMaskedMove
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
-set_option maxHeartbeats 400000
+set_option maxHeartbeats 1200000
 theorem event_fill_node_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i x y : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {g : Call} {w : W} {t : Ty}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)

@@ -38,7 +38,7 @@ theorem captureStore_relation {c : Cx} {w : W} {y : Nat} {G : Judge.Got}
       (captureStoreJ c y G c w).2.f.more = w.f.more := by
   have tellW : Tri c (fun s => s.f = w.f) (tell fun s => {s with writes := un s.writes [(.var y,[],turns c.D (handTy c y))]}) fun _ s => s.f = w.f := by
     apply tri_tell
-    · intro s; exact ⟨fun _ h => h,fun _ h => h,fun _ h => mem_un.mpr (.inl h),fun _ h => h⟩
+    · intro s; exact ⟨fun _ h => h,fun _ h => h,fun _ h => mem_un.mpr (.inl h),fun _ h => h, fun _ h => h⟩
     · intro s h _; exact h
   let q : Loan := {loc := .var y}
   have hstore : Tri c (fun s => s.f = w.f) (store q G (handTy c y) false false) fun _ s =>
@@ -51,7 +51,7 @@ theorem captureStore_relation {c : Cx} {w : W} {y : Nat} {G : Judge.Got}
       Sto c [q] (fitG c.D (handTy c y) G).v false w.f s.f ∧ s.f.more = w.f.more := by
     unfold captureStoreJ
     exact by_seq tellW fun _ =>
-      tri_ite (fun _ => by_seq (tri_tell (fun _ => ⟨fun _ h => h,fun _ h => h,fun _ h => h,fun _ h => h⟩) fun _ h _ => h) fun _ => hstore)
+      tri_ite (fun _ => by_seq (tri_tell (fun _ => ⟨fun _ h => h,fun _ h => h,fun _ h => h,fun _ h => h, fun _ h => h⟩) fun _ h _ => h) fun _ => hstore)
         fun _ => hstore
   exact hk.spec w rfl ok
 

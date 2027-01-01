@@ -7,13 +7,13 @@ theorem tri_touch_held {c : Cx} {l : Loc} {H : List VF} :
     Tri c (fun w => w.held = H) (touch l) fun _ w => w.held = H := by
   unfold touch
   refine by_mine fun b => by_ofClo fun b' => tri_ite (fun _ => ?_) fun _ => tri_pure fun _ h => h
-  exact tri_tell (fun s => ⟨fun _ h => mem_un.mpr (.inl h),fun _ h => h,fun _ h => h,fun _ h => h⟩) fun _ h _ => h
+  exact tri_tell (fun s => ⟨fun _ h => mem_un.mpr (.inl h),fun _ h => h,fun _ h => h,fun _ h => h, fun _ h => h⟩) fun _ h _ => h
 
 theorem tri_act_held {c : Cx} {q : Loan} {how : Hit} {by_ : List Nat} {H : List VF} :
     Tri c (fun w => w.held = H) (act q how by_) fun _ w => w.held = H := by
   unfold act
   refine by_seq ((tri_told' (F := fun w => w.held = H) fun _ _ h => h).post fun _ _ h => h.1) fun _ => ?_
-  refine by_read (by_get fun w0 => ?_)
+  refine by_seq (tri_passed_frame fun _ _ h => h) fun _ => by_read (by_get fun w0 => ?_)
   refine tri_bind (Q := fun _ w => w.held = H) (tri_upd fun w h => h.2) fun _ => ?_
   exact tri_ite (fun _ => tri_holders) fun _ => tri_pure fun _ h => h
 
@@ -43,11 +43,15 @@ theorem tri_there_bare_held {c : Cx} {x : Nat} {H : List VF} :
 
 theorem tri_looks_var_held {c : Cx} {x : Nat} {H : List VF} :
     Tri c (fun w => w.held = H) (looks (.var x)) fun _ w => w.held = H := by
-  unfold looks stales
-  refine by_seq (by_read (by_get fun w0 => ?_)) fun _ => tri_pure fun _ h => h
-  refine tri_ite (fun _ => tri_pure fun w h => h.2) fun _ => ?_
+  unfold looks
+  rw [stales_split]
+  unfold stalesCheck
+  simp only [bind_assoc]
+  refine by_seq (tri_passed_frame (P := fun w => w.held = H) fun _ _ h => h) fun _ => ?_
+  refine by_read (by_get fun w0 => ?_)
+  refine tri_ite (fun _ => by_pure (tri_pure fun w h => h.2)) fun _ => ?_
   refine by_get fun w1 => ?_
-  refine tri_ite (fun _ => by_read (tri_pure fun w h => h.2.2)) fun _ => tri_pure fun w h => h.2.2
+  refine tri_ite (fun _ => by_read (by_pure (tri_pure fun w h => h.2.2))) fun _ => by_pure (tri_pure fun w h => h.2.2)
 
 theorem tri_inLoc_var_held {c : Cx} {x : Nat} {H : List VF} :
     Tri c (fun w => w.held = H) (inLoc (.var x)) fun _ w => w.held = H := by

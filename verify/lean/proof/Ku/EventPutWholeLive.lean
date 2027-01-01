@@ -5,7 +5,7 @@ import Ku.EventBindAssoc
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
-set_option maxHeartbeats 1000000
+set_option maxHeartbeats 3000000
 
 /-- The actual pre-write cleanup carries both the value and the
 pending list slot. G/H must establish this local .vars contract. -/
