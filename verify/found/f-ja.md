@@ -142,3 +142,5 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - end: event_end の局所本体を証明、共通仮定下 10/23。sorryAx なし。
 
 - turn: event_turn の局所本体を証明、共通仮定下 11/23。sorryAx なし。
+
+- fail: event_fail の局所本体を証明、共通仮定下 12/23。sorryAx なし。
