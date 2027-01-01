@@ -312,3 +312,5 @@ EventPastContract.past_all_from_firm_conflict は、単純な「past の out に
 21:43: EventPastContract に、入口で固定した直接の outs だけを対象とする EntryPast を追加。型表の node 属性から実機の OfNode を除けること（EntryPast.nonnode）、既存番地の型表拡張で不変なこと（EntryPast.grow）を証明。現在の値の中にノード参照を書かない条件ではない。加えて、calls の past 検査の実際の内側ループ（翻訳済み as_ のローン列）について tri_past_mapped / tri_past_mapped_all を証明：各ローンは .node ではなく、mine 以外なら呼出し側の said.past に入る。Fact は保存する。Lean 4.37.1、sorry なし、標準3公理以内。as_ の実際の到達経路および firm への接続は G の残件であり、EntryPast はまだ Typ.outs の完全な置換ではない。
 
 21:46: G への橋渡しを追加。EventPastContract の EntryFrom は out のみ入口の実際の outs を使い、通常の From の firm 分岐をここでは使わない。mapped_entry_nonnode、mapped_is_nonnode は pastMapped と呼出し側 EntryPast、変数/グローバル/text の通常の非node 属性から、入口の実際の番地が非nodeであると示す。mapped_entry_contract は、翻訳結果が実際の番地をすべて覆う（Is）なら、全番地が非nodeであることを示す。Lean 4.37.1、sorryなし、標準公理以内。残るのは翻訳 seenAs の実際の到達範囲の証明（CallLink の tri_seenAs は旧 Call/Sig の形のため現行に合わせる必要あり）と、入口契約を現在の値の来歴・renew/stale に接続する E/H 部分。
+
+- known 引数の .out x 1 について、実際の seenAs は元の引数のローンの変換だけ（状態を変えず0段）であることを seenAs_first で示し、calls の実際の内側検査をつないだ tri_past_first / tri_past_first_contract が通った。引数を渡す時のローンが実際の番地を覆うことを前提に、入口の非node契約を返す。深さ2以上・捕捉・不明な関数・firmの後からの書き込みは残件。標準3公理以内。

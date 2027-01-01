@@ -218,6 +218,71 @@ theorem mapped_entry_contract {c : Cx} {g : Call} {ρ : Env} {st : St}
   obtain ⟨a,ha,hi⟩ := cover o ho
   exact mapped_is_nonnode (checks a ha) entry hi vars glob text
 
+/-- The exact translation for the first hop of a known argument; there
+is no traversal and no state change at depth one. -/
+theorem seenAs_first {args : List (Nat × Judge.Got)} {via : List Loan}
+    {x : Nat} {v : Judge.Got} {l : Loan} (hl : l.loc = .out x 1)
+    (hv : args.lookup x = some v) (c : Cx) (w : W) :
+    (seenAs args via l c w) =
+      (v.v.loans.map fun a => {a.then_ l with w := a.w && l.w},w) := by
+  unfold seenAs
+  rw [hl]
+  simp only [whence,hv,Nat.sub_self,aheadFrom,aheadBy]
+  rfl
+
+/-- Direct parameter case of the actual call-past code. The precondition
+is the already-known correspondence of the argument's loan list and
+its actual entry objects; no restriction on subsequent writes. -/
+theorem tri_past_first {c : Cx} {F : Fact → Prop}
+    {args : List (Nat × Judge.Got)} {via : List Loan}
+    {x : Nat} {v : Judge.Got} {l : Loan} (hl : l.loc = .out x 1)
+    (hv : args.lookup x = some v) (name : String) :
+    Tri c (fun w => F w.f) (do
+      for a in ← seenAs args via l do
+        if a.loc == .node then
+          err s!"R5 {name} lets an arena begin again, and then uses a node that it gets"
+        else if !(← mine a.loc) then
+          tell fun u => {u with past := un u.past [a.loc]})
+      (fun _ w => F w.f ∧ ∀ a ∈ v.v.loans, pastMapped c a) := by
+  let ls : List Loan := v.v.loans.map fun a => {a.then_ l with w := a.w && l.w}
+  have H : Tri c (fun w => F w.f) (seenAs args via l)
+      (fun r w => F w.f ∧ r = ls) := by
+    refine ⟨?_,?_⟩
+    · intro w h; rw [seenAs_first hl hv] at h; exact h
+    · intro w h _; rw [seenAs_first hl hv]; exact ⟨h,rfl⟩
+  refine tri_bind H fun r => ?_
+  refine tri_pull (tri_past_mapped_all (c := c) (F := F) r name) fun eq => ?_
+  subst eq
+  refine (tri_past_mapped_all (c := c) (F := F) ls name).post fun _ w hw => ⟨hw.1,fun a ha => ?_⟩
+  have h := hw.2 {a.then_ l with w := a.w && l.w} (List.mem_map_of_mem ha)
+  exact h
+
+/-- The first-hop caller check establishes the callee's direct out
+entry obligation. The argument correspondence belongs to passing the
+actual values, not to a special write prohibition. -/
+theorem tri_past_first_contract {c : Cx} {F : Fact → Prop}
+    {args : List (Nat × Judge.Got)} {via : List Loan}
+    {x : Nat} {v : Judge.Got} {g : Call} {ρ : Env} {st : St} {l : Loan}
+    {P : Nat → Prop} (hl : l.loc = .out x 1)
+    (hv : args.lookup x = some v) (name : String)
+    (entry : EntryPast c g)
+    (cover : ∀ o, P o → ∃ a ∈ v.v.loans, Is g ρ st a.loc o)
+    (vars : ∀ x o, ρ.lookup x = some o → (g.T o).node = false)
+    (glob : ∀ o, o < g.globs → (g.T o).node = false)
+    (text : ∀ o, (g.T o).text = true → (g.T o).node = false) :
+    Tri c (fun w => F w.f) (do
+      for a in ← seenAs args via l do
+        if a.loc == .node then
+          err s!"R5 {name} lets an arena begin again, and then uses a node that it gets"
+        else if !(← mine a.loc) then
+          tell fun u => {u with past := un u.past [a.loc]})
+      (fun _ w => F w.f ∧ ∀ o, P o → (g.T o).node = false) :=
+  (tri_past_first hl hv name).post fun _ _ h =>
+    ⟨h.1,mapped_entry_contract h.2 cover entry vars glob text⟩
+
+#print axioms tri_past_first_contract
+#print axioms seenAs_first
+#print axioms tri_past_first
 #print axioms mapped_entry_contract
 #print axioms mapped_is_nonnode
 #print axioms mapped_entry_nonnode
