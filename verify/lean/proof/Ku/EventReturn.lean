@@ -1,3 +1,4 @@
+import Ku.EventCarry
 import Ku.EventRet
 import Ku.EventCallBody
 import Ku.EventEnds
@@ -187,3 +188,66 @@ theorem event_ret {pr : Prog} {rest : Rest} {n k i : Nat}
 #print axioms used_cov
 #print axioms ret_hand_prefix
 end Ku.Event
+
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
+theorem ret_hand_at {pr : Prog} {k : Nat} {c : Cx} {g : Call}
+    {ρ : Env} {st : St} {w : W} {x : Option Nat}
+    (h : At c g ρ st w.f) (rules : ∀ y, x = some y → RetHandRule pr k c g ρ st w y)
+    (state : ∀ y, x = some y → ∀ v s, st.hand ρ y (pr.solo k y) = .ok (v,s) → Typ c g ρ s ∧ Tab c g ρ s) :
+    Safe (retHand pr k ρ st x) fun (v,s) =>
+      At c g ρ s (retReadW c w x).f ∧ RetPayload g ρ s v (retResult c w x) := by
+  have hs := ret_hand_prefix ⟨h.cov,h.typ,h.tab⟩ rules
+  cases x with
+  | none => exact ⟨h,rfl⟩
+  | some y =>
+    cases he : retHand pr k ρ st (some y) with
+    | bad z => rw [he] at hs; exact hs.elim
+    | stop => trivial
+    | ok a =>
+      obtain ⟨v,s⟩ := a
+      rw [he] at hs
+      obtain ⟨ht,hb⟩ := state y rfl v s he
+      exact ⟨⟨hs.1,ht,hb⟩,hs.2⟩
+
+theorem ret_after {c : Cx} {i : Nat} {w : W} {e : Ev} {x : Option Nat}
+    (hj : (c.f.evs.getD i default).what = .ret x)
+    (gone : c.f.gone.map (·.getD i []) = some e.gone) :
+    judgeAfter c i w = (retTailJ (retResult c (reset w i) x) c (retCleanW c (reset w i) x e.gone)).2 := by
+  unfold judgeAfter reset
+  rw [gone,ret_judge hj]
+  rfl
+
+theorem event_ret {pr : Prog} {rest : Rest} {n k i : Nat}
+    {fn : Fun} {e : Ev} {ρ : Env} {st : St} {x : Option Nat}
+    {c : Cx} {g : Call} {w w0 : W} {M : Form}
+    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
+    (hw : e.what = .ret x) (h : At c g ρ st w0.f)
+    (ctx : c = M.cx k) (start : w0 = reset w i)
+    (hj : (c.f.evs.getD i default).what = .ret x)
+    (gone : c.f.gone.map (·.getD i []) = some e.gone)
+    (handRule : ∀ y, x = some y → RetHandRule pr k c g ρ st w0 y)
+    (state : ∀ y, x = some y → ∀ v s, st.hand ρ y (pr.solo k y) = .ok (v,s) → Typ c g ρ s ∧ Tab c g ρ s)
+    (okClean : Ok c (retCleanW c w0 x e.gone))
+    (okTail : Ok c (judgeAfter c i w))
+    (clean : ∀ v s, CarryCleanRule c rest g ρ s e.gone (retReadW c w0 x).f
+       (retCleanW c w0 x e.gone) (fun g' s' => RetPayload g' ρ s' v (retResult c w0 x)))
+    (post : ∀ g' v s, At c g' ρ s (retCleanW c w0 x e.gone).f →
+      RetPayload g' ρ s v (retResult c w0 x) → Ok c (retTailJ (retResult c w0 x) c (retCleanW c w0 x e.gone)).2 →
+      M.Ret k g' v (ρ.ends s fn.mine)) :
+    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
+  subst c
+  subst w0
+  rw [ret_machine hf he hw]
+  have hsafe : Safe ((retHand pr k ρ st x).bind fun (v,s) =>
+      (rest (.vars e.gone ρ) s).bind fun (_,s) => .ok (v,ρ.ends s fn.mine)) (fun (v,s) => M.Ret k g v s) := by
+    refine Safe.bind (ret_hand_at h handRule state) fun (v,s) _ ⟨hc,hv⟩ => ?_
+    exact Safe.bind (clean v s hc hv okClean) fun (_,s') _ ⟨g',hg,hc',hv'⟩ =>
+      M.ret hg (post g' v s' hc' hv' ((ret_after hj gone) ▸ okTail))
+  cases x <;> exact hsafe
+#print axioms ret_hand_at
+#print axioms ret_after
+#print axioms event_ret
+end Ku.Event.Revised
