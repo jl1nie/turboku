@@ -331,3 +331,4 @@ EventPastControl.lean に AtCore（Cov, TypCore, Tab, More）を導入。Form.co
 EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、ret_judge を再検証。依存再構築の heartbeat 不足を解消、sorryなし。全例再検証は near 2112/wrap2432/c1_ways1344 の再開点から継続、受理 bad/lost 0。
 - head：Lean4.37.1 で再検証、sorry なし、標準3公理以内。AtCore/Live の事象境界へ移行済み。
 - out：Lean4.37.1 で再検証、sorry なし、標準3公理以内。AtCore/Live の事象境界へ移行済み。
+- point：Lean4.37.1 で再検証、sorry なし、標準3公理以内。AtCore/Live の事象境界へ移行済み。
