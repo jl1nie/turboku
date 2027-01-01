@@ -1,0 +1,1 @@
+check/size/change/tag の実局所定理を、それぞれ CheckSite/SizeSite/ChangeSite/TagSite によって帰納へ接続。f_scoped_run_more は18/23名を個別契約から結合する条件付き帰納。残る全事象条件は put/swap/look/aim/open の5名。ThereCoreFor や TagSelectedCoreRule などの局所契約は未解消。Lean 4.37.1 で6定理成功、標準3公理のみ。
