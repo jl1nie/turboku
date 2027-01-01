@@ -23,9 +23,9 @@
 | open | — | — | EventOpen.open_known は既知の asked の場所だけ。At・Live、名前付けの ScalarReady と Kind.walks/.lent は未接続 |
 | call | — | — | G: CallFrameRule、caller の Settled/real 保存、外の関数は Promise.run の証明から OutsideSmall |
 | drop | ○ | ○ | G/H: DropLiveRule（実際の drop の掃除）、I: 辺・dead |
-| end | ○ | ○ | I: mine、dead、H/G: 掃除、Live.inj |
-| turn | — | — | end と同じ部品、ループ辺 |
-| fail | — | — | end と同じ部品、失敗辺 |
+| end | ○ | ○ | EventEndsMoreLive 共通形、AtMore/Live。I: mine、dead、H/G: 掃除、EndRules/EndLocal |
+| turn | ○ | ○ | EventEndsMoreLive 共通形、AtMore/Live。I: dead（ループ辺）、H/G: 掃除、EndRules/EndLocal |
+| fail | ○ | ○ | EventEndsMoreLive 共通形、AtMore/Live。I: dead（失敗辺）、H/G: 掃除、EndRules/EndLocal |
 | ret | — | — | G: 呼出しの戻りと CallFrameRule |
 
 ## 新しい Settled
@@ -223,3 +223,5 @@ EventDefNumEvent.event_def_num_more_live は .def x .same [.num e]（数式一�
 EventDefOrdinaryMore.event_def_ordinary_more_none_live は ordinary def の same を含む MakeReady の全形を、actual parts/Make/gets/flags/nums/掃除/辺と結び、AtMore/Live を返す。actual gets の後の more=none を I の局所条件として使う。scalar def の more が残る形は別の event_def_num_more_live で証明済み。parts が機械と判定で異なる .empty は次に分離する。標準3公理のみ。
 
 EventDefEmptyLive.event_def_empty_live: .empty の actual Mean.machineWhat とJudge の ps=[] の違いを分離。numbers の要素は shape の junk スロット、非numbers は実際の dummy [.num (.lit 0)] で none スロット。空リストの Fits/Said、Base.set/gets/tail/clean/辺を AtMore/Live まで接続した（actual gets.more=none は I 条件）。機械の ps と Judge の ps の一致は仮定しない。標準3公理のみ。
+
+EventEndsMoreLive.event_ends_more_live: end/turn/fail の3つを、実 machine/Judge の同じ ends としてまとめ、AtMore/Live を次の辺に渡す。非空の変数列では act .gone が more を消すことを実際の endOneJ と列の帰納法から証明。空列では objs が変わらないので掃除後の More を保持する。more=none の追加仮定を置かない。EndRules/EndLocal、掃除、辺の条件は従前どおりで、G/H/I の組み立てが残る。標準3公理のみ。
