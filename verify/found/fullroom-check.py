@@ -6,7 +6,7 @@ oldbin=pathlib.Path(os.environ["OLD_DUMPER"]); batch=int(os.environ.get('BATCH',
 for src in sys.argv[2:]:
  p=pathlib.Path(src);corpus=(lzma.open(p,'rt') if p.suffix=='.xz' else p.open()).read().split('### ')[1:]
  print('START',p.name,len(corpus),flush=True)
- counts=dict(programs=0,compiler_accepted=0,no_tree=0,judge_taken=0,judge_refused=0,mean_events=0,mean_functions=0,untyped_takes=0,prior_candidates=0,prior_functions=0,prior_events=0,verdict_equal=0,machine_equal=0,machine_checked=0,machine_changed_long=0,with_long=0,without_long=0,ok_changed=0,stop_changed=0,changed_changed=0,bad_equal=0,stop_to_ok=0,ok_to_stop=0,accepted_zero_ok=0,accepted_machine=0,rejected_machine=0,accepted_zero_ok_old=0,bad_count_only=0,recheck96=0,recheck96_new_reason=0,rejected_lost_changed=0,machine_changed_short=0)
+ counts=dict(programs=0,compiler_accepted=0,no_tree=0,judge_taken=0,judge_refused=0,mean_events=0,mean_functions=0,untyped_takes=0,prior_candidates=0,prior_functions=0,prior_events=0,verdict_equal=0,machine_equal=0,machine_checked=0,machine_changed_long=0,with_long=0,without_long=0,ok_changed=0,stop_changed=0,changed_changed=0,bad_equal=0,stop_to_ok=0,ok_to_stop=0,accepted_zero_ok=0,accepted_machine=0,rejected_machine=0,accepted_zero_ok_old=0,bad_count_only=0,recheck96=0,recheck96_new_reason=0,rejected_lost_changed=0,machine_changed_short=0,accepted_old_empty_fixed=0,recheck96_old_reason_missing=0)
  end=min(len(corpus),start+limit) if limit else len(corpus)
  for i in range(start,end,batch):
   if stop.exists():print('STOPPED',p.name,i,json.dumps(counts),flush=True);sys.exit(1)
@@ -61,7 +61,9 @@ for src in sys.argv[2:]:
     nr,orr=reasons(n),reasons(o)
     changed=[k for k,i_ in [('ok',0),('stop',1),('changed',2)] if n[i_]!=o[i_]]
     if nv=='true':
-     machineBad=any(int(res[i_])>0 for res in (n,o) for i_ in (3,5))
+     machineBad=int(n[3])>0 or int(n[5])>0 or int(o[3])>0 or bool(orr-{'empty'})
+     if not machineBad and int(o[5])>0 and orr=={'empty'}:
+      counts['accepted_old_empty_fixed']+=1;print('OLD_EMPTY_FIXED',name,om.get(name),nm.get(name),flush=True)
      if machineBad:detail.append("ACCEPTED_BAD_OR_LOST")
      if int(n[0])==0:counts['accepted_zero_ok']+=1;print('ZERO_OK',name,flush=True)
      if int(o[0])==0:counts['accepted_zero_ok_old']+=1
@@ -84,6 +86,7 @@ for src in sys.argv[2:]:
       print("RECHECK96",name,"old",os_,"new",ns,"old-only",sorted(missing),"new-only",sorted(added),flush=True)
       if added:counts['recheck96_new_reason']+=1
       if missing:
+       counts['recheck96_old_reason_missing']+=1
        machineBad=True;detail.append(f"96_SEEDS_OLD_ONLY {sorted(missing)} old={os_} new={ns}")
     if not machineBad:
      counts['bad_equal']+=nr==orr and n[5]==o[5]

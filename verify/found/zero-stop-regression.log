@@ -1,0 +1,4 @@
+LONG	乙 範囲 だれが=at 呼び出し=1と200 中身=[]u8	true
+VERDICT	乙 範囲 だれが=at 呼び出し=1と200 中身=[]u8	true	1
+MACHINE	乙 範囲 だれが=at 呼び出し=1と200 中身=[]u8	乙 範囲 だれが=at 呼び出し=1と200 中身=[]u8	=	ok 0 stop 12 changed 0 lost 0 bad [] 0
+CASE 乙 範囲 だれが=at 呼び出し=1と200 中身=[]u8 taken 1821 57 0 0 0 0

@@ -1,0 +1,8 @@
+struct P { a: [2]u8 }
+struct Q { p: [2]P }
+struct R { q: [2]Q }
+struct S { r: [2]R }
+var s: [2]S
+fn main() {
+ print("{s[1].r[1].q[1].p[1].a[1]}")
+}

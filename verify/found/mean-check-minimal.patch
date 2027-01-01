@@ -1,15 +1,15 @@
 --- a/src/safe/dump.rs
 +++ b/src/safe/dump.rs
-@@ -226,71 +226,7 @@
+@@ -228,71 +228,7 @@
          let prim = if n > 0 { "no".into() } else if let Some(r) = rooms.iter().find(|r| r.1 == me) { format!("room {}", r.0) } else if rooms.iter().any(|r| r.2 == me) { "back".into() } else if cx.is_extern(me) { "outside".into() } else { "no".to_string() };
          let ps: Vec<V> = if n > 0 { f.clos[n - 1].params.clone() } else { (0..f.vars.len()).filter(|v| f.vars[*v].param && f.vars[*v].level == n).collect() };
-         let ret = if n == 0 { zero(cx, &cx.sigs[me].ret, 4) } else { "int 0".into() };
+         let ret = if n == 0 { zero(cx, &cx.sigs[me].ret, ZERO_DEPTH) } else { "int 0".into() };
 -        writeln!(o, "F {} {} {prim} {}{} {ret} {}", id(me, n), cx.fn_name(me).replace(' ', "_"), ps.len(), ps.iter().map(|p| format!(" {p}")).collect::<String>(), t.evs.len()).unwrap();
 -        let vs = |l: &[V]| format!("{}{}", l.len(), l.iter().map(|v| format!(" {v}")).collect::<String>());
 -        for (i, e) in t.evs.iter().enumerate() {
 -            let what = match &e.what {
 -                Do::Join => "join".into(), Do::Either => "either".into(), Do::Head => "head".into(), Do::Out(_) => "out".into(), Do::Point(_) => "point".into(),
--                Do::Begin(v) => format!("begin {v} {}", if cx.has_array(&t.types[*v]) { zero(cx, &t.types[*v], 4) } else { "none".into() }),
+-                Do::Begin(v) => format!("begin {v} {}", if cx.has_array(&t.types[*v]) { zero(cx, &t.types[*v], ZERO_DEPTH) } else { "none".into() }),
 -                Do::Def(v, l) => {
 -                    let ty = &t.types[*v];
 -                    let clo: Option<usize> = l.iter().find_map(|p| if let Part::Code(Code::Closure(n)) = p { Some(*n) } else { None });

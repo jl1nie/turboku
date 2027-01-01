@@ -286,7 +286,7 @@ def took (v : Nat) : M Value := return (.same, [.take (← var v)])
 def begin_ (v : Nat) : M Unit := do
   let c ← read; let t ← typeOf v
   modify fun s => { s with begun := s.begun.push v }
-  does (.begin_ v (if hasArray c.D t then zero c.D 4 t else .none))
+  does (.begin_ v (if hasArray c.D t then zero c.D Defs.deep t else .none))
 /-! ## Ways -/
 def cur : M (List Nat) := return (← get).cur
 def setCur (l : List Nat) : M Unit := modify fun s => { s with cur := l }

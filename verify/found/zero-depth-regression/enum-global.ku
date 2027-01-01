@@ -1,0 +1,9 @@
+enum Q { A([2]u8), B(u16) }
+enum R { C([2]Q), D(u16) }
+struct HV { a: [3]R }
+var h: [2]HV
+fn main() {
+ if let C(q) = h[1].a[2] {
+  if let A(w) = q[1] { print("{w[1]}") }
+ }
+}

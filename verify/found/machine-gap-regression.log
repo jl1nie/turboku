@@ -1,0 +1,36 @@
+LONG	gap-ア	true
+VERDICT	gap-ア	true	1
+MACHINE	gap-ア	gap-ア	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE gap-ア taken 1747 52 0 0 0 0
+LONG	gap-イ	true
+VERDICT	gap-イ	true	1
+MACHINE	gap-イ	gap-イ	=	ok 10 stop 2 changed 0 lost 0 bad [] 0
+CASE gap-イ taken 1762 51 0 0 0 0
+LONG	gap-ウ	true
+VERDICT	gap-ウ	true	1
+MACHINE	gap-ウ	gap-ウ	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE gap-ウ taken 1836 60 0 0 0 0
+LONG	gap-エ	true
+VERDICT	gap-エ	true	1
+MACHINE	gap-エ	gap-エ	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE gap-エ taken 1743 52 0 0 0 0
+LONG	gap-オ	true
+VERDICT	gap-オ	true	1
+MACHINE	gap-オ	gap-オ	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE gap-オ taken 1725 51 0 0 0 0
+LONG	gap-カ	true
+VERDICT	gap-カ	true	1
+MACHINE	gap-カ	gap-カ	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE gap-カ taken 1716 51 0 0 0 0
+LONG	gap-キ	true
+VERDICT	gap-キ	true	1
+MACHINE	gap-キ	gap-キ	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE gap-キ taken 1718 51 0 0 0 0
+LONG	gap-ク	true
+VERDICT	gap-ク	true	1
+MACHINE	gap-ク	gap-ク	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE gap-ク taken 1723 51 0 0 0 0
+LONG	gap-ケ	true
+VERDICT	gap-ケ	true	0
+MACHINE	gap-ケ	gap-ケ	! 14: 'v' is given away inside a closure, which may be called again	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE gap-ケ taken 690 21 0 0 0 0

@@ -1,0 +1,35 @@
+let z2: [2]u8 = [7, 7]
+let z1: [2]u8 = [1, 2]
+struct S { s: []u8, n: u8 }
+enum E { N(u16), P([]u8) }
+enum Q { A([2]u8), B(u16) }
+own struct O { n: u8 } drop fo
+fn fo(o: O) { let O(n) = o
+ print("o{n} ") }
+own struct W { v: []mut u8 } drop fw
+fn fw(o: W) { let W(v) = o
+ v[0] = 9 }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+struct T47 { q: Q, n: u8 }
+fn two() -> [2]E { var a: [2]E
+ a[0] = P("ab")
+ a[1] = P("cd")
+ return a }
+fn c0(k: usize) -> bool { return k > 40 }
+struct HV { a: [3]Q, n: u8 }
+fn fall(p: &mut [3]Q) { var i = 0 as usize
+ while i < 3 { p[i] = A(z2)
+ i += 1 } }
+fn all9() -> [3]Q { var b: [3]Q
+ fall(&mut b)
+ return b }
+fn dirty() -> u8 { var b: [90]u8
+ for p in &mut b { p.* = 201 }
+ return b[2] }
+fn look(p: &Q) { if let A(ref w) = p.* { see(w[..]) } }
+fn go(k: usize) { var h: HV
+ let s = h.a[..]
+ if let A(ref w) = s[1] { see(w[..]) } }
+fn main() { dirty()
+ go(1) }

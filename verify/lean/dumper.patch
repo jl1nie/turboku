@@ -66,7 +66,7 @@ diff -ruN ku19/src/moves.rs ku21d/src/moves.rs
 diff -ruN ku19/src/safe/dump.rs ku21d/src/safe/dump.rs
 --- ku19/src/safe/dump.rs	1970-01-01 00:00:00.000000000 +0000
 +++ ku21d/src/safe/dump.rs	2026-12-31 17:45:19.298930379 +0000
-@@ -0,0 +1,296 @@
+@@ -0,0 +1,298 @@
 +//! The events as the machine of the proofs reads them (Ku/Base.lean): not a part of the compiler.
 +use super::own::Plan;
 +use super::trace::{Ix, Code, Do, How, Part, Pick, Place, Root, Step, Trace, Who};
@@ -78,6 +78,8 @@ diff -ruN ku19/src/safe/dump.rs ku21d/src/safe/dump.rs
 +use std::fmt::Write;
 +/// The greatest legal array or list length.
 +const ROOM: u32 = 65535;
++// Same recursion fuel as Lean Defs.deep.
++const ZERO_DEPTH: usize = 60;
 +thread_local! { static OUT: RefCell<Option<String>> = const { RefCell::new(None) }; }
 +pub(crate) fn all<T>(f: impl FnOnce() -> T) -> (T, String) {
 +    OUT.set(Some(String::new()));
@@ -134,7 +136,7 @@ diff -ruN ku19/src/safe/dump.rs ku21d/src/safe/dump.rs
 +        (EK::Int(n), _) if t.int() => format!("int {n}"), (EK::Bool(b), Ty::Bool) => format!("int {}", *b as u8), (EK::Str(s), _) => format!("ref 0 0 0 1 0 {} 0 0", s.len()),
 +        (EK::List(l), Ty::Arr(n, t)) => {
 +            let mut v: Vec<String> = l.iter().map(|e| first(cx, e, t)).collect();
-+            while v.len() < *n as usize && v.len() < ROOM as usize { v.push(zero(cx, t, 4)) }
++            while v.len() < *n as usize && v.len() < ROOM as usize { v.push(zero(cx, t, ZERO_DEPTH)) }
 +            format!("tup {} {}", v.len(), v.join(" "))
 +        }
 +        (EK::List(l), Ty::List(n, t)) => { let n = ((*n).min(ROOM) as usize).max(l.len()); format!("list {n}{}{} {}", l.iter().map(|e| format!(" {}", first(cx, e, t))).collect::<String>(), " junk".repeat(n - l.len()), l.len()) }
@@ -142,10 +144,10 @@ diff -ruN ku19/src/safe/dump.rs ku21d/src/safe/dump.rs
 +        (EK::Name(n), Ty::Enum(i, _)) => format!("alt {} 0", cx.enums[*i].variants.iter().position(|v| *v.0 == *n).unwrap_or(0)),
 +        (EK::Call(n, l), Ty::Enum(i, a)) => match cx.enums[*i].variants.iter().position(|v| *v.0 == *n) {
 +            Some(k) => format!("alt {k} {}{}", l.len(), l.iter().zip(&cx.enums[*i].variants[k].1).map(|(e, t)| format!(" {}", first(cx, e, &subst(t, a)))).collect::<String>()),
-+            None => zero(cx, t, 4),
++            None => zero(cx, t, ZERO_DEPTH),
 +        },
 +        (EK::Call(_, l), Ty::Struct(i, a)) => format!("tup {}{}", l.len(), l.iter().zip(fields(cx, *i, a)).map(|(e, t)| format!(" {}", first(cx, e, &t))).collect::<String>()),
-+        _ => zero(cx, t, 4),
++        _ => zero(cx, t, ZERO_DEPTH),
 +    }
 +}
 +/// The tree as `{:?}` writes it, as words with a space between them.
@@ -231,7 +233,7 @@ diff -ruN ku19/src/safe/dump.rs ku21d/src/safe/dump.rs
 +pub(crate) fn global(cx: &Cx, name: &str, t: &Ty, it: &Item) {
 +    if !on() { return }
 +    let Item::Global { init, .. } = it else { return };
-+    out(&format!("G {} {}\n", name.replace(' ', "_"), init.as_ref().map_or_else(|| zero(cx, t, 4), |e| first(cx, e, t))))
++    out(&format!("G {} {}\n", name.replace(' ', "_"), init.as_ref().map_or_else(|| zero(cx, t, ZERO_DEPTH), |e| first(cx, e, t))))
 +}
 +/// The fields that these bytes are, down to one of this type.
 +fn down(cx: &Cx, of: &Ty, a: u32, b: u32, want: &Ty, way: &mut Vec<String>) {
@@ -294,13 +296,13 @@ diff -ruN ku19/src/safe/dump.rs ku21d/src/safe/dump.rs
 +        let mut o = String::new();
 +        let prim = if n > 0 { "no".into() } else if let Some(r) = rooms.iter().find(|r| r.1 == me) { format!("room {}", r.0) } else if rooms.iter().any(|r| r.2 == me) { "back".into() } else if cx.is_extern(me) { "outside".into() } else { "no".to_string() };
 +        let ps: Vec<V> = if n > 0 { f.clos[n - 1].params.clone() } else { (0..f.vars.len()).filter(|v| f.vars[*v].param && f.vars[*v].level == n).collect() };
-+        let ret = if n == 0 { zero(cx, &cx.sigs[me].ret, 4) } else { "int 0".into() };
++        let ret = if n == 0 { zero(cx, &cx.sigs[me].ret, ZERO_DEPTH) } else { "int 0".into() };
 +        writeln!(o, "F {} {} {prim} {}{} {ret} {}", id(me, n), cx.fn_name(me).replace(' ', "_"), ps.len(), ps.iter().map(|p| format!(" {p}")).collect::<String>(), t.evs.len()).unwrap();
 +        let vs = |l: &[V]| format!("{}{}", l.len(), l.iter().map(|v| format!(" {v}")).collect::<String>());
 +        for (i, e) in t.evs.iter().enumerate() {
 +            let what = match &e.what {
 +                Do::Join => "join".into(), Do::Either => "either".into(), Do::Head => "head".into(), Do::Out(_) => "out".into(), Do::Point(_) => "point".into(),
-+                Do::Begin(v) => format!("begin {v} {}", if cx.has_array(&t.types[*v]) { zero(cx, &t.types[*v], 4) } else { "none".into() }),
++                Do::Begin(v) => format!("begin {v} {}", if cx.has_array(&t.types[*v]) { zero(cx, &t.types[*v], ZERO_DEPTH) } else { "none".into() }),
 +                Do::Def(v, l) => {
 +                    let ty = &t.types[*v];
 +                    let clo: Option<usize> = l.iter().find_map(|p| if let Part::Code(Code::Closure(n)) = p { Some(*n) } else { None });

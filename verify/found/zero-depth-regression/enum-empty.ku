@@ -1,0 +1,3 @@
+enum C { X, Y }
+fn main() { var a: [3]C
+ match a[1] { C.X => print("X"), C.Y => print("Y") } }
