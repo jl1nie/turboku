@@ -476,3 +476,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 00:48: Shape境界の補足。Kind.walksの隠れた.ptrを.lentへ置換するMean.eventsT修正は既に20:13に入っている（walks-ja.md参照、asIs=false限定、値コピー・read/write回帰は済）。今回のShape.false補題が示す残件はiterator viewの.some_/.other/.restのShapeへの追加と、明示的な実.ptrの範囲、およびwalker変換の正当化であって、隠れwalkerの置換を再実装する必要はない。
 
 00:49: EventOwnedBeginSelect。hasArray && unmade=falseの型について旧begin値と新begin値が等しい、差があれば必ず選別条件true、選別型では新値noneという3定理を証明（標準2公理）。新旧差分のI選別は実Loadの変数型全体にこの条件を掛ける。プログラム全体の型列不変は別のMean対応義務。外部CI旧総当たりは継続。
+
+00:52: EventDefMetaReady。defMetadataの実整数アドレス判定をmetadataRawとして実post-parts状態に固定し、任意の実intCheck/anyMがFactを保つこと、raw=falseなら実defPrepareがmergedGotと同じであることを証明（noPtrを丸ごと要求しない）。.lend/.text/.new/.fnだけの列はaddressFreePartからmetadataRaw=falseを導出。標準3公理のみ。一般defへの接続を続ける。
