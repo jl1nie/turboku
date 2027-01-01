@@ -384,3 +384,7 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 22:49: fmt.room と .other 修正後の再比較13,748例（新旧受理6046、拒否7159、木なし543、受理bad/lost 0、差0、受理ok0=74）。前の停止地点near4402を含む範囲は通過済み。past-fmt-full-checkpoint.jsonに保存。比較継続。
 
 22:54: 341e4dc の深いlook修正。`deepTail` を実 Judge.does と揃え `deepLook_judge` の等式、`tri_deepTail_f`（非var訪問・aheadAll の Fact保存）、`tri_deep_visits_actual`（実 forIn の非var 全訪問の Seen/PastRecorded）、`tri_aheadAll_recorded`（実bounded ahead の保持された各非textローンで Seen/PastRecorded）を標準公理のみで証明。EventLiveLook と EventPastLook も再コンパイル済。DeepReady の実参照到達との接続は残る。回帰12×24seedでユーザーの訂正を確認、3ed5bcd記録。再比較0から開始済。
+
+22:57: EventPastMaskedHand.lean の masked hand の copy/move と metadata の Cov、TypCore/Tab/More/Live 保存を PendingCore で証明し、fa2d2a2 にpush。標準3公理のみ。根 fill の接続を確認中。
+
+独立確認（ユーザー報告、22:50）: Rust が拒否した25,473本から理由別と無作為で4,037本を抽出。Lean受理319本の48通りの走りで bad/lost/changed は0、ok 0は3本。深いlook修正後も319本の受理維持。これは標本であり、全件の健全性証明ではない。
