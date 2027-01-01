@@ -399,3 +399,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 23:07: .lend .all/.cut を EventPastDefLendSlice で新AtCoreに移行。Fits から実 count を得て .bad にならず、実Part.make→新 lend_val_core と strict Fits→More/Live→DeadCorePartRule。標準3公理のみ。一般.to（reset後）、other/rest/some_は残件。
 
 23:08: EventPastPutWhole / EventPastPutWholeEvent の変数全体 put（mine と捕捉変数の通常non-arena両方）を Base.step/Judge.does の実経路から証明。hand→kept→cleanupの搬送値→実place/loses/write→代入型・Cov/Tab/More/Live→数/flag→on/edge。捕捉の kept は実fullから導出済。arena reset と部分putの一般.toは残件。標準3公理のみ。EventFillRootEventDeadの再構築調整も確認済。
+
+23:08: EventPastDefText。実text allocation の型表拡張、旧物の読み不変からMore、Live、Said/Fitsと prior Carried を保存し、DeadCorePartRule に接続。標準3公理のみ。
