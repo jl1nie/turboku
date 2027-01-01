@@ -1,0 +1,5 @@
+c2_near.txt index=4402
+MACHINE	@4402 甲 元=ノード 見方=鎖 rev 間の事=数が減る 道の形=forの中 使い方=関数へ 中身=数のリスト	true	@4402 甲 元=ノード 見方=鎖 rev 間の事=数が減る 道の形=forの中 使い方=関数へ 中身=数のリスト	=	ok 2 stop 0 changed 0 lost 0 bad [outside] 10
+MACHINE	@4402 甲 元=ノード 見方=鎖 rev 間の事=数が減る 道の形=forの中 使い方=関数へ 中身=数のリスト	true	@4402 甲 元=ノード 見方=鎖 rev 間の事=数が減る 道の形=forの中 使い方=関数へ 中身=数のリスト	=	ok 2 stop 0 changed 0 lost 0 bad [outside] 10
+target object 44: some (Ku.Base.Val.tup [Ku.Base.Val.list [Ku.Base.Val.int 1, Ku.Base.Val.int 2, Ku.Base.Val.junk, Ku.Base.Val.junk] 0])
+iterator address={ o := 44, way := [Ku.Base.Sel.part 0, Ku.Base.Sel.idx 0], s := none, since := none }, slot=Ku.Base.Got.ok (Ku.Base.Val.int 1), parent=Ku.Base.Got.ok (Ku.Base.Val.list [Ku.Base.Val.int 1, Ku.Base.Val.int 2, Ku.Base.Val.junk, Ku.Base.Val.junk] 0)

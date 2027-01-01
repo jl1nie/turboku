@@ -338,3 +338,7 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 - EventFindCore：.to を含まない道の実際の find/there を新 TypCore だけで証明（part・elem・in_ と zero、idx、doomed、根、反復を含む）。旧 Typ.outs の仮定は不要。参照を辿る .to は別の残件。
 - EventNumCore：数式に含まれる全ての place の読取り定理をパラメータとして tri_num_core_of を証明し、no-to の具体的な実例 tri_num_core_no_to を閉じた。
 - EventPastCheck：実際の check の Base.step/Judge.does を新 AtCore/Live に接続。数式中の全 place が no-to なら E 側も済み、一般の .to は ThereCoreFor の証明が残る。More は判定の num loop が保存することから渡し、改めて仮定しない。check は部分移行として数える（9/23全形、checkはno-to形）。全補題標準3公理以内。
+
+22:08: EventPastReach/EventInLocDeferred を追加。旧 inLoc の過強な There を、実際の read 時の OutRenewReady（old かつ node なら source out が renew）を条件に持ち越す。全 inLoc 分岐で Tells と条件付き There が通った。out_ready_direct_next は、次の直接入口 out の使用が past に記録されるか、d=2 例外なら元が out1 で renew であることを使い、この条件を解消する。深い firm と書込み後の値の来歴・実際の use まで連結する証明が残る。標準3公理以内。Typ.outs を仮定しない。
+
+22:09 総当たり停止：c2_near 4402（0始まり）。旧新判定とも受理、機械とも ok 2 / outside 10。13,830本完全集計（失敗本は別）、判定差0、accept lost 0、ok 0 の受理74。数リストを rev で回す最中の logical count=0 に対し、機械の .other で親の count を読んで outside にする。seed0 の実状態で backing values [1,2,junk,junk]、count=0、既存の参照は o44.part0.idx0、St.read は ok 1。従って count=0 から既存参照が無効とは言えない。以前 .other n=0 は元の参照を返した。診断上の候補はその形に戻し、物理的に読める対象なら元の参照を維持すること。判定を変えず、機械の正式修正と比較再開は保留。失敗例と確認の短いトレースを past-stop-4402 に保存。
