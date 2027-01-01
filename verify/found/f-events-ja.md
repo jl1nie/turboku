@@ -147,3 +147,5 @@ EventSwapNested.swap_nested_write: 非空の実番地への actual swap write/st
 EventSwapRoot.swap_root_write は非whole分岐の実番地が空の場合（global、捕捉変数、deref先など）も、実際の root write/store で AtMore/Live と旧値 Said を保存。NoArenaAt と ScalarReady は root 用 H/I 条件として残る。標準3公理のみ。
 
 EventSwapBind.swap_bind_old: 非whole の旧値への代入 gets は Base.set と C の assign_dead により Grown・AtMore・Live を返す。write が消した more を gets が復活させないことも actual gets_more_fact から導出。旧値 scalar の ScalarReady は I、slot/数/印の Aside は従来の局所契約。標準3公理のみ。
+
+EventSwapMarks.swap_marks_plain / swap_mark_rule_plain: 実際の非whole swap の mark 付け替え段は marky=false の時、Judge の W を変えず、AtMore・旧値の Said をそのまま保存する。marky=true の場合だけ SwapMarkRule を H の局所契約として残す（機械を書かず、この段の Fact と元の旧値を対応させる条件）。標準公理のみ。
