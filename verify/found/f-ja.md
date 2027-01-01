@@ -179,3 +179,10 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - EventArgs.hand_payload は後続の hand によって既に運搬中の値が失われないことを E の Left と Off で示した。args_cov は実際の機械の args.foldlM argE と判定の args.mapM hand を帰納法で結合する。各引数の Said/Fits、前の引数の Said の維持、最後の Cov、値・Got・型の順序がすべて一致。ArgsRules (G/H/I) は一引数ごとの型・関数表・full・owner の整合、HandMoveRule、前の運搬値の Off を要求する。call 本体にはまだ G の関数契約が必要。
 - EventSet.set_existing_cov は割り当て済みの生きた変数（旧値 none も許す）について、Base.set の loses と write の実際の成功、書いた値の読出し、Judge.gets 後の Cov を証明した。SetDestination は I の存在・live/Typ/Mem、G の Apart/Tab、H の NoArenaAt を要求。書込み成功を仮定せず Wr を構成。未割当て・アリーナ全体の置換は別の場合として残る。def、swap、call の共通末尾に利用できる。
 - 追加9定理に sorryAx なし。
+
+### call の局所本体（14件目）
+- EventSetFresh: fresh_gets_cov / set_fresh_cov は fresh に出力先を割り当てる場合も実際の Judge.gets / E の Got2 と結合した。参照・コードを持つ通常の Said 値も new の環境・メモリへ輸送する。既存変数への set_existing_cov と一つの SetRule (G/H/I: 型・生存・アリーナ・別名または fresh の境界、Aside) に統合し set_cov が通った。未初期化ノードについては前述の Said の障害が残る。
+- EventWho.who_safe: 型付き full の間接関数/クロージャの実際の whoE が返す関数番号は判定の codes に含まれ、捕捉環境の EnvT が成り立つ。直接関数も同じ。
+- EventCallHead の call_judge / callThen_seq は actual Judge.does の呼出し前半（mapM hand、used、via、ks、room/back、数、callAll）と継続、戻り値の格納・cleanup を厳密に分割した。
+- EventCallBody.event_call: 実際の引数列 args_cov、who_safe、G の CallRule（入れ子の rest .call の契約だけ）、受け渡された結果の Said/Fits/Cov、実際の fresh/existing set_cov、cleanup/edge を結合。成功した呼出しでは comes=true とする G の契約、I の型/受理、H のアリーナ等の義務が残る。fallible な .bad を許す仮定ではない。直接・間接呼出しと新設・既存の戻り先を含む局所本体は通ったため、共通・名前付き仮定下の本体は **14/23**。全体の Theorems.event 接続は未完。
+- 新規11定理すべて sorryAx なし（Lean 4.37.1）。既存定義は変更なし。
