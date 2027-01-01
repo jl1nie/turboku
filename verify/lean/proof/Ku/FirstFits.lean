@@ -1,6 +1,6 @@
 import Ku.FirstIntoSites
 import Ku.FirstDeep
-import Ku.FirstOpenTaken
+import Ku.FirstCall
 import Ku.FirstCertify
 
 /-! # Which events of an accepted program have what their sites ask for, and why the others do not -/
@@ -21,6 +21,9 @@ def siteFit (p : Loaded) (C : Cert) (k i : Nat) : Option Bool := match (mev p C 
   | .begin_ x v => some (beginFit p C k i x v)
   | .end_ l | .turn l | .fail l => some (endFit p C k i l)
   | .open_ q names apart => some (anyOpenFit p C k i q names apart)
+  | .drop x => some (dropFit p C k i x)
+  | .ret x => some (retFit p C k i x)
+  | .call r f args => some (callFit p C k i r f args)
   | _ => none
 
 def endWhy (c : Cx) : List Nat → W → List String
@@ -74,6 +77,7 @@ def siteWhy (p : Loaded) (C : Cert) (k i : Nat) : List String := match (mev p C 
     ((putConds p C k i q x).filter (!·.2)).map fun q => form ++ q.1
   | .begin_ x v => ((beginConds p C k i x v).filter (!·.2)).map fun q => " " ++ q.1
   | .open_ q names apart => openWhy p C k i q names apart
+  | .call r f args => ((callConds p C k i r f args).filter (!·.2)).flatMap fun q => if q.1 == "handed" then (argsWhy (cx p C k) args (start C k i) []).map (" handed: " ++ ·) else [" " ++ q.1]
   | .end_ l | .turn l | .fail l => (endWhy (cx p C k) l ((cleanJ (mev p C k i).gone (cx p C k)) (start C k i)).2)
   | _ => [""]
 
