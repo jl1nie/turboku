@@ -37,7 +37,7 @@ theorem ordinary_put_after_clean {S : World} {c : Cx} {g : Call} {k : Nat}
       let bw := putBaseW c p r (putWritesW c r G (putPrepW c r fw))
       Ok c (putStoresW c r G bw.1 bw.2))
     (apart : ∀ q ∈ (find p false c w).1.at_, Apart c g ρ q (turns g.S.D t))
-    (node : ∀ a, (g.T a).node = true → ∀ r ∈ refs v, There st r ∧ Firm g r)
+    (node : ∀ a s, st.place ρ p true = .ok (a,s) → (g.T a.o).node = true → ∀ r ∈ refs v, There st r ∧ Firm g r)
     (outSafe : ∀ a s, st.place ρ p true = .ok (a,s) →
       WriteOutSafe c g (s.loses (match s.read a with | .ok u => u | _ => .none)) a v)
     (aside : ∀ a s s', st.place ρ p true = .ok (a,s) →
@@ -91,7 +91,7 @@ theorem ordinary_put_after_clean {S : World} {c : Cx} {g : Call} {k : Nat}
       obtain ⟨fitted,hhas⟩ := said_fit at_.typ.D fit (Ku.Event.same_said same said)
       obtain ⟨s',write,hAt,hLive⟩ := put_nested_suffix (at_.same same) (live.same same)
         read' (nested a s hp) aty fit way (apart q hq)
-        (fun h r hr => ⟨same.there.mpr (node a.o h r hr).1,(node a.o h r hr).2⟩)
+        (fun h r hr => ⟨same.there.mpr (node a s hp h r hr).1,(node a s hp h r hr).2⟩)
         rely hq fitted (hhas.trans full) wrs fr' E' hkept
         (by simpa only [hread] using outSafe a s hp)
         (fun s' hw => by

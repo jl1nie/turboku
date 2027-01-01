@@ -31,7 +31,7 @@ theorem put_last_after_clean {S : World} {c : Cx} {g : Call} {k : Nat}
       let bw := putBaseW c (lastPlace p) r (putWritesW c r G (putPrepW c r fw))
       Ok c (putStoresW c r G bw.1 bw.2))
     (apart : ∀ q ∈ (find (lastPlace p) false c w).1.at_, Apart c g ρ q (turns g.S.D t))
-    (node : ∀ a, (g.T a).node = true → ∀ r ∈ refs v, There st r ∧ Firm g r)
+    (node : ∀ a s, st.place ρ (lastPlace p) true = .ok (a,s) → (g.T a.o).node = true → ∀ r ∈ refs v, There st r ∧ Firm g r)
     (outSafe : ∀ a s, st.place ρ (lastPlace p) true = .ok (a,s) →
       WriteOutSafe c g (s.loses (match s.read a with | .ok u => u | _ => .none)) a v)
     (aside : ∀ a s s', st.place ρ (lastPlace p) true = .ok (a,s) →
@@ -84,7 +84,7 @@ theorem put_last_after_clean {S : World} {c : Cx} {g : Call} {k : Nat}
     simp [lastPlace]
   obtain ⟨s',write,hAt,hLive⟩ := put_last_suffix (at_.same same) (live.same same)
     placed shape read' bound aty fit nonnull way (apart q hq)
-    (fun h r hr => ⟨same.there.mpr (node a.o h r hr).1,(node a.o h r hr).2⟩)
+    (fun h r hr => ⟨same.there.mpr (node b s hp h r hr).1,(node b s hp h r hr).2⟩)
     rely hq fitted (hhas.trans full) A fr' E' hkept (outSafe b s hp)
     (fun s' hw => by
       have ha := aside b s s' hp hw

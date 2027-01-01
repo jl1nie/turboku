@@ -297,3 +297,5 @@ SelectedRule と TagSelectedRule の入口に Settled を追加し、Live/LiveBa
 ### 21:21 past 修正について
 
 ユーザーのレビューに従い Judge に past を追加した。旧 Typ.outs と toNode に依存する新規証明の追加は停止。Eの tri_stales/tri_looks/inLoc、Finds.Clean と Typ.outs、Fの VarOutDisjoint/NodeOutDisjoint/WriteOutSafe/Live の out 条件を新しい G の契約に合わせて再検討する。past は Summary の契約であり、初回の場所がノードではないことと、その内容の参照を次に使用する時には次の場所も past として伝わることを区別する。現行の lies'/Firm の過大な範囲と renew の d=2 例外も検証し、証明できないことを新たな全事象仮定にはしない。past前の機械修正と F の前提修正に対する再構築は並行途中、past追加後の再構築・証明はこれから。
+
+- PutLastSide、PutElemSide、PutOrdinarySide、PutOrdinaryRootSide の node 条件を実際の st.place ρ destination true = .ok (a,s) の書込み先 a.o である場合に限定。4つの後半証明も同じ局所条件に変更し、既存の実行等式 hp を使う形にした。変更8ファイルは Base修正済・past追加直前の Judge の依存再構築で全てエラーなし、標準3公理のみ。past 追加後の全再構築は別に実施する。

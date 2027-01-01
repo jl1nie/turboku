@@ -10,7 +10,7 @@ structure PutOrdinaryRootSide (c : Cx) (g : Call) (ρ : Env) (st : St) (w : W)
   rootFull : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full
   rely : Rely c g ρ
   apart : ∀ q ∈ (find p false c w).1.at_, Apart c g ρ q (turns g.S.D t)
-  node : ∀ a, (g.T a).node = true → ∀ r ∈ refs v, There st r ∧ Firm g r
+  node : ∀ a s, st.place ρ p true = .ok (a,s) → (g.T a.o).node = true → ∀ r ∈ refs v, There st r ∧ Firm g r
   noArena : ∀ a s, st.place ρ p true = .ok (a,s) → a.way = [] → NoArenaAt s a.o
   ready : ∀ a s, st.place ρ p true = .ok (a,s) → a.way = [] →
     ∀ x, ρ.lookup x = some a.o → ScalarReady (g.T a.o).ty v
