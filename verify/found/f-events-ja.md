@@ -219,3 +219,5 @@ EventDefTailGeneral.defTail_at_more_general: ordinary def の末尾を実際の 
 EventDefNumMore.part_num_more_live: 数の Part（数式評価を含む）を actual num/Part.make に接続し、Same と actual tri_num_more から AtMore/Live/Carried を返す。結果が必ず .int であることも導出。put と change の間の +1 の def の証明に直接使う。標準3公理のみ。
 
 EventDefNumEvent.event_def_num_more_live は .def x .same [.num e]（数式一般）の actual Base.step と Judge.does を最後の辺まで接続。実 Part の評価、metadata が default full、実結果が .int、literal の情報一致を証明し、scalar assignment の More frame を使用。put-last と change の間の +1 の数を作る def でも AtMore を失わない。Live/Grown を返し、数の valuation/範囲と局所型・辺の I 条件を残す。標準3公理のみ。
+
+EventDefOrdinaryMore.event_def_ordinary_more_none_live は ordinary def の same を含む MakeReady の全形を、actual parts/Make/gets/flags/nums/掃除/辺と結び、AtMore/Live を返す。actual gets の後の more=none を I の局所条件として使う。scalar def の more が残る形は別の event_def_num_more_live で証明済み。parts が機械と判定で異なる .empty は次に分離する。標準3公理のみ。
