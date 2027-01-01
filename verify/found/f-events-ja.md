@@ -454,3 +454,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 2027-01-02 00:15: EventMeanwhileHeld。実 Judge.meanwhile の式を calls の入口状態と終了状態に展開し、closure 自身以外の実引数と以前のheldを入口に保持し、callsから戻った時に元のheldへ戻ることを証明。受理されたmeanwhileは実callsも受理（印の片付けでエラーを隠さない）。入口heldが保たれている実holders検査では各引数の全到達ローンにHolderCheckedが出る。Gでは実callsの各操作までheld保持をつなぐ。6定理の公理は標準3以下。総当たり186220例は5c7bbf0固定のGitHub Actions run 53156782009へ移管。
 
 00:25: EventOtherSelected。実 .other の親のcountと同じ乱数選択が C の普通の要素選択と一致することを証明（other_parent_pick）。選ばれた実referent の Found' と実Judgeのloan path 対応があれば strict Fits、Val'、There を導出し、Same時の Found' 保存も証明。標準3公理のみ。次は actual Part.make + AtCore/Live/Carried に接続。parent path対応はE/Iに残す。
+
+00:31: EventPastAroundOther。実 Part.make .other の親無し／count=0 fallbackと正のcountの sibling の全分岐を実findと実loanからstrict Fits/Said/AtCore/Live/Carriedに接続。親Readyは実selected sourceと親のtype/pathに限定、text条件とviewsはIに残す。元varのfullは実usableを通ることから導出しDeadCorePartRuleまで接続。全定理は標準3公理のみ。Shapeのiterator除外は依然I残件。
