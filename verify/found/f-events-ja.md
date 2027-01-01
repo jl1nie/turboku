@@ -77,3 +77,5 @@ EventPutMoreNone: 実際の Judge.store が more を保存（intoVar/Glob/Node/O
 EventPutGeneralStores: 実際の store の strong は loan が1個かつ way が空という条件。任意の r.at_ で同じ putStrong を使えること、true の時は [q] かつ q.way=[]、実際の全 store から Sto/Kept を出すことを証明した。普通の put の次の注意: Base.place の more=true は、終端の list の添字を count より1つ広げる（.last だけではない）。従って通常の find（more=false）と無条件に同一視しない。終端添字の実際の番地と Fits は prefix から組み立てる必要がある。判定・機械は変更していない。
 
 EventPutNestedSuffix.put_nested_suffix は任意の非空実番地への普通の put の write 部分を接続した。実際の read（旧値 none 可）、E の Acts/Free/Sto/Kept、Said と strict Fits から、書込の成功、AtMore（more=none）、Live を返す。強い store と弱い store の両方を扱う。実際の place と Judge の対応は別の部品で接続する。
+
+EventPutPlace: 終端が .elem でない道なら、途中の any/near/var に関係なく Base.place true と false が等しいことを Lean で証明。EventPutOrdinary.ordinary_put_after_clean は実際の find とこの対応から非空の実番地へ書き、Judge の strong/weak store・more 消去と接続して AtMore/Live を返す（arenaTy=false）。終端 elem の一般形は prefix から扱う必要があり、実番地が空の時は root 更新の別証明が必要。4定理とも標準公理のみ。
