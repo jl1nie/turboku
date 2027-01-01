@@ -21,7 +21,7 @@
 | size | ○ | ○ | I: mine（unique は Live.inj から）、numTy/Ok、fine/enabled、数: counts、lenRange、H: NoArenaAt |
 | change | ○ | ○ | AtMore 入口/出口。I: ReadType, NumTy, 減算の MorePlace, 各 Ok と辺; H/I: Aside, H: root NoArenaAt; G/H: 掃除 |
 | open | — | — | EventOpen.open_known は既知の asked の場所だけ。At・Live、名前付けの ScalarReady と Kind.walks/.lent は未接続 |
-| call | — | — | G: CallFrameRule、caller の Settled/real 保存、外の関数は Promise.run の証明から OutsideSmall |
+| call | ○ | ○ | EventCallLive: 実 Args/Who/recursive call/assign/掃除/辺を AtMore/Live で接続。G: CallLiveRule、CallFrameRule、caller の Settled/real/asked 保存、外の関数 Promise から OutsideSmall。I: actual callStored.more=none、prior、型と dead |
 | drop | ○ | ○ | G/H: DropLiveRule（実際の drop の掃除）、I: 辺・dead |
 | end | ○ | ○ | EventEndsMoreLive 共通形、AtMore/Live。I: mine、dead、H/G: 掃除、EndRules/EndLocal |
 | turn | ○ | ○ | EventEndsMoreLive 共通形、AtMore/Live。I: dead（ループ辺）、H/G: 掃除、EndRules/EndLocal |
@@ -229,3 +229,5 @@ EventEndsMoreLive.event_ends_more_live: end/turn/fail の3つを、実 machine/J
 EventRetLive.event_ret_live: 値を運ぶ hand と used は AtMore/Live を保ち、full は hand の E 補題から出す。掃除後には実 Env.ends の Live 保存を使う。ret は局所の次の辺がないため、G の RetFrameRule に実際の return summary と掃除前 AtMore、閉じた frame の Live、返す値の Fits/Said を渡す形。RetMoreCleanRule と RetFrameRule は名前付き仮定のままで、G/H で導出する必要がある。標準3公理のみ。
 
 EventArgsLive.args_live_more: call の引数を実 argsRun と machine fold の順で運びながら、AtMore/Live と先行 payload の Said/Fits を保存する。full は実際の hand の Ok から導出し、先行 payload の Off は I の prior 検査（実際の列）に対応する。標準3公理のみ。
+
+EventCallLive.event_call_live: 実引数列と whoE の選択、再帰 .call の G 契約、実 Base.set/gets、掃除と辺を接続し、AtMore/Live を次の辺へ返す。CallLiveRule は実際に選ばれた callee の返り値と caller の Fine/Settled/asked/small だけを要求し、Live は CallFrameRule と Live.call_frame から再構築する。戻り先の型/ScalarReady/AssignDeadRule と actual callStored.more=none は I/G/H の明示条件。OutsideSmall は Promise から供給する。標準3公理のみ。
