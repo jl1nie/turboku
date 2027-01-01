@@ -360,3 +360,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 22:34: EventPastLook.lean に found_read_core/readP_safe_core（zero slice は TypCore.first の実在から読む）、shallow/deep の read→実 step→clean→edge を追加。More は there/deepTail の Fact 保存から、TypCore/Tab/Live は Same から返る。no-toの具体形も通った。deep は従来の DeepReady と一般 .to は E の ThereCoreFor が残るので部分移行。標準3公理以内。
 
 22:34: EventPastAim.lean に tri_aim_core_of（実行される find の局所証明を受け取り、根が未初期化なら usable による拒否を両経路で証明）、tri_aim_fact と実 aim の step→cleanup→edge を追加。no-to と f.old=false の二つは E の既存 find から閉じた。old=true かつ .to では aim 以後の実際の利用との接続が残るため部分移行。More は判定の Fact 保存から自動的に引き継ぐ。標準3公理以内。
+
+22:35: EventPastHand.lean。実際の Judge.hand の there/inLoc/fitG/moveOut を新 TypCore だけで接続し、実機 St.hand の copy/move 両方で AtCore/Live/Said/strict Fits を返す `hand_live_core`。元を空にする書込みの型保存・Tab は move_typ_tab_core で旧 Typ.outs 完全不使用、More は copy 保存/move 消去を導出。既存の移動条件 Lone/NoArenaAt/Off/Aside（G/H/I）は残る。退避されていた複数事象の前半を共通化できた。Lean4.37.1、標準3公理以内。
