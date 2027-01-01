@@ -488,3 +488,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 00:59: EventPastDefMeta。実event_def_ordinary_metadata_coreでnoPtr（参照型全除外）をなくし、実post-partsのmetadataRaw=falseだけでBase.step/Judge全def接続。event_def_ordinary_shape_coreではMakeReadyを仮定から消し、実Shape.make及び具体的makeTypesに固定したDeadCorePartsRulesから証明。既存makes/Grown/実assign/cleanup/edgeでAtCore/Liveを返す。標準3公理のみ。ReadyScalar/AssignDeadRule/数・G/H/I条件は残る。
 
 01:01: EventScalarDefReady。実 .num成功はintでnaked junk無し、whole-variable copyは入力Live.Settledとその変数のscalar型からjunk無し。ScalarDefSource（数/boolの.sameは.num又はscalar変数全体take、入力状態で限定）から実makes・builtのScalarReady導出、他MakeはMakeReadyから自明。標準2公理のみ。ordinary defのreadyScalarを消す部品。
+
+01:01: EventPastDefScalarで実ordinary defのreadyScalar（完成値の仮定）を消去し、入力ScalarDefSource（実Part形式/入力scalar元型）とLive.Settledから導出。Shape.make固定型列/actual metadata/実機Base.step・Judge・AtCore/Liveまでつなげた。標準3公理のみ。なおAssignDeadRule・G/H/IとShape適用範囲の条件は残る。
