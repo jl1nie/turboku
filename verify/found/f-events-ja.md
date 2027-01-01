@@ -189,3 +189,5 @@ EventFillNestedLive.fill_nested_write_live は、通常の nested fill につい
 EventFillNestedLive.fill_nested_place_live: E の actual tri_find から機械の place/read の成功・stop、型、実番地の loan を出し、nested fill の実 write/store と AtMore/Live へ接続。標準3公理のみ。次は hand と doneE の全事象接続。
 
 EventFillNestedEvent.event_fill_nested_live は非pending の ordinary nested fill を actual Base.step と Judge.does の全事象として hand→find/write→掃除/辺まで接続。AtMore/Live が入口・出口。I: more=none、rootFull/型/辺、G/H: FillFree/Rely/Apart/node/OutSafe/Aside/掃除（具体的段の条件）。標準3公理のみ。pending root の mask+Live は引き続き移行する。
+
+EventMaskedHandDead.masked_hand_live_dead: pending mask のままで actual hand がコピーなら同じ Live、所有物の移動なら actual write から Live を保存する。既存の PendingAt/PendingFresh と Said の証明を利用し、inj/alive を含む full Live へ移した。標準3公理のみ。
