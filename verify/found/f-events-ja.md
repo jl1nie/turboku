@@ -259,3 +259,5 @@ EventOpenCached.cached_variant_preconditions: root enum の singleton tag/loan �
 EventOpenCached.event_open_cached_variant_num_live: actual Base.step/Judge.does から数値1名の named enum root open の More/Live まで、前2つの stage assumption なしで直接接続した。singleton Asked と root cache shape、型・AssignDeadRule/掃除/辺のみ残る。任意の projected root、複数名、移動・印の open は未完。標準3公理のみ。
 
 EventOpenCacheShape: RootCacheShape（root のキャッシュの way/s/since が空）を独立の局所状態不変式として定義。actual St.place の root read、tag での記録、tag cleanup の asked 保存、Same/write/set/hand の保存を証明した。これで root cache shape は tag 生成時の事実から得られる。全事象と呼出しの不変式に組み込む接続は残る。新axiomなし。
+
+EventOpenNums.open_numeric_judge: 任意個の数値名の open (apart=false、各名が印を持たない) を分解。実際の openPartsFromJ は名の順を保持し全 Got が既定値、took=false。openBindJ はその順の gets x {} と一致し、judgeAfter が全 Part の後に遅延 gets、最後に cleanJ を行う式に展開されることを証明。機械の逐次 set とこの遅延 gets の交換を証明する土台であり、複数名事象の安全性そのものはまだ未完。
