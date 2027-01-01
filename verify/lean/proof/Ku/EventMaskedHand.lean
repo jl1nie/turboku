@@ -65,7 +65,64 @@ theorem masked_hand_plain_exact {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
   · simp [hrefs]
   · simp [hrefs]
 
+theorem masked_hand_meta_cov {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
+    {x y : Nat} (h : PendingAt c g ρ st w.f y)
+    (ok : Ok c (handMeta c w x).2) :
+    Cov g ρ st (mask y (handMeta c w x).2.f) ∧
+      (handMeta c w x).1 = (if handMetaNeeded c x then
+        (((handMeta c w x).2.f.vs.getD x {}).loans,
+         ((handMeta c w x).2.f.vs.getD x {}).codes) else ([],[])) ∧
+      (handMetaNeeded c x = true → ((handMeta c w x).2.f.vs.getD x {}).has = .full) := by
+  have ok' : Ok c (handRead c w x) := by
+    unfold handMeta at ok
+    split at ok
+    · exact (tri_inLoc_var (c := c) (f := (handRead c w x).f) (x := x)).mono _ ok
+    · exact ok
+  have hc := (tri_masked_there (c := c) (g := g) (ρ := ρ) (st := st) (p := ⟨.var x,[]⟩) (x := y)).spec w h.at_.cov ok'
+  by_cases hm : handMetaNeeded c x = true
+  · have ht := (tri_inLoc_var (c := c) (f := (handRead c w x).f) (x := x))
+    have okm : Ok c ((inLoc (.var x) c) (handRead c w x)).2 := by
+      simpa only [handMeta,hm,ite_true] using ok
+    obtain ⟨hfact,hpair,hfull⟩ := ht.spec _ rfl okm
+    simp only [handMeta,hm,ite_true]
+    rw [hfact,hpair]
+    exact ⟨hc,rfl,fun _ => hfull⟩
+  · have hm' : handMetaNeeded c x = false := by simpa using hm
+    simp only [handMeta,hm',Bool.false_eq_true,ite_false]
+    exact ⟨hc,trivial,fun h => h.elim⟩
+
+theorem masked_hand_copy_exact {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
+    {x y : Nat} (h : PendingAt c g ρ st w.f y)
+    (ne : x ≠ y) (full : (w.f.vs.getD x {}).has = .full)
+    (ho : c.D.own (handTy c x) = false)
+    (ok : Ok c (hand x c w).2)
+    (pendingFull : (((hand x c w).2.f).vs.getD y {}).has = .full) :
+    ∃ v, st.hand ρ x false = .ok (v,st) ∧ PendingAt c g ρ st (hand x c w).2.f y ∧
+      Said g ρ st v (handTy c x) (hand x c w).1.v ∧ (hand x c w).1.v.has = .full ∧
+      Fits g.S false g.T v (handTy c x) := by
+  have hf0 : ((mask y w.f).vs.getD x {}).has = .full := by rwa [mask_get_other ne]
+  obtain ⟨o,b,hl,hb,hlive,hr,hne,_⟩ := hand_source h.at_.cov hf0
+  have hf : Fits g.S false g.T b.val (handTy c x) := by
+    rcases h.at_.typ.typed.fits o b hb with e | e
+    · exact (hne e).elim
+    · rw [(h.at_.typ.vars x o hl).1] at e; exact e
+  obtain ⟨hc,hpair,hfull⟩ := masked_hand_meta_cov h (handMeta_ok ok)
+  have hval := hc.vars x o b hl hb hlive
+  rw [mask_get_other ne] at hval
+  have hraw : Said g ρ st b.val (handTy c x) (handRawGot c w x).v := by
+    change Said g ρ st b.val (handTy c x)
+      (handRawVF c x (handMeta c w x).1.1 (handMeta c w x).1.2)
+    rw [hpair]
+    exact hand_raw_said h.at_.typ.D hf hval hfull hne
+  obtain ⟨hsaid,hhas⟩ := said_fit h.at_.typ.D hf hraw
+  have howned := plain_no_owned hf (by rw [h.at_.typ.D]; exact ho)
+  have he : (hand x c w).2 = (handMeta c w x).2 := by rw [hand_state_eq,ho]; rfl
+  refine ⟨b.val,hand_copy hr hne (by simp [howned]),⟨⟨by rw [he]; exact hc,h.at_.typ,h.at_.tab⟩,h.pending,pendingFull⟩,?_,?_,hf⟩
+  · rw [hand_value_eq]; exact hsaid
+  · rw [hand_value_eq,hhas]; rfl
+
 #print axioms less_mask
 #print axioms tri_masked_there
 #print axioms masked_hand_plain_exact
+#print axioms masked_hand_copy_exact
 end Ku.Event.Revised
