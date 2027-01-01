@@ -46,6 +46,8 @@ EventLiveFillComplete.lean: **event_fill_node_plain_live** が通った。非 ow
 
 EventLiveFillGeneral.lean: **event_fill_node_live** は root node の初期化 fill について copy と owner move の両方を actual Base.step / Judge.does / goes と合成した。masked_hand_live が source hand の結果として PendingAt + Live + PendingFresh + Said + Fits を返し、実際の pendingPlace の find/place、store、fill_root_live に渡す。後段は mask なしの At + Live と clean/edge。C の Fine や型表の上限、NodeOutDisjoint は Live / PendingFresh から導出し、書いた後の Cov/Typ/Tab/Live を仮定しない。I のコンパイラ対応（root .var y [.to]、直進、pending full/loan、asked 空、source/target 型）、H/G の move 条件、Rely/Apart/NoArenaAt/Aside は残す。一般の nested / 非 pending fill の Live 移行は未完。#print axioms は標準3個のみ。
 
+EventDefSetLive.lean: 通常の def の代入部を任意の Said/Fits の値へ一般化した。fresh_set_at_live は C set_keeps の canonical push と E の事実保存、existing_set_at_live は C の set_keeps / mem_write、E の def_store_cov を用い、post At + Live を導出。assign_live は mine の fresh/既存両方を一つにし、VarOutDisjoint は Live から出す。done_live は強い CleanRule と EdgeRule、実際の selector に Live を渡す。数リテラルの event_def_literal_live をその形で再証明した（state/value の仮定を除去）。一般の makes/built と pending 中の別変数への代入は次段。標準3公理のみ。
+
 ## NoVarOuts は I の表の性質
 
 EventInitOut.lean: 実際の Judge.begins を開き、数の入口の二重ループと引数・捕捉変数の初期化ループに対して forIn_id_inv を適用し、begins_noVar を証明した。TableNoVar は Form.F の全 Fact に対する性質であり At には加えない。table_outOff は各出来事で必要な OutOff を直接導く。tableFact_noVar は入口・保存する辺・Fact.join による生成の帰納法。残る I の仕事は実際の flow の表（meet を含む）と受理された goes の保存則をこの帰納法につなげること。ここも sorry / 新しい公理なし。
