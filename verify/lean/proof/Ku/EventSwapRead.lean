@@ -14,7 +14,7 @@ theorem swap_read_prefix {S : World} {c : Cx} {g : Call} {k : Nat}
     (ty : ReadType c g ρ p t false)
     (ok : Ok c (there p false c w).2) :
     Safe (readP st ρ p) fun (a,s,v) =>
-      AtMore c g ρ s (there p false c w).2.f ∧ Live S g k ρ s d ∧
+      Same st s ∧ AtMore c g ρ s (there p false c w).2.f ∧ Live S g k ρ s d ∧
       Found' g ρ s a (there p false c w).1 t false ∧
       s.read a = .ok v ∧ v ≠ .none ∧ a.s = none ∧
       tyAt g.S.D (g.T a.o).ty a.way = some t ∧ Fits g.S false g.T v t := by
@@ -30,7 +30,7 @@ theorem swap_read_prefix {S : World} {c : Cx} {g : Call} {k : Nat}
         cases h : a.s <;> simp_all
       rw [ha] at hf
       simp only [hp,bind,Base.Got.bind,hv]
-      refine ⟨⟨⟨hs.cov hc,hs.typ at_.typ,hs.tab at_.tab⟩,?_⟩,live.same hs,found,hv,hn,ha,hf.1,hf.2⟩
+      refine ⟨hs,⟨⟨hs.cov hc,hs.typ at_.typ,hs.tab at_.tab⟩,?_⟩,live.same hs,found,hv,hn,ha,hf.1,hf.2⟩
       intro q hq
       exact (at_.more.same hs) q (hm.symm.trans hq)
     · cases bad

@@ -11,8 +11,8 @@
 | point | ○ | ○ | 同上 |
 | begin | ○ | ○ | I: mine、初期化する型の zeroReady、NoVarOuts、H/I: Aside（Fits・ScalarReady・参照/コードなしは zero から導出） |
 | def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
-| put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elem put は非空実番地に加えて root/global まで全事象接続済み。終端elem一般も全事象接続済み。裸の mine 変数への非arena put は AtMore/Live 入口と出口まで証明済み（more が残る場合も含む）。arena 全体・裸の捕捉変数への代入は残り |
-| swap | — | — | EventSwap.swap_old は旧値の読み出しのみ。At・Live、old/new の ScalarReady は未接続 |
+| put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elem put は非空実番地に加えて root/global まで全事象接続済み。終端elem一般も全事象接続済み。裸の mine 変数への非arena put は AtMore/Live 入口と出口まで証明済み（more が残る場合も含む）。裸の捕捉変数も非arenaで全事象接続済み。arena 全体は残り |
+| swap | △ | △ | 非whole/非arena の swap_other_event_live は actual Base.step/Judge.does から AtMore/Live を次の辺へ返す。root/nested と H の mark 局所契約を含む。whole mine 分岐・arena reset が残り。G: 旧 closure codes, move/掃除、H/I: Aside/OutSafe/ScalarReady、I: Shape/型/Ok/辺 |
 | fill | △ | △ | root node の形は LiveBase、nested fill と full Live 化 |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
 | aim | ○ | ○ | I: 型と辺、G/H: 掃除 |
@@ -155,3 +155,5 @@ EventSwapAfterRead.swap_other_after_read: 非whole の旧値読取・Said 取得
 EventSwapTail / EventSwapStages: Judge の do の分岐中に続きが埋め込まれる形を continuation の等式で分割。swap_cont_eq と swapJ_stages により、実際の swapJ を hand→there→whole/非wholeの旧値生成→実際の tail の各 W と Got に同定できた。通常型（arenaTy=false、marky=false）の非whole tail が swapBound と cleanJ の列に等しいことも証明。実際の does との等式 swap_judge と接続できる（追加公理なし）。次段はこの分解を swap_other_after_read / hand_live_more / cleanup と組み合わせる。
 
 EventSwapTailLink.swap_after_other: 非whole・非arena swap の actual judgeAfter を hand/there/was/write/store/mark/bind/clean の段階結果へ完全に同定した。marky=true でも分解自体は成り立ち、H の SwapMarkRule は mark 段だけに適用する。標準3公理のみ。
+
+EventSwapOtherLive.swap_other_event_live: 非whole・非arena swap を実際の Base.step と Judge.does の全事象として接続。hand_live_more → actual there/read（Sameも返す） → 旧値 metadata → actual write/store/mark/bind → done_more_live_dead。新しい束縛の Grown と AtMore/Live を次の辺へ返す。名前付き条件は SwapOtherSide と実際の旧知識の codes、段ごとの Ok、辺/掃除であり、事象全体の At/Live を仮定しない。標準3公理のみ。whole mine 分岐と arena reset を続ける。
