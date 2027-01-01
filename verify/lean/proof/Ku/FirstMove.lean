@@ -19,7 +19,7 @@ theorem lone_of (ht : TypCore c g ρ st) (live : Live S g k ρ st d) (mine : g.m
     · omega
     · rw [text] at h; cases h
     · rw [node] at h; cases h
-  refine ⟨ho,fun z hz => live.injective z x o hz ho,?_,firm⟩
+  refine ⟨ho,fun h => absurd start (Nat.not_le.mpr h),fun z hz => live.injective z x o hz ho,?_,firm⟩
   intro l r _ hf e
   cases l with
   | var z => rw [live.injective z x o (e ▸ hf.1) ho]

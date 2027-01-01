@@ -85,7 +85,10 @@ theorem count_num {st s : St} {a : Base.At} {l : List Val} {old n : Nat} (hr : s
 section
 variable {p : Loaded} {C : Cert} {G : Calls}
 
-theorem change_sites (a : accepts p C = true) (clean : CleanOk p C G) (way : ∀ k i, Reached p C k i → (∀ q, (mev p C k i).what ≠ .tag q) → wayOk p C k i = true)
+/-- G: what it changes for the caller is told. -/
+theorem change_sites (a : accepts p C = true) (clean : CleanOk p C G)
+    (hits : ∀ {rest k i ρ st g q n}, Here p C G rest k i ρ st g → (mev p C k i).what = .change q n → ∀ l ∈ (changeFind (cx p C k) (start C k i) q).1.at_, Hit g ρ l)
+    (way : ∀ k i, Reached p C k i → (∀ q, (mev p C k i).what ≠ .tag q) → wayOk p C k i = true)
     (fit : ∀ k i, Reached p C k i → ∀ q n, (mev p C k i).what = .change q n → changeFit p C k i q n = true) :
     EventSites (B p C G) (pr p C) .change (ChangeSite (B p C G) (pr p C)) := sites_of a fun rest k i ρ st g h hn => by
   obtain ⟨q,n,hw⟩ : ∃ q n, (mev p C k i).what = .change q n := by
@@ -129,7 +132,7 @@ theorem change_sites (a : accepts p C = true) (clean : CleanOk p C G) (way : ∀
             have := adr.at_; rw [hnil] at this; simpa [tyAt] using this
           exact no_arena_ty (live.same same') hT ((Bool.not_eq_true' _).mp shape) pos (by simp [S])
         exact ⟨_,⟨{ toSiteOn := h.on a (way k i h.r (by simp [hw])), room, p := q, n, t := u, hw, hj := hw, hp := ready, hn := num_ready_all old n, ty, numTy := num.1
-                    okFind := okF, okNum := okN, okWrites := l.1
+                    okFind := okF, okNum := okN, okWrites := l.1, hits := hits h hw
                     shapeSub := by
                       rintro m rfl
                       simp only [fewer,beq_self_eq_true,Bool.not_true,Bool.false_or] at few
