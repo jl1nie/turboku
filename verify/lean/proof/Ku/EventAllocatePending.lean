@@ -114,6 +114,33 @@ theorem pending_alloc_cov {g : Call} {ρ : Env} {st : St} {f : Fact}
       obtain ⟨a,ha,hw,hv⟩ := hh
       exact ⟨a,ha,hw,fun ht => by obtain ⟨u,l,hr,hm⟩ := hv ht; exact ⟨u,l,pending_read_old hr,hm⟩⟩
 
+theorem pending_alloc_cov_marks {g : Call} {ρ : Env} {st : St} {f : Fact}
+    (h : Cov g ρ st f) (bound : NewBoundary g ρ st)
+    (aside : Aside g ρ (pendingSt st) {f with marks := m}) : Cov g ρ (pendingSt st) {f with marks := m} := by
+  refine ⟨h.size,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_⟩
+  · intro x hx
+    obtain ⟨o,b,ho,hb,hl⟩ := h.there x hx
+    exact ⟨o,b,ho,pending_obj_forward hb,hl⟩
+  · intro x o b ho hb hl
+    rw [pending_obj_old (bound.vars x o ho)] at hb
+    exact pending_val_old (h.vars x o b ho hb hl)
+  · intro x d v hx hv r hr
+    obtain ⟨l,hl,ht,hg⟩ := h.outs x d v hx (pending_out_back bound hv) r hr
+    exact ⟨l,hl,ht,fun stale old safe hot => pending_there_old (hg stale (fun h hn => old h (pending_ofNode_old hn)) safe hot)⟩
+  · intro x l hx
+    have hh := h.flags x l hx
+    simpa only [Flag,pending_var_eq bound] using hh
+  · intro l v n hl hv hot stale r hr renew
+    exact pending_there_old (h.stale l v n hl (pending_glob_back bound hv) hot stale r hr (fun old node => renew old (pending_ofNode_old node)))
+  · have hh := h.asked
+    cases e : f.asked with
+    | none => trivial
+    | some item =>
+      obtain ⟨p,t,L⟩ := item
+      rw [e] at hh
+      obtain ⟨a,ha,hw,hv⟩ := hh
+      exact ⟨a,ha,hw,fun ht => by obtain ⟨u,l,hr,hm⟩ := hv ht; exact ⟨u,l,pending_read_old hr,hm⟩⟩
+
 theorem pending_alloc_tab {c : Cx} {g : Call} {ρ : Env} {st : St}
     (h : Tab c g ρ st) (bound : NewBoundary g ρ st) :
     Tab c g ρ (pendingSt st) := by
