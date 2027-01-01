@@ -237,3 +237,5 @@ EventOpenHead.open_prefix_uncached: cached discriminant が無い時は実 St.fi
 20:07 独立再構築監査。19:50 のスナップショットから空の出力先へ依存順に全234モジュール（Event*.lean 201）を再構築し、さらに変更がないことを diff で確認して追加14モジュールを同じ出力先へ追加構築。Event*.lean 215、依存込み248、エラー・sorryAx・sorry警告0。836件の #print axioms は標準3公理の部分集合のみ。f-proof-audit-1950.log と f-proof-audit-extension-2007.log に結果を保存。未完成の open の試行ファイルは監査・push に含めていない。
 
 EventOpenJudge.open_judge: Judge.does の open を、there と取得した asked/marks、実際の Part 列 openPartsJ、全結果を後で登録する openBindJ、moveOut/marks/clean の openFinishJ に分けた。同値は実際の Judge.does を展開して証明済み。機械の openE は各 Part の直後に set するのに対し、Judge は parts 全ての後で gets するため、先行名前の実値が後続の読取りと干渉しない枠の証明が必要。標準3公理のみ。
+
+EventOpenBind.openBindJ_forM: 実際の all.filter/holds.any の印判定は、対象の名前が all に含まれるため、その名前の型の marky と等価である。実際の openBindJ を名前ごとの openBindOneJ の forM に分解した。全リストを仮定する必要がなくなり、逐次 set と遅延 gets の対応を証明する部品になる。標準3公理のみ。
