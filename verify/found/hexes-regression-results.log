@@ -1,0 +1,32 @@
+LONG	enum-empty	true
+VERDICT	enum-empty	true	1
+MACHINE	enum-empty	enum-empty	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE enum-empty taken 1703 50 0 0 0 0
+LONG	enum-global	true
+VERDICT	enum-global	true	1
+MACHINE	enum-global	enum-global	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE enum-global taken 1702 50 0 0 0 0
+LONG	enum-local	true
+VERDICT	enum-local	true	1
+MACHINE	enum-local	enum-local	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE enum-local taken 1705 50 0 0 0 0
+LONG	stop-direct	true
+VERDICT	stop-direct	true	1
+MACHINE	stop-direct	stop-direct	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE stop-direct taken 1873 61 0 0 0 0
+LONG	stop-slice	true
+VERDICT	stop-slice	true	1
+MACHINE	stop-slice	stop-slice	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE stop-slice taken 1880 61 0 0 0 0
+LONG	struct-global	true
+VERDICT	struct-global	true	1
+MACHINE	struct-global	struct-global	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE struct-global taken 1686 50 0 0 0 0
+LONG	struct-local	true
+VERDICT	struct-local	true	1
+MACHINE	struct-local	struct-local	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE struct-local taken 1689 50 0 0 0 0
+LONG	string-array	true
+VERDICT	string-array	true	1
+MACHINE	string-array	string-array	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+CASE string-array taken 1758 50 0 0 0 0

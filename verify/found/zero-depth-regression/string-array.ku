@@ -1,0 +1,8 @@
+let exact: [3]u8 = "AZ!"
+let padded: [5]u8 = "Hi"
+let empty: [2]u8 = ""
+fn main() {
+ print("{exact[0]} {exact[1]} {exact[2]}")
+ print("{padded[0]} {padded[1]} {padded[2]} {padded[4]}")
+ print("{empty[0]} {empty[1]}")
+}

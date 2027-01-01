@@ -66,7 +66,7 @@ diff -ruN ku19/src/moves.rs ku21d/src/moves.rs
 diff -ruN ku19/src/safe/dump.rs ku21d/src/safe/dump.rs
 --- ku19/src/safe/dump.rs	1970-01-01 00:00:00.000000000 +0000
 +++ ku21d/src/safe/dump.rs	2026-12-31 17:45:19.298930379 +0000
-@@ -0,0 +1,298 @@
+@@ -0,0 +1,305 @@
 +//! The events as the machine of the proofs reads them (Ku/Base.lean): not a part of the compiler.
 +use super::own::Plan;
 +use super::trace::{Ix, Code, Do, How, Part, Pick, Place, Root, Step, Trace, Who};
@@ -133,7 +133,14 @@ diff -ruN ku19/src/safe/dump.rs ku21d/src/safe/dump.rs
 +/// The initial value of a global variable.
 +fn first(cx: &Cx, e: &Expr, t: &Ty) -> String {
 +    match (&e.k, t) {
-+        (EK::Int(n), _) if t.int() => format!("int {n}"), (EK::Bool(b), Ty::Bool) => format!("int {}", *b as u8), (EK::Str(s), _) => format!("ref 0 0 0 1 0 {} 0 0", s.len()),
++        (EK::Int(n), _) if t.int() => format!("int {n}"), (EK::Bool(b), Ty::Bool) => format!("int {}", *b as u8),
++        // Same as Cx::datum: array strings occupy the bytes in place.
++        (EK::Str(s), Ty::Arr(n, t)) if **t == Ty::U8 => {
++            let mut v = format!("tup {n}");
++            for i in 0..*n as usize { write!(&mut v, " int {}", s.get(i).copied().unwrap_or(0)).unwrap() }
++            v
++        }
++        (EK::Str(s), _) => format!("ref 0 0 0 1 0 {} 0 0", s.len()),
 +        (EK::List(l), Ty::Arr(n, t)) => {
 +            let mut v: Vec<String> = l.iter().map(|e| first(cx, e, t)).collect();
 +            while v.len() < *n as usize && v.len() < ROOM as usize { v.push(zero(cx, t, ZERO_DEPTH)) }
