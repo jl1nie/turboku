@@ -10,3 +10,11 @@
 155ファイル（Event 107個）の空の out からの再コンパイル完了。エラー・sorry 0、標準公理のみ。fullroom-proof-build.log に保存。5回帰で旧/新を同条件12種で比べた集計は一致（list1000 は ok 9 stop 3、その他 ok 12 stop 0、全 bad 0）。以前の2,318件には empty-only を実行し、c2_near index=270 から独立した旧新比較を再開した。
 
 過去の2,318件の empty-room 再検査をすべて終了: tab 640、fm 576、new 512、unset 320、near 270。不一致0。c2_near の停止例を越え、最初の96件の比較では判定96件一致、受理32件の bad/lost 一致、長い型を含む16件で ok/stop の集計が変化。changed の差0。短い型だけの例はこの96件の受理分にはない。残りを実行中。
+
+## 総当たりの停止（64以下の例）
+
+c1_tab の0始まり391番（392例目）「表misaligned list direct slice list arg」。コンパイラ拒絶（l が変わった後 v が使用される）、旧・新 Judge は受理。64超の配列・リスト無し。旧 ok 3 / stop 9 / changed 0 / lost 0 / bad 0、新 ok 0 / stop 12 / changed 0 / lost 0 / bad 0。fixture fullroom-small-failure.ku。
+
+新版の同じ機械・ダンプ・seed を small=false/true で個別比較。通常の旧版は偶数seed small=false、奇数seed small=true だった。奇数seed 3,5,7 だけ small=true で main の ret まで進み、false では t_ #56 の size で stop。他の9 seed は旧設定でも stop。原因は型の全長ではなく、Base.step の size が small=true の時に範囲外でも次へ進む枝だった。G行も同じ。fullroom-small-diagnose.lean と .log に記録。全長化後の実行では small=false が正しいので、この違いを許すか、旧版も64以下では small=false の基準に揃えた再比較をするか判断を待つ。
+
+STOP までの累積 2,215 例（near 576: index270–845、tab 391、fm 512、new 480、unset 256）。判定は全件一致、受理875例の bad/lost は一致。許容した64超の ok/stop の差は74例。changed の差0。64以下だけで機械結果が一致した受理32例。失敗例はこの数に含めない。確認済区間と生ログは fullroom-checkpoint.json / fullroom-progress-*.log。全総当たりは停止して未完。

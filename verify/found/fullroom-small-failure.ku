@@ -1,0 +1,24 @@
+use arena
+use mem
+fn begin() { }
+fn over() { }
+var bad: bool
+enum E_ { A([]u8), B(u16) }
+struct I_ { e: E_, n: u8 }
+struct O_ { n: u8, i: I_ }
+struct J_ { n: u8, e: E_ }
+struct K_ { j: J_, n: u8 }
+fn show_(x: []u8) { print("{x}") }
+fn see_(r: &E_, n: u8) { match r.* { E_.A(t) => show_(t), E_.B(n) => print("{n}") } }
+fn seem_(r: &mut E_, n: u8) { match r.* { E_.A(t) => show_(t), E_.B(n) => print("{n}") } }
+fn w_(l: &mut E_) -> u8 { l.* = E_.B(7)
+ return 1 }
+fn t_(c9: bool) {
+ var l: [..4]O_ = []
+ l.push(O_(1, I_(E_.A("abc"), 2)))
+ l.push(O_(1, I_(E_.A("abc"), 2)))
+ let v = &mut l[..]
+ seem_(&mut v[0].i.e, w_(&mut l[0].i.e))
+ }
+fn main() { t_(false)
+ t_(true) }

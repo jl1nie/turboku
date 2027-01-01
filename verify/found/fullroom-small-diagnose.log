@@ -1,0 +1,45 @@
+judge=true
+seed=0 small=false stop last=t_ #56 some (Ku.Base.Do.size 23 (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any))))
+seed=0 small=true ok last=main #10 some (Ku.Base.Do.ret none)
+seed=1 small=false stop last=t_ #63 some (Ku.Base.Do.check
+  (Ku.Base.NumE.lit 0)
+  (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any)))
+  false
+  false)
+seed=1 small=true stop last=t_ #63 some (Ku.Base.Do.check
+  (Ku.Base.NumE.lit 0)
+  (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any)))
+  false
+  false)
+seed=2 small=false stop last=t_ #56 some (Ku.Base.Do.size 23 (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any))))
+seed=2 small=true ok last=main #10 some (Ku.Base.Do.ret none)
+seed=3 small=false stop last=t_ #56 some (Ku.Base.Do.size 23 (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any))))
+seed=3 small=true ok last=main #10 some (Ku.Base.Do.ret none)
+seed=4 small=false stop last=t_ #56 some (Ku.Base.Do.size 23 (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any))))
+seed=4 small=true ok last=main #10 some (Ku.Base.Do.ret none)
+seed=5 small=false stop last=t_ #56 some (Ku.Base.Do.size 23 (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any))))
+seed=5 small=true ok last=main #10 some (Ku.Base.Do.ret none)
+seed=6 small=false stop last=t_ #56 some (Ku.Base.Do.size 23 (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any))))
+seed=6 small=true ok last=main #10 some (Ku.Base.Do.ret none)
+seed=7 small=false stop last=t_ #56 some (Ku.Base.Do.size 23 (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any))))
+seed=7 small=true ok last=main #10 some (Ku.Base.Do.ret none)
+seed=8 small=false stop last=t_ #56 some (Ku.Base.Do.size 23 (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any))))
+seed=8 small=true ok last=main #10 some (Ku.Base.Do.ret none)
+seed=9 small=false stop last=t_ #60 some (Ku.Base.Do.check
+  (Ku.Base.NumE.lit 0)
+  (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.len { root := Ku.Base.Root.var 4, way := [] }))
+  false
+  false)
+seed=9 small=true stop last=t_ #60 some (Ku.Base.Do.check
+  (Ku.Base.NumE.lit 0)
+  (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.len { root := Ku.Base.Root.var 4, way := [] }))
+  false
+  false)
+seed=10 small=false stop last=t_ #56 some (Ku.Base.Do.size 23 (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any))))
+seed=10 small=true ok last=main #10 some (Ku.Base.Do.ret none)
+seed=11 small=false stop last=t_ #56 some (Ku.Base.Do.size 23 (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any))))
+seed=11 small=true stop last=t_ #60 some (Ku.Base.Do.check
+  (Ku.Base.NumE.lit 0)
+  (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.len { root := Ku.Base.Root.var 4, way := [] }))
+  false
+  false)
