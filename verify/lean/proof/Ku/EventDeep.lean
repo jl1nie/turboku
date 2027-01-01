@@ -1,6 +1,8 @@
 import Ku.EventJoin
 import Ku.EventRead
 import Ku.Runs
+import Ku.EventInLocCore
+import Ku.EventEnds
 
 namespace Ku.Event
 open Ku.Base Ku.Judge Ku.Cover
@@ -133,11 +135,96 @@ def deepTail (r : Found) : J Unit := do
   for a in r.at_ do
     if ← ofD fun D => views D r.ty then
       let (l,_) ← inLoc a.loc
-      discard <| deep l
+      for l in ← deep l do match l with | .var _ => pure () | _ => touch l; looks l
+      if ← ofD fun D => onwards D r.ty then discard <| aheadAll (← places) l
 
 def deepLookJ (p : Place) : J Unit := do
   let r ← there p
   deepTail r
+
+/-- The actual extra deep read records every non-variable location
+returned by deep. For variables, deep itself already checked usable. -/
+def deepVisit (l : Loc) : J Unit := match l with | .var _ => pure () | _ => do touch l; looks l
+
+theorem tri_deepVisit_recorded {c : Cx} {f : Fact} {l : Loc} :
+    Tri c (fun w => w.f = f) (deepVisit l) fun _ w =>
+      w.f = f ∧ ((∀ x, l ≠ .var x) → Seen c l ∧ PastRecorded c f l) := by
+  unfold deepVisit
+  cases l
+  · exact tri_pure fun _ h => ⟨h,fun hn => (hn _ rfl).elim⟩
+  all_goals
+    refine tri_bind (tri_touch (· = f)) fun _ => ?_
+    exact (tri_pull (tri_looks_recorded (c := c)) fun seen =>
+      tri_looks_recorded.post fun _ _ h => ⟨h.1,fun _ => ⟨seen,h.2⟩⟩).pre
+      fun _ h => ⟨h.1,h.2⟩
+
+theorem tri_deep_visits {c : Cx} {f : Fact} {ls : List Loc} :
+    Tri c (fun w => w.f = f) (ls.forM deepVisit) fun _ w =>
+      w.f = f ∧ ∀ l ∈ ls, (∀ x, l ≠ .var x) → Seen c l ∧ PastRecorded c f l := by
+  exact tri_forM fun a _ => tri_deepVisit_recorded
+
+/-- Connect the proof of the traversal directly to the exact forIn
+form emitted by the judge's do notation. -/
+theorem deep_visits_actual (ls : List Loc) :
+    (do for l in ls do match l with | .var _ => pure () | _ => touch l; looks l : J Unit)
+      = ls.forM deepVisit := by
+  have he : (fun l (_ : PUnit) => (match l with | .var _ => pure (.yield PUnit.unit) | _ => do touch l; looks l; pure (.yield PUnit.unit) : J (ForInStep PUnit))) =
+      (fun l (_ : PUnit) => (do deepVisit l; pure (.yield PUnit.unit) : J (ForInStep PUnit))) := by
+    funext l u
+    cases l <;> rfl
+  rw [he]
+  exact forIn_unit_event ls deepVisit
+
+theorem tri_deep_visits_actual {c : Cx} {f : Fact} {ls : List Loc} :
+    Tri c (fun w => w.f = f)
+      (do for l in ls do match l with | .var _ => pure () | _ => touch l; looks l)
+      fun _ w => w.f = f ∧ ∀ l ∈ ls, (∀ x, l ≠ .var x) → Seen c l ∧ PastRecorded c f l := by
+  rw [deep_visits_actual]
+  exact tri_deep_visits
+
+/-- aheadAll performs further inLoc reads, which do not change Fact;
+the recorded touch/past summary is deliberately not equated. -/
+theorem tri_ahead_f {c : Cx} {f : Fact} {l : List Loan} :
+    Tri c (fun w => w.f = f) (ahead l) fun _ w => w.f = f := by
+  unfold ahead
+  refine tri_bind (tri_mapM (Z := fun _ _ => True) fun a _ => ?_) fun _ => tri_pure fun _ h => h.1
+  exact tri_ite (fun _ => tri_pure fun _ h => ⟨h,trivial⟩) fun _ =>
+    tri_bind (tri_inLoc_f.post fun _ _ h => h.1) fun _ => tri_pure fun _ h => ⟨h,trivial⟩
+
+theorem tri_ahead_recorded {c : Cx} {f : Fact} {ls : List Loan} :
+    Tri c (fun w => w.f = f) (ahead ls) fun _ w =>
+      w.f = f ∧ ∀ a ∈ ls, a.loc ≠ .text → Seen c a.loc ∧ PastRecorded c f a.loc := by
+  unfold ahead
+  refine tri_bind (tri_mapM (Z := fun a _ => a.loc ≠ .text → Seen c a.loc ∧ PastRecorded c f a.loc) fun a _ => ?_) fun _ =>
+    tri_pure fun _ h => ⟨h.1,fun a ha => ?_⟩
+  · refine tri_ite (fun he => tri_pure fun _ h => ⟨h,fun hn => (hn (by simpa using he)).elim⟩) fun _ => ?_
+    have h : Tri c (fun w => w.f = f) (inLoc a.loc) fun _ w =>
+        w.f = f ∧ Seen c a.loc ∧ PastRecorded c f a.loc := by
+      refine ⟨(tri_inLoc_recorded (c := c) (f := f) (l := a.loc)).mono,fun w hw ok => ?_⟩
+      have hc := (tri_inLoc_clean (c := c) (f := f) (l := a.loc)).spec w hw ok
+      have hr := (tri_inLoc_recorded (c := c) (f := f) (l := a.loc)).spec w hw ok
+      exact ⟨hr.1,hc.2.2,hr.2⟩
+    exact tri_bind h fun _ => tri_pure fun _ h => ⟨h.1,fun _ => h.2⟩
+  · obtain ⟨_,_,hr⟩ := h.2 a ha
+    exact hr
+
+theorem tri_aheadAll_f {c : Cx} {f : Fact} : ∀ {n l},
+    Tri c (fun w => w.f = f) (aheadAll n l) fun _ w => w.f = f
+  | 0, _ => tri_bind (Q := fun _ _ => False) tri_err fun _ => tri_pure fun _ h => h.elim
+  | _ + 1, _ => tri_bind tri_ahead_f fun _ => tri_ite (fun _ => tri_pure fun _ h => h) fun _ => tri_aheadAll_f
+
+/-- The bounded closure of the actual ahead loop visits all retained
+non-text loans. Their reads, not just the initial source, contribute to
+the call summary. -/
+theorem tri_aheadAll_recorded {c : Cx} {f : Fact} : ∀ {n l},
+    Tri c (fun w => w.f = f) (aheadAll n l) fun r w =>
+      w.f = f ∧ ∀ a ∈ r, a.loc ≠ .text → Seen c a.loc ∧ PastRecorded c f a.loc
+  | 0, _ => tri_bind (Q := fun _ _ => False) tri_err fun _ => tri_pure fun _ h => h.elim
+  | n + 1, l => by
+    unfold aheadAll
+    refine tri_bind (tri_ahead_recorded (c := c) (f := f) (ls := l)) fun r => ?_
+    exact tri_ite (fun _ => tri_pure fun _ h => h) fun _ =>
+      (tri_aheadAll_recorded (c := c) (f := f) (n := n) (l := un l r)).pre fun _ h => h.1
 
 theorem tri_deepTail_f {c : Cx} {f : Fact} {r : Found} :
     Tri c (fun w => w.f = f) (deepTail r) fun _ w => w.f = f := by
@@ -145,7 +232,21 @@ theorem tri_deepTail_f {c : Cx} {f : Fact} {r : Found} :
   refine tri_bind (tri_for (I := fun _ w => w.f = f) fun a _ _ => ?_) fun _ => tri_pure fun _ h => h
   refine by_look ⟨_,fun _ => rfl⟩ fun b => tri_ite (fun _ => ?_) fun _ => tri_pure fun _ h => h
   refine tri_bind (tri_inLoc_f.post fun _ _ h => h.1) fun (lo,_) => ?_
-  exact by_seq (tri_bind tri_deep_f fun _ => tri_pure fun _ h => h) fun _ => tri_pure fun _ h => h
+  refine tri_bind tri_deep_f fun ls => ?_
+  -- The forIn expression in the judge is the same traversal.
+  refine by_seq ?_ fun _ => ?_
+  · refine tri_for (I := fun _ w => w.f = f) fun l _ _ => ?_
+    cases l
+    · exact tri_pure fun _ h => h
+    all_goals
+      exact by_seq ((tri_touch (· = f)).post fun _ _ h => h.1) (fun _ =>
+        by_seq (tri_looks_recorded.post fun _ _ h => h.1) (fun _ => tri_pure fun _ h => h))
+  · refine by_look ⟨_,fun _ => rfl⟩ fun b => tri_ite (fun _ => ?_) fun _ => tri_pure fun _ h => h
+    have hplaces : Tri c (fun w => w.f = f) places (fun _ w => w.f = f) :=
+      ⟨fun _ h => h,fun _ h _ => h⟩
+    refine tri_bind hplaces fun n => ?_
+    change Tri c (fun w => w.f = f) (do let _ ← aheadAll n lo; pure (ForInStep.yield PUnit.unit)) _
+    exact by_seq tri_aheadAll_f fun _ => tri_pure fun _ h => h
 
 theorem deepLook_judge {node : Ku.Mean.Node} {p : Place}
     (h : node.what = .look p true) (l : List (Nat × Bool)) :
@@ -205,6 +306,14 @@ theorem event_look_deep {pr : Prog} {rest : Rest} {n k i : Nat}
 
 #print axioms tri_onward_f
 #print axioms tri_deep_f
+#print axioms tri_deepVisit_recorded
+#print axioms tri_deep_visits
+#print axioms tri_ahead_f
+#print axioms tri_aheadAll_f
+#print axioms deep_visits_actual
+#print axioms tri_deep_visits_actual
+#print axioms tri_ahead_recorded
+#print axioms tri_aheadAll_recorded
 #print axioms tri_deepTail_f
 #print axioms deepLook_judge
 #print axioms deepLook_read

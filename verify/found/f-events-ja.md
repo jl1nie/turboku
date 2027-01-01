@@ -382,3 +382,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 22:49: EventPastMask/ EventPastNew の新しい静的 pending mode と MaskCoreEdgeRule/実 edge の対応を実装。new の fresh/既存スロットの両方で、実機の空node追加と型表拡張、Shared handle だけ mask、実 gets、cleanup→pending 次辺まで証明した。More は pending node が旧番地を変えないこと、実際の代入時に保持又は消去されることから導く。旧 Typ.outs/VarOutDisjoint は型保存から消えた。def の .new 分岐は新境界へ移行。pending 中の他の事象と根 fill の接続は別。標準3公理のみ。
 
 22:49: fmt.room と .other 修正後の再比較13,748例（新旧受理6046、拒否7159、木なし543、受理bad/lost 0、差0、受理ok0=74）。前の停止地点near4402を含む範囲は通過済み。past-fmt-full-checkpoint.jsonに保存。比較継続。
+
+22:54: 341e4dc の深いlook修正。`deepTail` を実 Judge.does と揃え `deepLook_judge` の等式、`tri_deepTail_f`（非var訪問・aheadAll の Fact保存）、`tri_deep_visits_actual`（実 forIn の非var 全訪問の Seen/PastRecorded）、`tri_aheadAll_recorded`（実bounded ahead の保持された各非textローンで Seen/PastRecorded）を標準公理のみで証明。EventLiveLook と EventPastLook も再コンパイル済。DeepReady の実参照到達との接続は残る。回帰12×24seedでユーザーの訂正を確認、3ed5bcd記録。再比較0から開始済。
