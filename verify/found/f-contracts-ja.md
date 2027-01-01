@@ -97,6 +97,10 @@
 | `OpenTakenRule` | FOpenTaken | `open` で取り出される部品(または写す部品)。取り出す前に見つけた所で言う | 間接 | `open_taken_rule`(FOpenMore) |
 | `TakePlace` | FOpenTaken | 取り出す部品は、その変数の中の決まった場所にある。写す時は持ち主の無い型 | `OpenTakenReady` |  |
 | `TakenThere` | FOpenTaken | 取り出す値が、メモリのその場所にある | `OpenTakenReady` | `map`(FOpenTaken) |
+| `OpenTakeRule` | FOpenTaken | 取り出す部品、写す部品、数の部品の、どれかの条件 | 間接 |  |
+| `OpenTakenNum` | FOpenTaken | 取り出す部品と一緒に読む数。数か、中身の分からないバイトがそこにある | 間接 | `open_taken_num_rule`(FOpenMore) |
+| `Lain` | FOpenTaken | 部品の場所に今ある値 | 間接 |  |
+| `Comes` | FOpenTaken | 名前が受け取る値。中身の分からないバイトからは、どの数でも来る | 間接 |  |
 | `there` | Theorems | 出来事の無い所へ行かない | `FLocalContracts` | `there`(EventIntProg) |
 | `NumTy` | NumLink | 数の式の型 | `ChangeSite`, `CheckNumbers`, `SizeRules` |  |
 | `NumPlaces` | EventNumCore | 数の式が読む場所 | `ChangeSite`, `CheckSite`, `SizeSite` | `imp`(EventNumCore) |
@@ -119,7 +123,7 @@
 | `OpenNamesReady` | FOpen | 名前がいくつでもある `open`:判定の順と機械の順が同じ事実になる事、名前の条件、分解する時に捨てる残り | `NamesOpenSite` |  |
 | `OpenNamesRules` | FOpen | `open` の名前を、機械と同じ順に1つずつ見た時の条件。実際に着いたメモリだけについて言う | `OpenNamesReady` |  |
 | `OpenTakenReady` | FOpenTaken | 部品をいくつか取り出す `open`:残りを先に捨てる順でも同じ事実になる事、部品と代入の条件 | `TakenOpenSite` |  |
-| `OpenTakenParts` | FOpenTaken | 名前ごとの `OpenTakenRule`。どれも、まだ何も取り出していないメモリで言う | `OpenTakenReady` |  |
+| `OpenTakenParts` | FOpenTaken | 名前ごとの `OpenTakeRule`。どれも、まだ何も取り出していないメモリで言う | `OpenTakenReady` |  |
 | `TakenGetsRules` | FOpenTaken | 名前ごとの代入の条件(`AssignAfterContracts` など)。残りを捨てたあとの順に言う。最後の名前のほかは、もう束縛してある | `OpenTakenReady` |  |
 | `SwapOtherCoreSide` | FSwap | 中の場所と `swap` | `OtherSwapSite` |  |
 | `SwapWholeCoreSide` | FSwap | 変数を丸ごと `swap` | `WholeSwapSite` |  |
@@ -154,7 +158,7 @@
 
 1. **`open` の残り**。名前がいくつでも、写しでも、借りる形でも、分解でも、部品の取り出しでも `OpenSite` に入る(`FOpen.lean`)。無いのは、
    - 持ち主の無い型の分解(`apart = true`)。判定は変数を「空」とするが、機械は値を残すので、次の事実が成り立たない。**判定の側で直す所**:空にするのを、持ち主のある型だけにすればよい
-   - 部品を取り出す名前と、貸す名前や数の名前が一緒にある形。取り出す名前がいくつでも、写しの名前と一緒でもよい。標本に無い形
+   - 部品を取り出す名前と、貸す名前が一緒にある形。標本には無い
 2. **アリーナの型の変数を丸ごと書く・入れ替える**:`MinePutSite`, `CapturePutSite` と `swap` の2つは `arena = false`、`anew = false`。大域変数と参照の先への `put` だけは `ArenaPutSite` がある。
 3. **生のポインタの変数**(`*T` へ貸す `def_`)。意味の側(`Fits`)に生ポインタの形が無いので、今の F では言えない。
 

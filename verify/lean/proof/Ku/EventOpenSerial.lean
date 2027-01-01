@@ -109,10 +109,16 @@ def openRestJ (c : Cx) (r : Found) (v : Option Nat)
         upd fun f => { f with marks := f.marks.filter (·.var != x) }
       else if ← isOwned r.ty then err "R2 a part is taken out of what is somewhere else"
 
+/-- The names that will have marks in them. -/
+def openHolds (c : Cx) (names : List Nat) : List Nat := names.filter fun x => marky c.D (c.f.types.getD x .void)
+/-- One part as `openNamed` leaves it: a mark in it may be called by any of these names. -/
+def openName (holds marks : List Nat) (g : Judge.Got) : Judge.Got :=
+  if holds.isEmpty then g else holds.foldl (fun g h => g.named marks h) (g.named marks 1000005)
+
 /-- One name: its part is looked at, and it gets it. -/
-def openStepJ (c : Cx) (r : Found) (marks : List Nat) (x : Nat × Part) : J Unit := do
+def openStepJ (c : Cx) (r : Found) (holds marks : List Nat) (x : Nat × Part) : J Unit := do
   let g ← part x.2 true
-  openBindOneJ c r marks (x.1,g)
+  openBindOneJ c r marks (x.1,openName holds marks g)
 
 /-- What is known of the marks of what is looked into is known of 1000005 as well: that will be the name. -/
 def openMarksJ (c : Cx) (r : Found) (marks : List Nat) (x : Nat) : J Unit := do
@@ -131,7 +137,7 @@ def openMidJ (p : Place) (names : List (Nat × Part)) (apart : Bool) : J Unit :=
 /-- The machine's order. -/
 def openSerialJ (p : Place) (names : List (Nat × Part)) (apart : Bool) : J Unit := do
   let (r,v,marks,asked) ← openHeadJ p
-  names.forM (openStepJ (← read) r marks)
+  names.forM (openStepJ (← read) r (openHolds (← read) (names.map (·.1))) marks)
   openRestJ (← read) r v asked names (names.any fun x => tookPart x.2) apart
 
 def addMarks (l : List MF) (w : W) : W := {w with f := {w.f with marks := l ++ w.f.marks}}
@@ -193,7 +199,11 @@ def openTakenPartW (c : Cx) (y : Nat) (l : List Take) (w : W) : W :=
 def openTakenLeftW (c : Cx) (y : Nat) (l : List Take) (apart : Bool) (w : W) : W :=
   (openRestJ c (openHeadJ ⟨.var y,[]⟩ c w).1.1 (some y) (openHeadJ ⟨.var y,[]⟩ c w).1.2.2.2 (takes l) (l.any fun x => x.2.2.isOut) apart c
     (openTakenPartW c y l w)).2
+/-- What the names get. -/
+def openTakenGots (c : Cx) (y : Nat) (l : List Take) (w : W) : List (Nat × Judge.Got) :=
+  (takenPartsW c l (openHeadJ ⟨.var y,[]⟩ c w).2).1.map fun x =>
+    (x.1,openName (openHolds c (l.map (·.1))) (openHeadJ ⟨.var y,[]⟩ c w).1.2.2.1 x.2)
 def openTakenW (c : Cx) (y : Nat) (l : List Take) (apart : Bool) (w : W) : W :=
-  takenGetsW c (takenPartsW c l (openHeadJ ⟨.var y,[]⟩ c w).2).1 (openTakenLeftW c y l apart w)
+  takenGetsW c (openTakenGots c y l w) (openTakenLeftW c y l apart w)
 
 end Ku.Event.Revised

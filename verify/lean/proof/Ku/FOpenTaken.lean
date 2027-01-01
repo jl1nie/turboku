@@ -199,6 +199,15 @@ theorem TakenSaid.map {c : Cx} {g g' : Call} {ρ ρ' : Env} {st st' : St} {l : L
       have r := f z (List.mem_cons_self ..) u h1 h2
       exact ⟨r.1,r.2,h3,h4⟩
 
+theorem TakenSaid.named {c : Cx} {g : Call} {ρ : Env} {st : St} {l : List (Nat × Judge.Got)} {vs : List (Option Val)} {f : Judge.Got → Judge.Got}
+    (h : TakenSaid c g ρ st l vs) (e : ∀ G, (f G).v = G.v) : TakenSaid c g ρ st (l.map fun x => (x.1,f x.2)) vs := by
+  induction l generalizing vs with
+  | nil => exact h
+  | cons z l ih =>
+    cases vs with
+    | nil => exact h
+    | cons v vs => exact ⟨fun u hu => by rw [e]; exact h.1 u hu,ih h.2⟩
+
 theorem TakenThere.map {o : Nat} {st st' : St} {l : List Take} {vs : List (Option Val)} (h : TakenThere o st l vs)
     (f : ∀ z ∈ l, ∀ v, ∀ b : Base.At, b.o = o → b.way = selsOf z.2.1.way → st.read b = .ok v → st'.read b = .ok v) : TakenThere o st' l vs := by
   induction l generalizing vs with
@@ -361,13 +370,13 @@ structure OpenTakenReady (S : World) (pr : Prog) (c : Cx) (g : Call) (k : Nat) (
   ways : l.Pairwise fun a b => a.2.2 = .out → partWays (selsOf a.2.1.way) (selsOf b.2.1.way) = true
   full : ((openTakenPartW c y l w).f.vs.getD y {}).has = .full
   okLeft : Ok c (openTakenLeftW c y l apart w)
-  off : ∀ z ∈ (takenPartsW c l (openHeadJ ⟨.var y,[]⟩ c w).2).1, Off y z.2.v.loans
+  off : ∀ z ∈ openTakenGots c y l w, Off y z.2.v.loans
   parts : ∀ a s, st.find ρ (knownE st ⟨.var y,[]⟩) ⟨.var y,[]⟩ = .ok (a,s) →
     OpenTakenParts S c g k d ρ s ⟨.var y,[]⟩ a l (openHeadJ ⟨.var y,[]⟩ c w).2
   left : ∀ a s, st.find ρ (knownE st ⟨.var y,[]⟩) ⟨.var y,[]⟩ = .ok (a,s) →
     AtCore c g ρ s (openTakenPartW c y l w).f → GiveUpRule g ρ s (openTakenLeftW c y l apart w).f y
   gets : ∀ a s vs t, st.find ρ (knownE st ⟨.var y,[]⟩) ⟨.var y,[]⟩ = .ok (a,s) → TakenThere a.o s l vs → s.spend a = .ok t →
-    TakenGetsRules S c g k d fn e ρ (takenPartsW c l (openHeadJ ⟨.var y,[]⟩ c w).2).1 vs (openTakenLeftW c y l apart w) t
+    TakenGetsRules S c g k d fn e ρ (openTakenGots c y l w) vs (openTakenLeftW c y l apart w) t
 
 theorem event_open_taken_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {g : Call} {w : W}
@@ -413,6 +422,7 @@ theorem event_open_taken_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
       · rename_i hh; exact ⟨by rw [hh.1],hh.2⟩
       · cases right
   obtain ⟨vs,ha1,said,there_⟩ := taken_parts_core ha hl at_.2 ready.places (ready.parts a s hp)
+  replace said : TakenSaid (M.cx k) g ρ s (openTakenGots (M.cx k) y l (reset w i)) vs := said.named fun _ => openName_v
   -- the judge's order
   have ha2 : AtCore (M.cx k) g ρ s (openTakenPartW (M.cx k) y l (reset w i)).f := takenMarks_core ha1
   have give := ready.left a s hp ha2
@@ -442,7 +452,7 @@ theorem event_open_taken_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
     have said1 := said.map (g' := g) (ρ' := ρ) (st' := t1) fun z hz v h1 h2 =>
       ⟨al.said (said_after_move h1 left (give.lone _ at_.1) ha.tab (ready.off z hz)),h2⟩
     have names := taken_gets_core (List.mem_of_getElem? he) ht1 hl1 ha.typ.D at_.2 (Owes.start hc clive plain hw0 al)
-      (fun x o ne ho e => ne (hl.injective x y a.o (e ▸ ho) at_.1)) (takenParts_names ..) ready.places ready.ways said1 there_ moved.2
+      (fun x o ne ho e => ne (hl.injective x y a.o (e ▸ ho) at_.1)) (by unfold openTakenGots; rw [List.map_map]; exact takenParts_names ..) ready.places ready.ways said1 there_ moved.2
       (ready.gets a s vs t1 hp there_ hspend)
     show Safe (((takes l).foldlM (openE ⟨.var y,[]⟩ a) (s,ρ)).bind _) _
     refine Safe.bind names fun (s3,ρ') _ ⟨g',t2,hg,hat,hlt,owes,more⟩ => ?_

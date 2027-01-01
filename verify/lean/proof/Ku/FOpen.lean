@@ -171,47 +171,59 @@ def OpenPartRule (S : World) (c : Cx) (g : Call) (k : Nat) (d : List Nat) (ρ : 
     AtCore c g ρ s (part q true c w).2.f ∧ Live S g k ρ s d ∧ Said g ρ s v t (part q true c w).1.v ∧
       Fits g.S false g.T v t ∧ ScalarReady t v ∧ (part q true c w).1.v.has = .full
 
+/-- Another name for a mark: no place that the value leads to is told otherwise. -/
+theorem openName_v {holds marks : List Nat} {G : Judge.Got} : (openName holds marks G).v = G.v := by
+  have one : ∀ (G : Judge.Got) ms x, (G.named ms x).v = G.v := by intro G ms x; unfold Judge.Got.named; split <;> rfl
+  have all : ∀ (l : List Nat) (G : Judge.Got), (l.foldl (fun g h => g.named marks h) G).v = G.v := by
+    intro l; induction l with
+    | nil => intro G; rfl
+    | cons x l ih => intro G; exact (ih _).trans (one ..)
+  unfold openName
+  split
+  · rfl
+  · exact (all ..).trans (one ..)
+
 /-- The judge's state when a name is about to get its part, and when it has it. -/
 def openGetW (c : Cx) (r : Found) (marks : List Nat) (x : Nat) (q : Part) (w : W) : W := openMarksW c r marks x (part q true c w).2
-def openNextW (c : Cx) (r : Found) (marks : List Nat) (x : Nat) (q : Part) (w : W) : W :=
-  (gets x (openGot c x (part q true c w).1) c (openGetW c r marks x q w)).2
-def openNamesW (c : Cx) (r : Found) (marks : List Nat) : List (Nat × Part) → W → W
+def openNextW (c : Cx) (r : Found) (holds marks : List Nat) (x : Nat) (q : Part) (w : W) : W :=
+  (gets x (openGot c x (openName holds marks (part q true c w).1)) c (openGetW c r marks x q w)).2
+def openNamesW (c : Cx) (r : Found) (holds marks : List Nat) : List (Nat × Part) → W → W
   | [],w => w
-  | (x,q)::l,w => openNamesW c r marks l (openNextW c r marks x q w)
+  | (x,q)::l,w => openNamesW c r holds marks l (openNextW c r holds marks x q w)
 
-theorem openNames_eq (c : Cx) (r : Found) (marks : List Nat) (l : List (Nat × Part)) (w : W) :
-    (l.forM (openStepJ c r marks) c w).2 = openNamesW c r marks l w := by
+theorem openNames_eq (c : Cx) (r : Found) (holds marks : List Nat) (l : List (Nat × Part)) (w : W) :
+    (l.forM (openStepJ c r holds marks) c w).2 = openNamesW c r holds marks l w := by
   induction l generalizing w with
   | nil => rfl
   | cons x l ih =>
     obtain ⟨x,q⟩ := x
-    show (l.forM (openStepJ c r marks) c (openStepJ c r marks (x,q) c w).2).2 = _
+    show (l.forM (openStepJ c r holds marks) c (openStepJ c r holds marks (x,q) c w).2).2 = _
     rw [ih]
-    show openNamesW c r marks l (openBindOneJ c r marks (x,(part q true c w).1) c (part q true c w).2).2 = _
+    show openNamesW c r holds marks l (openBindOneJ c r marks (x,openName holds marks (part q true c w).1) c (part q true c w).2).2 = _
     rw [openBindOne_eq]
     rfl
 
 /-- What the names need, each in the memory that the ones before it left. -/
 def OpenNamesRules (S : World) (c : Cx) (g : Call) (k : Nat) (d : List Nat) (m : Fun) (e : Ev) (p : Place) (a : Base.At)
-    (r : Found) (marks : List Nat) : List (Nat × Part) → W → Env → St → Prop
+    (r : Found) (holds marks : List Nat) : List (Nat × Part) → W → Env → St → Prop
   | [],_,_,_ => True
   | (x,q)::l,w,ρ,st =>
-    x ∈ writesSlot e.what ∧ Ok c (part q true c w).2 ∧ Ok c (openNextW c r marks x q w) ∧
+    x ∈ writesSlot e.what ∧ Ok c (part q true c w).2 ∧ Ok c (openNextW c r holds marks x q w) ∧
     (assignSiteCheck c.f m e d (openGetW c r marks x q w).f = true ∧ arenaNamesCheck (openGetW c r marks x q w).f = true) ∧
     (∀ g', Grown g g' → AtCore c g' ρ st w.f → Live S g' k ρ st d →
       g'.S.ty k x = handTy c x ∧ OpenPartRule S c g' k d ρ st p a q (handTy c x) w ∧
       ∀ v s, q.make st ρ (some (p,a)) = .ok (v,s) → AtCore c g' ρ s (part q true c w).2.f → Live S g' k ρ s d →
-        AssignAfterContracts c g' k ρ s (openGetW c r marks x q w) x v (openGot c x (part q true c w).1)) ∧
+        AssignAfterContracts c g' k ρ s (openGetW c r marks x q w) x v (openGot c x (openName holds marks (part q true c w).1))) ∧
     ∀ v s s' ρ', q.make st ρ (some (p,a)) = .ok (v,s) → Base.set s ρ x v = .ok (s',ρ') →
-      OpenNamesRules S c g k d m e p a r marks l (openNextW c r marks x q w) ρ' s'
+      OpenNamesRules S c g k d m e p a r holds marks l (openNextW c r holds marks x q w) ρ' s'
 
 theorem open_names_core {S : World} {c : Cx} {g g' : Call} {k : Nat} {d : List Nat} {m : Fun} {e : Ev}
-    {p : Place} {a : Base.At} {r : Found} {marks : List Nat} {l : List (Nat × Part)} {w : W} {ρ : Env} {st : St}
+    {p : Place} {a : Base.At} {r : Found} {holds marks : List Nat} {l : List (Nat × Part)} {w : W} {ρ : Env} {st : St}
     (he : e ∈ m.evs) (grow : Grown g g') (h : AtCore c g' ρ st w.f) (live : Live S g' k ρ st d)
     (ask : AskT g'.S g'.T k (some (p,a)))
-    (rules : OpenNamesRules S c g k d m e p a r marks l w ρ st) :
+    (rules : OpenNamesRules S c g k d m e p a r holds marks l w ρ st) :
     Safe (l.foldlM (openE p a) (st,ρ)) fun (s,ρ') =>
-      ∃ g'', Grown g g'' ∧ AtCore c g'' ρ' s (openNamesW c r marks l w).f ∧ Live S g'' k ρ' s d := by
+      ∃ g'', Grown g g'' ∧ AtCore c g'' ρ' s (openNamesW c r holds marks l w).f ∧ Live S g'' k ρ' s d := by
   induction l generalizing w g' ρ st with
   | nil => exact ⟨g',grow,h,live⟩
   | cons y l ih =>
@@ -226,7 +238,7 @@ theorem open_names_core {S : World} {c : Cx} {g g' : Call} {k : Nat} {d : List N
     rw [eq]
     refine Safe.bind (rule h live ask ok) fun (v,s) hv ⟨ha,hl,hs,hfit,hscalar,full⟩ => ?_
     have set := assign_checked_grow_core (openMarksW_core (r := r) (marks := marks) (x := x) ha) hl (world.symm ▸ hfit)
-      (world.symm ▸ hscalar) world (G := openGot c x (part q true c w).1) hs full he hx check (assign v s hv ha hl) okGets
+      (world.symm ▸ hscalar) world (G := openGot c x (openName holds marks (part q true c w).1)) (by show Said _ _ _ _ _ (openName holds marks _).v; rw [openName_v]; exact hs) (by show (openName holds marks _).v.has = _; rw [openName_v]; exact full) he hx check (assign v s hv ha hl) okGets
     refine Safe.bind set fun (s',ρ') hset ⟨g'',gg,_,ha',hl'⟩ => ?_
     refine ih (grow.trans gg) ha' hl' ?_ (next v s s' ρ' hv hset)
     obtain ⟨T,rfl,le⟩ := gg
@@ -309,7 +321,7 @@ theorem openHead_there (c : Cx) (p : Place) (w : W) :
 theorem openSerial_eq (c : Cx) (p : Place) (names : List (Nat × Part)) (apart : Bool) (w : W) :
     (openSerialJ p names apart c w).2 =
       (openRestJ c (openHeadJ p c w).1.1 (openHeadJ p c w).1.2.1 (openHeadJ p c w).1.2.2.2 names (names.any fun x => tookPart x.2) apart c
-        (openNamesW c (openHeadJ p c w).1.1 (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2)).2 := by
+        (openNamesW c (openHeadJ p c w).1.1 (openHolds c (names.map (·.1))) (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2)).2 := by
   rw [← openNames_eq]
   rfl
 
@@ -369,12 +381,12 @@ structure OpenNamesReady (S : World) (pr : Prog) (c : Cx) (g : Call) (k : Nat) (
   same : (openMidJ p names apart c w).2.f = (openSerialJ p names apart c w).2.f
   okSerial : Ok c (openSerialJ p names apart c w).2
   rules : ∀ a s, st.find ρ (knownE st p) p = .ok (a,s) →
-    OpenNamesRules S c g k d fn e p a (openHeadJ p c w).1.1 (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2 ρ s
+    OpenNamesRules S c g k d fn e p a (openHeadJ p c w).1.1 (openHolds c (names.map (·.1))) (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2 ρ s
   /-- what is taken apart is a variable that has one owner, and it is given up -/
   left : apart = true → ∃ y, p = ⟨.var y,[]⟩ ∧ pr.solo k y = true ∧ (openHeadJ p c w).1.2.1 = some y ∧ (∀ x ∈ names, y ≠ x.1) ∧
-    ((openNamesW c (openHeadJ p c w).1.1 (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2).f.vs.getD y {}).has = .full ∧
+    ((openNamesW c (openHeadJ p c w).1.1 (openHolds c (names.map (·.1))) (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2).f.vs.getD y {}).has = .full ∧
     ∀ a s g' s' ρ', st.find ρ (knownE st p) p = .ok (a,s) → names.foldlM (openE p a) (s,ρ) = .ok (s',ρ') → Grown g g' →
-      AtCore c g' ρ' s' (openNamesW c (openHeadJ p c w).1.1 (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2).f → Live S g' k ρ' s' d →
+      AtCore c g' ρ' s' (openNamesW c (openHeadJ p c w).1.1 (openHolds c (names.map (·.1))) (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2).f → Live S g' k ρ' s' d →
         GiveUpRule g' ρ' s' (openSerialJ p names apart c w).2.f y
 
 theorem open_names_machine {pr : Prog} {rest : Rest} {n k i : Nat} {fn : Fun} {e : Ev} {ρ : Env} {st : St}
@@ -422,7 +434,7 @@ theorem event_open_names_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
   change Safe ((names.foldlM (openE p a) (s,ρ)).bind fun (s,r) =>
     (if pr.spent k p names apart then s.spend a else if apart then apartE s a else .ok s).bind fun s => doneE rest k e s r) _
   let H := openHeadJ p (M.cx k) (reset w i)
-  have named := open_names_core (w := H.2) (r := H.1.1) (marks := H.1.2.2.1) (List.mem_of_getElem? he) (Grown.refl g) ha hl ask (ready.rules a s hp)
+  have named := open_names_core (w := H.2) (r := H.1.1) (holds := openHolds (M.cx k) (names.map (·.1))) (marks := H.1.2.2.1) (List.mem_of_getElem? he) (Grown.refl g) ha hl ask (ready.rules a s hp)
   refine Safe.bind named fun (s',ρ') hfold ⟨g',hg,ha',hl'⟩ => ?_
   have fact := ready.same
   have serial := openSerial_eq (M.cx k) p names apart (reset w i)
@@ -454,7 +466,7 @@ theorem event_open_names_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
     rw [spent]
     rw [hv] at serial
     have moved := (tri_openRest (c := M.cx k) (r := H.1.1) (y := y) (asked := H.1.2.2.2) (names := names) (took := false) (apart := true)
-      (f := (openNamesW (M.cx k) H.1.1 H.1.2.2.1 names H.2).f) rfl).spec _ rfl (serial ▸ okS)
+      (f := (openNamesW (M.cx k) H.1.1 (openHolds (M.cx k) (names.map (·.1))) H.1.2.2.1 names H.2).f) rfl).spec _ rfl (serial ▸ okS)
     have at_ : ρ'.lookup y = some a.o ∧ a.way = [] := by
       rw [openE_lookup hfold ne]
       simp only [St.right,solo,ite_true,Env.obj,bind] at right

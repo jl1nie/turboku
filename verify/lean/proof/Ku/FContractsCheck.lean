@@ -13,7 +13,7 @@ partial def asked (env : Environment) : List Name → NameSet → NameSet → Na
     if seen.contains n then asked env todo seen out else
     let used := match env.find? n with
       | some (.inductInfo v) => v.ctors.flatMap fun c => match env.find? c with | some k => k.type.getUsedConstants.toList | none => []
-      | some (.defnInfo d) => if [``EventSites, ``EndSites, ``ControlSites].contains n then d.value.getUsedConstants.toList else
+      | some (.defnInfo d) => if [``EventSites, ``EndSites, ``ControlSites, ``OpenTakeRule].contains n then d.value.getUsedConstants.toList else
           -- a definition by recursion has its body in `_f`
           if [``OpenNamesRules, ``OpenTakenParts, ``TakenGetsRules, ``TakenThere].contains n then match env.find? (n ++ `_f) with | some (.defnInfo d) => d.value.getUsedConstants.toList | _ => [] else []
       | _ => []
