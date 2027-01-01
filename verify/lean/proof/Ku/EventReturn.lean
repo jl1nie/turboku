@@ -6,6 +6,7 @@ import Ku.EventEnds
 namespace Ku.Event
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
+set_option maxHeartbeats 1000000
 
 def retHandJ (x : Option Nat) : J (Option (Ku.Judge.Got × Ty)) :=
   match x with
@@ -57,6 +58,7 @@ def retTailJ (g : Option (Ku.Judge.Got × Ty)) : J Unit := do
       if m.of.isEmpty then tell fun s => { s with mark := some (match s.mark with | none => m.arenas | some n => oneOf n m.arenas) }
     let ms := (← get).f.marks
     let new := if nodes then ms.filterMap fun m => if isClass m.var && g.young.any (fun (n, y) => n == m.var && y) then some (none, m.arenas) else none else []
+    g.v.loans.forM fun m => passed m.loc
     tell fun s => { s with res := { (s.res.join g.v) with has := .full }, from_ := un s.from_ from_, older := s.older || nodes && !g.sure.contains START, made := un s.made new }
 
 theorem ret_judge {node : Ku.Mean.Node} {x : Option Nat}

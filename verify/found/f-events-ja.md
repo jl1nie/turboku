@@ -325,3 +325,7 @@ Finds.Clean を PastClean にし、新 tri_stales/tri_looks/tri_looks' が使う
 21:54: past新版での全例再実行は重複を除き5,541/172,558例（c1_tab 完了933、c1_ways 1088、near 1696、wrap 1824）まで。旧新受理1,873、拒否3,495、木なし173、判定変化0、新受理 bad/lost 0、受理ok0 は8例。既知の再開重複は除外し、集計は past-full-checkpoint.json に固定。Stores/Gone/Lend の passed/Up の機械的移行も新Judgeでコンパイル済み（旧の意味論の前提を解消したことは意味しない）。
 
 - tri_looks_recorded と tri_inLoc_recorded を追加。looks/inLoc の実際の passed で、renew 当該位置でも d=2/out1 renew の明示例外を除き過去の使用を記録することを示す（Clean の「renew 又は past」より強い記録結果）。mapped_way_cases は、呼出しで翻訳された Way が非nodeであるか、唯一残る From の深い firm 分岐か、を具体的に分ける。後者を無関係な全 Firm への禁止で消さず、実到達の契約で扱う。Lean4.37.1、標準公理以内。新Judgeの依存再構築は97ファイルまでエラーなし（旧前提の解消とは別）。
+
+### 22:02 事象境界の新しい形
+EventPastControl.lean に AtCore（Cov, TypCore, Tab, More）を導入。Form.corePre/corePost、CoreCleanRule/CoreEdgeRule と実際の onE/doneE の接続を証明した。CoreSelectedRule は分岐後の Cov のみを求め、TypCore・Tab・More・Live は選択がメモリを変えないので補題から出る。.any の選択は selected_any_core で導出可能。join/either の実際の Base.step と Judge.does の接続も新境界で通った（2/23移行済、G/H/I の名前付き条件は残る）。旧 Typ.outs/WriteOutSafe なし。標準3公理のみ。
+EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、ret_judge を再検証。依存再構築の heartbeat 不足を解消、sorryなし。全例再検証は near 2112/wrap2432/c1_ways1344 の再開点から継続、受理 bad/lost 0。
