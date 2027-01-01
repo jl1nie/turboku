@@ -1,0 +1,1 @@
+def の5系統（普通、closure、mark、fresh new、existing new）と fill の2系統（nested、pending解除）を Site の選択として局所定理に接続。全7分岐に実際の Base.step と Judge の契約を使用。FRequirements は def/fill の全事象仮定を使わず各分岐の局所前提を要求する。14/23の名前を条件付き dispatcher に接続し、残9名（put/swap/look/aim/tag/change/check/size/open）は全事象の条件として残る。def/fill の分岐が全受理プログラムを覆うこと、各 E/G/H/I 条件は別途必要であり、完了とは数えない。Lean 4.37.1 で追加11定理を確認、標準3公理のみ。
