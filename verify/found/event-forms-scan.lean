@@ -8,6 +8,7 @@ fit no site (`formGaps`), with the number of programs they are in. -/
 def main (args : List String) : IO Unit := do
   let mut n := 0; let mut skipped := 0; let mut acc := 0; let mut whole := 0; let mut events := 0; let mut lacking := 0
   let mut names : List (String × Nat × Nat) := []; let mut gaps : List (String × Nat × Nat) := []; let mut alone : List (String × Nat × Nat) := []
+  let mut kinds : List (String × Nat × Nat) := []
   let mut first : List (String × String) := []
   for file in args do
     for row in ((← IO.FS.readFile file).splitOn "### ").drop 1 do
@@ -37,10 +38,12 @@ def main (args : List String) : IO Unit := do
               unless first.any (·.1 == s) do first := first ++ [(s, s!"{p.name} {f.name} {i}")]
         for (s, a, _) in mine do names := bump names s a 1
         for (s, a, _) in here do gaps := bump gaps s a 1
+        for k in (here.map fun (s, _, _) => (s.splitOn ":").headD "").eraseDups do kinds := bump kinds k 0 1
         match here with
         | [] => whole := whole + 1
         | [(s, _, _)] => alone := bump alone s 0 1
         | _ => pure ()
   IO.println s!"SUM programs {n} skipped {skipped} accepted {acc} allCovered {whole} events {events} uncovered {lacking}"
+  for (s, _, b) in kinds do IO.println s!"KIND\t{s}\t{b}"
   for (s, a, b) in names.mergeSort (fun x y => x.2.1 ≥ y.2.1) do IO.println s!"EVENT\t{s}\t{a}\t{b}"
   for (s, a, b) in gaps.mergeSort (fun x y => x.2.2 ≥ y.2.2) do IO.println s!"GAP\t{s}\t{a}\t{b}\talone {((alone.find? (·.1 == s)).map (·.2.2)).getD 0}\t{((first.find? (·.1 == s)).map (·.2)).getD ""}"

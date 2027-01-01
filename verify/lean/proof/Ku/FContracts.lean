@@ -1,22 +1,14 @@
-import Ku.EventFInductionAll
-import Ku.EventMineApart
-import Ku.EventEachCursor
-import Ku.EventGoneReplay
+import Ku.EventForms
 import Ku.EventNicheOpen
-import Ku.EventScopeCall
-import Ku.EventShapeMakeExtended
-import Ku.FAllMore
+import Ku.EventPriorSound
+import Ku.EventPutBareArenaOrder
+import Ku.EventPutNearShape
+import Ku.EventRevisedAll
+import Ku.EventSettledCheck
+import Ku.EventStepToLater
 import Ku.FAimMore
-import Ku.FBeginMore
-import Ku.FCallMore
-import Ku.FChangeMore
-import Ku.FDefMore
 import Ku.FEndsMore
-import Ku.FOpenMore
-import Ku.FPutMore
 import Ku.FSmallMore
-import Ku.FSwapMore
-import Ku.FTagMore
 /-! # What F asks for, and who gives it
 
 Import this file to work on G, H or I: it brings `f_scoped_right`, the sites of all 23 events, and the lemmas made for filling them.

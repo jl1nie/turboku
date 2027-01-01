@@ -21,11 +21,10 @@ def tyOf (c : Cx) (x : Nat) : Ty := c.f.types.getD x .void
 /-- A part of a value that is made by `def_`. -/
 def partGaps (f : Fact) (extra ptr : Bool) : Part → List String
   | .num e => lateN f e
-  | .fn _ => []
-  | .text _ => ["def: a text"]
+  | .fn _ | .text _ => []
   | .new => ["def: a new node among others"]
   | .take p mv => late f p ++ if mv && !bare p then ["def: moved out of a place"] else []
-  | .lend p _ _ => late f p ++ (if extra then ["def: lent once more (extra)"] else []) ++ if ptr then ["def: lent to a pointer"] else []
+  | .lend p _ _ => late f p ++ if ptr && !extra then ["def: lent to a pointer"] else []
 
 /-- A name that `open_` gives to a part. -/
 def nameKind (c : Cx) : Nat × Part → String

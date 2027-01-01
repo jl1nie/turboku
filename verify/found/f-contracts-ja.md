@@ -38,7 +38,7 @@
 | `Rely` | Put | 呼ぶ側に言った `stores` が、外の場所・大域変数・ノードに入れた物を覆う。`shown` は `ApartEntry.noin` と両立しないとGの側で分かり、firm の深さで直す予定 | `PendingFillSite`, `FillNestedCoreSide`, `PutArenaRootCoreSide`, `PutElemCoreSide`, `PutLastCoreSide`, `PutOrdinaryRootCoreSide`, `SwapOtherCoreSide` |  |
 | `EntryPast` | EventPastContract | 入口で、作り直しより前の参照に使う物が無い | 間接 | `grow`(EventPastContract) |
 | `Lone` | Gone | この変数の物を、ほかの誰も指していない | `HandMoveRule`, `MaskMoveRule`, `SwapGhostRule` | `int_lone`(EventIntSwap) |
-| `There` | Cover | 値の参照の先が生きている。ノードに入れる値に要る | `FillNestedCoreSide`, `PutElemCoreSide`, `PutLastCoreSide`, `PutOrdinaryRootCoreSide`, `SwapOtherCoreSide` | `new_there`(EventNew), `filled_there`(FFill), `there`(EventLengthFrame), `pending_there_old`(FDef), `there`(Gone) ほか6 |
+| `There` | Cover | 値の参照の先が生きている。ノードに入れる値に要る | `FillNestedCoreSide`, `PutElemCoreSide`, `PutLastCoreSide`, `PutOrdinaryRootCoreSide`, `SwapOtherCoreSide` | `new_there`(EventNew), `text_there`(EventDefText), `filled_there`(FFill), `there`(EventLengthFrame), `pending_there_old`(FDef) ほか7 |
 | `Firm` | Cover | 値の参照の先が、形の変わらない場所。ノードに入れる値に要る | `FillNestedCoreSide`, `PutElemCoreSide`, `PutLastCoreSide`, `PutOrdinaryRootCoreSide`, `SwapOtherCoreSide` | `firm_of_still`(Ways), `firm`(Put) |
 
 ## H:印とアリーナ
@@ -75,7 +75,7 @@
 | `TagSelectedCoreRule` | FTag | 上と同じ。`tag` の、variant ごとの辺 | `TagSite` | `selected_tag_core`(FTagMore) |
 | `ReadType` | EventRead | この場所の型と、そこまでの道。型の表と場所の検査から | 12個の Site |  |
 | `WhoReady` | FCall | 呼ぶ相手の変数が full で、関数かクロージャの型 | `CallSite` |  |
-| `ScalarReady` | EventSettled | 数の型の所に、初期化していない値を入れない | `CallSite`, `PutArenaRootCoreSide`, `PutCaptureCoreSide`, `PutOrdinaryRootCoreSide`, `PutWholeSide`, `SwapOtherCoreSide` | `swap_whole_old_ready_core`(FSwap), `scalar_ready_int`(FOpen), `make_ready_scalar`(FDef), `niche_ready_scalar`(FOpen), `scalar_ready_ref`(EventSettled) ほか3 |
+| `ScalarReady` | EventSettled | 数の型の所に、初期化していない値を入れない | `CallSite`, `PutArenaRootCoreSide`, `PutCaptureCoreSide`, `PutOrdinaryRootCoreSide`, `PutWholeSide`, `SwapOtherCoreSide` | `swap_whole_old_ready_core`(FSwap), `scalar_ready_int`(FOpen), `make_ready_scalar`(FDef), `niche_ready_scalar`(FOpen), `scalar_ready_ref`(EventSettled) ほか4 |
 | `ScalarDefSource` | FDef | 数を作る `def_` の元が数の型 | `OrdinaryDefSite` |  |
 | `CheckNumbers` | FCheck | `check` の2つの数が同じ読みで成り立ち、検査を省いてよいのは中だと分かる時だけ | `CheckSite` |  |
 | `UsedNumbers` | FRet | 返す変数を使ったあとも、数の範囲が成り立つ | `RetHandRule` |  |
@@ -84,13 +84,13 @@
 | `EndRules` | FEnds | 終わる変数ごとの条件:ほかに指す物が無く、そのあとも `Aside`(Hの分) | `EndSite` |  |
 | `PartsOk` | FDef | 部品を1つずつ進めた途中でも、判定に文句が無い | `MarkDefSite`, `OrdinaryDefSite` |  |
 | `DeadCorePartsRules` | FDef | `def_` の部品を左から順に作る | `MarkDefSite`, `OrdinaryDefSite` |  |
-| `DeadCorePartRule` | FDef | `def_` の部品1つ。貸す、数、関数、読む、動かすなど、形ごとに補題がある | `DeadCorePartsRules` | `dead_core_part_lend_rest_rule`(FAllMore), `dead_core_part_lend_slice_rule`(FAllMore), `dead_core_part_take_plain_rule`(FDefMore), `dead_core_part_lend_some_rule`(FAllMore), `dead_core_part_take_move_rule`(FDefMore) ほか12 |
+| `DeadCorePartRule` | FDef | `def_` の部品1つ。貸す、数、関数、読む、動かすなど、形ごとに補題がある | `DeadCorePartsRules` | `dead_core_part_lend_rest_rule`(FAllMore), `dead_core_part_lend_rest_all_rule`(EventRestZero), `dead_core_part_lend_extra_rule`(EventPastDefExtra), `dead_core_part_lend_slice_rule`(FAllMore), `dead_core_part_take_plain_rule`(FDefMore) ほか16 |
 | `FindReady` | EventThereReady | 場所の道に参照をたどる段が無いか、まだこの関数でアリーナを作り直していない(下の「形の穴」3)。読む・書く出来事の全部が使う | 10個の Site | `same`(EventThereReady) |
 | `IdxReady` | EventPutElemJudge | 添字の変数が full で、検査を省いていない | `PutElemCoreSide` |  |
 | `okIdx` | Finds | 添字の型が整数 | `PutElemCoreSide` |  |
 | `FillFree` | FFill | 埋める場所への書き込みで、別の事実が使えなくならない | `FillNestedCoreSide` | `mask_fill_free`(FFill), `node_fill_free`(FFill) |
 | `NoVarOuts` | FBegin | 外の場所の事実に、自分の変数が出て来ない | `BeginSite` | `join_outs_noVar`(FBeginMore), `actOn_outs_noVar`(FBeginMore) |
-| `DeepRule` | FLook | 深い look が見て回る所が、実際のメモリにある | `LookDeepSite` |  |
+| `DeepRule` | FLook | 深い look が見て回る所が、実際のメモリにある | `LookDeepSite` | `deep_rule_plain`(EventDeepPlain), `deep_rule_noview_core`(EventPastDeepNoView) |
 | `RootUsable` | FOpen | `open` の元の変数が full | `ManyNumOpenSite` | `plainNumGet_root_usable`(FOpen) |
 | `RootNoWriteBack` | FOpen | `open` の元の変数が、自分を書ける形で貸していない | `ManyNumOpenSite` | `numGet_preserves_root_off`(FOpen) |
 | `OpenStartReady` | FOpen | `open` が見る最初の場所と、判定の場所が合う | `CopyOpenSite`, `ManyNumOpenSite`, `SingleNumOpenSite` | `open_start_ready_cached_root_core`(FOpenMore), `open_start_ready_uncached_core`(FOpenMore) |
@@ -126,7 +126,7 @@
 
 ## 形の穴:F にまだ定理が無い形
 
-上の約束を全部示しても、`…Site` に入れられない形がある。コンパイラはこの形を出すので、そういうプログラムには `FLocalContracts` を渡せない。G・H・I の仕事ではなく、**F の残り**(2 は H と一緒に G の側で受け持つ)。どの形にも入らない出来事は `EventForms.lean` の `formGaps` で数えられる。
+上の約束を全部示しても、`…Site` に入れられない形がある。コンパイラはこの形を出すので、そういうプログラムには `FLocalContracts` を渡せない。G・H・I の仕事ではなく、**F の残り**(2 は H と一緒に G の側で受け持つ)。どの形にも入らない出来事は `EventForms.lean` の `formGaps` で数えられる。数は `f-forms-ja.md`。
 
 1. **`open` のほとんど**。今あるのは3つだけ:数を1つ取る、数をいくつか取る(元が変数そのもので、variant を覚えている時)、読むだけの参照を1つ写す(`CopyOpenSite`)。無いのは、
    - 中身を借りる名前(`case .some(&x)`, `&mut x`。`Part.lend`)
@@ -136,7 +136,7 @@
 2. **アリーナの型の変数を丸ごと書く・入れ替える**:`MinePutSite`, `CapturePutSite` と `swap` の2つは `arena = false`、`anew = false`。大域変数と参照の先への `put` だけは `ArenaPutSite` がある。
 3. **アリーナを作り直したあとに、参照をたどる道**(`*p`, `p.x`)。同じ関数で先にアリーナを作り直していて(`old = true`)、道に参照をたどる段がある時。どの出来事も同じ条件 `FindReady`(`EventThereReady.lean`)を求めるので、足す所は1つ。部品は `EventStepToCore`, `EventStepToLater`、Gの側の `GPlaces.Renewed`。
 4. **配列の要素への `put` で、添字の検査を省いた形**:`ElemPutSite` の `IdxReady` は `sure = false` を求める。`.near` も除く(形の拡張は `EventPutNearShape`)。
-5. **`def_` の部品**:文字列(`Part.text`)、借り直し(`extra`)、生のポインタへ貸す形、変数でない所からの移動。`…Site` には入るが、`DeadCorePartRule` を出す補題が無い。
+5. **生のポインタの変数**(`*T` へ貸す `def_`)。意味の側(`Fits`)に生ポインタの形が無いので、今の F では言えない。
 
 `FPutSite.lean` で、示してあったのに最後の定理につながっていなかった `put` の3つの形(参照の先や大域変数を丸ごと、配列の要素、アリーナ)をつないだ。
 
