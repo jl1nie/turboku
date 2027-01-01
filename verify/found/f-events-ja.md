@@ -20,7 +20,7 @@
 | check | ○ | ○ | I: numTy/Ok、fine/enabled、omitted 範囲、数: counts/valuation |
 | size | ○ | ○ | I: mine（unique は Live.inj から）、numTy/Ok、fine/enabled、数: counts、lenRange、H: NoArenaAt |
 | change | ○ | ○ | AtMore 入口/出口。I: ReadType, NumTy, 減算の MorePlace, 各 Ok と辺; H/I: Aside, H: root NoArenaAt; G/H: 掃除 |
-| open | — | — | EventOpen.open_known は既知の asked の場所だけ。At・Live、名前付けの ScalarReady と Kind.walks/.lent は未接続 |
+| open | △ | △ | EventOpenHead: uncached の実 St.find/there/Right を E から AtMore/Live と FoundZ に接続済み。cached の Asked と実番地、名前の列（機械は逐次 set、判定は Part 後にまとめて gets）、spent/apart、Kind.walks/.lent は残り |
 | call | ○ | ○ | EventCallLive: 実 Args/Who/recursive call/assign/掃除/辺を AtMore/Live で接続。G: CallLiveRule、CallFrameRule、caller の Settled/real/asked 保存、外の関数 Promise から OutsideSmall。I: actual callStored.more=none、prior、型と dead |
 | drop | ○ | ○ | G/H: DropLiveRule（実際の drop の掃除）、I: 辺・dead |
 | end | ○ | ○ | EventEndsMoreLive 共通形、AtMore/Live。I: mine、dead、H/G: 掃除、EndRules/EndLocal |
@@ -231,3 +231,5 @@ EventRetLive.event_ret_live: 値を運ぶ hand と used は AtMore/Live を保�
 EventArgsLive.args_live_more: call の引数を実 argsRun と machine fold の順で運びながら、AtMore/Live と先行 payload の Said/Fits を保存する。full は実際の hand の Ok から導出し、先行 payload の Off は I の prior 検査（実際の列）に対応する。標準3公理のみ。
 
 EventCallLive.event_call_live: 実引数列と whoE の選択、再帰 .call の G 契約、実 Base.set/gets、掃除と辺を接続し、AtMore/Live を次の辺へ返す。CallLiveRule は実際に選ばれた callee の返り値と caller の Fine/Settled/asked/small だけを要求し、Live は CallFrameRule と Live.call_frame から再構築する。戻り先の型/ScalarReady/AssignDeadRule と actual callStored.more=none は I/G/H の明示条件。OutsideSmall は Promise から供給する。標準3公理のみ。
+
+EventOpenHead.open_prefix_uncached: cached discriminant が無い時は実 St.find が St.place に一致する。E の tri_there から FoundZ、AtMore、Live を返し、St.right の所有変数検査も実 St.place の裸変数番地から導く。cached の位置との対応は別に必要。open の本番の列と spent/apart まではまだ証明していない。標準公理のみ。
