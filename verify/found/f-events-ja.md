@@ -171,3 +171,5 @@ EventSwapWholeGhost.swap_whole_ghost: whole の actual take（新値を held に
 EventSwapWholeSet.swap_whole_set: ghost の Base.set/actual Judge bringing [was.v] (gets y G) を元の物への1回の実 write と完全一致させる。AtMore/Live を証明し、旧値の Said も Off から Free を出して書込み後に保存。mark rename が不要な場合は SwapRenameRule を証明し、必要なら H の mark 段にだけ残す。標準3公理のみ。
 
 EventSwapWholeBind.swap_bind_whole: whole の old 代入で移る marks を実際の swapBindJ と同定し、C の assign_dead から Grown/AtMore/Live を返す。more=none は実際の gets の規則から。標準3公理のみ。
+
+EventSwapWholeTail.swap_after_whole: 非arena の actual Judge.does の whole 分岐を hand/there/was/rename/gets/old束縛/clean の列と同定した。EventSwapWholeReady.swap_whole_old_ready: 裸変数の旧値に対する ScalarReady は Live.Settled と型一致から出す。I の余分な仮定にしない。標準3公理のみ。
