@@ -369,3 +369,7 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - EventReturn.ret_judge が実際の Judge.does を retHandJ（hand/used/ty）、retCleanJ（held に戻り値を保ち cleanup）、retTailJ（返却時の所有者・外部の値・印・戻り値の由来等の判定）に厳密に分割。used_fact で数の更新だけを示し、used_cov は I の UsedNumbers により Cov を維持した。
 - ret_hand_prefix は値なし・値あり両方の実際の機械 hand と判定の運搬値を結合し、Cov と RetPayload を示した。event_ret は実際の Base.step の hand → recursive .vars → Env.ends に接続した。RetCleanRule (G/H/I) は cleanup 中の held 値の Said/Cov の保持、RetPostRule (G/H/I) はフレーム終了後に caller の postcondition を構成する義務。戻り値の postcondition 自体は G の責任で、F では実際の返却が壊れないことと前後の運搬値を結ぶ。既存の判定・機械は変更なし。
 - 名前付き G/H/I 仮定下の局所本体15/23。全体の Theorems.event / Parts 接続は未完。今回の5定理の #print axioms は sorryAx なし。
+
+## dead の静的予定の検査
+
+第1巡84,272例、第2巡88,286例を実コンパイラで再検査した。入口を空集合、begin で除去、end/turn/fail で追加、合流で和集合とする dead の不動点計算で、def/call/swap/open の代入先および cleanup/drop が dead に入る列は0件だった。詳しい件数・再現手順・実験用パッチは [dead-check-ja.md](dead-check-ja.md)。I が静的予定を検査する義務は残る。Live の強化へ進む。既存の Event*.lean 81個は Lean 4.37.1 で再コンパイル済み。

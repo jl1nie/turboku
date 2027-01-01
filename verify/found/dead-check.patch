@@ -1,0 +1,162 @@
+--- a/src/safe/dump.rs
++++ b/src/safe/dump.rs
+@@ -100,10 +100,11 @@
+ pub(crate) fn items(items: &[crate::ast::Top]) {
+     if !on() { return }
+     begin();
+-    for t in items.iter() { out(&format!("T {}\n", tree(t))) }
++    let _ = items;
+ }
+ /// The typed tree of a function, before words and sizes become one: all types are known.
+ pub(crate) fn typed(c: &crate::sema::FnCx, me: usize, body: &[crate::sema::TS], key: &str) {
++    return;
+     if !on() { return }
+     if OUT.with_borrow(|o| !o.as_ref().unwrap().contains("\nYF ")) {
+         for s in &c.cx.structs { out(&format!("YS {}\n", tree(s))) }
+@@ -160,6 +161,7 @@
+     }
+ }
+ pub(crate) fn global(cx: &Cx, name: &str, t: &Ty, it: &Item) {
++    return;
+     if !on() { return }
+     let Item::Global { init, .. } = it else { return };
+     out(&format!("G {} {}\n", name.replace(' ', "_"), init.as_ref().map_or_else(|| zero(cx, t, 4), |e| first(cx, e, t))))
+@@ -217,80 +219,67 @@
+         Part::Uses(..) => num(to),
+     }
+ }
+-pub(crate) fn body(f: &FnCx, t: &[Trace], me: usize, plan: &Plan) {
++/// The may-dead set is the union at a join. Begin allocates a fresh
++/// address and removes its name from dead; End/Turn/Fail kill it.
++/// All reachable write-to-variable events that use Base.set must avoid
++/// a possibly dead destination. Cleanup reads of dead slots are checked
++/// separately. No branch conditions are assumed.
++pub(crate) fn body(f: &FnCx, traces: &[Trace], me: usize, plan: &Plan) {
++    use std::collections::{BTreeSet,VecDeque};
+     if !on() { return }
+-    let cx = &f.cx;
+-    let rooms: Vec<(usize, usize, usize)> = cx.structs.iter().enumerate().filter(|(_, s)| s.own && s.room.is_some() && s.drop.is_some()).map(|(i, s)| (i, s.room.unwrap(), s.drop.unwrap())).collect();
+-    for (n, t) in t.iter().enumerate() {
+-        let mut o = String::new();
+-        let prim = if n > 0 { "no".into() } else if let Some(r) = rooms.iter().find(|r| r.1 == me) { format!("room {}", r.0) } else if rooms.iter().any(|r| r.2 == me) { "back".into() } else if cx.is_extern(me) { "outside".into() } else { "no".to_string() };
+-        let ps: Vec<V> = if n > 0 { f.clos[n - 1].params.clone() } else { (0..f.vars.len()).filter(|v| f.vars[*v].param && f.vars[*v].level == n).collect() };
+-        let ret = if n == 0 { zero(cx, &cx.sigs[me].ret, 4) } else { "int 0".into() };
+-        writeln!(o, "F {} {} {prim} {}{} {ret} {}", id(me, n), cx.fn_name(me).replace(' ', "_"), ps.len(), ps.iter().map(|p| format!(" {p}")).collect::<String>(), t.evs.len()).unwrap();
+-        let vs = |l: &[V]| format!("{}{}", l.len(), l.iter().map(|v| format!(" {v}")).collect::<String>());
+-        for (i, e) in t.evs.iter().enumerate() {
+-            let what = match &e.what {
+-                Do::Join => "join".into(), Do::Either => "either".into(), Do::Head => "head".into(), Do::Out(_) => "out".into(), Do::Point(_) => "point".into(),
+-                Do::Begin(v) => format!("begin {v} {}", if cx.has_array(&t.types[*v]) { zero(cx, &t.types[*v], 4) } else { "none".into() }),
+-                Do::Def(v, l) => {
+-                    let ty = &t.types[*v];
+-                    let clo: Option<usize> = l.iter().find_map(|p| if let Part::Code(Code::Closure(n)) = p { Some(*n) } else { None });
+-                    if let Some(k) = clo {
+-                        let vars: Vec<V> = l.iter().filter_map(|p| if let Part::Uses(p, _) = p { p.all_of() } else { None }).collect();
+-                        format!("def {v} clo {} {} 0", id(me, k + 1), vs(&vars))
+-                    } else {
+-                        let how = match t.how[i] {
+-                            How::Text(n) => format!("same 1 text {n}"),
+-                            How::Int(n) => format!("same 1 lit {n}"),
+-                            How::Empty => format!("empty {} 0", if let Ty::List(n, _) = ty { (*n).min(ROOM) } else { 0 }),
+-                            How::Bare(n) if l.len() == 1 => format!("bare {n} 1 {}", part(f, t, me, &l[0], &Ty::Void)),
+-                            How::Wrap(n) if l.len() == 1 => format!("wrap {n} 1 {}", part(f, t, me, &l[0], &Ty::Void)),
+-                            How::Make(k) => {
+-                                let how = match (k, ty) {
+-                                    (Some(k), _) => format!("alt {k}"),
+-                                    (None, Ty::Struct(s, _)) if mark(cx, ty).is_some() => format!("mark {} {s}", id(cx.structs[*s].drop.unwrap(), 0)),
+-                                    (None, Ty::Struct(s, _)) if cx.structs[*s].own && cx.structs[*s].drop.is_some() => format!("own {}", id(cx.structs[*s].drop.unwrap(), 0)),
+-                                    _ => "tup".into(),
+-                                };
+-                                format!("{how} {}{}", l.len(), l.iter().map(|p| format!(" {}", part(f, t, me, p, &Ty::Void))).collect::<String>())
+-                            }
+-                            // What a number is made from was looked at.
+-                            How::Same | How::Bare(_) | How::Wrap(_) if l.is_empty() || ty.int() && !matches!(l[..], [Part::Take(_)]) => format!("same 1 {}", num(ty)),
+-                            _ => format!("same {}{}", l.len(), l.iter().map(|p| format!(" {}", part(f, t, me, p, ty))).collect::<String>()),
+-                        };
+-                        format!("def {v} {how}")
+-                    }
+-                }
+-                Do::Put(p, v) => format!("put {} {v}", place(cx, p, false)),
+-                Do::Swap(o, p, v) => format!("swap {o} {} {v}", place(cx, p, false)),
+-                Do::Fill(p, v) => format!("fill {} {v}", place(cx, p, false)),
+-                Do::Look(p, deep) => format!("look {} {}", place(cx, p, false), *deep as u8),
+-                Do::Aim(p) => format!("aim {}", place(cx, p, true)),
+-                Do::Tag(p) => format!("tag {}", place(cx, p, false)),
+-                Do::Change(p) => format!("change {}", place(cx, p, false)),
+-                Do::Open(p, l, apart) => format!("open {} {}{} {}", place(cx, p, false), l.len(), l.iter().map(|(v, p)| format!(" {v} {}", part(f, t, me, p, &t.types[*v]))).collect::<String>(), *apart as u8),
+-                Do::Call(r, who, args) => format!("call {r} {} {}", match who { Who::Fn(g) => format!("fn {}", id(*g, 0)), Who::Value(v) => format!("val {v}") }, vs(&args.iter().map(|a| a.0).collect::<Vec<_>>())),
+-                Do::Drop(v) => format!("drop {v}"),
+-                Do::End(v) => format!("end {}", vs(v)),
+-                Do::Turn(v) => format!("turn {}", vs(v)),
+-                Do::Fail(v) => format!("fail {}", vs(v)),
+-                Do::Return(v) => format!("ret {}", v.map_or("0".into(), |v| format!("1 {v}"))),
++    for (n,t) in traces.iter().enumerate() {
++        let len = t.evs.len();
++        if len == 0 { continue }
++        let mut dead: Vec<Option<BTreeSet<V>>> = vec![None;len];
++        let mut todo = VecDeque::from([0usize]);
++        dead[0] = Some(BTreeSet::new());
++        let mut queued = vec![false;len]; queued[0]=true;
++        let mut bad = BTreeSet::new();
++        let mut steps=0usize;
++        while let Some(i) = todo.pop_front() {
++            queued[i]=false; steps+=1;
++            let e = &t.evs[i];
++            let mut d = dead[i].clone().unwrap();
++            let dest: Vec<V> = match &e.what {
++                Do::Def(v,_) | Do::Call(v,_,_) | Do::Swap(v,_,_) => vec![*v],
++                Do::Open(_,l,_) => l.iter().map(|(v,_)| *v).collect(),
++                _ => vec![]
+             };
+-            let gone: Vec<String> = plan.bodies.get(n).map_or(&[][..], |b| &b[i].0).iter().map(|v| format!(" {} {}", plan.flying.get(&(n, i, *v)).unwrap_or(v), plan.maybe.contains(&(n, i, *v)) as u8)).collect();
+-            let mut to = e.to.clone();
+-            let pick = match t.pick.get(&i) {
+-                Some(Pick::When(a, b, l, all)) if to.len() == 2 && to.contains(a) && to.contains(b) => {
+-                    to = vec![*a, *b];
+-                    format!("when {}{} {}", l.len(), l.iter().map(|(v, y)| format!(" {v} {}", *y as u8)).collect::<String>(), *all as u8)
+-                }
+-                Some(Pick::Tag(l, rest)) => {
+-                    to = l.iter().map(|a| a.1).chain([*rest]).collect();
+-                    format!("tag {}{}", l.len(), l.iter().map(|(t, _)| format!(" {}{}", t.len(), t.iter().map(|t| format!(" {t}")).collect::<String>())).collect::<String>())
+-                }
+-                _ => "any".into(),
++            for v in dest {
++                if d.contains(&v) { bad.insert((i,v,"set")); }
++            }
++            // Cleanup `vars` reads its variable; it does not kill its slot.
++            // Put, End/Turn/Fail call cleanup before other effects; Begin
++            // allocates before cleanup, so the new slot is already live.
++            if let Do::Begin(v) = &e.what { d.remove(v); }
++            for v in plan.bodies.get(n).map_or(&[][..], |b| &b[i].0) {
++                let v = *plan.flying.get(&(n,i,*v)).unwrap_or(v);
++                if d.contains(&v) { bad.insert((i,v,"cleanup")); }
++            }
++            if let Do::Drop(v) = &e.what {
++                if d.contains(v) { bad.insert((i,*v,"drop")); }
++            }
++            if let Do::End(vs)|Do::Turn(vs)|Do::Fail(vs)=&e.what {
++                d.extend(vs.iter().copied());
++            }
++            let to = match t.pick.get(&i) {
++                Some(Pick::Tag(l,rest)) => l.iter().map(|a| a.1).chain([*rest]).collect::<Vec<_>>(),
++                _ => e.to.clone()
+             };
+-            writeln!(o, "E {what} {}{} {} {pick}", gone.len(), gone.concat(), vs(&to)).unwrap()
++            for j in to {
++                if j>=len { bad.insert((i,j,"edge")); continue; }
++                let changed=match &mut dead[j] {
++                    None => {dead[j]=Some(d.clone());true}
++                    Some(old)=>{let before=old.len();old.extend(d.iter().copied());old.len()!=before}
++                };
++                if changed && !queued[j] {queued[j]=true;todo.push_back(j);}
++            }
++        }
++        let reached=dead.iter().filter(|x|x.is_some()).count();
++        let name=f.cx.fn_name(me).replace(' ',"_");
++        out(&format!("DEAD_TRACE {name} {me}_{n} {len} {reached} {steps} {}\n",bad.len()));
++        for (i,v,kind) in bad {
++            out(&format!("DEAD_BAD {name} {me}_{n} {i} {v} {kind} {:?} dead={:?}\n",t.evs[i].what,dead[i]));
+         }
+-        out(&o)
+     }
+ }
