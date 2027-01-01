@@ -24,6 +24,8 @@ EventGrowAt.lean: C の Objs.le による型表成長の時、Tells/Firm/Is/Val'
 
 EventSetType.lean: fresh_set_fine_push は実際の set_keeps が返す U を、未使用の番地だけを同一化して canonical な T.push に移す。fresh_set_pending_at は C の Fine、Grown、E の mask Cov、new_typ/new_tab を同じ表へそろえ、未初期化ハンドルが実在する PendingAt まで証明。existing_set_pending_at も実際の Base.set の成功を構成し set_keeps の表保存、mem_write による strict Typed、var_root_tab による Tab、元の空 node が変更されないことを導く。残る型側の条件は VarOutDisjoint（node を含まない型の out が当該局所変数の番地を指さない）と局所変数の番地境界。post Typ/Tab は仮定しない。標準3公理のみ。
 
+EventNewComplete.lean: **new（def x same [new]）の直進辺の局所本体** を fresh／existing 両方で証明した。event_new_fresh / event_new_existing は実際の Base.step、Judge.does / goes、node の C/E 型表成長、Base.set と gets、mask 付き PendingAt、flags/lit、cleanup と静的予定の辺を一つに接続する。新しい変数の場合 T.push を2回、既存変数の場合1回。後段は PendingCleanRule と MaskEdgeRule を G/H/I の名前付き帰納条件として受ける。post Typ/Tab や Cov の仮定はない。直進 (.any) を I が保証する必要がある。new の局所本体はここまで通ったが、F の全体定理と一般 def/fill は未完。#print axioms は標準3個のみ。
+
 ## NoVarOuts は I の表の性質
 
 EventInitOut.lean: 実際の Judge.begins を開き、数の入口の二重ループと引数・捕捉変数の初期化ループに対して forIn_id_inv を適用し、begins_noVar を証明した。TableNoVar は Form.F の全 Fact に対する性質であり At には加えない。table_outOff は各出来事で必要な OutOff を直接導く。tableFact_noVar は入口・保存する辺・Fact.join による生成の帰納法。残る I の仕事は実際の flow の表（meet を含む）と受理された goes の保存則をこの帰納法につなげること。ここも sorry / 新しい公理なし。
