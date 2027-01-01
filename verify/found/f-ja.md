@@ -453,3 +453,6 @@ LiveBase に real : st.small = false を足したので、Live と mask の pre/
 
 ### World 固定と tag/drop
 Form.S、LiveBase.world を追加。Grown は S を保存する。PartRule/DeadPartRule は固定 S で関数署名と Shape 条件を求める。EventLiveTag は実際の st.place、enum の読み出し、Fine.ask、asked の更新、辺の選択を接続。EventLiveDrop は DropLiveRule を名前付き掃除契約として done_live_dead に接続する。159 ファイル（Event 111）を空の out から再構築し、エラー・sorry・追加 axiom は 0。事象表は f-events-ja.md。
+
+### change の部品
+EventLiveChange: 任意の入れ子の list count の実際の書込みから LenFrame・Lasts・Typ の型保存・Live.count_write を証明した。Judge の change_judge/change_after（実際の Judge の行と同じ形）、change_acts、LenFrame.acts_cov で変数/外の事実の弱化をつなぐ。list_count_fit は長さが縮む場合と数の要素の場合に追加仮定なし。数でない要素を伸ばす場合だけ、元の count 以降の新たな有効要素が .none でない必要があり、put の f.more から出す項目。まだ全事象・出口は未完。追加 axiom/sorry なし。

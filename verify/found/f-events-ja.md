@@ -19,7 +19,7 @@
 | tag | ○ | ○ | I: Shape.place、実際に読んだ enum tag と辺の対応、G/H: TagLiveClean |
 | check | ○ | ○ | I: numTy/Ok、fine/enabled、omitted 範囲、数: counts/valuation |
 | size | ○ | ○ | I: mine（unique は Live.inj から）、numTy/Ok、fine/enabled、数: counts、lenRange、H: NoArenaAt |
-| change | — | — | 局所証明あり、Live の書込保存 |
+| change | △ | △ | 実際のリスト長更新の Live 保存・型・フレーム、Judge の書込み列を証明。事象の最後の接続と f.more の新規有効要素の証明が残る |
 | open | — | — | 局所証明あり、名前付けの ScalarReady と Kind.walks/.lent |
 | call | — | — | G: CallFrameRule、caller の Settled/real 保存、外の関数は Promise.run の証明から OutsideSmall |
 | drop | ○ | ○ | G/H: DropLiveRule（実際の drop の掃除）、I: 辺・dead |
