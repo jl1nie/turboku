@@ -390,7 +390,7 @@ theorem call_int_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e
     world := by rw [live.2.1.world]; exact world, okArgs, argRules := ?_, whoType := trivial, callRule := ?_
     scopeCheck := by simpa [whoScopeCheck] using scope
     frame := ?_, assign := ?_, check, ready := ?_, okGets := fun _ => okGets, okClean := fun _ => by rw [hg]; exact okClean
-    clean := fun g' s ρ' => by rw [hg]; exact clean_none q ih
+    clean := fun g' s ρ' _ _ => by rw [hg]; exact clean_none q ih
     dead := next.dead, guard := next.guard, selected := next.selected, facts := next.facts, next := next.next }⟩
   · have : ∀ (l : List Nat), (∀ x ∈ l, pr.solo k x = false ∧ (B.M.cx k).D.own (handTy (B.M.cx k) x) = false) → ∀ st w ps,
         ArgsLiveRules (B.M.cx k) g ρ (pr.solo k) l st w ps := by

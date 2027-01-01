@@ -1052,6 +1052,11 @@ structure SwapOtherCoreSide (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St)
   assign : ∀ s, st.write a v = .ok s →
     AssignDeadRule c g k ρ s (swapMarked c r G was w old) old u (was.taken none r.at_ old) d
 
+theorem swap_env {s s' : St} {ρ r : Env} {a : Base.At} {u v : Val} {old : Nat}
+    (h : (do let s ← s.write a v; Base.set s ρ old u) = Base.Got.ok (s',r)) : EnvStep [old] ρ r := by
+  obtain ⟨_,_,h⟩ := Got.bind_ok h
+  exact EnvStep.set h
+
 theorem swap_other_event_core {pr : Prog} {rest : Rest} {fuel k i x old : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {M : Form} {g : Call} {w : W} {p : Place} {t : Ty}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
@@ -1095,7 +1100,7 @@ theorem swap_other_event_core {pr : Prog} {rest : Rest} {fuel k i x old : Nat}
         (M.dead k i) (swapWasW (M.cx k) (reset w i) x p).2
         (swapHandW (M.cx k) (reset w i) x).1 (swapWasW (M.cx k) (reset w i) x p).1 old v u)
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (swapMidW (M.cx k) (reset w i) old x p)).2)
-    (clean : ∀ g' r s, Grown g g' →
+    (clean : ∀ g' r s, Grown g g' → EnvStep [old] ρ r →
       AtCore (M.cx k) g' r s (swapMidW (M.cx k) (reset w i) old x p).f →
       Live M.S g' k r s (M.dead k i) →
       CoreCleanRule M.S (M.cx k) k rest g' r s (swapMidW (M.cx k) (reset w i) old x p) e.gone (M.dead k i))
@@ -1125,7 +1130,7 @@ theorem swap_other_event_core {pr : Prog} {rest : Rest} {fuel k i x old : Nat}
     ss.noArena ss.ready okWrite okStore okMark okBind ss.aside ss.mark ss.oldTy ss.oldWorld ss.oldReady ss.assign
   refine Safe.bind wr fun (s'',r') he ⟨g',grow,val,after,hl⟩ => ?_
   have eq := swap_after_other hj gone other arena
-  exact done_core_live_dead grow after hl okClean (clean g' r' s'' grow after hl)
+  exact done_core_live_dead grow after hl okClean (clean g' r' s'' grow (swap_env he) after hl)
     (congrArg W.f eq).symm dead (guard r') (selected r') (edge r')
     (by intro q hbad; rw [hw] at hbad; cases hbad)
 
@@ -1433,7 +1438,7 @@ theorem swap_whole_event_core {pr : Prog} {rest : Rest} {fuel k i x old y : Nat}
       SwapWholeCoreSide (M.cx k) g k ρ s (swapWasWholeW (M.cx k) (reset w i) x y).2
         (M.dead k i) y old o b v (swapHandW (M.cx k) (reset w i) x).1 (swapWasWholeW (M.cx k) (reset w i) x y).1)
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (swapMidWholeW (M.cx k) (reset w i) old x y)).2)
-    (clean : ∀ g' r s, Grown g g' →
+    (clean : ∀ g' r s, Grown g g' → EnvStep [old] ρ r →
       AtCore (M.cx k) g' r s (swapMidWholeW (M.cx k) (reset w i) old x y).f →
       Live M.S g' k r s (M.dead k i) →
       CoreCleanRule M.S (M.cx k) k rest g' r s (swapMidWholeW (M.cx k) (reset w i) old x y) e.gone (M.dead k i))
@@ -1465,7 +1470,7 @@ theorem swap_whole_event_core {pr : Prog} {rest : Rest} {fuel k i x old y : Nat}
     okWas okGet okBind (fun b hb ha hl oldFit oldSaid newSaid => side s' s' o b v u hh hr ho hb ha hl (sameTy ▸ hfit) oldFit newSaid oldSaid)
   refine Safe.bind wr fun (sFinal,rFinal) hset ⟨g',grow,_,after',hliveFinal⟩ => ?_
   have eq := swap_after_whole hj gone mine arena
-  exact done_core_live_dead grow after' hliveFinal okClean (clean g' rFinal sFinal grow after' hliveFinal)
+  exact done_core_live_dead grow after' hliveFinal okClean (clean g' rFinal sFinal grow (swap_env hset) after' hliveFinal)
     (congrArg W.f eq).symm dead (guard rFinal) (selected rFinal) (edge rFinal)
     (by intro p hn; rw [hw] at hn; cases hn)
 
@@ -1513,7 +1518,7 @@ structure OtherSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
           (B.M.dead k i) (swapWasW (B.M.cx k) (reset w i) x p).2
           (swapHandW (B.M.cx k) (reset w i) x).1 (swapWasW (B.M.cx k) (reset w i) x p).1 old v u
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (swapMidW (B.M.cx k) (reset w i) old x p)).2
-  clean : ∀ g' r s, Grown g g' →
+  clean : ∀ g' r s, Grown g g' → EnvStep [old] ρ r →
         AtCore (B.M.cx k) g' r s (swapMidW (B.M.cx k) (reset w i) old x p).f →
         Live B.M.S g' k r s (B.M.dead k i) →
         CoreCleanRule B.M.S (B.M.cx k) k rest g' r s (swapMidW (B.M.cx k) (reset w i) old x p) e.gone (B.M.dead k i)
@@ -1562,7 +1567,7 @@ structure WholeSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         SwapWholeCoreSide (B.M.cx k) g k ρ s (swapWasWholeW (B.M.cx k) (reset w i) x y).2
           (B.M.dead k i) y old o b v (swapHandW (B.M.cx k) (reset w i) x).1 (swapWasWholeW (B.M.cx k) (reset w i) x y).1
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (swapMidWholeW (B.M.cx k) (reset w i) old x y)).2
-  clean : ∀ g' r s, Grown g g' →
+  clean : ∀ g' r s, Grown g g' → EnvStep [old] ρ r →
         AtCore (B.M.cx k) g' r s (swapMidWholeW (B.M.cx k) (reset w i) old x y).f →
         Live B.M.S g' k r s (B.M.dead k i) →
         CoreCleanRule B.M.S (B.M.cx k) k rest g' r s (swapMidWholeW (B.M.cx k) (reset w i) old x y) e.gone (B.M.dead k i)

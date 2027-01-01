@@ -199,7 +199,7 @@ theorem swap_int_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e
     typeRead := ⟨⟨o,ho⟩,rfl,fun i hi => by cases hi⟩
     okThere, okWas, ghostRule := ?_, okGet := okRep, okBind := okMid, side := ?_
     okClean := by rw [hg]; exact okClean
-    clean := fun g' r s _ _ _ => by rw [hg]; exact clean_none q ih
+    clean := fun g' r s _ _ _ _ => by rw [hg]; exact clean_none q ih
     dead := next.dead, guard := next.guard, selected := next.selected, facts := next.facts, next := next.next }⟩
   · intro s0 s v u a hh hr _ _
     obtain ⟨_,rfl⟩ := hand_ hh

@@ -540,7 +540,7 @@ def defConds : List (String × Bool) :=
    ("complaint", partsOkB c (defExtra p C k i) (defPtr c x) ps (start C k i) && decide (Ok c pre.2) && decide (Ok c got)),
    ("scalar", scalarFit c x how ps), ("arena", !arenaTy c.D t), ("mark", !marky c.D t), ("loans", blandLoans pre.1.v),
    ("slot", assignSiteCheck c.f (mfun p C k) (mev p C k i) (dead C k i) pre.2.f && arenaNamesCheck pre.2.f),
-   ("marks", marksFit (some x) (pureLoans pre.1.v) pre.2.f got.f),
+   ("marks", marksFit (some x) pre.2.f got.f),
    ("lens", lensFit c (fact C k i).nums),
    ("numbers", numsFit c (fact C k i).nums (roomOf c (bound C k i) (start C k i)) x how ps got.f.nums), ("numbers after", numsFit c (fact C k i).nums (roomOf c (bound C k i) (start C k i)) x how ps (defEnd p C k i x how ps).f.nums),
    ("clean", decide (Ok c ((cleanJ (mev p C k i).gone c) (defEnd p C k i x how ps)).2))]

@@ -194,7 +194,7 @@ theorem def_int_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e 
     rules := .cons ?_ .nil
     okParts := ⟨okPart,trivial⟩, prepare := okPrep, scalarSource := fun _ _ => .inl ⟨_,rfl⟩
     assign := ?_, check, okGets, numbers := ?_, okClean := by rw [hg]; exact okClean
-    clean := fun g' s ρ' => by rw [hg]; exact clean_none q ih
+    clean := fun g' s ρ' _ _ => by rw [hg]; exact clean_none q ih
     dead := next.dead, guard := next.guard, selected := next.selected, facts := next.facts, next := next.next }⟩
   · intro g st l _ ha live carry ok
     refine Ku.Event.Safe.map (part_num_core ha live carry trivial live.settled trivial
@@ -577,7 +577,7 @@ theorem def_num_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e 
     rules := .cons ?_ .nil
     okParts := ⟨okPart,trivial⟩, prepare := okPrep, scalarSource := fun _ _ => .inl ⟨_,rfl⟩
     assign := ?_, check, okGets, numbers := ?_, okClean := by rw [hg]; exact okClean
-    clean := fun g' s ρ' => by rw [hg]; exact clean_none q ih
+    clean := fun g' s ρ' _ _ => by rw [hg]; exact clean_none q ih
     dead := next.dead, guard := next.guard, selected := next.selected, facts := next.facts, next := next.next }⟩
   · intro g st l _ ha live carry ok
     obtain ⟨h1,h2,_⟩ := numOk_use ha _ isNum

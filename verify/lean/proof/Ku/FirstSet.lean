@@ -1,4 +1,5 @@
 import Ku.FirstChange
+import Ku.GRely
 
 /-! # A value goes into a variable: what is known of marks and numbers afterwards
 
@@ -104,16 +105,19 @@ theorem fits_noMark {S : World} {H : Bool} {T : Objs} {v : Val} {t : Ty} (h : Fi
     · exact ih n v (.inl e) h5 _ ((some_false hd).2 _ (by simp [Defs.inside]))
   | _ => intros; rfl
 
-/-- No mark is in it, and it leads to no node that was made since the function began. -/
-def Bland (g : Call) (st : St) (v : Val) : Prop := (∀ r ∈ refs v, OfNode st r → r.o < g.start) ∧ noMark v = true
+/-- No reference in it leads to a node. -/
+def Pure (st : St) (v : Val) : Prop := ∀ r ∈ refs v, ¬ OfNode st r
 
-theorem Bland.get {g : Call} {st : St} {v u : Val} {w : List Sel} (h : Bland g st v) (hu : v.get w = .ok u) : Bland g st u :=
+/-- No mark is in it, and it leads to no node. -/
+def Bland (st : St) (v : Val) : Prop := Pure st v ∧ noMark v = true
+
+theorem Bland.get {st : St} {v u : Val} {w : List Sel} (h : Bland st v) (hu : v.get w = .ok u) : Bland st u :=
   ⟨fun r hr => h.1 r (get_refs hu hr),get_noMark h.2 hu⟩
 
 /-- From `st` to `s` nothing happened but that `x` is `v0` now. -/
 structure ValSet (g g' : Call) (ρ ρ' : Env) (st s : St) (x : Nat) (v0 : Val) : Prop where
   start : g'.start = g.start
-  back : ∀ l v, l ≠ .text → Lies g' ρ' s l v → (Bland g st v ∧ ∀ y, nameOf l = some y → y = x ∧ v = v0) ∨ (l ≠ .var x ∧ Lies g ρ st l v)
+  back : ∀ l v, l ≠ .text → Lies g' ρ' s l v → (Bland st v ∧ ∀ y, nameOf l = some y → y = x ∧ v = v0) ∨ (l ≠ .var x ∧ Lies g ρ st l v)
   arena : ∀ (i : Nat) (b : Obj) (a : Nat), s.objs[i]? = some b → b.arena = some a →
     ∃ b0 : Obj, st.objs[i]? = some b0 ∧ b0.arena = some a
   is_ : ∀ l o, l ≠ .text → Is g ρ st l o → Is g' ρ' s l o
@@ -121,30 +125,36 @@ structure ValSet (g g' : Call) (ρ ρ' : Env) (st s : St) (x : Nat) (v0 : Val) :
   self : s.var ρ' x = .ok v0
   var : ∀ y v, y ≠ x → s.var ρ' y = .ok v → st.var ρ y = .ok v
 
-/-- No reference in it leads to a node. -/
-def Pure (st : St) (v : Val) : Prop := ∀ r ∈ refs v, ¬ OfNode st r
-
-/-- What of it the marks ask for: nothing lies where it did not lie, but what is bland; `X` is the variable that has another value, `pu` says that none
-of it leads to a node. -/
-structure Calmer (g g' : Call) (ρ ρ' : Env) (st s : St) (X : Option Nat) (pu : Bool) : Prop where
+/-- What of it the marks ask for: what leads to a node, and every mark, lay there before; `X` is the variable that has another value. -/
+structure Calmer (g g' : Call) (ρ ρ' : Env) (st s : St) (X : Option Nat) : Prop where
   start : g'.start = g.start
-  back : ∀ l v, l ≠ .text → Lies g' ρ' s l v → (Bland g st v ∧ ∀ y, nameOf l = some y → X = some y ∧ (pu = true → Pure st v)) ∨ (Lies g ρ st l v ∧ ∀ y, X = some y → l ≠ .var y)
+  refs_ : ∀ l v, l ≠ .text → Lies g' ρ' s l v → ∀ r ∈ refs v, OfNode st r → (∀ y, X = some y → l ≠ .var y) ∧ ∃ u, Lies g ρ st l u ∧ r ∈ refs u
+  owned_ : ∀ l v, l ≠ .text → Lies g' ρ' s l v → ∀ j a z, .mark j a z ∈ v.owned → ∃ u, Lies g ρ st l u ∧ .mark j a z ∈ u.owned
   arena : ∀ (i : Nat) (b : Obj) (a : Nat), s.objs[i]? = some b → b.arena = some a →
     ∃ b0 : Obj, st.objs[i]? = some b0 ∧ b0.arena = some a
 
-theorem ValSet.calmer {pu : Bool} (h : ValSet g g' ρ ρ' st s x v0) (p : pu = true → Pure st v0) : Calmer g g' ρ ρ' st s (some x) pu := by
-  refine ⟨h.start,fun l v ht hl => ?_,h.arena⟩
-  rcases h.back l v ht hl with ⟨e1,e2⟩ | ⟨e1,e2⟩
-  · exact .inl ⟨e1,fun y hy => ⟨by rw [(e2 y hy).1],fun e => (e2 y hy).2 ▸ p e⟩⟩
-  · exact .inr ⟨e2,fun y e => by injection e with e; exact e ▸ e1⟩
+/-- It is so where each value lay there before or is bland. -/
+theorem calmer_of {X : Option Nat} (start : g'.start = g.start)
+    (back : ∀ l v, l ≠ .text → Lies g' ρ' s l v → Bland st v ∨ ((∀ y, X = some y → l ≠ .var y) ∧ Lies g ρ st l v))
+    (arena : ∀ (i : Nat) (b : Obj) (a : Nat), s.objs[i]? = some b → b.arena = some a → ∃ b0 : Obj, st.objs[i]? = some b0 ∧ b0.arena = some a) : Calmer g g' ρ ρ' st s X := by
+  refine ⟨start,fun l v ht hl r hr no => ?_,fun l v ht hl j a z hm => ?_,arena⟩
+  · rcases back l v ht hl with e | ⟨e1,e2⟩
+    · exact absurd no (e.1 r hr)
+    · exact ⟨e1,v,e2,hr⟩
+  · rcases back l v ht hl with e | ⟨_,e2⟩
+    · exact absurd hm (owned_noMark e.2 _ _ _)
+    · exact ⟨v,e2,hm⟩
 
-theorem Calmer.ofNode (h : Calmer g g' ρ ρ' st s X pu) (r : Ref) (ho : OfNode s r) : OfNode st r := by
+theorem ValSet.calmer (h : ValSet g g' ρ ρ' st s x v0) : Calmer g g' ρ ρ' st s (some x) :=
+  calmer_of h.start (fun l v ht hl => (h.back l v ht hl).elim (fun e => .inl e.1) fun e => .inr ⟨fun y e' => by injection e' with e'; exact e' ▸ e.1,e.2⟩) h.arena
+
+theorem Calmer.ofNode (h : Calmer g g' ρ ρ' st s X) (r : Ref) (ho : OfNode s r) : OfNode st r := by
   obtain ⟨b,hb,ha⟩ := ho
   obtain ⟨a,ha⟩ := Option.isSome_iff_exists.mp ha
   obtain ⟨b0,h1,h2⟩ := h.arena _ b a hb ha
   exact ⟨b0,h1,by rw [h2]; rfl⟩
 
-theorem Calmer.of (h : Calmer g g' ρ ρ' st s X pu) (r : Ref) (ho : Of s a since r) : Of st a since r := by
+theorem Calmer.of (h : Calmer g g' ρ ρ' st s X) (r : Ref) (ho : Of s a since r) : Of st a since r := by
   obtain ⟨h0,b,hb,ha⟩ := ho
   obtain ⟨b0,h1,h2⟩ := h.arena _ b a hb ha
   exact ⟨h0,b0,h1,h2⟩
@@ -154,18 +164,18 @@ def plainMarks (f : Fact) : Bool := f.marks.all (fun m => m.var == START) && f.l
 
 /-- What is known of it is so afterwards: who may lead to something new still may, and who leads to nothing old is the one that got something that leads to no node,
 or was it before. -/
-def marksFit (X : Option Nat) (pu : Bool) (f f' : Fact) : Bool := plainMarks f && f'.last.isEmpty && X.all (· < START) &&
+def marksFit (X : Option Nat) (f f' : Fact) : Bool := plainMarks f && f'.last.isEmpty && X.all (· < START) &&
   f.marks.all fun m => f'.marks.any fun m' => m'.var == START && (m.young.all fun l => m'.young.contains l || X.any fun x => l == .var x) &&
-    m'.sure.all fun y => if X == some y then pu else m.sure.contains y
+    m'.sure.all fun y => X == some y || m.sure.contains y
 
-theorem marksFit_same {f : Fact} (h : plainMarks f = true) : marksFit none false f f = true := by
+theorem marksFit_same {f : Fact} (h : plainMarks f = true) : marksFit none f f = true := by
   have h0 := h
   simp only [plainMarks,Bool.and_eq_true,List.all_eq_true,beq_iff_eq] at h
   simp only [marksFit,h0,h.1.2,Bool.and_eq_true,List.all_eq_true,List.any_eq_true,Option.all_none,and_true,true_and]
   intro m hm
   exact ⟨m,hm,⟨by simp [h.1.1 m hm],fun l hl => by simp [hl]⟩,fun y hy => by simp [hy]⟩
 
-theorem marks_calmer {f f' : Fact} (h : Calmer g g' ρ ρ' st s X pu) (cov : Cov g ρ st f) (fit : marksFit X pu f f' = true) : MarksOk g' ρ' s f' := by
+theorem marks_calmer {f f' : Fact} (h : Calmer g g' ρ ρ' st s X) (cov : Cov g ρ st f) (fit : marksFit X f f' = true) : MarksOk g' ρ' s f' := by
   simp only [marksFit,plainMarks,Bool.and_eq_true,List.all_eq_true,beq_iff_eq,decide_eq_true_eq,List.isEmpty_iff] at fit
   obtain ⟨⟨⟨⟨⟨marks,_⟩,size⟩,last⟩,small⟩,next⟩ := fit
   have none_ : ∀ l k v j a since, l.mark = some k → Lies g ρ st l v → .mark j a since ∈ v.owned → False := by
@@ -185,53 +195,50 @@ theorem marks_calmer {f f' : Fact} (h : Calmer g g' ρ ρ' st s X pu) (cov : Cov
   refine ⟨?_,?_,?_,.inl last⟩
   · intro l k v j a since hm hl ho
     have ht : l ≠ .text := by rintro rfl; cases hm
-    rcases h.back l v ht hl with ⟨e,_⟩ | ⟨hl0,_⟩
-    · exact absurd ho (owned_noMark e.2 _ _ _)
-    · exact (none_ l k v j a since hm hl0 ho).elim
+    obtain ⟨u,hu,h1⟩ := h.owned_ l v ht hl j a since ho
+    exact (none_ l k u j a since hm hu h1).elim
   · obtain ⟨m,hmem,hv,hy,hs⟩ := cov.made
     have nx := next m hmem
     simp only [List.any_eq_true,Bool.and_eq_true,beq_iff_eq,List.all_eq_true] at nx
     obtain ⟨m',hmem',⟨hv',young⟩,sure⟩ := nx
     refine ⟨m',hmem',hv',?_,?_⟩
     · intro l v hr ht hl r hm ho hb
-      rcases h.back l v ht hl with ⟨e,_⟩ | ⟨hl,hx⟩
-      · have := e.1 r hm (h.ofNode r ho); rw [h.start] at hb; omega
-      · have := young l (hy l v hr ht hl r hm (h.ofNode r ho) (h.start ▸ hb))
-        simp only [Bool.or_eq_true,List.contains_iff_mem] at this
-        rcases this with this | this
-        · exact this
-        · cases X with
-          | none => cases this
-          | some x => exact absurd (by simpa using this) (hx x rfl)
+      have ho := h.ofNode r ho
+      obtain ⟨hx,u,hu,h1⟩ := h.refs_ l v ht hl r hm ho
+      have := young l (hy l u hr ht hu r h1 ho (h.start ▸ hb))
+      simp only [Bool.or_eq_true,List.contains_iff_mem] at this
+      rcases this with this | this
+      · exact this
+      · cases X with
+        | none => cases this
+        | some x => exact absurd (by simpa using this) (hx x rfl)
     · intro l y v hn hl hys r hm ho
       have ht : l ≠ .text := by rintro rfl; cases hn
+      have ho := h.ofNode r ho
+      obtain ⟨hx,u,hu,h1⟩ := h.refs_ l v ht hl r hm ho
       have su := sure y hys
-      rcases h.back l v ht hl with ⟨e,e2⟩ | ⟨hl,hx⟩
-      · obtain ⟨e3,e4⟩ := e2 y hn
-        rw [e3] at su; simp only [beq_self_eq_true,ite_true] at su
-        exact absurd (h.ofNode r ho) (e4 su r hm)
-      · have ne : X ≠ some y := by
-          intro e
-          rw [e] at small
-          have sm : y < START := by simpa using small
-          cases l with
-          | var z => cases hn; exact hx y e rfl
-          | glob n => simp only [nameOf,Option.some.injEq,GLOB] at hn; unfold START at sm; omega
-          | _ => cases hn
-        rw [ite_eq_right (by simpa using ne)] at su
-        rw [h.start]; exact hs l y v hn hl (by simpa using su) r hm (h.ofNode r ho)
+      have ne : X ≠ some y := by
+        intro e
+        rw [e] at small
+        have sm : y < START := by simpa using small
+        cases l with
+        | var z => cases hn; exact hx y e rfl
+        | glob n => simp only [nameOf,Option.some.injEq,GLOB] at hn; unfold START at sm; omega
+        | _ => cases hn
+      have e : (X == some y) = false := by simpa using ne
+      rw [e,Bool.false_or] at su
+      rw [h.start]; exact hs l y u hn hu (by simpa using su) r h1 ho
   · intro l v a hr ht hl r hm ho
-    rcases h.back l v ht hl with ⟨e,_⟩ | ⟨hl,_⟩
-    · have := e.1 r hm (h.ofNode r ⟨_,ho.2.choose_spec.1,by rw [ho.2.choose_spec.2]; rfl⟩)
-      have := ho.1; rw [h.start] at this; omega
-    · obtain ⟨m,hmem,hcl,_⟩ := cov.classes l v a hr ht hl r hm (h.start ▸ h.of r ho)
-      rw [marks m hmem] at hcl; cases hcl
+    have hn := h.ofNode r ⟨_,ho.2.choose_spec.1,by rw [ho.2.choose_spec.2]; rfl⟩
+    obtain ⟨_,u,hu,h1⟩ := h.refs_ l v ht hl r hm hn
+    obtain ⟨m,hmem,hcl,_⟩ := cov.classes l u a hr ht hu r h1 (h.start ▸ h.of r ho)
+    rw [marks m hmem] at hcl; cases hcl
 
-theorem marks_val {f f' : Fact} {pu : Bool} (h : ValSet g g' ρ ρ' st s x v0) (cov : Cov g ρ st f) (p : pu = true → Pure st v0)
-    (fit : marksFit (some x) pu f f' = true) : MarksOk g' ρ' s f' := marks_calmer (h.calmer p) cov fit
+theorem marks_val {f f' : Fact} (h : ValSet g g' ρ ρ' st s x v0) (cov : Cov g ρ st f)
+    (fit : marksFit (some x) f f' = true) : MarksOk g' ρ' s f' := marks_calmer h.calmer cov fit
 
 /-- Writing a whole number over what `x` stood for. -/
-theorem val_write (vb : Bland g st v0) {u : St} (high : g.globs ≤ o) (noA : NoArenaAt st o) (inj : ∀ x y o, ρ.lookup x = some o → ρ.lookup y = some o → x = y) (same : Same st u)
+theorem val_write (vb : Bland st v0) {u : St} (high : g.globs ≤ o) (noA : NoArenaAt st o) (inj : ∀ x y o, ρ.lookup x = some o → ρ.lookup y = some o → x = y) (same : Same st u)
     (ho : ρ.lookup x = some o) (hw : u.write {o := o} v0 = .ok s) : ValSet g g ρ ρ st s x v0 := by
   have noA : NoArenaAt u o := fun i b hb => noA i b (same.objs ▸ hb)
   have lasts := whole_write_lasts hw noA
@@ -326,7 +333,7 @@ theorem val_write (vb : Bland g st v0) {u : St} (high : g.globs ≤ o) (noA : No
     · exact absurd (inj y x i hi ho) hne
 
 /-- A whole number in a variable that had no slot yet. -/
-theorem val_fresh (vb : Bland g st v0) (base : g.globs ≤ st.objs.length) (bound : ∀ y i, ρ.lookup y = some i → i < st.objs.length) (ho : ρ.lookup x = none) :
+theorem val_fresh (vb : Bland st v0) (base : g.globs ≤ st.objs.length) (bound : ∀ y i, ρ.lookup y = some i → i < st.objs.length) (ho : ρ.lookup x = none) :
     ValSet g (newVarG g k x) ρ (newEnv ρ st x) st (newSt st v0) x v0 := by
   have back : ∀ (i : Nat) (b : Obj), (newSt st v0).objs[i]? = some b →
       st.objs[i]? = some b ∨ (i = st.objs.length ∧ b = {val := v0}) := by
@@ -486,16 +493,16 @@ theorem carries_key {f f' : Num.State} (h : Num.Holds f ν) (hz : lo ≤ z ∧ z
 
 /-! ## Both of them -/
 
-theorem set_aside {f f' : Fact} {pu : Bool} (h : ValSet g g' ρ ρ' st s x v0) (cov : Cov g ρ st f) (p : pu = true → Pure st v0) (fit : marksFit (some x) pu f f' = true)
+theorem set_aside {f f' : Fact} (h : ValSet g g' ρ ρ' st s x v0) (cov : Cov g ρ st f) (fit : marksFit (some x) f f' = true)
     (nums : (Uncounted v0 ∧ f'.nums.has f.nums = true) ∨ ∃ K z lo hi, Counted x v0 K z ∧ lo ≤ z ∧ z ≤ hi ∧ carriesKey K lo hi f.nums f'.nums = true) :
     Aside g' ρ' s f' := by
   obtain ⟨ν,h1,h2⟩ := cov.nums
-  refine ⟨marks_val h cov p fit,?_⟩
+  refine ⟨marks_val h cov fit,?_⟩
   rcases nums with ⟨c,n⟩ | ⟨K,z,lo,hi,c,l,u,n⟩
   · exact ⟨ν,h.uncounted c h1,Num.has_right n h2⟩
   · exact ⟨_,h.counted c h1,carries_key h2 ⟨l,u⟩ n⟩
 
-theorem val_old {S : World} (live : Live S g k ρ st d) (vb : Bland g st v0) (plain : arenaTy g.S.D (g.T o).ty = false)
+theorem val_old {S : World} (live : Live S g k ρ st d) (vb : Bland st v0) (plain : arenaTy g.S.D (g.T o).ty = false)
     (ho : ρ.lookup x = some o) (hs : Base.set st ρ x v0 = .ok (s,ρ)) : ValSet g g ρ ρ st s x v0 := by
   simp only [Base.set,ho,bind] at hs
   obtain ⟨old,_,hs⟩ := Got.bind_ok hs
@@ -503,7 +510,7 @@ theorem val_old {S : World} (live : Live S g k ρ st d) (vb : Bland g st v0) (pl
   cases e
   exact val_write vb (live.local_bound ho) (live.no_arena ho plain) live.injective same_loses ho hw
 
-theorem val_new {S : World} (live : Live S g k ρ st d) (vb : Bland g st v0) (ho : ρ.lookup x = none) :
+theorem val_new {S : World} (live : Live S g k ρ st d) (vb : Bland st v0) (ho : ρ.lookup x = none) :
     ValSet g (newVarG g k x) ρ (newEnv ρ st x) st (newSt st v0) x v0   := val_fresh vb live.glob_bound (fun _ _ => live.var_bound) ho
 
 /-! ## When a value is bland -/
@@ -511,10 +518,17 @@ theorem val_new {S : World} (live : Live S g k ρ st d) (vb : Bland g st v0) (ho
 /-- Nothing of it leads to a node, or to where a pointer of the source leads. -/
 def blandLoans (A : VF) : Bool := A.loans.all fun l => match l.loc with | .var _ | .glob _ | .out .. | .text => true | _ => false
 
-/-- Nothing of it leads to where the caller's references lead either. -/
-def pureLoans (A : VF) : Bool := A.loans.all fun l => match l.loc with | .var _ | .glob _ | .text => true | _ => false
+/-- What is so of a call in a program of the scope, from its first event on. G shows it, as the rest of `entry`: what who called has seen to for what is
+written (`clear`, `rely`), that no variable is one of another function, and that nobody has a node. -/
+structure NearOk (c : Cx) (g : Call) (ρ : Env) : Prop where
+  entry : ApartEntry c g
+  clear : Ku.G.Clear c g
+  rely : Rely c g ρ
+  solo : ∀ x o, ρ.lookup x = some o → g.mine x = true
+  far : ∀ x d, ¬ g.firm x d .node
+  outs : ∀ x d r, g.outs x d r → (g.T r.o).node = false
 
-theorem pure_of {c : Cx} {A : VF} (typ : TypCore c g ρ st) (said : Said g ρ st v t A) (full : A.has = .full) (loans : pureLoans A = true) : Pure st v := by
+theorem pure_of {c : Cx} {A : VF} (typ : TypCore c g ρ st) (near : NearOk c g ρ) (said : Said g ρ st v t A) (full : A.has = .full) (loans : blandLoans A = true) : Pure st v := by
   intro r hr node
   obtain ⟨l,hl,⟨⟨k,_,_,from_,ho,_⟩,_⟩⟩ := said.val.loans (by simp [full]) r hr
   have nn : (g.T r.o).node = false → False := by
@@ -526,29 +540,18 @@ theorem pure_of {c : Cx} {A : VF} (typ : TypCore c g ρ st) (said : Said g ρ st
   | var y => rw [e] at from_; exact nn (ho ▸ (typ.vars y k.o from_.1).2)
   | glob n => rw [e] at from_; exact nn (by rw [← ho,from_.1]; exact typ.globs n from_.2.1)
   | text => rw [e] at from_; exact nn (ho ▸ typ.text k.o from_.1)
-  | _ => rw [e] at hl; cases hl
-
-theorem bland_of {S : World} {c : Cx} {A : VF} (typ : TypCore c g ρ st) (live : LiveBase S g k ρ st) (fit : Fits g.S false g.T v t) (said : Said g ρ st v t A) (full : A.has = .full) (far : ∀ x d, ¬ g.firm x d .node)
-    (marks : marky c.D t = false) (loans : blandLoans A = true) : Bland g st v := by
-  refine ⟨fun r hr node => ?_,fits_noMark fit Defs.deep (by rw [typ.D]; exact marks)⟩
-  obtain ⟨l,hl,⟨⟨k,_,_,from_,ho,_⟩,_⟩⟩ := said.val.loans (by simp [full]) r hr
-  have nn : (g.T r.o).node = false → False := by
-    intro h
-    obtain ⟨b,hb,ha⟩ := node
-    rw [(typ.typed.node r.o b hb).mpr ha] at h; cases h
-  have hl := List.all_eq_true.mp loans l hl
-  cases e : l.loc with
-  | var y => rw [e] at from_; exact (nn (ho ▸ (typ.vars y k.o from_.1).2)).elim
-  | glob n => rw [e] at from_; exact (nn (by rw [← ho,from_.1]; exact typ.globs n from_.2.1)).elim
-  | out x d => 
+  | out x d =>
     rw [e] at from_
     rcases from_ with h | ⟨l,hb,_,spot,_⟩
-    · rw [← ho]; exact live.outs_before x d k h
+    · exact nn (ho ▸ near.outs x d k h)
     · rcases here_cases spot with ⟨_,h⟩ | ⟨_,h⟩ | ⟨rfl,_⟩
-      · exact (nn (ho ▸ typ.globs k.o h)).elim
-      · exact (nn (ho ▸ typ.text k.o h)).elim
-      · exact (far x d hb.firm).elim
-  | text => rw [e] at from_; exact (nn (ho ▸ typ.text k.o from_.1)).elim
+      · exact nn (ho ▸ typ.globs k.o h)
+      · exact nn (ho ▸ typ.text k.o h)
+      · exact near.far x d hb.firm
   | _ => rw [e] at hl; cases hl
+
+theorem bland_of {c : Cx} {A : VF} (typ : TypCore c g ρ st) (near : NearOk c g ρ) (fit : Fits g.S false g.T v t) (said : Said g ρ st v t A) (full : A.has = .full)
+    (marks : marky c.D t = false) (loans : blandLoans A = true) : Bland st v :=
+  ⟨pure_of typ near said full loans,fits_noMark fit Defs.deep (by rw [typ.D]; exact marks)⟩
 
 end Ku.First

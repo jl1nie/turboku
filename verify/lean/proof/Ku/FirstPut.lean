@@ -103,7 +103,7 @@ def mineConds : List (String × Bool) :=
   let end_ := putEnd p C k i x y
   giveConds p C k i x ++
   [("slot", (mfun p C k).mine.contains y && c.f.mine.getD y true && !(dead C k i).contains y && (bound C k i).contains y), ("type", same (handTy c x) (handTy c y)),
-   ("gets", decide (Ok c got)), ("marks", marksFit (some y) (pureLoans (putG p C k i x).v) now.f got.f), ("lens", lensFit c (fact C k i).nums),
+   ("gets", decide (Ok c got)), ("marks", marksFit (some y) now.f got.f), ("lens", lensFit c (fact C k i).nums),
    ("numbers", match keyOf c y with
     | none => got.f.nums.has now.f.nums && end_.f.nums.has now.f.nums
     | some _ => (mev p C k i).gone.isEmpty && numsFit c (fact C k i).nums (fun _ => none) y .same [.take ⟨.var x,[]⟩ false] got.f.nums && numsFit c (fact C k i).nums (fun _ => none) y .same [.take ⟨.var x,[]⟩ false] end_.f.nums),
@@ -136,11 +136,11 @@ structure InHand (p : Loaded) (C : Cert) (k i x : Nat) (ρ : Env) (g' : Call) (s
   fits : Fits g'.S false g'.T v (handTy (cx p C k) x)
 
 theorem InHand.bland {g' : Call} {s' : St} {v : Val} (h : InHand p C k i x ρ g' s' v) (q : Gives p C k i x) (full : (putG p C k i x).v.has = .full)
-    (far : ∀ x d, ¬ g'.firm x d .node) : Bland g' s' v :=
-  bland_of h.at_.typ h.live.toLiveBase h.fits h.said full far q.mark q.loans
+    (near : NearOk (cx p C k) g' ρ) : Bland s' v :=
+  bland_of h.at_.typ near h.fits h.said full q.mark q.loans
 
 theorem mine_side (a : accepts p C = true) (quiet : Quiet (B p C G))
-    (near : ∀ k g ρ, G.entry k g ρ → ApartEntry (cx p C k) g ∧ ∀ x d, ¬ g.firm x d .node)
+    (near : ∀ k g ρ, G.entry k g ρ → NearOk (cx p C k) g ρ)
     (h : Here p C G rest k i ρ st g) {y : Nat} (f : (mineConds p C k i x y).all (·.2) = true) {g' : Call} {s s' : St} {v z : Val}
     (grown : Grown g g') (hh : st.hand ρ x ((pr p C).solo k x) = .ok (v,s)) (hr : rest (.vars (mev p C k i).gone ρ) s = .ok (z,s')) (on : InHand p C k i x ρ g' s' v) :
     PutWholeSide (cx p C k) g' k ρ s' (putC p C k i x) (dead C k i) y x v (putG p C k i x) (fact C k i).nums := by
@@ -155,8 +155,7 @@ theorem mine_side (a : accepts p C = true) (quiet : Quiet (B p C G))
   have ih := h.ih
   obtain ⟨_,_,_,_,_,_,_,_,_,_,full⟩ := hand_said_before_core h.core (hand_full_ok q.okHand) q.okHand
   have near' := near k g' ρ (G.grow grown h.ent)
-  have vb := on.bland q full near'.2
-  have pure_ : pureLoans (putG p C k i x).v = true → Pure s' v := pure_of on.at_.typ on.said full
+  have vb := on.bland q full near'
   obtain ⟨ha',live',said,fit⟩ := on
   obtain ⟨o,ho⟩ := h.names.bound y bound_
   have plainY : arenaTy g'.S.D (g'.T o).ty = false := by
@@ -191,7 +190,7 @@ theorem mine_side (a : accepts p C = true) (quiet : Quiet (B p C G))
       intro y o b ho hb hl
       rw [← (h.core.typ.vars y o ho).1]; exact h.core.typ.typed.fits o b hb
   have aside : ∀ s1, Base.set s' ρ y v = .ok (s1,ρ) → Aside g' ρ s1 (putGot p C k i x y).f := fun s1 hs => by
-    refine ⟨marks_val (set s1 hs) ha'.cov pure_ marks,nums _ s1 hs ?_⟩
+    refine ⟨marks_val (set s1 hs) ha'.cov marks,nums _ s1 hs ?_⟩
     split <;> rename_i e <;> rw [e] at numbers <;> simp only [Bool.and_eq_true,List.isEmpty_iff] at numbers
     · exact numbers.1
     · exact numbers.1
@@ -201,7 +200,7 @@ theorem mine_side (a : accepts p C = true) (quiet : Quiet (B p C G))
     · exact numbers.2
     · exact ⟨numbers.1.1,numbers.2⟩
   have dest : ExistingSlot (cx p C k) g' ρ s' y (dead C k i) :=
-    ⟨⟨o,ho⟩,by simpa using dead_,fun o' ho' => by rw [ho] at ho'; cases ho'; exact live'.no_arena ho plainY,apart_mine ha'.typ live' mine near'.1⟩
+    ⟨⟨o,ho⟩,by simpa using dead_,fun o' ho' => by rw [ho] at ho'; cases ho'; exact live'.no_arena ho plainY,apart_mine ha'.typ live' mine near'.entry⟩
   have world : g'.S.ty k y = handTy (cx p C k) y := by rw [live'.world]; rfl
   have literal : ∀ z, putLit (putEnd p C k i x y) x = some z → v = .int z := fun z hz => by
     rw [hz] at lit_
@@ -210,7 +209,7 @@ theorem mine_side (a : accepts p C = true) (quiet : Quiet (B p C G))
   exact { mine, dest, world, ready := by rw [world]; exact ready, aside := fun s hs => by have := aside s hs; unfold putGot at this; exact this, numbers := after, literal := literal }
 
 theorem mine_site (a : accepts p C = true) (quiet : Quiet (B p C G)) (carry : CarryOk p C G)
-    (near : ∀ k g ρ, G.entry k g ρ → ApartEntry (cx p C k) g ∧ ∀ x d, ¬ g.firm x d .node)
+    (near : ∀ k g ρ, G.entry k g ρ → NearOk (cx p C k) g ρ)
     (h : Here p C G rest k i ρ st g) (way : wayOk p C k i = true) {y : Nat} (hw : (mev p C k i).what = .put ⟨.var y,[]⟩ x)
     (f : (mineConds p C k i x y).all (·.2) = true) : Nonempty (PutSite (B p C G) (pr p C) rest k i ρ st g (at_ C k i)) := by
   have side := fun g' s s' v z grown hh hr (on : InHand p C k i x ρ g' s' v) => mine_side (s := s) (z := z) a quiet near h f grown hh hr on

@@ -39,7 +39,7 @@ theorem event_drop_core {pr : Prog} {rest : Rest} {n k i x : Nat}
     (ok : Ok c ((Ku.Judge.clean x true c) w0).2)
     (hj : Ok c ((cleanJ e.gone c) ((Ku.Judge.clean x true c) w0).2).2)
     (one : DropCoreRule M.S c k rest g ρ st w0 x (M.dead k i))
-    (clean : ∀ g' s, CoreCleanRule M.S c k rest g' ρ s ((Ku.Judge.clean x true c) w0).2 e.gone (M.dead k i))
+    (clean : ∀ g' s, Grown g g' → CoreCleanRule M.S c k rest g' ρ s ((Ku.Judge.clean x true c) w0).2 e.gone (M.dead k i))
     (dead : DeadEdges M k e (M.dead k i))
     (guard : CoreGuardRule c ρ e (judgeAfter c i w).f)
     (selected : CoreSelectedRule c i w ρ e)
@@ -50,7 +50,7 @@ theorem event_drop_core {pr : Prog} {rest : Rest} {n k i x : Nat}
   rw [step_ev hf he]
   simp only [evE, hw]
   exact Safe.bind (one h live ok) fun (_, s) _ ⟨g',hg,ha,hl⟩ =>
-    done_core_live_dead (w := w) (i := i) hg ha hl hj (clean g' s)
+    done_core_live_dead (w := w) (i := i) hg ha hl hj (clean g' s hg)
       (by unfold judgeAfter; rw [gone,drop_judge hjNode]; rfl)
       dead guard selected edge (by intro p hp; rw [hw] at hp; cases hp)
 
@@ -68,7 +68,7 @@ structure DropSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   ok : Ok (B.M.cx k) ((Ku.Judge.clean x true (B.M.cx k)) (reset w i)).2
   hj : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) ((Ku.Judge.clean x true (B.M.cx k)) (reset w i)).2).2
   one : DropCoreRule B.M.S (B.M.cx k) k rest g ρ st (reset w i) x (B.M.dead k i)
-  clean : ∀ g' s, CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ s ((Ku.Judge.clean x true (B.M.cx k)) (reset w i)).2 e.gone (B.M.dead k i)
+  clean : ∀ g' s, Grown g g' → CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ s ((Ku.Judge.clean x true (B.M.cx k)) (reset w i)).2 e.gone (B.M.dead k i)
 
 theorem drop_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .drop (DropSite B pr)) : B.Keeps pr .drop := by

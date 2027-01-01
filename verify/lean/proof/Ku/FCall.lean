@@ -480,7 +480,7 @@ theorem event_call_scoped_core {pr : Prog} {rest : Rest} {fuel k i r : Nat}
     (okGets : callComes (M.cx k) (reset w i) f args = true → Ok (M.cx k) (callStored (M.cx k) (reset w i) f args r))
     (okClean : callComes (M.cx k) (reset w i) f args = true →
       Ok (M.cx k) (cleanJ e.gone (M.cx k) (callStored (M.cx k) (reset w i) f args r)).2)
-    (clean : ∀ g' s ρ', CoreCleanRule M.S (M.cx k) k rest g' ρ' s
+    (clean : ∀ g' s ρ', Grown g g' → EnvStep (binds e.what) ρ ρ' → CoreCleanRule M.S (M.cx k) k rest g' ρ' s
       (callStored (M.cx k) (reset w i) f args r) e.gone (M.dead k i))
     (dead : DeadEdges M k e (M.dead k i))
     (guard : ∀ ρ', CoreGuardRule (M.cx k) ρ' e (judgeAfter (M.cx k) i w).f)
@@ -501,10 +501,10 @@ theorem event_call_scoped_core {pr : Prog} {rest : Rest} {fuel k i r : Nat}
     ⟨clear_asked_cov hcalled.cov,ht',hb',hmore⟩
   have hs := assign_checked_grow_core at' hl' (world'.symm ▸ hcalled.fits) (ready g' vs s j vars v s' hg hargs' hwho hrun at' hl' hcalled) world'
     hcalled.said hcalled.full (List.mem_of_getElem? he) (by simp [writesSlot,hw]) check (assign g' vs s j vars v s' hg hargs' hwho hrun at' hl' hcalled) (okGets hcalled.comes)
-  exact Safe.bind hs fun (s'',ρ') _ ⟨g'',grow,_,hat,hl''⟩ => by
+  exact Safe.bind hs fun (s'',ρ') hset ⟨g'',grow,_,hat,hl''⟩ => by
     have after := (call_after (w := w) hj gone).trans (call_fact_true (gone := e.gone) hcalled.comes)
     exact done_core_live_dead (w := w) (i := i) (mid := callStored (M.cx k) (reset w i) f args r)
-      (hg.trans grow) hat hl'' (okClean hcalled.comes) (clean g'' s'' ρ') after.symm
+      (hg.trans grow) hat hl'' (okClean hcalled.comes) (clean g'' s'' ρ' (hg.trans grow) (hw ▸ EnvStep.set hset)) after.symm
       dead (guard ρ') (selected ρ') (edge ρ') (by intro p hp; rw [hw] at hp; cases hp)
 
 end Ku.Event.Revised
@@ -547,7 +547,7 @@ structure CallSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okGets : callComes (B.M.cx k) (reset w i) f args = true → Ok (B.M.cx k) (callStored (B.M.cx k) (reset w i) f args r)
   okClean : callComes (B.M.cx k) (reset w i) f args = true →
         Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (callStored (B.M.cx k) (reset w i) f args r)).2
-  clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
+  clean : ∀ g' s ρ', Grown g g' → EnvStep (binds e.what) ρ ρ' → CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
         (callStored (B.M.cx k) (reset w i) f args r) e.gone (B.M.dead k i)
 
 theorem call_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)

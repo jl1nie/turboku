@@ -1655,7 +1655,7 @@ theorem event_def_ordinary_checked_core {M : Form} {pr : Prog} {rest : Rest} {fu
     (okClean : let p := defPrepare (M.cx k) x ((M.cx k).f.evs.getD i default).extra ps (M.cx k) (reset w i)
       let tail := (defTail (M.cx k) x how ps w.f.nums (M.cx k) (gets x p.1 (M.cx k) p.2).2).2
       Ok (M.cx k) (cleanJ e.gone (M.cx k) tail).2)
-    (clean : ∀ g' s ρ', let p := defPrepare (M.cx k) x ((M.cx k).f.evs.getD i default).extra ps (M.cx k) (reset w i)
+    (clean : ∀ g' s ρ', Grown g g' → EnvStep (binds e.what) ρ ρ' → let p := defPrepare (M.cx k) x ((M.cx k).f.evs.getD i default).extra ps (M.cx k) (reset w i)
       let tail := (defTail (M.cx k) x how ps w.f.nums (M.cx k) (gets x p.1 (M.cx k) p.2).2).2
       CoreCleanRule M.S (M.cx k) k rest g' ρ' s tail e.gone (M.dead k i))
     (dead : DeadEdges M k e (M.dead k i))
@@ -1698,7 +1698,7 @@ theorem event_def_ordinary_checked_core {M : Form} {pr : Prog} {rest : Rest} {fu
   have tail := defTail_core (how := how) (ps := ps) (known := w.f.nums) ha''
     (fun z hz => by rw [← def_lit_actual actual builtOk hz]; exact value)
     (numbers vs s v s' ρ' actual builtOk hs)
-  exact done_core_live_dead (w := w) (i := i) (mid := (defTail c x how ps w.f.nums c (gets x p.1 c p.2).2).2) (gr.trans gr') tail hl' okClean (clean g'' s' ρ')
+  exact done_core_live_dead (w := w) (i := i) (mid := (defTail c x how ps w.f.nums c (gets x p.1 c p.2).2).2) (gr.trans gr') tail hl' okClean (clean g'' s' ρ' (gr.trans gr') (hw ▸ EnvStep.set hs))
     (congrArg W.f (def_ordinary_after hj ordinary gone).symm) dead (guard ρ') (selected ρ') (edge ρ')
     (by intro p hp; rw [hw] at hp; cases hp)
 
@@ -1908,7 +1908,7 @@ theorem event_def_closure_core {M : Form} {pr : Prog} {rest : Rest} {fuel k i x 
       AssignDeadRule (M.cx k) g k ρ st z.2 x (closureVal ρ j xs) z.1 (M.dead k i))
     (okGets : Ok (M.cx k) (closureMid (M.cx k) x j xs (reset w i)))
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (closureMid (M.cx k) x j xs (reset w i))).2)
-    (clean : ∀ g' s ρ', CoreCleanRule M.S (M.cx k) k rest g' ρ' s
+    (clean : ∀ g' s ρ', Grown g g' → EnvStep (binds e.what) ρ ρ' → CoreCleanRule M.S (M.cx k) k rest g' ρ' s
       (closureMid (M.cx k) x j xs (reset w i)) e.gone (M.dead k i))
     (dead : DeadEdges M k e (M.dead k i))
     (guard : ∀ ρ', CoreGuardRule (M.cx k) ρ' e (judgeAfter (M.cx k) i w).f)
@@ -1927,8 +1927,8 @@ theorem event_def_closure_core {M : Form} {pr : Prog} {rest : Rest} {fuel k i x 
   rw [step_ev hf he]
   simp only [evE,hw]
   change Safe ((Base.set st ρ x (closureVal ρ j xs)).bind fun (s,r) => doneE rest k e s r) _
-  refine Safe.bind (assign_core hp live fit' ready world said' hg assign okGets) fun (s,ρ') _ ⟨g',gr,_,ha,hl⟩ => ?_
-  exact done_core_live_dead (w := w) (i := i) gr ha hl okClean (clean g' s ρ')
+  refine Safe.bind (assign_core hp live fit' ready world said' hg assign okGets) fun (s,ρ') hset ⟨g',gr,_,ha,hl⟩ => ?_
+  exact done_core_live_dead (w := w) (i := i) gr ha hl okClean (clean g' s ρ' gr (hw ▸ EnvStep.set hset))
     (congrArg W.f (closure_after hj gone).symm) dead (guard ρ') (selected ρ') (edge ρ')
     (by intro q hq; rw [hw] at hq; cases hq)
 
@@ -2161,7 +2161,7 @@ theorem event_def_mark_core {M : Form} {pr : Prog} {rest : Rest} {fuel k i x j t
     (okGets : let mid := defPartsJ ((M.cx k).f.evs.getD i default).extra (defPtr (M.cx k) x) ps (M.cx k) (reset w i)
       Ok (M.cx k) (gets x (markDefGot mid.1 mid.2) (M.cx k) mid.2).2)
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (markDefMid (M.cx k) x t ((M.cx k).f.evs.getD i default).extra ps (reset w i))).2)
-    (clean : ∀ g' s ρ', CoreCleanRule M.S (M.cx k) k rest g' ρ' s
+    (clean : ∀ g' s ρ', Grown g g' → EnvStep (binds e.what) ρ ρ' → CoreCleanRule M.S (M.cx k) k rest g' ρ' s
       (markDefMid (M.cx k) x t ((M.cx k).f.evs.getD i default).extra ps (reset w i)) e.gone (M.dead k i))
     (dead : DeadEdges M k e (M.dead k i))
     (guard : ∀ ρ', CoreGuardRule (M.cx k) ρ' e (judgeAfter (M.cx k) i w).f)
@@ -2180,8 +2180,8 @@ theorem event_def_mark_core {M : Form} {pr : Prog} {rest : Rest} {fuel k i x j t
   refine Safe.bind (mark_build_core typ') fun v builtOk ⟨fit,said,ready⟩ => ?_
   have said' : Said g' ρ s v (handTy c x) (markDefGot mid.1 mid.2).v := by rw [← world',dest']; exact said
   refine Safe.bind (assign_marks_core ha hl (dest'.symm ▸ fit) (dest'.symm ▸ ready) world' said' rfl (assign g' vs s v gr actual builtOk ha hl) okGets)
-    fun (s',ρ') _ ⟨g'',gr',_,ha',hl'⟩ => ?_
-  exact done_core_live_dead (w := w) (i := i) (gr.trans gr') ha' hl' okClean (clean g'' s' ρ')
+    fun (s',ρ') hset ⟨g'',gr',_,ha',hl'⟩ => ?_
+  exact done_core_live_dead (w := w) (i := i) (gr.trans gr') ha' hl' okClean (clean g'' s' ρ' (gr.trans gr') (hw ▸ EnvStep.set hset))
     (congrArg W.f (mark_def_after hj gone).symm) dead (guard ρ') (selected ρ') (edge ρ')
     (by intro q hq; rw [hw] at hq; cases hq)
 
@@ -2522,7 +2522,7 @@ structure OrdinaryDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okClean : let p := defPrepare (B.M.cx k) x ((B.M.cx k).f.evs.getD i default).extra ps (B.M.cx k) (reset w i)
         let tail := (defTail (B.M.cx k) x how ps w.f.nums (B.M.cx k) (gets x p.1 (B.M.cx k) p.2).2).2
         Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) tail).2
-  clean : ∀ g' s ρ', let p := defPrepare (B.M.cx k) x ((B.M.cx k).f.evs.getD i default).extra ps (B.M.cx k) (reset w i)
+  clean : ∀ g' s ρ', Grown g g' → EnvStep (binds e.what) ρ ρ' → let p := defPrepare (B.M.cx k) x ((B.M.cx k).f.evs.getD i default).extra ps (B.M.cx k) (reset w i)
         let tail := (defTail (B.M.cx k) x how ps w.f.nums (B.M.cx k) (gets x p.1 (B.M.cx k) p.2).2).2
         CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s tail e.gone (B.M.dead k i)
 
@@ -2555,7 +2555,7 @@ structure ClosureDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
         AssignDeadRule (B.M.cx k) g k ρ st z.2 x (closureVal ρ j xs) z.1 (B.M.dead k i)
   okGets : Ok (B.M.cx k) (closureMid (B.M.cx k) x j xs (reset w i))
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (closureMid (B.M.cx k) x j xs (reset w i))).2
-  clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
+  clean : ∀ g' s ρ', Grown g g' → EnvStep (binds e.what) ρ ρ' → CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
         (closureMid (B.M.cx k) x j xs (reset w i)) e.gone (B.M.dead k i)
 
 theorem closureDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
@@ -2594,7 +2594,7 @@ structure MarkDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okGets : let mid := defPartsJ ((B.M.cx k).f.evs.getD i default).extra (defPtr (B.M.cx k) x) ps (B.M.cx k) (reset w i)
         Ok (B.M.cx k) (gets x (markDefGot mid.1 mid.2) (B.M.cx k) mid.2).2
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (markDefMid (B.M.cx k) x t ((B.M.cx k).f.evs.getD i default).extra ps (reset w i))).2
-  clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
+  clean : ∀ g' s ρ', Grown g g' → EnvStep (binds e.what) ρ ρ' → CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
         (markDefMid (B.M.cx k) x t ((B.M.cx k).f.evs.getD i default).extra ps (reset w i)) e.gone (B.M.dead k i)
 
 theorem markDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}

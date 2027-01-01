@@ -32,12 +32,12 @@ theorem lone_of (ht : TypCore c g ρ st) (live : Live S g k ρ st d) (mine : g.m
   | node => have := hf.1; rw [e,node] at this; cases this
   | raw => exact hf.elim
 
-theorem bland_none : Bland g st .none := ⟨by simp [refs],rfl⟩
+theorem bland_none : Bland st .none := ⟨by simp [Pure,refs],rfl⟩
 
 /-- What is computed for it. -/
 def moveFit (c : Cx) (w : W) (x : Nat) : Bool :=
   let h := hand x c w
-  c.f.mine.getD x true && !arenaTy c.D (handTy c x) && h.1.v.loans.all (fun l => l.loc != .var x) && marksFit (some x) true w.f h.2.f &&
+  c.f.mine.getD x true && !arenaTy c.D (handTy c x) && h.1.v.loans.all (fun l => l.loc != .var x) && marksFit (some x) w.f h.2.f &&
     h.2.f.nums.has w.f.nums
 
 theorem move_rule {w : W} (ha : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (fit : moveFit c w x = true) : HandMoveRule c g ρ st w x := by
@@ -45,11 +45,11 @@ theorem move_rule {w : W} (ha : AtCore c g ρ st w.f) (live : Live S g k ρ st d
   obtain ⟨⟨⟨⟨mine,arena⟩,off⟩,marks⟩,nums⟩ := fit
   have noA : ∀ o, ρ.lookup x = some o → NoArenaAt st o := fun o ho => live.no_arena ho (by rw [ha.typ.D,(ha.typ.vars x o ho).1]; exact arena)
   refine ⟨fun o ho => lone_of ha.typ live ((ha.typ.mine x).trans mine) ho,noA,off,fun o s ho hw => ?_⟩
-  exact set_aside (pu := true) (val_write bland_none (live.local_bound ho) (noA o ho) live.injective Same.rfl_ ho hw) ha.cov (fun _ => by simp [Pure,refs]) marks (.inl ⟨⟨by simp,by simp⟩,nums⟩)
+  exact set_aside (val_write bland_none (live.local_bound ho) (noA o ho) live.injective Same.rfl_ ho hw) ha.cov marks (.inl ⟨⟨by simp,by simp⟩,nums⟩)
 
 /-! ## A text is made -/
 
-theorem text_calmer (live : Live S g k ρ st d) (n : Nat) : Calmer g (textG g n) ρ ρ st st none false ∧ Calmer g (textG g n) ρ ρ st (textSt st n) none false := by
+theorem text_calmer (live : Live S g k ρ st d) (n : Nat) : Calmer g (textG g n) ρ ρ st st none ∧ Calmer g (textG g n) ρ ρ st (textSt st n) none := by
   have fwd : ∀ (i : Nat) (b : Obj), (textSt st n).objs[i]? = some b → st.objs[i]? = some b ∨ (i = st.objs.length ∧ b = {val := .tup (List.replicate n .junk)}) := by
     intro i b hb
     simp only [textSt,newSt] at hb
@@ -60,20 +60,20 @@ theorem text_calmer (live : Live S g k ρ st d) (n : Nat) : Calmer g (textG g n)
       cases e : i - st.objs.length with
       | zero => rw [e] at hb; exact .inr ⟨by omega,by simpa using hb.symm⟩
       | succ m => rw [e] at hb; simp at hb
-  have plain : Bland g st (.tup (List.replicate n .junk)) := by
+  have plain : Bland st (.tup (List.replicate n .junk)) := by
     have h1 : ∀ n, refsL (List.replicate n .junk) = [] := by intro n; induction n with | zero => rfl | succ n ih => simp [List.replicate_succ,refsL,refs,ih]
     have h2 : ∀ n, noMarks (List.replicate n .junk) = true := by intro n; induction n with | zero => rfl | succ n ih => simp [List.replicate_succ,noMarks,noMark,ih]
-    exact ⟨by simp [refs,h1],by simp [noMark,h2]⟩
-  refine ⟨⟨rfl,fun l v ht hl => .inr ⟨?_,fun _ e => by cases e⟩,fun i b a hb ha => ⟨b,hb,ha⟩⟩,⟨rfl,fun l v ht hl => ?_,fun i b a hb ha => ?_⟩⟩
+    exact ⟨by simp [Pure,refs,h1],by simp [noMark,h2]⟩
+  refine ⟨calmer_of rfl (fun l v ht hl => .inr ⟨(fun _ e => by cases e),?_⟩) (fun i b a hb ha => ⟨b,hb,ha⟩),calmer_of rfl (fun l v ht hl => ?_) (fun i b a hb ha => ?_)⟩
   · cases l <;> first | exact hl | exact absurd rfl ht
-  · have old : ∀ {l v}, Lies g ρ st l v → (Bland g st v ∧ ∀ y, nameOf l = some y → none = some y ∧ (false = true → Pure st v)) ∨ (Lies g ρ st l v ∧ ∀ y, none = some y → l ≠ .var y) :=
-      fun h => .inr ⟨h,fun _ e => by cases e⟩
+  · have old : ∀ {l v}, Lies g ρ st l v → Bland st v ∨ ((∀ y, none = some y → l ≠ .var y) ∧ Lies g ρ st l v) :=
+      fun h => .inr ⟨(fun _ e => by cases e),h⟩
     cases l with
     | out y e =>
       obtain ⟨j,b,hj,hb,hli,hg⟩ := hl
       rcases fwd _ b hb with h | ⟨_,rfl⟩
       · exact old ⟨j,b,hj,h,hli,hg⟩
-      · exact .inl ⟨plain.get hg,fun _ e => by cases e⟩
+      · exact .inl (plain.get hg)
     | node =>
       obtain ⟨i,b,⟨b1,hb1,ha⟩,hb,hli,rfl⟩ := hl
       rw [hb] at hb1; cases hb1
