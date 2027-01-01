@@ -1,0 +1,152 @@
+shape 73:1 some (Ku.Base.Do.def_
+  1
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.num
+     (Ku.Base.NumE.cut
+       0
+       255
+       (Ku.Base.NumE.cut
+         0
+         255
+         (Ku.Base.NumE.at_ { root := Ku.Base.Root.var 0, way := [Ku.Base.Step.to, Ku.Base.Step.part 0] })))]) rho=[(0, 44)] vals=[(0, 44, some (Ku.Base.Val.ref 30 [] false none 10 false))]
+shape 73:0 some (Ku.Base.Do.join) rho=[(0, 44)] vals=[(0, 44, some (Ku.Base.Val.ref 30 [] false none 10 false))]
+shape 79:23 some (Ku.Base.Do.call 11 (Ku.Base.Who.fn 73) [10]) rho=[(10, 43), (4, 42), (9, 41), (8, 34), (7, 33), (3, 32), (2, 31), (1, 30), (6, 29)] vals=[(10, 43, some (Ku.Base.Val.ref 30 [] false none 10 false)),
+ (4, 42, some (Ku.Base.Val.ref 30 [] false none 10 false)),
+ (9, 41, some (Ku.Base.Val.ref 30 [] false none 10 false)),
+ (8, 34, some (Ku.Base.Val.ref 30 [] false none 10 false)),
+ (7, 33, some (Ku.Base.Val.ref 30 [] true none 7 false)),
+ (3, 32, some (Ku.Base.Val.int 1)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] true none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:22 some (Ku.Base.Do.def_
+  10
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 4, way := [Ku.Base.Step.to] } false (Ku.Base.View.one)]) rho=[(4, 42), (9, 41), (8, 34), (7, 33), (3, 32), (2, 31), (1, 30), (6, 29)] vals=[(4, 42, some (Ku.Base.Val.ref 30 [] false none 10 false)),
+ (9, 41, some (Ku.Base.Val.ref 30 [] false none 10 false)),
+ (8, 34, some (Ku.Base.Val.ref 30 [] false none 10 false)),
+ (7, 33, some (Ku.Base.Val.ref 30 [] true none 7 false)),
+ (3, 32, some (Ku.Base.Val.int 1)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] true none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:21 some (Ku.Base.Do.def_ 4 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 9, way := [] } false]) rho=[(4, 42), (9, 41), (8, 34), (7, 33), (3, 32), (2, 31), (1, 30), (6, 29)] vals=[(4, 42, some (Ku.Base.Val.none)),
+ (9, 41, some (Ku.Base.Val.ref 30 [] false none 10 false)),
+ (8, 34, some (Ku.Base.Val.ref 30 [] false none 10 false)),
+ (7, 33, some (Ku.Base.Val.ref 30 [] true none 7 false)),
+ (3, 32, some (Ku.Base.Val.int 1)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] true none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:20 some (Ku.Base.Do.begin_ 4 (Ku.Base.Val.none)) rho=[(9, 41), (8, 34), (7, 33), (3, 32), (2, 31), (1, 30), (6, 29)] vals=[(9, 41, some (Ku.Base.Val.ref 30 [] false none 10 false)),
+ (8, 34, some (Ku.Base.Val.ref 30 [] false none 10 false)),
+ (7, 33, some (Ku.Base.Val.ref 30 [] true none 7 false)),
+ (3, 32, some (Ku.Base.Val.int 1)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] true none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:19 some (Ku.Base.Do.call 9 (Ku.Base.Who.fn 77) [8]) rho=[(8, 34), (7, 33), (3, 32), (2, 31), (1, 30), (6, 29)] vals=[(8, 34, some (Ku.Base.Val.ref 30 [] false none 10 false)),
+ (7, 33, some (Ku.Base.Val.ref 30 [] true none 7 false)),
+ (3, 32, some (Ku.Base.Val.int 1)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] true none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:18 some (Ku.Base.Do.def_
+  8
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 2, way := [Ku.Base.Step.to] } false (Ku.Base.View.one)]) rho=[(7, 33), (3, 32), (2, 31), (1, 30), (6, 29)] vals=[(7, 33, some (Ku.Base.Val.ref 30 [] true none 7 false)),
+ (3, 32, some (Ku.Base.Val.int 1)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] true none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:17 some (Ku.Base.Do.put { root := Ku.Base.Root.var 2, way := [] } 7) rho=[(7, 33), (3, 32), (2, 31), (1, 30), (6, 29)] vals=[(7, 33, some (Ku.Base.Val.ref 30 [] true none 7 false)),
+ (3, 32, some (Ku.Base.Val.int 1)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] false none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:16 some (Ku.Base.Do.def_
+  7
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 2, way := [Ku.Base.Step.to] } true (Ku.Base.View.other)]) rho=[(3, 32), (2, 31), (1, 30), (6, 29)] vals=[(3, 32, some (Ku.Base.Val.int 1)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] false none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:15 some (Ku.Base.Do.point) rho=[(3, 32), (2, 31), (1, 30), (6, 29)] vals=[(3, 32, some (Ku.Base.Val.int 1)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] false none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:14 some (Ku.Base.Do.look { root := Ku.Base.Root.var 3, way := [] } true) rho=[(3, 32), (2, 31), (1, 30), (6, 29)] vals=[(3, 32, some (Ku.Base.Val.int 1)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] false none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:13 some (Ku.Base.Do.look { root := Ku.Base.Root.var 2, way := [] } true) rho=[(3, 32), (2, 31), (1, 30), (6, 29)] vals=[(3, 32, some (Ku.Base.Val.int 1)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] false none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:12 some (Ku.Base.Do.head) rho=[(3, 32), (2, 31), (1, 30), (6, 29)] vals=[(3, 32, some (Ku.Base.Val.int 1)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] false none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:11 some (Ku.Base.Do.point) rho=[(3, 32), (2, 31), (1, 30), (6, 29)] vals=[(3, 32, some (Ku.Base.Val.int 1)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] false none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:10 some (Ku.Base.Do.def_ 3 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.any))]) rho=[(3, 32), (2, 31), (1, 30), (6, 29)] vals=[(3, 32, some (Ku.Base.Val.none)),
+ (2, 31, some (Ku.Base.Val.ref 30 [] false none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:9 some (Ku.Base.Do.begin_ 3 (Ku.Base.Val.none)) rho=[(2, 31), (1, 30), (6, 29)] vals=[(2, 31, some (Ku.Base.Val.ref 30 [] false none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:8 some (Ku.Base.Do.look { root := Ku.Base.Root.var 1, way := [] } false) rho=[(2, 31), (1, 30), (6, 29)] vals=[(2, 31, some (Ku.Base.Val.ref 30 [] false none 7 false)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:7 some (Ku.Base.Do.def_
+  2
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 1, way := [] } false (Ku.Base.View.some_)]) rho=[(2, 31), (1, 30), (6, 29)] vals=[(2, 31, some (Ku.Base.Val.none)),
+ (1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:6 some (Ku.Base.Do.begin_ 2 (Ku.Base.Val.none)) rho=[(1, 30), (6, 29)] vals=[(1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:5 some (Ku.Base.Do.look { root := Ku.Base.Root.var 1, way := [] } false) rho=[(1, 30), (6, 29)] vals=[(1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:4 some (Ku.Base.Do.aim { root := Ku.Base.Root.var 1, way := [] }) rho=[(1, 30), (6, 29)] vals=[(1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:3 some (Ku.Base.Do.def_ 1 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 6, way := [] } false]) rho=[(1, 30), (6, 29)] vals=[(1, 30, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)),
+ (6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:2 some (Ku.Base.Do.begin_ 1 (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0)) rho=[(6, 29)] vals=[(6, 29, some (Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0))]
+shape 79:1 some (Ku.Base.Do.call 6 (Ku.Base.Who.fn 74) []) rho=[] vals=[]
+shape 79:0 some (Ku.Base.Do.join) rho=[] vals=[]
+shape 69:2 some (Ku.Base.Do.call 2 (Ku.Base.Who.val 1) []) rho=[(1, 24), (0, 23)] vals=[(1, 24, some (Ku.Base.Val.code 79 [])), (0, 23, some (Ku.Base.Val.code 79 []))]
+shape 69:1 some (Ku.Base.Do.def_ 1 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 0, way := [] } false]) rho=[(0, 23)] vals=[(0, 23, some (Ku.Base.Val.code 79 []))]
+shape 69:0 some (Ku.Base.Do.join) rho=[(0, 23)] vals=[(0, 23, some (Ku.Base.Val.code 79 []))]
+shape 78:10 some (Ku.Base.Do.call 11 (Ku.Base.Who.fn 69) [10]) rho=[(10, 22), (9, 21), (8, 20), (7, 14), (6, 13)] vals=[(10, 22, some (Ku.Base.Val.code 79 [])),
+ (9, 21, some (Ku.Base.Val.tup [Ku.Base.Val.int 2, Ku.Base.Val.int 602])),
+ (8, 20, some (Ku.Base.Val.tup [Ku.Base.Val.int 2, Ku.Base.Val.int 602])),
+ (7, 14, some (Ku.Base.Val.ref 8 [] true (some (0, 600)) 0 false)),
+ (6, 13, some (Ku.Base.Val.ref 8 [] true (some (0, 600)) 0 false))]
+shape 78:9 some (Ku.Base.Do.def_ 10 (Ku.Base.Make.clo 79 []) []) rho=[(9, 21), (8, 20), (7, 14), (6, 13)] vals=[(9, 21, some (Ku.Base.Val.tup [Ku.Base.Val.int 2, Ku.Base.Val.int 602])),
+ (8, 20, some (Ku.Base.Val.tup [Ku.Base.Val.int 2, Ku.Base.Val.int 602])),
+ (7, 14, some (Ku.Base.Val.ref 8 [] true (some (0, 600)) 0 false)),
+ (6, 13, some (Ku.Base.Val.ref 8 [] true (some (0, 600)) 0 false))]
+shape 78:8 some (Ku.Base.Do.put { root := Ku.Base.Root.glob 9, way := [] } 9) rho=[(9, 21), (8, 20), (7, 14), (6, 13)] vals=[(9, 21, some (Ku.Base.Val.tup [Ku.Base.Val.int 2, Ku.Base.Val.int 602])),
+ (8, 20, some (Ku.Base.Val.tup [Ku.Base.Val.int 2, Ku.Base.Val.int 602])),
+ (7, 14, some (Ku.Base.Val.ref 8 [] true (some (0, 600)) 0 false)),
+ (6, 13, some (Ku.Base.Val.ref 8 [] true (some (0, 600)) 0 false))]
+shape 78:7 some (Ku.Base.Do.def_ 9 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 8, way := [] } false]) rho=[(8, 20), (7, 14), (6, 13)] vals=[(8, 20, some (Ku.Base.Val.tup [Ku.Base.Val.int 2, Ku.Base.Val.int 602])),
+ (7, 14, some (Ku.Base.Val.ref 8 [] true (some (0, 600)) 0 false)),
+ (6, 13, some (Ku.Base.Val.ref 8 [] true (some (0, 600)) 0 false))]
+shape 78:6 some (Ku.Base.Do.call 8 (Ku.Base.Who.fn 0) [7]) rho=[(7, 14), (6, 13)] vals=[(7, 14, some (Ku.Base.Val.ref 8 [] true (some (0, 600)) 0 false)),
+ (6, 13, some (Ku.Base.Val.ref 8 [] true (some (0, 600)) 0 false))]
+shape 78:5 some (Ku.Base.Do.def_ 7 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 6, way := [] } false]) rho=[(6, 13)] vals=[(6, 13, some (Ku.Base.Val.ref 8 [] true (some (0, 600)) 0 false))]
+shape 78:4 some (Ku.Base.Do.size 6 (Ku.Base.NumE.lit 600)) rho=[(6, 13)] vals=[(6, 13, some (Ku.Base.Val.ref 8 [] true (some (0, 600)) 0 false))]
+shape 78:3 some (Ku.Base.Do.def_
+  6
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.glob 8, way := [] } true (Ku.Base.View.all)]) rho=[] vals=[]
+shape 78:2 some (Ku.Base.Do.aim { root := Ku.Base.Root.glob 8, way := [] }) rho=[] vals=[]
+shape 78:1 some (Ku.Base.Do.point) rho=[] vals=[]
+shape 78:0 some (Ku.Base.Do.join) rho=[] vals=[]
+shape seed 3
+traced
