@@ -1,4 +1,4 @@
-import Ku.Finds
+import Ku.EventReached
 /-! # The moves: to read, to write, to lend, and to be good for nothing any more -/
 namespace Ku.Cover
 set_option autoImplicit true
@@ -85,15 +85,8 @@ theorem tri_told' {F : W → Prop} (hF : ∀ w s, F w → F { w with sum := s })
     · exact .inr (.inr (.inl h))
   · exact tri_tell (fun s => ⟨fun _ h => h, fun _ h => h, fun _ h => mem_un.mpr (.inl h), fun _ h => h, fun _ h => h⟩) fun w h hu => ⟨hF _ _ h, .inr (.inr (.inr (hu.writes _ (mem_un.mpr (.inr (List.mem_singleton.mpr rfl))))))⟩
 theorem tri_told {F : Fact → Prop} : Tri c (fun w => F w.f) (told a how) fun _ w => F w.f := (tri_told' (F := fun w => F w.f) fun _ _ h => h).post fun _ _ h => h.1
-theorem tri_holders {P : W → Prop} : Tri c P (holders a how) fun _ w => P w := by
-  unfold holders
-  refine by_read ?_
-  refine by_get fun w0 => ?_
-  refine (tri_forM (Z := fun _ => True) fun v _ => ?_).post fun _ _ h => h.1.2
-  refine (tri_forM (Z := fun _ => True) fun l _ => ?_).post fun _ _ h => ⟨h.1, trivial⟩
-  split
-  · exact tri_err
-  · exact tri_pure fun _ h => ⟨h, trivial⟩
+theorem tri_holders {P : W → Prop} : Tri c P (holders a how) fun _ w => P w :=
+  tri_holders_checked.post fun _ _ h => h.1
 /-- Something is done; `G`: what is known then. -/
 theorem tri_act {F G : Fact → Prop} (hF : ∀ now f, F f → G (c.actOn now a how by_ (busy.all (·.contains a.loc)) f)) : Tri c (fun w => F w.f) (act a how by_ busy) fun _ w => G w.f := by
   unfold act

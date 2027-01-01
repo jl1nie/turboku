@@ -497,11 +497,29 @@ def told (a : Loan) (how : Hit) : J Unit := do
   let c ← read
   if how == .read || mine || clo then pure ()
   else tell fun s => { s with writes := un s.writes [(a.loc, if c.exact a.loc then a.way else [], match how with | .turn es => es | _ => [])] }
+/-- One expansion of the loans held by a call, result, or new value. -/
+def reachedStep (w : W) (globs : Array VF) (nodes : VF) (l : List Loan) : List Loan :=
+  l.foldl (fun r a => un r (match a.loc with
+    | .var x => (w.f.vs.getD x {}).loans
+    | .glob g => (globs.getD g {}).loans
+    | .out .. => (w.f.outs.filter (·.1 == a.loc)).flatMap (·.2.loans)
+    | .node => nodes.loans
+    | _ => [])) l
+def reached (w : W) (globs : Array VF) (nodes : VF) : Nat → List Loan → List Loan
+  | 0, l => l
+  | n + 1, l =>
+    let m := reachedStep w globs nodes l
+    if m.all l.contains then l else reached w globs nodes n m
 /-- What a call has got that goes on now. -/
 def holders (a : Loan) (how : Hit) : J Unit := do
   let c ← read
   let w ← get
-  w.held.forM fun v => v.loans.forM fun l => match c.hits a how false l with | some w => err s!"R8 done while a call, a result or a new value has something else: {w}" | none => pure ()
+  w.held.forM fun v => do
+    let ls := if how == .read then v.loans else reached w c.t.globs c.t.nodes (w.f.vs.size + c.t.globs.size + 4) v.loans
+    -- A fuel cutoff is not a proof that all the reachable loans were checked.
+    if how != .read && !(reachedStep w c.t.globs c.t.nodes ls).all ls.contains then
+      err "R8 could not complete held-loan closure"
+    ls.forM fun l => match c.hits a how false l with | some w => err s!"R8 done while a call, a result or a new value has something else: {w}" | none => pure ()
 /-- Something is done there. `busy`: the places that somebody holds, if that was asked for before. -/
 def act (a : Loan) (how : Hit) (by_ : List Nat := []) (busy : Option (List Loc) := .none) : J Unit := do
   told a how

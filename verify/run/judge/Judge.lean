@@ -452,6 +452,19 @@ def lentNow : J (List Loc) := do
   let w ← get
   let add (l : List Loc) (v : VF) : List Loc := v.loans.foldl (fun l a => if l.contains a.loc then l else a.loc :: l) l
   return w.held.foldl add (w.f.outs.foldl (fun l (_, v) => add l v) (w.f.vs.foldl add []))
+/-- One expansion of the loans held by a call, result, or new value. -/
+def reachedStep (w : W) (globs : Array VF) (nodes : VF) (l : List Loan) : List Loan :=
+  l.foldl (fun r a => un r (match a.loc with
+    | .var x => (w.f.vs.getD x {}).loans
+    | .glob g => (globs.getD g {}).loans
+    | .out .. => (w.f.outs.filter (·.1 == a.loc)).flatMap (·.2.loans)
+    | .node => nodes.loans
+    | _ => [])) l
+def reached (w : W) (globs : Array VF) (nodes : VF) : Nat → List Loan → List Loan
+  | 0, l => l
+  | n + 1, l =>
+    let m := reachedStep w globs nodes l
+    if m.all l.contains then l else reached w globs nodes n m
 /-- Something is done there. `busy`: the places that somebody holds, if that was asked for before. -/
 def act (a : Loan) (how : Hit) (by_ : List Nat := []) (busy : Option (List Loc) := .none) : J Unit := do
   if how != .read && !(← mine a.loc) && !(← ofClo a.loc) then
@@ -482,7 +495,13 @@ def act (a : Loan) (how : Hit) (by_ : List Nat := []) (busy : Option (List Loc) 
       for l in v.loans do if l.loc != .node then if let some w ← hits l a how false then
         let now := (← get).now
         upd fun f => { f with outs := f.outs.map fun (k, v) => (k, if k == o then { v with has := .bad s!"{w} #{now}" } else v) }; break
-    for v in (← get).held do for l in v.loans do if let some w ← hits l a how false then err s!"R8 done while a call, a result or a new value has something else: {w}"
+    let c ← read
+    let w ← get
+    for v in w.held do
+      let ls := if how == .read then v.loans else reached w c.t.globs c.t.nodes (w.f.vs.size + c.t.globs.size + 4) v.loans
+      if how != .read && !(reachedStep w c.t.globs c.t.nodes ls).all ls.contains then
+        err "R8 could not complete held-loan closure"
+      for l in ls do if let some w ← hits l a how false then err s!"R8 done while a call, a result or a new value has something else: {w}"
   if how != .read then upd fun f => { f with more := none, asked := match f.asked with | some (p, l, v) => if v.contains a.loc then none else some (p, l, v) | none => none }
 abbrev write := @act
 structure Found where
