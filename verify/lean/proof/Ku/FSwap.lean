@@ -115,7 +115,7 @@ def swapJ (old : Nat) (p : Place) (x : Nat) (gone : List (Nat × Bool)) : J Unit
   | some y =>
     -- The mark that it had goes with what it had: what comes now is another one.
     if was.marks.contains y then renames y old
-    bringing [was.v] (gets y g)
+    bringing [was.v] (gets y (g.given was y old))
   | none =>
     bringing [g.v, was.v] (for a in r.at_ do write a (.of turn) r.by_)
     for a in r.at_ do store a g r.ty false (r.at_.length == 1 && a.way.isEmpty)
@@ -130,7 +130,7 @@ def swapJ (old : Nat) (p : Place) (x : Nat) (gone : List (Nat × Bool)) : J Unit
             let m := { m with var := old }
             upd fun f => { f with marks := m :: (if a.way.isEmpty then f.marks.filter (·.var != y) else f.marks) }
           g.marks.forM fun n => renames n y
-  gets old { was with marks := if whole.any was.marks.contains then [old] else was.marks }
+  gets old (was.taken whole r.at_ old)
   cleanJ gone
 
 theorem swap_judge {node : Ku.Mean.Node} {old x : Nat} {p : Place}
@@ -228,12 +228,20 @@ theorem swap_writes_more_none {c : Cx} {r : Found} {G was : Judge.Got} {w : W}
         (by_ := r.by_) nonempty).pre fun _ _ => trivial
   exact h.spec w trivial ok
 
-def swapBindJ (old : Nat) (was : Judge.Got) (whole : Option Nat) : J Unit :=
-  gets old { was with marks := if whole.any was.marks.contains then [old] else was.marks }
+def swapBindJ (old : Nat) (r : Found) (was : Judge.Got) (whole : Option Nat) : J Unit :=
+  gets old (was.taken whole r.at_ old)
 
-theorem swapBind_other (old : Nat) (was : Judge.Got) :
-    swapBindJ old was none = gets old was := by
-  cases was; rfl
+theorem named_v (g : Judge.Got) (ms : List Nat) (x : Nat) : (g.named ms x).v = g.v := by unfold Judge.Got.named; split <;> rfl
+theorem given_v (g was : Judge.Got) (y old : Nat) : (g.given was y old).v = g.v := by unfold Judge.Got.given; split <;> rfl
+theorem given_marks (g was : Judge.Got) (y old : Nat) : (g.given was y old).marks = g.marks := by unfold Judge.Got.given; split <;> rfl
+theorem taken_v (was : Judge.Got) (whole : Option Nat) (l : List Loan) (old : Nat) : (was.taken whole l old).v = was.v := by
+  cases whole with
+  | some y => simp only [Judge.Got.taken]; split <;> rfl
+  | none =>
+    simp only [Judge.Got.taken]
+    induction l generalizing was with
+    | nil => rfl
+    | cons a l ih => rw [List.foldl_cons, ih]; split <;> simp [named_v]
 
 def swapMarksJ (old : Nat) (r : Found) (G : Judge.Got) : J Unit := do
   if ← ofD (marky · r.ty) then
@@ -251,7 +259,7 @@ def swapMarked (c : Cx) (r : Found) (G was : Judge.Got) (w : W) (old : Nat) :=
   (swapMarksJ old r G c (swapStored c r G was w)).2
 
 def swapBound (c : Cx) (r : Found) (G was : Judge.Got) (w : W) (old : Nat) :=
-  (swapBindJ old was none c (swapMarked c r G was w old)).2
+  (swapBindJ old r was none c (swapMarked c r G was w old)).2
 
 def swapOtherTailJ (c : Cx) (old : Nat) (r : Found) (G was : Judge.Got) (gone : List (Nat × Bool)) : J Unit := do
   if arenaTy c.D r.ty then anew
@@ -268,7 +276,7 @@ def swapOtherTailJ (c : Cx) (old : Nat) (r : Found) (G was : Judge.Got) (gone : 
           let m := { m with var := old }
           upd fun f => { f with marks := m :: (if a.way.isEmpty then f.marks.filter (·.var != y) else f.marks) }
         G.marks.forM fun n => renames n y
-  gets old was
+  gets old (was.taken none r.at_ old)
   cleanJ gone
 
 def swapWasOtherContJ (r : Found) (F : Judge.Got → J Unit) : J Unit := do
@@ -301,7 +309,7 @@ def swapTailJ (c : Cx) (old : Nat) (r : Found) (G was : Judge.Got) (whole : Opti
   | some y =>
     -- The mark that it had goes with what it had: what comes now is another one.
     if was.marks.contains y then renames y old
-    bringing [was.v] (gets y G)
+    bringing [was.v] (gets y (G.given was y old))
   | none =>
     bringing [G.v, was.v] (for a in r.at_ do write a (.of turn) r.by_)
     for a in r.at_ do store a G r.ty false (r.at_.length == 1 && a.way.isEmpty)
@@ -316,7 +324,7 @@ def swapTailJ (c : Cx) (old : Nat) (r : Found) (G was : Judge.Got) (whole : Opti
             let m := { m with var := old }
             upd fun f => { f with marks := m :: (if a.way.isEmpty then f.marks.filter (·.var != y) else f.marks) }
           G.marks.forM fun n => renames n y
-  gets old { was with marks := if whole.any was.marks.contains then [old] else was.marks }
+  gets old (was.taken whole r.at_ old)
   cleanJ gone
 
 def swapWasWholeJ (p : Place) (G : Judge.Got) : J Judge.Got := do
@@ -395,7 +403,7 @@ theorem swapOtherTail_noarena {c : Cx} {old : Nat} {r : Found} {G was : Judge.Go
     swapOtherTailJ c old r G was gone c w =
       cleanJ gone c (swapBound c r G was w old) := by
   unfold swapOtherTailJ swapBound swapMarked swapStored swapWritten swapWritesJ swapStoresJ swapMarksJ
-  rw [swapBind_other]
+  unfold swapBindJ
   simp only [ha,Bool.false_eq_true,ite_false,bind,ReaderT.bind,StateT.bind,ofD,read,readThe,
     MonadReaderOf.read,ReaderT.read,pure,ReaderT.pure,StateT.pure]
   by_cases hm : marky c.D r.ty = true <;> simp only [hm,ite_true,ite_false,ReaderT.bind,StateT.bind] <;> rfl
@@ -759,27 +767,26 @@ theorem swap_whole_gets_more_none {c : Cx} {w : W} {y : Nat} {G was : Judge.Got}
   rw [gets_more_fact ok']; unfold getsMore; split <;> simp [swapHeldW,more]
 
 def swapWholeOld (y old : Nat) (was : Judge.Got) : Judge.Got :=
-  {was with marks := if was.marks.contains y then [old] else was.marks}
+  was.taken (some y) [] old
 
-theorem swapBind_whole (y old : Nat) (was : Judge.Got) :
-    swapBindJ old was (some y) = gets old (swapWholeOld y old was) := rfl
+theorem swapBind_whole (y old : Nat) (r : Found) (was : Judge.Got) :
+    swapBindJ old r was (some y) = gets old (swapWholeOld y old was) := rfl
 
 def swapRenamedW (c : Cx) (w : W) (y old : Nat) (was : Judge.Got) :=
   (swapWholeRenameJ y old was c w).2
 
 def swapReplacedW (c : Cx) (w : W) (y old : Nat) (G was : Judge.Got) :=
-  (swapWholeGetsJ y G was c (swapRenamedW c w y old was)).2
+  (swapWholeGetsJ y (G.given was y old) was c (swapRenamedW c w y old was)).2
 
 def swapWholeBoundW (c : Cx) (w : W) (y old : Nat) (G was : Judge.Got) :=
-  (swapBindJ old was (some y) c (swapReplacedW c w y old G was)).2
+  (gets old (swapWholeOld y old was) c (swapReplacedW c w y old G was)).2
 
 theorem swapTail_whole_noarena {c : Cx} {old y : Nat} {r : Found} {G was : Judge.Got}
     {gone : List (Nat × Bool)} (ha : arenaTy c.D r.ty = false) (w : W) :
     swapTailJ c old r G was (some y) gone c w =
       cleanJ gone c (swapWholeBoundW c w y old G was) := by
   unfold swapTailJ swapWholeBoundW swapReplacedW swapRenamedW swapWholeRenameJ swapWholeGetsJ
-  rw [swapBind_whole]
-  unfold swapWholeOld
+  unfold swapWholeOld Judge.Got.taken
   simp only [ha,Bool.false_eq_true,ite_false,bind,ReaderT.bind,StateT.bind,ofD,read,readThe,
     MonadReaderOf.read,ReaderT.read,pure,ReaderT.pure,StateT.pure]
   by_cases h : was.marks.contains y = true <;>
@@ -1006,7 +1013,7 @@ theorem swap_other_after_read_core {S : World} {c : Cx} {g : Call} {k : Nat}
     (oldWorld : g.S.ty k old = handTy c old)
     (oldReady : ScalarReady (g.S.ty k old) u)
     (assign : ∀ s, st.write a v = .ok s →
-      AssignDeadRule c g k ρ s (swapMarked c r G was w old) old u was d) :
+      AssignDeadRule c g k ρ s (swapMarked c r G was w old) old u (was.taken none r.at_ old) d) :
     Safe (do let s ← st.write a v; Base.set s ρ old u) fun (s,ρ') =>
       ∃ g', Grown g g' ∧ s.var ρ' old = .ok u ∧
         AtCore c g' ρ' s (swapBound c r G was w old).f ∧ Live S g' k ρ' s d := by
@@ -1027,7 +1034,7 @@ theorem swap_other_after_read_core {S : World} {c : Cx} {g : Call} {k : Nat}
   obtain ⟨am,more,carried⟩ := mark s hw after hm (ht.symm ▸ hs) okM
   simp only [hw,bind,Got.bind]
   exact assign_core am hl (oldTy.symm ▸ oldfit) oldReady oldWorld
-    ((oldTy.symm.trans oldWorld) ▸ (ht ▸ carried)) oldfull (assign s hw) okB
+    (by rw [taken_v]; exact (oldTy.symm.trans oldWorld) ▸ (ht ▸ carried)) (by rw [taken_v]; exact oldfull) (assign s hw) okB
 
 structure SwapOtherCoreSide (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St)
     (a : Base.At) (r : Found) (t : Ty) (d : List Nat) (w : W)
@@ -1043,7 +1050,7 @@ structure SwapOtherCoreSide (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St)
   oldWorld : g.S.ty k old = handTy c old
   oldReady : ScalarReady (g.S.ty k old) u
   assign : ∀ s, st.write a v = .ok s →
-    AssignDeadRule c g k ρ s (swapMarked c r G was w old) old u was d
+    AssignDeadRule c g k ρ s (swapMarked c r G was w old) old u (was.taken none r.at_ old) d
 
 theorem swap_other_event_core {pr : Prog} {rest : Rest} {fuel k i x old : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {M : Form} {g : Call} {w : W} {p : Place} {t : Ty}
@@ -1292,15 +1299,14 @@ theorem swap_bind_whole_core {S : World} {c : Cx} {g : Call} {k : Nat}
     (world : g.S.ty k old = handTy c old)
     (said : Said g ρ st u (handTy c old) was.v) (full : was.v.has = .full)
     (rule : AssignDeadRule c g k ρ st w old u (swapWholeOld y old was) d)
-    (ok : Ok c (swapBindJ old was (some y) c w).2) :
+    (ok : Ok c (gets old (swapWholeOld y old was) c w).2) :
     Safe (Base.set st ρ old u) fun (s,r) =>
       ∃ g', Grown g g' ∧ s.var r old = .ok u ∧
-        AtCore c g' r s (swapBindJ old was (some y) c w).2.f ∧
+        AtCore c g' r s (gets old (swapWholeOld y old was) c w).2.f ∧
         Live S g' k r s d := by
-  rw [swapBind_whole] at ok ⊢
   have hm : (gets old (swapWholeOld y old was) c w).2.f.more = none := by
     rw [gets_more_fact ok]; unfold getsMore; split <;> simp [more]
-  exact (assign_core (G := swapWholeOld y old was) at_ live fit ready world said full rule ok).map
+  exact (assign_core (G := swapWholeOld y old was) at_ live fit ready world (by unfold swapWholeOld; rw [taken_v]; exact said) (by unfold swapWholeOld; rw [taken_v]; exact full) rule ok).map
     fun (s,r) ⟨g',grow,read,after,hl⟩ => ⟨g',grow,read,after,hl⟩
 
 theorem swap_whole_old_ready_core {S : World} {c : Cx} {g : Call} {k : Nat}
@@ -1383,8 +1389,8 @@ theorem swap_whole_after_read_core {S : World} {c : Cx} {g : Call} {k : Nat}
     swap_whole_old_ready_core at_ live ho hb hl ss.oldTy
   obtain ⟨s,write,after,later,carried⟩ := swap_whole_set_core (S := S) (c := c) (g := g) (k := k) (ρ := ρ) (st := st)
     (d := d) (w := swapRenamedW c was.2 y old was.1) (y := y) (o := o) (b := b)
-    (v := v) (G := G) (was := was.1) ho hb hl renameAt ghostLive renameMore
-    (world.symm ▸ fit) (world.symm ▸ ready) world newSaid full ofit oldSaid off ss.dest mine okGet ss.aside
+    (v := v) (G := G.given was.1 y old) (was := was.1) ho hb hl renameAt ghostLive renameMore
+    (world.symm ▸ fit) (world.symm ▸ ready) world (by rw [given_v]; exact newSaid) (by rw [given_v]; exact full) ofit oldSaid off ss.dest mine okGet ss.aside
   have more' : (swapReplacedW c was.2 y old G was.1).f.more = none :=
     swap_whole_gets_more_none renameMore okGet
   simp only [write,bind,Got.bind]

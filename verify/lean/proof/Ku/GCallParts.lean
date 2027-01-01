@@ -164,7 +164,7 @@ def callMarks (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
       else marks := un marks [m]
     if s.backs.contains p then
       for x in had do if x.var == m && s.needs.any (fun g => x.young.contains (.glob g)) then err s!"R5 {g.name} gets a mark, and looks at a global variable that may lead to a node of its time"
-      for (q, b) in args do if q != p && b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
+      for (_, b) in args do if b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
       back m
     else if !s.keeps.contains p then upd fun f => { f with marks := f.marks.filter (·.var != m) }
   -- One that was lent is another one now: all nodes that are made from the call on are of its time.
@@ -236,7 +236,10 @@ def callRes (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : Bo
     -- It gets its name where the result goes.
     upd fun f => { f with marks := ⟨1000000, ar', [], [], []⟩ :: f.marks }
     marks := un marks [1000000]
-  return { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  let r : Got := { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  -- A mark that comes back is known by another name, and a node that was made there may be of the time of one that was made there.
+  let r := if marks.contains 1000006 then r.named (args.flatMap (·.2.marks)) 1000006 else r
+  return if marks.contains 1000000 && made.any (·.1 == none) then { r with young := r.young ++ [(1000000, true)] } else r
 /-- From there on. -/
 def callFrom0 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : Bool) (lost : Loc → Bool) (as_ : Loan → J (List Loan)) (used : List (Loc × List Loan)) (caught : J Unit) : J Got := do
   let src (l : Loc) : J (List Loc) := do match l with
@@ -309,7 +312,7 @@ def callFrom0 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
       else marks := un marks [m]
     if s.backs.contains p then
       for x in had do if x.var == m && s.needs.any (fun g => x.young.contains (.glob g)) then err s!"R5 {g.name} gets a mark, and looks at a global variable that may lead to a node of its time"
-      for (q, b) in args do if q != p && b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
+      for (_, b) in args do if b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
       back m
     else if !s.keeps.contains p then upd fun f => { f with marks := f.marks.filter (·.var != m) }
   -- One that was lent is another one now: all nodes that are made from the call on are of its time.
@@ -364,7 +367,10 @@ def callFrom0 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
     -- It gets its name where the result goes.
     upd fun f => { f with marks := ⟨1000000, ar', [], [], []⟩ :: f.marks }
     marks := un marks [1000000]
-  return { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  let r : Got := { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  -- A mark that comes back is known by another name, and a node that was made there may be of the time of one that was made there.
+  let r := if marks.contains 1000006 then r.named (args.flatMap (·.2.marks)) 1000006 else r
+  return if marks.contains 1000000 && made.any (·.1 == none) then { r with young := r.young ++ [(1000000, true)] } else r
 /-- From there on. -/
 def callFrom1 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : Bool) (lost : Loc → Bool) (as_ : Loan → J (List Loan)) (used : List (Loc × List Loan)) (caught : J Unit) (made : List (Option Loc × List Arena)) : J Got := do
   let src (l : Loc) : J (List Loc) := do match l with
@@ -431,7 +437,7 @@ def callFrom1 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
       else marks := un marks [m]
     if s.backs.contains p then
       for x in had do if x.var == m && s.needs.any (fun g => x.young.contains (.glob g)) then err s!"R5 {g.name} gets a mark, and looks at a global variable that may lead to a node of its time"
-      for (q, b) in args do if q != p && b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
+      for (_, b) in args do if b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
       back m
     else if !s.keeps.contains p then upd fun f => { f with marks := f.marks.filter (·.var != m) }
   -- One that was lent is another one now: all nodes that are made from the call on are of its time.
@@ -486,7 +492,10 @@ def callFrom1 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
     -- It gets its name where the result goes.
     upd fun f => { f with marks := ⟨1000000, ar', [], [], []⟩ :: f.marks }
     marks := un marks [1000000]
-  return { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  let r : Got := { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  -- A mark that comes back is known by another name, and a node that was made there may be of the time of one that was made there.
+  let r := if marks.contains 1000006 then r.named (args.flatMap (·.2.marks)) 1000006 else r
+  return if marks.contains 1000000 && made.any (·.1 == none) then { r with young := r.young ++ [(1000000, true)] } else r
 /-- From there on. -/
 def callFrom2 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : Bool) (lost : Loc → Bool) (as_ : Loan → J (List Loan)) (used : List (Loc × List Loan)) (caught : J Unit) (made : List (Option Loc × List Arena)) : J Got := do
   let src (l : Loc) : J (List Loc) := do match l with
@@ -548,7 +557,7 @@ def callFrom2 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
       else marks := un marks [m]
     if s.backs.contains p then
       for x in had do if x.var == m && s.needs.any (fun g => x.young.contains (.glob g)) then err s!"R5 {g.name} gets a mark, and looks at a global variable that may lead to a node of its time"
-      for (q, b) in args do if q != p && b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
+      for (_, b) in args do if b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
       back m
     else if !s.keeps.contains p then upd fun f => { f with marks := f.marks.filter (·.var != m) }
   -- One that was lent is another one now: all nodes that are made from the call on are of its time.
@@ -603,7 +612,10 @@ def callFrom2 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
     -- It gets its name where the result goes.
     upd fun f => { f with marks := ⟨1000000, ar', [], [], []⟩ :: f.marks }
     marks := un marks [1000000]
-  return { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  let r : Got := { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  -- A mark that comes back is known by another name, and a node that was made there may be of the time of one that was made there.
+  let r := if marks.contains 1000006 then r.named (args.flatMap (·.2.marks)) 1000006 else r
+  return if marks.contains 1000000 && made.any (·.1 == none) then { r with young := r.young ++ [(1000000, true)] } else r
 /-- From there on. -/
 def callFrom3 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : Bool) (lost : Loc → Bool) (as_ : Loan → J (List Loan)) (used : List (Loc × List Loan)) (caught : J Unit) (made : List (Option Loc × List Arena)) : J Got := do
   let src (l : Loc) : J (List Loc) := do match l with
@@ -653,7 +665,7 @@ def callFrom3 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
       else marks := un marks [m]
     if s.backs.contains p then
       for x in had do if x.var == m && s.needs.any (fun g => x.young.contains (.glob g)) then err s!"R5 {g.name} gets a mark, and looks at a global variable that may lead to a node of its time"
-      for (q, b) in args do if q != p && b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
+      for (_, b) in args do if b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
       back m
     else if !s.keeps.contains p then upd fun f => { f with marks := f.marks.filter (·.var != m) }
   -- One that was lent is another one now: all nodes that are made from the call on are of its time.
@@ -708,7 +720,10 @@ def callFrom3 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
     -- It gets its name where the result goes.
     upd fun f => { f with marks := ⟨1000000, ar', [], [], []⟩ :: f.marks }
     marks := un marks [1000000]
-  return { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  let r : Got := { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  -- A mark that comes back is known by another name, and a node that was made there may be of the time of one that was made there.
+  let r := if marks.contains 1000006 then r.named (args.flatMap (·.2.marks)) 1000006 else r
+  return if marks.contains 1000000 && made.any (·.1 == none) then { r with young := r.young ++ [(1000000, true)] } else r
 /-- From there on. -/
 def callFrom4 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : Bool) (lost : Loc → Bool) (as_ : Loan → J (List Loan)) (used : List (Loc × List Loan)) (caught : J Unit) (made : List (Option Loc × List Arena)) : J Got := do
   let src (l : Loc) : J (List Loc) := do match l with
@@ -755,7 +770,7 @@ def callFrom4 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
       else marks := un marks [m]
     if s.backs.contains p then
       for x in had do if x.var == m && s.needs.any (fun g => x.young.contains (.glob g)) then err s!"R5 {g.name} gets a mark, and looks at a global variable that may lead to a node of its time"
-      for (q, b) in args do if q != p && b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
+      for (_, b) in args do if b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
       back m
     else if !s.keeps.contains p then upd fun f => { f with marks := f.marks.filter (·.var != m) }
   -- One that was lent is another one now: all nodes that are made from the call on are of its time.
@@ -810,7 +825,10 @@ def callFrom4 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
     -- It gets its name where the result goes.
     upd fun f => { f with marks := ⟨1000000, ar', [], [], []⟩ :: f.marks }
     marks := un marks [1000000]
-  return { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  let r : Got := { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  -- A mark that comes back is known by another name, and a node that was made there may be of the time of one that was made there.
+  let r := if marks.contains 1000006 then r.named (args.flatMap (·.2.marks)) 1000006 else r
+  return if marks.contains 1000000 && made.any (·.1 == none) then { r with young := r.young ++ [(1000000, true)] } else r
 /-- From there on. -/
 def callFrom5 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : Bool) (lost : Loc → Bool) (as_ : Loan → J (List Loan)) (used : List (Loc × List Loan)) (caught : J Unit) (made : List (Option Loc × List Arena)) : J Got := do
   let src (l : Loc) : J (List Loc) := do match l with
@@ -856,7 +874,7 @@ def callFrom5 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
       else marks := un marks [m]
     if s.backs.contains p then
       for x in had do if x.var == m && s.needs.any (fun g => x.young.contains (.glob g)) then err s!"R5 {g.name} gets a mark, and looks at a global variable that may lead to a node of its time"
-      for (q, b) in args do if q != p && b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
+      for (_, b) in args do if b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
       back m
     else if !s.keeps.contains p then upd fun f => { f with marks := f.marks.filter (·.var != m) }
   -- One that was lent is another one now: all nodes that are made from the call on are of its time.
@@ -911,7 +929,10 @@ def callFrom5 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
     -- It gets its name where the result goes.
     upd fun f => { f with marks := ⟨1000000, ar', [], [], []⟩ :: f.marks }
     marks := un marks [1000000]
-  return { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  let r : Got := { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  -- A mark that comes back is known by another name, and a node that was made there may be of the time of one that was made there.
+  let r := if marks.contains 1000006 then r.named (args.flatMap (·.2.marks)) 1000006 else r
+  return if marks.contains 1000000 && made.any (·.1 == none) then { r with young := r.young ++ [(1000000, true)] } else r
 /-- From there on. -/
 def callFrom6 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : Bool) (lost : Loc → Bool) (as_ : Loan → J (List Loan)) (used : List (Loc × List Loan)) (caught : J Unit) (made : List (Option Loc × List Arena)) : J Got := do
   let src (l : Loc) : J (List Loc) := do match l with
@@ -952,7 +973,7 @@ def callFrom6 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
       else marks := un marks [m]
     if s.backs.contains p then
       for x in had do if x.var == m && s.needs.any (fun g => x.young.contains (.glob g)) then err s!"R5 {g.name} gets a mark, and looks at a global variable that may lead to a node of its time"
-      for (q, b) in args do if q != p && b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
+      for (_, b) in args do if b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
       back m
     else if !s.keeps.contains p then upd fun f => { f with marks := f.marks.filter (·.var != m) }
   -- One that was lent is another one now: all nodes that are made from the call on are of its time.
@@ -1007,7 +1028,10 @@ def callFrom6 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
     -- It gets its name where the result goes.
     upd fun f => { f with marks := ⟨1000000, ar', [], [], []⟩ :: f.marks }
     marks := un marks [1000000]
-  return { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  let r : Got := { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  -- A mark that comes back is known by another name, and a node that was made there may be of the time of one that was made there.
+  let r := if marks.contains 1000006 then r.named (args.flatMap (·.2.marks)) 1000006 else r
+  return if marks.contains 1000000 && made.any (·.1 == none) then { r with young := r.young ++ [(1000000, true)] } else r
 /-- From there on. -/
 def callFrom7 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : Bool) (lost : Loc → Bool) (as_ : Loan → J (List Loan)) (used : List (Loc × List Loan)) (caught : J Unit) (made : List (Option Loc × List Arena)) (marks : List Nat) : J Got := do
   let src (l : Loc) : J (List Loc) := do match l with
@@ -1062,7 +1086,10 @@ def callFrom7 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : 
     -- It gets its name where the result goes.
     upd fun f => { f with marks := ⟨1000000, ar', [], [], []⟩ :: f.marks }
     marks := un marks [1000000]
-  return { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  let r : Got := { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  -- A mark that comes back is known by another name, and a node that was made there may be of the time of one that was made there.
+  let r := if marks.contains 1000006 then r.named (args.flatMap (·.2.marks)) 1000006 else r
+  return if marks.contains 1000000 && made.any (·.1 == none) then { r with young := r.young ++ [(1000000, true)] } else r
 theorem from_0 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : Bool) (lost : Loc → Bool) (as_ : Loan → J (List Loan)) (used : List (Loc × List Loan)) (caught : J Unit) : callFrom0 c s g args known lost as_ used caught = (callMade c s g args known lost as_ >>= fun made => callFrom1 c s g args known lost as_ used caught made) := by
   funext c0 w; cases known <;> rfl
 theorem from_1 (c : Cx) (s : Sum) (g : FunI) (args : List (Nat × Got)) (known : Bool) (lost : Loc → Bool) (as_ : Loan → J (List Loan)) (used : List (Loc × List Loan)) (caught : J Unit) (made : List (Option Loc × List Arena)) : callFrom1 c s g args known lost as_ used caught made = (callStore c s g args known lost as_ >>= fun _ => callFrom2 c s g args known lost as_ used caught made) := by

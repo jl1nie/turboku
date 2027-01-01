@@ -1,0 +1,472 @@
+### mark taken out behind a reference
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: Option<arena.Mark>, n: Shared<N> }
+fn f(h: &mut H) { let t = replace(&mut h.m, None)
+ if let Some(m) = t { arena.back(m)
+ let z = new N(y4)
+ see(h.n.v[..]) } }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let k = new N(z2)
+ var h = H(Some(m), k)
+ f(&mut h) }
+### mark taken out here
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: Option<arena.Mark>, n: Shared<N> }
+
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let k = new N(z2)
+ var h = H(Some(m), k)
+ let t = replace(&mut h.m, None)
+ if let Some(m) = t { arena.back(m)
+ let z = new N(y4)
+ see(h.n.v[..]) } }
+### a new mark for an old one, then back
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: Option<arena.Mark>, n: Shared<N> }
+
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ var h = H(Some(m), new N(z2))
+ let m2 = mark()
+ let t = replace(&mut h.m, Some(m2))
+ if let Some(m) = t { arena.back(m)
+ let z = new N(y4)
+ see(h.n.v[..]) } }
+### fine: the newer mark goes back
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: Option<arena.Mark>, n: Shared<N> }
+
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ var h = H(None, new N(z2))
+ let m2 = mark()
+ h.m = Some(m2)
+ let t = replace(&mut h.m, None)
+ if let Some(m) = t { arena.back(m)
+ let z = new N(y4)
+ see(h.n.v[..]) }
+ arena.stay(m) }
+### the whole replaced
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let k = new N(z2)
+ var h = H(m, k)
+ let m2 = mark()
+ let o = replace(&mut h, H(m2, k))
+ let H(m, n) = o
+ arena.back(m)
+ let z = new N(y4)
+ see(h.n.v[..]) }
+### the whole replaced, the old one seen
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let k = new N(z2)
+ var h = H(m, k)
+ let m2 = mark()
+ let o = replace(&mut h, H(m2, k))
+ let H(m, n) = o
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..]) }
+### fine: the whole replaced, the new one goes back
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let k = new N(z2)
+ var h = H(m, k)
+ let m2 = mark()
+ let o = replace(&mut h, H(m2, k))
+ let H(m, n) = h
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..])
+ let H(a, b) = o
+ arena.stay(a) }
+### another node is put in later
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let k = new N(z2)
+ let m = mark()
+ var h = H(m, k)
+ h.n = new N(z2)
+ let H(m, n) = h
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..]) }
+### another node is put in by a function
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+fn g(h: &mut H) { h.n = new N(z2) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let k = new N(z2)
+ let m = mark()
+ var h = H(m, k)
+ g(&mut h)
+ let H(m, n) = h
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..]) }
+### another node given to a function
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+fn g(h: &mut H, n: Shared<N>) { h.n = n }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let k = new N(z2)
+ let m = mark()
+ var h = H(m, k)
+ let q = new N(z2)
+ g(&mut h, q)
+ let H(m, n) = h
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..]) }
+### an element of a list
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var l: [..2]H = []
+ let m = mark()
+ l.push(H(m, new N(z2)))
+ let t = l.pop()
+ if let Some(x) = t { let H(m, n) = x
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..]) } }
+### captured both
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+fn run(f: &fn()) { f() }
+
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let k = new N(z2)
+ var h = Some(H(m, k))
+ run(|| { let t = replace(&mut h, None)
+ if let Some(x) = t { let H(m, n) = x
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..]) } }) }
+### captured mark and node apart
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+fn run(f: &fn()) { f() }
+
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var om = Some(mark())
+ let k = new N(z2)
+ run(|| { let t = replace(&mut om, None)
+ if let Some(m) = t { arena.back(m)
+ let z = new N(y4)
+ see(k.v[..]) } }) }
+### own struct goes back and looks
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+own struct H { m: arena.Mark, n: Shared<N> } drop fh
+fn fh(x: H) { let H(m, n) = x
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..]) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let h = H(m, new N(z2))
+ print("x") }
+### made by a function with a new node
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+fn f() -> H { let m = mark()
+ return H(m, new N(z2)) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let H(m, n) = f()
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..]) }
+### a function adds the node
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+fn f(m: arena.Mark) -> H { return H(m, new N(z2)) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let H(m, n) = f(mark())
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..]) }
+### a function joins both
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+fn f(m: arena.Mark, n: Shared<N>) -> H { return H(m, n) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let k = new N(z2)
+ let H(m, n) = f(m, k)
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..]) }
+### fine: a function joins both, older
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+fn f(m: arena.Mark, n: Shared<N>) -> H { return H(m, n) }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let k = new N(z2)
+ let m = mark()
+ let H(m, n) = f(m, k)
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..]) }
+### fine: a mark comes back alone
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+fn f(h: H) -> arena.Mark { let H(m, n) = h
+ see(n.v[..])
+ return m }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let m2 = f(H(m, new N(z2)))
+ arena.back(m2) }
+### a mark comes back alone, node kept
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+fn f(h: H) -> arena.Mark { let H(m, n) = h
+ see(n.v[..])
+ return m }
+fn main() { trees = unsafe { arena.new(&mut room) }
+ let m = mark()
+ let k = new N(z2)
+ let m = f(H(m, k))
+ arena.back(m)
+ let z = new N(y4)
+ see(k.v[..]) }
+### an element of an array of Option
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var l: [2]Option<H>
+ let m = mark()
+ l[0] = Some(H(m, new N(z2)))
+ let t = replace(&mut l[0], None)
+ if let Some(x) = t { let H(m, n) = x
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..]) } }
+### an element, by replace
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var l: [2]Option<H>
+ let m = mark()
+ let o = replace(&mut l[0], Some(H(m, new N(z2))))
+ let t = replace(&mut l[0], None)
+ if let Some(x) = t { let H(m, n) = x
+ arena.back(m)
+ let z = new N(y4)
+ see(n.v[..]) } }
+### an element, another one seen
+use arena
+struct N { v: [2]u8 } new unsafe tree
+let z2: [2]u8 = [7, 7]
+let y4: [2]u8 = [85, 85]
+var room: [400]u8
+var trees: arena.Arena
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn mark() -> arena.Mark { return unsafe { arena.mark(&mut trees) } }
+fn see(s: []u8) { print("{s[0]} ") }
+struct H { m: arena.Mark, n: Shared<N> }
+
+fn main() { trees = unsafe { arena.new(&mut room) }
+ var l: [2]Option<H>
+ let m = mark()
+ let m2 = mark()
+ let a = replace(&mut l[0], Some(H(m, new N(z2))))
+ let b = replace(&mut l[1], Some(H(m2, new N(z2))))
+ let t = replace(&mut l[0], None)
+ if let Some(x) = t { let H(m, n) = x
+ arena.back(m)
+ let z = new N(y4)
+ if let Some(ref y) = l[1] { see(y.n.v[..]) } } }

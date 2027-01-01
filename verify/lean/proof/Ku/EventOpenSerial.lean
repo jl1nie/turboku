@@ -29,7 +29,7 @@ def openBindJ (c : Cx) (r : Found) (marks : List Nat)
     (all : List (Nat × Judge.Got)) : J Unit :=
     let holds := all.filter fun (x, _) => marky c.D (c.f.types.getD x .void)
     -- Each name that has marks in it may have any of them.
-    forIn all PUnit.unit fun x _ => do
+    forIn (openNamed (holds.map (·.1)) marks all) PUnit.unit fun x _ => do
       if holds.any (·.1 == x.1) then
         upd fun f => { f with marks := (f.marks.filter fun (m : MF) => marks.contains m.var).map (fun m => { m with var := 1000005 }) ++ f.marks }
         -- An enum of which no mark is known has none: nobody gets here.

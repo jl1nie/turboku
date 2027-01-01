@@ -764,6 +764,12 @@ def part (p : Part) (names : Bool := false) : J Got := do match p with
     let y := (← get).f.marks.map fun m => (m.var, if isClass m.var then own.contains m.arenas else m.arenas.isEmpty || last.isEmpty || last.any m.arenas.contains)
     return { v := { has := .full, loans := [loan (.node) (true)] }, young := y, sure := y.filterMap fun (m, y) => if y then some m else none }
   | .fn k => return { v := { has := .full, codes := [k] }, sure := ← allMarks }
+/-- The mark `m` in it is called `x` from here on: what is of the time of the one is of the time of the other. -/
+def Got.named (g : Got) (ms : List Nat) (x : Nat) : Got :=
+  if ms.isEmpty then g else
+  { g with young := g.young ++ (g.young.filter fun (n, _) => ms.contains n).map fun (_, y) => (x, y), sure := if ms.all g.sure.contains then un g.sure [x] else g.sure }
+/-- The mark that was called `m` is called `x` now, and `m` is another one. -/
+def Got.renamed (g : Got) (m x : Nat) : Got := { g with young := g.young.map fun (n, y) => (if n == m then x else n, y), sure := g.sure.map fun n => if n == m then x else n }
 /-- A variable gets it. -/
 def gets (x : Nat) (g : Got) : J Unit := do
   let t ← ty x
@@ -777,7 +783,17 @@ def gets (x : Nat) (g : Got) : J Unit := do
   for m in g.marks do
     if !(← get).f.marks.any (·.var == m) then err s!"R5 nobody knows what the mark is of that {x} gets"
     renames m x
+  let g := g.named g.marks x
   if ← ofD fun D => shares D t || views D t then aged (.var x) g.young g.sure true
+/-- What goes to a place that gets another mark: that mark has the name of the old one then, and the old one is called `old`. -/
+def Got.given (g : Got) (was : Got) (y old : Nat) : Got := if was.marks.contains y then g.renamed y old else g
+/-- What was at a place, when its mark is called `old`. -/
+def Got.taken (was : Got) (whole : Option Nat) (at_ : List Loan) (old : Nat) : Got := match whole with
+  | some y => if was.marks.contains y then { was.renamed y old with marks := [old] } else was
+  | none => at_.foldl (fun w (a : Loan) => match a.loc.mark with | some y => w.named [y] old | none => w) was
+/-- The parts of a value: each name in `holds` is that of any mark that was in it. -/
+def openNamed (holds marks : List Nat) (all : List (Nat × Got)) : List (Nat × Got) :=
+  if holds.isEmpty then all else all.map fun (x, g) => (x, holds.foldl (fun g h => g.named marks h) (g.named marks 1000005))
 /-- This value is on its way while something is cleaned up: did a mark go that it is of the time of? -/
 def stands (g : Got) : J Unit := do
   let ms := (← get).f.marks
@@ -1009,7 +1025,7 @@ def calls (k : Nat) (args : List (Nat × Got)) (known : Bool) (via : List Loan) 
       else marks := un marks [m]
     if s.backs.contains p then
       for x in had do if x.var == m && s.needs.any (fun g => x.young.contains (.glob g)) then err s!"R5 {g.name} gets a mark, and looks at a global variable that may lead to a node of its time"
-      for (q, b) in args do if q != p && b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
+      for (_, b) in args do if b.young.any (fun (n, y) => n == m && y) then err s!"R5 {g.name} gets a mark and a node of its time"
       back m
     else if !s.keeps.contains p then upd fun f => { f with marks := f.marks.filter (·.var != m) }
   -- One that was lent is another one now: all nodes that are made from the call on are of its time.
@@ -1064,7 +1080,10 @@ def calls (k : Nat) (args : List (Nat × Got)) (known : Bool) (via : List Loan) 
     -- It gets its name where the result goes.
     upd fun f => { f with marks := ⟨1000000, ar', [], [], []⟩ :: f.marks }
     marks := un marks [1000000]
-  return { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  let r : Got := { v := { has := if s.comes then .full else .none, loans, codes := s.res.codes }, young := y, sure, marks, from_ := un from_.flatten [] }
+  -- A mark that comes back is known by another name, and a node that was made there may be of the time of one that was made there.
+  let r := if marks.contains 1000006 then r.named (args.flatMap (·.2.marks)) 1000006 else r
+  return if marks.contains 1000000 && made.any (·.1 == none) then { r with young := r.young ++ [(1000000, true)] } else r
 /-- Which closures `k` calls in turn: those among its arguments, and those that lie in variables outside of it. What they do is done
 here too, and so on. -/
 partial def follow (seen : List Nat) (k : Nat) (named : List (Nat × Got)) (via : List Loan) (args : List Got) : J Unit := do
@@ -1119,6 +1138,7 @@ def clean (x : Nat) (maybe : Bool) : J Unit := do
         modify fun w => { w with gives := w.gives ++ [(k, [])] }
         -- It may call a function that lies in it.
         for p in (c.fs.getD k default).params do getsFuns k p v
+        if !(c.t.sums.getD k {}).backs.isEmpty && young.any (fun (n, y) => marks.contains n && y) then err s!"R5 {x} is cleaned up, and a node in it is of the time of a mark in it"
         discard <| calls k (((c.fs.getD k default).params).map fun p => (p, { v := { v with has := .full }, young, sure, cared := true })) true []
   marks.forM back
 /-! ## Events -/
@@ -1255,7 +1275,7 @@ def does (e : Mean.Node) (gone : Option (List (Nat × Bool))) : J Unit := do
     | some y =>
       -- The mark that it had goes with what it had: what comes now is another one.
       if was.marks.contains y then renames y old
-      gets y g
+      gets y (g.given was y old)
     | none =>
       for a in r.at_ do write a (.of turn) r.by_
       for a in r.at_ do store a g r.ty false (r.at_.length == 1 && a.way.isEmpty)
@@ -1270,7 +1290,7 @@ def does (e : Mean.Node) (gone : Option (List (Nat × Bool))) : J Unit := do
               let m := { m with var := old }
               upd fun f => { f with marks := m :: (if a.way.isEmpty then f.marks.filter (·.var != y) else f.marks) }
             g.marks.forM fun n => renames n y
-    gets old { was with marks := if whole.any was.marks.contains then [old] else was.marks }
+    gets old (was.taken whole r.at_ old)
     cleanUp no
   | .look p d =>
     let r ← there p
@@ -1337,7 +1357,7 @@ def does (e : Mean.Node) (gone : Option (List (Nat × Bool))) : J Unit := do
       all := all ++ [(x, g)]
     let holds := all.filter fun (x, _) => marky c.D (c.f.types.getD x .void)
     -- Each name that has marks in it may have any of them.
-    for (x, g) in all do
+    for (x, g) in openNamed (holds.map (·.1)) marks all do
       if holds.any (·.1 == x) then
         upd fun f => { f with marks := (f.marks.filter fun (m : MF) => marks.contains m.var).map (fun m => { m with var := 1000005 }) ++ f.marks }
         -- An enum of which no mark is known has none: nobody gets here.
