@@ -1,0 +1,321 @@
+### no view
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+fn main() { var o = OA(z, 1)
+ eat(o) }
+### view f eat
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+fn main() { var o = OA(z, 1)
+ f(o.a[..])
+ eat(o) }
+### let
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+fn main() { let o = OA(z, 1)
+ eat(o) }
+### eat unused no array
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+fn main() { let o = OB(1)
+ eatb(o) }
+### eat opens
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+fn main() { let o = OA(z, 1)
+ eat3(o) }
+### block end
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+fn main() { let o = OA(z, 1)
+ f(o.a[..]) }
+### A loop
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+struct WW { o: OA, k: u8 }
+own struct OR { a: [2]u8, r: &u16 } drop forr
+fn forr(o: OR) { let OR(a, r) = o
+ print("{r.*}") }
+var y2: [2]u8
+fn main() { for i in 0..2 { let o = OA(z, 1)
+ eat(o) } }
+### A wrapped
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+struct WW { o: OA, k: u8 }
+own struct OR { a: [2]u8, r: &u16 } drop forr
+fn forr(o: OR) { let OR(a, r) = o
+ print("{r.*}") }
+var y2: [2]u8
+fn main() { let w = WW(OA(z, 1), 2)
+ print("{w.k}") }
+### A option array
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+struct WW { o: OA, k: u8 }
+own struct OR { a: [2]u8, r: &u16 } drop forr
+fn forr(o: OR) { let OR(a, r) = o
+ print("{r.*}") }
+var y2: [2]u8
+fn main() { var a: [2]Option<OA>
+ a[0] = Some(OA(z, 1))
+ if let Some(ref o) = a[0] { print("{o.n}") } }
+### A replace
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+struct WW { o: OA, k: u8 }
+own struct OR { a: [2]u8, r: &u16 } drop forr
+fn forr(o: OR) { let OR(a, r) = o
+ print("{r.*}") }
+var y2: [2]u8
+fn main() { var o = OA(z, 1)
+ let p = replace(&mut o, OA(z, 2))
+ print("{p.n} {o.n}") }
+### A assign again
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+struct WW { o: OA, k: u8 }
+own struct OR { a: [2]u8, r: &u16 } drop forr
+fn forr(o: OR) { let OR(a, r) = o
+ print("{r.*}") }
+var y2: [2]u8
+fn main() { var o = OA(z, 1)
+ o = OA(z, 2)
+ print("{o.n}") }
+### A with ref
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+struct WW { o: OA, k: u8 }
+own struct OR { a: [2]u8, r: &u16 } drop forr
+fn forr(o: OR) { let OR(a, r) = o
+ print("{r.*}") }
+var y2: [2]u8
+fn main() { let v: u16 = 5
+ let o = OR(y2, &v)
+ print("{o.a[0]}") }
+### A if value
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+struct WW { o: OA, k: u8 }
+own struct OR { a: [2]u8, r: &u16 } drop forr
+fn forr(o: OR) { let OR(a, r) = o
+ print("{r.*}") }
+var y2: [2]u8
+fn main() { let o = if z[0] == 0 { OA(z, 1) } else { OA(z, 2) }
+ eat(o) }
+### B twice
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+struct WW { o: OA, k: u8 }
+own struct OR { a: [2]u8, r: &u16 } drop forr
+fn forr(o: OR) { let OR(a, r) = o
+ print("{r.*}") }
+var y2: [2]u8
+fn main() { let o = OA(z, 1)
+ eat(o)
+ eat(o) }
+### B no value
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+struct WW { o: OA, k: u8 }
+own struct OR { a: [2]u8, r: &u16 } drop forr
+fn forr(o: OR) { let OR(a, r) = o
+ print("{r.*}") }
+var y2: [2]u8
+fn main() { var o: OA
+ if z[0] == 1 { o = OA(z, 1) }
+ eat(o) }
+### A later value
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+struct WW { o: OA, k: u8 }
+own struct OR { a: [2]u8, r: &u16 } drop forr
+fn forr(o: OR) { let OR(a, r) = o
+ print("{r.*}") }
+var y2: [2]u8
+fn main() { var o: OA
+ o = OA(z, 1)
+ eat(o) }
+### B ref gone
+own struct OA { a: [4]u8, n: u16 } drop foa
+fn foa(o: OA) { let OA(a, n) = o
+ print("d") }
+own struct OB { n: u16 } drop fob
+fn fob(o: OB) { let OB(n) = o
+ print("d") }
+fn eat(o: OA) { }
+fn eatb(o: OB) { }
+fn eat3(o: OA) { let OA(a, n) = o
+ print("{n}") }
+var z: [4]u8
+fn f(p: []u8) { print("{p}") }
+struct WW { o: OA, k: u8 }
+own struct OR { a: [2]u8, r: &u16 } drop forr
+fn forr(o: OR) { let OR(a, r) = o
+ print("{r.*}") }
+var y2: [2]u8
+fn main() { var o = OR(y2, &yy)
+ if z[0] == 0 { let v: u16 = 5
+ o = OR(y2, &v) }
+ print("{o.r.*}") }
+var yy: u16

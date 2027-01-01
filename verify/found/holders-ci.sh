@@ -33,6 +33,7 @@ case "$1" in
   wrap) files=("$P/.work/two/c2_wrap.txt");;
   c1a) files=("$P/run/c1_tab.txt.xz" "$P/run/c1_ways.txt.xz" "$P/run/c1_fm.txt.xz" "$P/run/c1_g0.txt.xz" "$P/run/c1_g1.txt.xz" "$P/run/c1_g2.txt.xz" "$P/run/c1_g3.txt.xz");;
   c1b) files=("$P/run/c1_new.txt.xz" "$P/run/c1_pp.txt.xz" "$P/run/c1_same.txt.xz" "$P/run/c1_two.txt.xz" "$P/.work/two/c2_unset.txt");;
+  rest) files=("$P/found/added-corpus/rest.txt.xz");;
   added) files=("$P/found/added-corpus/"{arena,slice,shape,more,twin}.txt.xz);;
   *) exit 2;;
 esac

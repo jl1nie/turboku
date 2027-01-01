@@ -1,0 +1,25 @@
+--- a/verify/lean/proof/Ku/Mean.lean
++++ b/verify/lean/proof/Ku/Mean.lean
+@@ -110,6 +110,13 @@
+     | .lent .. | .ref _ | .fn .. | .clo .. | .param _ | .var _ => .none
+ def num (t : Ty) : Part := .num (.cut t.range.1 t.range.2 .any)
+ def hasArray (D : Defs) (t : Ty) : Bool := D.some_ (fun | .arr .. | .list .. => true | _ => false) Defs.deep t
++/-- What has an owner is never made of zeros: until it gets a value there is none. An enum, or a list, may be empty. -/
++def unmade (D : Defs) : Nat → Ty → Bool
++  | 0, _ => false
++  | d + 1, t => match t with
++    | .struct i a => (D.structs.getD i default).own || (D.fields i a).any (unmade D d)
++    | .arr _ u => unmade D d u
++    | _ => false
+ def isMark (D : Defs) : Ty → Option Nat | .struct i _ => let s := D.structs.getD i default; if s.own && s.room.isSome then some i else none | _ => none
+ /-! ## Numbers -/
+ def TE.parts (e : TE) : List TE := match e.k with
+@@ -286,7 +293,7 @@
+ def begin_ (v : Nat) : M Unit := do
+   let c ← read; let t ← typeOf v
+   modify fun s => { s with begun := s.begun.push v }
+-  does (.begin_ v (if hasArray c.D t then zero c.D Defs.deep t else .none))
++  does (.begin_ v (if hasArray c.D t && !unmade c.D Defs.deep t then zero c.D Defs.deep t else .none))
+ /-! ## Ways -/
+ def cur : M (List Nat) := return (← get).cur
+ def setCur (l : List Nat) : M Unit := modify fun s => { s with cur := l }
