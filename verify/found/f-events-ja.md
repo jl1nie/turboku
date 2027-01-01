@@ -13,7 +13,7 @@
 | def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
 | put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elem put は非空実番地に加えて root/global まで全事象接続済み。終端elem一般も全事象接続済み。裸の mine 変数への非arena put は AtMore/Live 入口と出口まで証明済み（more が残る場合も含む）。裸の捕捉変数も非arenaで全事象接続済み。arena 全体は残り |
 | swap | △ | △ | 非arena は whole/非whole の両方を actual Base.step/Judge.does から AtMore/Live の次の辺まで接続済み。root/nested と H の mark 局所契約を含む。arena reset の接続が残り。G: 旧 closure codes, move/掃除、H/I: Aside/OutSafe/ScalarReady、I: Shape/型/Ok/辺 |
-| fill | △ | △ | root node の形は LiveBase、nested fill と full Live 化 |
+| fill | △ | △ | 普通の nested fill は event_fill_nested_live で actual Base.step/Judge.does→AtMore/Liveの次の辺まで接続済み。入る時の more=none を I で検査する。pending root node の形は LiveBase、full Live 化が残り |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
 | aim | ○ | ○ | I: 型と辺、G/H: 掃除 |
 | tag | ○ | ○ | I: Shape.place、実際に読んだ enum tag と辺の対応、G/H: TagLiveClean |
@@ -187,3 +187,5 @@ EventSwapWholeLive.swap_whole_event_live: whole mine の非arena swap も actual
 EventFillNestedLive.fill_nested_write_live は、通常の nested fill について actual store＋C/E write から Cov/Typ/Tab/Live を導出し、AtMore を返す。fill は Judge の more を消さないことを fill_stores_more で確認したので、この版では入る時点の more=none を I の名前付き条件にしている（全例検査の対象に加える。more を保ったまま別の物を書く場合は frame が必要）。標準3公理のみ。
 
 EventFillNestedLive.fill_nested_place_live: E の actual tri_find から機械の place/read の成功・stop、型、実番地の loan を出し、nested fill の実 write/store と AtMore/Live へ接続。標準3公理のみ。次は hand と doneE の全事象接続。
+
+EventFillNestedEvent.event_fill_nested_live は非pending の ordinary nested fill を actual Base.step と Judge.does の全事象として hand→find/write→掃除/辺まで接続。AtMore/Live が入口・出口。I: more=none、rootFull/型/辺、G/H: FillFree/Rely/Apart/node/OutSafe/Aside/掃除（具体的段の条件）。標準3公理のみ。pending root の mask+Live は引き続き移行する。
