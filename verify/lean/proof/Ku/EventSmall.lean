@@ -148,7 +148,7 @@ theorem part_small {st s : St} {p : Part} (h : p.make st ρ known = .ok (v,s)) :
         obtain ⟨u,n⟩ := q
         dsimp only at h
         split at h
-        · cases h
+        · cases h; simpa [coin_small] using h1
         · cases h; simpa [coin_small] using h1
     case rest => obtain ⟨_,_,h⟩ := Got.bind_ok h; cases h; simpa [coin_small] using h1
   | text | new | fn => cases h; rfl

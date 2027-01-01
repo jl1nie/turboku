@@ -147,7 +147,7 @@ theorem part_light {p : Part} (hf : Fine S T k ρ st) (hk : AskT S T k known) (h
         obtain ⟨u,n⟩ := q
         dsimp only
         split
-        · bad
+        · exact Light.same c1 l1 ref_some
         · exact Light.same c1 l1 ref_some
     | rest => exact around.bind fun _ _ _ => .same c2 l2 (by split <;> exact ref_some)
   | text n => exact ⟨rfl, .push rfl, .push rfl, by simp⟩
