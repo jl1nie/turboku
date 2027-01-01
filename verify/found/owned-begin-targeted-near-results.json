@@ -1,0 +1,32 @@
+{
+  "run": 53169199204,
+  "job": 164647192839,
+  "judge": "5c7bbf0",
+  "mean": "9d38a8cb9eeb0b5591edc79593d31f826e6223eaa5d7096f52e0b9a88056b15f",
+  "groups": {
+    "c2_near.txt": {
+      "programs": 48316,
+      "selected": 485,
+      "unaffected": 47831,
+      "compiler_accepted": 34,
+      "no_tree": 20,
+      "old_accepted": 5,
+      "new_accepted": 34,
+      "old_rejected": 460,
+      "new_rejected": 431,
+      "old_accept_new_reject": 5,
+      "old_reject_new_accept": 34,
+      "old_accept_new_reject_empty12": 5,
+      "old_accept_new_reject_empty96": 0,
+      "old_accept_new_reject_no_empty96": 0,
+      "old_accept_new_reject_other_bad12": 0,
+      "old_accept_new_reject_no_bad12": 0,
+      "old_accepted_zero_ok": 0,
+      "old_accept_bad": 0,
+      "old_accept_lost": 0,
+      "accept_bad": 0,
+      "accept_lost": 0,
+      "accepted_zero_ok": 0
+    }
+  }
+}
