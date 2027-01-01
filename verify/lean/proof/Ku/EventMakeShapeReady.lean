@@ -191,6 +191,35 @@ theorem shape_make_ready_uniform {g : Call} {k : Nat} {how : Make} {t : Ty} {ps 
   | mark => cases ordinary
   | bare => simp [Shape.make] at shape
 
+/-- A successful machine part-list evaluation preserves the number of
+parts. This is independent of which values were chosen. -/
+theorem makes_length {st s : St} {ρ : Env} {ps : List Part} {vs : List Val}
+    (h : makes st ρ ps = .ok (vs,s)) : vs.length = ps.length := by
+  induction ps generalizing st s vs with
+  | nil => simp [makes] at h; obtain ⟨rfl,_⟩ := h; rfl
+  | cons p ps ih =>
+    simp only [makes,bind] at h
+    obtain ⟨⟨v,s₁⟩,_,h⟩ := Got.bind_ok h
+    obtain ⟨⟨l,s₂⟩,h₁,h⟩ := Got.bind_ok h
+    cases h
+    simp [ih h₁]
+
+theorem makeReady_grown {g g' : Call} {how : Make} {t : Ty} {ts : List Ty} {vs : List Val}
+    (grow : Grown g g') (h : MakeReady g how t ts vs) : MakeReady g' how t ts vs := by
+  obtain ⟨U,rfl,_⟩ := grow
+  cases h <;> constructor <;> assumption
+
+/-- Choose the fixed type list before the state/parts run, then derive
+MakeReady for every actual successful evaluation and grown table. -/
+theorem shape_make_ready_after_parts {g : Call} {st : St} {ρ : Env} {k : Nat} {how : Make} {t : Ty} {ps : List Part}
+    (ordinary : defOrdinary how) (shape : Shape.make g.S k t how ps = true) :
+    ∃ ts, Shape.parts g.S k ts ps = true ∧ ∀ g' vs s, makes st ρ ps = .ok (vs,s) → Grown g g' → MakeReady g' how t ts vs := by
+  obtain ⟨ts,h,ready⟩ := shape_make_ready_uniform ordinary shape
+  exact ⟨ts,h,fun _ _ _ made grow => makeReady_grown grow (ready _ (makes_length made))⟩
+
+#print axioms makes_length
+#print axioms makeReady_grown
+#print axioms shape_make_ready_after_parts
 #print axioms shape_parts_repeat
 #print axioms shape_make_ready
 #print axioms shape_make_ready_uniform
