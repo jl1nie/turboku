@@ -16,7 +16,7 @@ def runner(exe,dump,n):
  return rows
 for path in sys.argv[1:]:
  p=pathlib.Path(path);corpus=(lzma.open(p,'rt') if p.suffix=='.xz' else p.open()).read().split('### ')[1:]
- c=dict(programs=0,selected=0,unaffected=0,compiler_accepted=0,no_tree=0,old_accepted=0,new_accepted=0,old_rejected=0,new_rejected=0,old_accept_new_reject=0,old_reject_new_accept=0,accept_bad=0,accept_lost=0,accepted_zero_ok=0)
+ c=dict(programs=0,selected=0,unaffected=0,compiler_accepted=0,no_tree=0,old_accepted=0,new_accepted=0,old_rejected=0,new_rejected=0,old_accept_new_reject=0,old_reject_new_accept=0,old_accept_new_reject_empty12=0,old_accept_new_reject_empty96=0,old_accept_new_reject_no_empty96=0,old_accept_new_reject_other_bad12=0,old_accept_new_reject_no_bad12=0,old_accepted_zero_ok=0,old_accept_bad=0,old_accept_lost=0,accept_bad=0,accept_lost=0,accepted_zero_ok=0)
  print('START',p.name,len(corpus),start,flush=True)
  for i in range(start,len(corpus),batch):
   if (root/'STOP').exists():print('STOPPED',p.name,i,json.dumps(c),flush=True);sys.exit(1)
@@ -42,9 +42,23 @@ for path in sys.argv[1:]:
      c['accept_bad']+=int(nm[5])>0;c['accept_lost']+=int(nm[3])>0;(root/'STOP').touch();(root/f'failure-{runid}.ku').write_text(source.partition('\n')[2]);(root/f'failure-{runid}.txt').write_text(f'{p.name} {name}\n{ol}\n{nl}\n### '+entry);print('PRE_FAILURE_COUNTS',json.dumps(c),flush=True);print('FAILED',p.name,name,nl,flush=True);sys.exit(1)
     if p.name=='owned-examples.txt':print('OWNED_RESULT',p.name,name,lines[1],ol,nl,flush=True)
     c['selected']+=1;c['compiler_accepted']+=lines[1]=='=';c['no_tree']+=nv=='no_tree';c['old_accepted']+=ov=='true';c['old_rejected']+=ov=='false';c['new_accepted']+=nv=='true';c['new_rejected']+=nv=='false'
+    if ov=='true':
+     c['old_accepted_zero_ok']+=int(om[0])==0;c['old_accept_bad']+=int(om[5])>0;c['old_accept_lost']+=int(om[3])>0
     if nv=='true':c['accepted_zero_ok']+=int(nm[0])==0
     if ov=='false' and nv=='true':c['old_reject_new_accept']+=1;print('NEW_ACCEPTANCE',p.name,name,ol,nl,flush=True)
-    if ov=='true' and nv=='false':c['old_accept_new_reject']+=1;print('NEW_REJECTION',p.name,name,ol,nl,flush=True)
+    if ov=='true' and nv=='false':
+     c['old_accept_new_reject']+=1;print('NEW_REJECTION',p.name,name,ol,nl,flush=True)
+     # A newly rejected old acceptance is a candidate hidden by old Mean,
+     # not automatically an over-refusal. Check for the actual empty fault.
+     if re.search(r'\bempty\b',nm[4]):c['old_accept_new_reject_empty12']+=1
+     else:
+      if int(nm[5]):c['old_accept_new_reject_other_bad12']+=1
+      else:c['old_accept_new_reject_no_bad12']+=1
+      one=root/f'recheck-{runid}.txt';one.write_text('### '+entry)
+      _,m96,line96=runner(new,one,96)[name]
+      if re.search(r'\bempty\b',m96[4]):c['old_accept_new_reject_empty96']+=1
+      else:c['old_accept_new_reject_no_empty96']+=1
+      print('NEW_REJECTION_EMPTY_RECHECK',p.name,name,line96,flush=True)
   c['programs']+=len(sub);c['unaffected']+=len(sub)-len(selectedRows)
   print('progress',p.name,i+len(sub),json.dumps(c),flush=True)
  print('DONE',p.name,json.dumps(c),flush=True);start=0
