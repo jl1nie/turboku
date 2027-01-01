@@ -44,6 +44,8 @@ EventLiveFillComplete.lean: **event_fill_node_plain_live** が通った。非 ow
 
 一般 copy の metadata: EventMaskedHand.lean の masked_hand_copy_exact は actual handMeta / inLoc / fitG を使い、参照や code を含む非 owner に拡張した。event_fill_node_copy_live は plain の型制限（views/shares/fns=false）を除いた root fill 全体。EventMaskedMove.lean の went_mask は pending 以外の source の実際の moveOut に対する Went と mask の両立を証明。move_typ_tab は実際に source が none になる write と Left、C mem_write から Typed/Typ/Tab を導き、masked_hand_move は実際の owner hand から PendingAt・Live・PendingFresh・Said・Fits をすべて返す。owner rule の Lone/NoArenaAt/Off/Aside は G/H/I。最後に root fill と結合する。いずれも標準3公理のみ。
 
+EventLiveFillGeneral.lean: **event_fill_node_live** は root node の初期化 fill について copy と owner move の両方を actual Base.step / Judge.does / goes と合成した。masked_hand_live が source hand の結果として PendingAt + Live + PendingFresh + Said + Fits を返し、実際の pendingPlace の find/place、store、fill_root_live に渡す。後段は mask なしの At + Live と clean/edge。C の Fine や型表の上限、NodeOutDisjoint は Live / PendingFresh から導出し、書いた後の Cov/Typ/Tab/Live を仮定しない。I のコンパイラ対応（root .var y [.to]、直進、pending full/loan、asked 空、source/target 型）、H/G の move 条件、Rely/Apart/NoArenaAt/Aside は残す。一般の nested / 非 pending fill の Live 移行は未完。#print axioms は標準3個のみ。
+
 ## NoVarOuts は I の表の性質
 
 EventInitOut.lean: 実際の Judge.begins を開き、数の入口の二重ループと引数・捕捉変数の初期化ループに対して forIn_id_inv を適用し、begins_noVar を証明した。TableNoVar は Form.F の全 Fact に対する性質であり At には加えない。table_outOff は各出来事で必要な OutOff を直接導く。tableFact_noVar は入口・保存する辺・Fact.join による生成の帰納法。残る I の仕事は実際の flow の表（meet を含む）と受理された goes の保存則をこの帰納法につなげること。ここも sorry / 新しい公理なし。
