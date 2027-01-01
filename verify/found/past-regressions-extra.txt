@@ -1,0 +1,118 @@
+### reject-two-args
+use arena
+struct ND { v: u16, s: []u8 } new unsafe tree
+struct H { r: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+fn f(h: &mut H, p: &u16) { again()
+ let n = new ND(5,"ab")
+ h.r = &n.v
+ print("{p.*} ") }
+fn main() { again()
+ let n = new ND(5,"ab")
+ var h = H(&cnt)
+ f(&mut h, &n.v)
+}
+### reject-captured-arg
+use arena
+struct ND { v: u16, s: []u8 } new unsafe tree
+struct H { r: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+fn run(f: &fn()) { again()
+ f() }
+fn f(p: &u16) { run(|| { print("{p.*}") }) }
+fn main() { again()
+ let n = new ND(5,"ab")
+ f(&n.v)
+}
+### reject-fn-value
+use arena
+struct ND { v: u16, s: []u8 } new unsafe tree
+struct H { r: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+fn show(p: &u16) { again()
+ print("{p.*}") }
+fn call(g: fn(&u16), p: &u16) { g(p) }
+fn main() { again()
+ let n = new ND(5,"ab")
+ call(show, &n.v)
+}
+### reject-recursion
+use arena
+struct ND { v: u16, s: []u8 } new unsafe tree
+struct H { r: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+fn f(p: &u16, k: u8) { if k == 0 { again()
+ return }
+ f(p, k - 1)
+ print("{p.*} ") }
+fn main() { again()
+ let n = new ND(5,"ab")
+ f(&n.v, 1)
+}
+### reject-owner-drop
+use arena
+struct ND { v: u16, s: []u8 } new unsafe tree
+struct H { r: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+own struct O { r: &u16 } drop fo
+fn fo(o: O) { let O(r) = o
+ print("{r.*}") }
+fn f(o: O) { again() }
+fn main() { again()
+ let n = new ND(5,"ab")
+ f(O(&n.v))
+}
+### reject-option
+use arena
+struct ND { v: u16, s: []u8 } new unsafe tree
+struct H { r: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+fn f(p: Option<&u16>) { again()
+ match p { Some(r) => print("{r.*}"), None => print("n") } }
+fn main() { again()
+ let n = new ND(5,"ab")
+ f(Some(&n.v))
+}
+### prior-overrefusal
+use arena
+struct ND { v: u16, s: []u8 } new unsafe tree
+struct H { r: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+fn f(h: &mut H) { again()
+ let n = new ND(5,"ab")
+ h.r = &n.v
+ print("{h.r.*} ") }
+fn main() { again()
+ let n = new ND(5,"ab")
+ var h = H(&cnt)
+ f(&mut h)
+ print("{h.r.*}")
+}

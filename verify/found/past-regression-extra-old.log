@@ -1,0 +1,7 @@
+MACHINE	reject-two-args	true	reject-two-args	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	reject-captured-arg	true	reject-captured-arg	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	reject-fn-value	true	reject-fn-value	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	reject-recursion	true	reject-recursion	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	reject-owner-drop	true	reject-owner-drop	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	reject-option	true	reject-option	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 12
+MACHINE	prior-overrefusal	false	prior-overrefusal	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
