@@ -1,0 +1,34 @@
+{
+  "arena": {
+    "programs": 4903,
+    "sha256": "14b37da710c940ef82d34c2f1ae8d5c04696961a5ac73b7a0de9454cca10700b",
+    "xz_sha256": "a6590edf7a6882461b7d3689fca7f243eab9c8fda1bd13af3dd916785b195698",
+    "xz_bytes": 58412
+  },
+  "slice": {
+    "programs": 462,
+    "sha256": "e2c3fe1b711c9b8fdd8ea250d0ace1786fa596a739d5bccf095899dcd58961c9",
+    "xz_sha256": "fdcef6d5b225101c9208bd1b710fb6adb15ba109d7ce78d066a62163afc8e9c5",
+    "xz_bytes": 5812
+  },
+  "shape": {
+    "programs": 3582,
+    "sha256": "4b8b13969b13adab110abafe362ec38ed312825371cc75589620ebf703e3f878",
+    "xz_sha256": "19fcf6f3b1b3015c0e59906b10bd32a872609e1ee2c00fead873d7f6c1d4d8e0",
+    "xz_bytes": 39676
+  },
+  "more": {
+    "programs": 3915,
+    "sha256": "828ee1bf695aba7bf690e5950469ec7fd87917f3d21c8c36c0df0bc508d43f26",
+    "xz_sha256": "21cee5fd0289987a86a76fba0f98d31bd9f8418a95396a0e168a550b43632c0d",
+    "xz_bytes": 49716
+  },
+  "twin": {
+    "programs": 800,
+    "sha256": "5192d22ba2b0a2a5295f332eec73170000eef968bcbf4363686a27e57fbad4bc",
+    "xz_sha256": "24c28348080199aebf99047bcc665e7f36442b6cb1ca8893d6f9efe0eec92992",
+    "xz_bytes": 19560
+  },
+  "total": 13662,
+  "zip_sha256": "3e056dedce9533538fed7bc0288e49a81155ae78eb7af2dc1ef651038bc0d089"
+}
