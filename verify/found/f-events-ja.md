@@ -135,3 +135,7 @@ EventPutCapturedLive.put_whole_capture_event_live は裸の捕捉変数の非are
 EventSwapJudge.swap_judge は実際の does の swap 分岐を単独の J と同定。EventSwapRead.swap_read_prefix は Shape の非bare-slice の条件のもと、実際の there と Base.place/read を接続し、旧値が none でなく strict Fits、実番地に slice view が付かないこと、型一致、AtMore/Live の保持を導出した。stop は許す。標準3公理のみ。次は旧値の loans/codes を actual was から出す部分と、書込中の2つの値の保持、oldへの束縛。swap 全体はまだ未完。
 
 EventSwapGather.tri_swap_gather: swap の非whole旧値に使う inLoc の union ループを Gathered の forIn として取り出し、Fact が変わらず、既に集めた loans/codes が保持され、Found' の実際の loan が示す旧値の全参照について Tells/There の証拠が集まることを証明。コード・closure捕捉の適合性は次の部品に残す。標準3公理のみ。
+
+EventSwapWas.swapWas_other_actual は非whole の旧値生成の実際の inLoc ループ・node loan 追加・ages・fit が swapWasOtherJ と等しいことを示す。swapWas_other_said はその結果の Fact 不変、Said、full を E の fit_said と gather の証明から出す。SwapOldCodes は G の実際に集めた metadata についての closure/codes 条件だけを残す。標準3公理のみ。
+
+設計上の判断（1/1 18:59–19:09 の議論）: 言語仕様を狭める必要が生じても、捕捉変数の所有物の移動・再束縛、部分初期化中の値の外部への流出を制限するなら実用上の影響は小さい見込み。arena は Ku の主要なメモリ管理手段なので一般的な利用を狭めるのではなく、生きた参照を無効化する再初期化・mark による巻き戻しだけを必要に応じて制限する。これは設計方針であり、現時点で仕様変更を決めたものではない。まず生成IRの条件・抽象機械との対応・G/H/I の契約で解けるかを確認する。
