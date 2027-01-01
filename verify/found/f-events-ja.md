@@ -350,3 +350,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 
 22:16: EventPastWrites/EventPastFillSwap：Live.write_core と arena_back_core は TypCore.vars から変数がnodeでないことを出して Live を保存。実際の put の根/入れ子 write と store の suffix、fill の入れ子 write、swap の根/入れ子 write・old値の運搬を、新AtCoreで WriteOutSafe を仮定から完全に削除して証明した。実際にノードへ書く場合の正当な There/Firm、Apart/Rely、Aside は従来の G/H/I の残件。find/hand/cleanup/old binding の前後接続はまだ移行中のため、3事象は部分移行。Lean4.37.1、標準3公理のみ。
 - 4402停止の証明面：EventListSlot.lean の numeric_list_physical_slot は論理長 k に無関係に数リストの全物理スロットを読め、noneではなく strict Fits と示す。retained_list_slot は一般の非noneスロットも同様。従って .other の count=0 だけでは元の参照が無効とは言えない。正式な機械修正はユーザー判断待ち。標準2公理のみ。
+- EventPastPutLast：リスト末尾への実 write から More を生成する put_last_suffix_core、arena reset 後の死んだnodeを許した根 write suffix を AtCore に移し、WriteOutSafe を除去。More 用安定経路は添字なしから直接導出（Live/Typ に頼らない）。
+- EventPastSet：既存 mine/capture の実際の Base.set、fresh の割当と型表の拡張、new_typ_core、assign_core が通った。新しい変数に node への参照を書ける。旧 VarOutDisjoint/CapturedOutTypes は型保存に不要。More は空の既存 slot か新規番地の場合だけ実際の保存から導出。既存スロット生存は Live、Gの捕捉別契約による。EventPastDefLiteral は def の数値リテラル全事象を新境界で通した（def は他のMake/Partが残るため部分）。全て Lean4.37.1、sorryなし、標準3公理以内。
