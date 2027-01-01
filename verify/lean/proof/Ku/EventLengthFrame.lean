@@ -386,3 +386,73 @@ theorem root_len_fit {c : Cx} {g : Call} {ρ : Env} {o : Nat} {v : Val}
 #print axioms root_len_frame
 #print axioms root_len_fit
 end Ku.Event.Revised
+
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+variable {st st' : St}
+
+theorem LenValue.owned (h : LenValue v v') : v'.owned = v.owned := by cases h <;> rfl
+
+theorem LenFrame.of (h : LenFrame st st') (hn : Narrow r r') :
+    Of st' a since r' ↔ Of st a since r := by
+  unfold Of
+  rw [hn.obj]
+  constructor
+  · rintro ⟨hi,b',hb',ha'⟩
+    obtain ⟨b,hb,_,ha,_⟩ := h.back r.o b' hb'
+    exact ⟨hi,b,hb,by rwa [← ha]⟩
+  · rintro ⟨hi,b,hb,ha⟩
+    obtain ⟨b',hb',_,ha',_⟩ := h.forward r.o b hb
+    exact ⟨hi,b',hb',by rwa [ha']⟩
+
+theorem LenFrame.mark (h : LenFrame st st') (hm : Mark' g ρ st m a since) :
+    Mark' g ρ st' m a since := by
+  refine ⟨?_,?_,?_⟩
+  · rcases hm.arena with h0 | ⟨l,t,o,h0,hi,ha⟩
+    · exact .inl h0
+    · exact .inr ⟨l,t,o,h0,h.is.mpr hi,ha⟩
+  · intro l v' hr ht hl r' hr' ho
+    obtain ⟨v,hv,rel⟩ := h.lies hl
+    obtain ⟨r,hr0,hn⟩ := rel.refs hr'
+    exact hm.young l v hr ht hv r hr0 ((h.of hn).mp ho)
+  · intro l x v' hx hl hs r' hr' ho
+    obtain ⟨v,hv,rel⟩ := h.lies hl
+    obtain ⟨r,hr,hn⟩ := rel.refs hr'
+    rw [hn.obj]
+    exact hm.sure l x v hx hv hs r hr ((h.ofNode hn).mp ho)
+
+theorem LenFrame.marks (h : LenFrame st st') {f : Fact} {ns : Num.State}
+    (hc : Cov g ρ st f) : MarksOk g ρ st' {f with nums := ns} := by
+  refine ⟨?_,?_,?_,?_⟩
+  · intro l n v' k a s hn hv' hm
+    obtain ⟨v,hv,rel⟩ := h.lies hv'
+    rw [rel.owned] at hm
+    obtain ⟨m,hm,hvar,hmark⟩ := hc.marks l n v k a s hn hv hm
+    exact ⟨m,hm,hvar,h.mark hmark⟩
+  · obtain ⟨m,hm,hn,hy,hs⟩ := hc.made
+    refine ⟨m,hm,hn,?_,?_⟩
+    · intro l v' hr ht hv' r' hr' node hstart
+      obtain ⟨v,hv,rel⟩ := h.lies hv'
+      obtain ⟨r,hr0,hrel⟩ := rel.refs hr'
+      exact hy l v hr ht hv r hr0 ((h.ofNode hrel).mp node) (by rwa [← hrel.obj])
+    · intro l x v' hx hv' hs0 r' hr' node
+      obtain ⟨v,hv,rel⟩ := h.lies hv'
+      obtain ⟨r,hr,hrel⟩ := rel.refs hr'
+      rw [hrel.obj]
+      exact hs l x v hx hv hs0 r hr ((h.ofNode hrel).mp node)
+  · intro l v' a hl ht hv' r' hr' ho
+    obtain ⟨v,hv,rel⟩ := h.lies hv'
+    obtain ⟨r,hr,hn⟩ := rel.refs hr'
+    obtain ⟨m,hm,hclass,hy,harenas⟩ := hc.classes l v a hl ht hv r hr ((h.of hn).mp ho)
+    refine ⟨m,hm,hclass,hy,?_⟩
+    rcases harenas with e | ⟨l,t,o,h1,h2,h3⟩
+    · exact .inl e
+    · exact .inr ⟨l,t,o,h1,h.is.mpr h2,h3⟩
+  · rcases hc.last with e | ⟨l,t,o,h1,h2,h3⟩
+    · exact .inl e
+    · exact .inr ⟨l,t,o,h1,h.is.mpr h2,by rwa [h.last]⟩
+
+#print axioms LenFrame.mark
+#print axioms LenFrame.marks
+end Ku.Event.Revised
