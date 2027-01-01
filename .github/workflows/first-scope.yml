@@ -6,6 +6,8 @@ on:
       - '.github/workflows/first-scope.yml'
       - 'verify/found/first-scope-scan.lean'
       - 'verify/found/first-accept-scan.lean'
+      - 'verify/found/first-real-ci.sh'
+      - 'verify/lean/patterns/gen/realprograms.py'
       - 'verify/lean/proof/Ku/First.lean'
       - 'verify/lean/proof/Ku/FirstCertify.lean'
       - 'verify/lean/proof/Ku/FirstScope.lean'
@@ -55,3 +57,19 @@ jobs:
           name: ${{ matrix.scan }}
           path: ${{ runner.temp }}/first-scope/results/
           retention-days: 7
+  real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Lean and Rust
+        run: |
+          curl --fail --location --retry 3 https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+          rustup toolchain install 1.95.0 --profile minimal
+          echo "RUSTUP_TOOLCHAIN=1.95.0" >> "$GITHUB_ENV"
+      - name: The programs of the repository
+        run: bash verify/found/first-real-ci.sh
