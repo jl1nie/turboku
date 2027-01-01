@@ -466,3 +466,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 00:37: EventRestZero。特殊0番の長さ0のsliceはrefs無しで、任意の要素型へFits.zeroが成立する。実sourceがZeroなら実Part.make .rest の0窓参照、AtCore/Live/Carried、DeadCorePartRuleを証明。標準3公理のみ。RestReadyへこの第3場合を統合する。
 
 00:38: EventRestZeroにRestReadyAllとdead_core_part_lend_rest_all_ruleを追加し、実sourceのparent、bare fallback、Zeroの3場合を単一のDeadCorePartRuleへ統合。実place/readの決定性で枝を選び、状態全部で固定枝を仮定しない。標準3公理のみ。
+
+00:40: EventIteratorShapeBoundary。現Shape.partは.some_/.other/.restの貸し出しを全てfalse、また.ptr型への貸し出しも全てfalseとすることをLeanで明示。したがって新しいiterator部品の局所証明は、生成されたsafe loopを定理に含めるShape/Mean/Load側の拡張なしではF全体完了に数えない。標準2公理のみ。変更はまだ行わない。
