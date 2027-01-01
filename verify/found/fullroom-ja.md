@@ -57,3 +57,6 @@ c2_near 13,287例目（index 13286）。コンパイラも判定も受理、新�
 次の index 13287（乙）でも同じ条件で .shape 1/12（新旧 ok 2 / stop 9、lost 0）。新版の実行を追い、seed 3 の同じ fun73 ev1、同じ list [none,none] count=0 の参照であることを確認した。既知原因の再現として別に記録（fullroom-shape13287.ku/log、fullroom-resume2-checkpoint.json）。index 13288 から再開し、新しい原因なら停止。
 
 index 16361（fn の値・クロージャ・rev）も受理かつ新旧とも shape 1/12。新版 seed 3 の fun73 ev1 を追跡し、参照先が list [none,none] count=0、旧来の空リスト選択 .some_ と同じ原因を確認。fullroom-shape16361.ku/log に記録して例外3件目に数える。resume3 の checkpoint を保存、index 16362 から再開。
+
+### 1/1 19:11 比較の継続点
+resume4 の追加比較 12,410例（受理5,277、拒否6,602、木なし531）。判定一致12,410、96 seed再比較187、旧の理由が新で出ない例0、受理でok=0例0、bad回数だけの差200。g0 の残り2,077例と g1 の残り3,613例を完了。near/wrap は続行、空いた枠で g2/g3 を先頭から開始。詳細は fullroom-resume4-checkpoint.json。既に記録済みの .some_ の機械側例外は別扱いのまま、新しい停止条件は発生していない。
