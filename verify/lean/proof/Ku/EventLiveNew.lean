@@ -143,14 +143,16 @@ structure ExistingSlot (c : Cx) (g : Call) (ρ : Env) (st : St) (x : Nat) (dead 
   arena : ∀ o, ρ.lookup x = some o → NoArenaAt st o
   apart : Apart c g ρ {loc := .var x} (turns g.S.D (handTy c x))
 
-theorem ExistingSlot.place (h : ExistingSlot c g ρ st x d) (live : Live g k ρ st d) :
+theorem ExistingSlot.place (h : ExistingSlot c g ρ st x d) (live : Live g k ρ st d)
+    (mine : g.mine x = true) :
     ∃ o b, ρ.lookup x = some o ∧ st.objs[o]? = some b ∧ b.live = true := by
   obtain ⟨o,ho⟩ := h.bound
-  obtain ⟨b,hb,hl⟩ := live.alive x o h.notDead ho
+  obtain ⟨b,hb,hl⟩ := live.alive x o mine h.notDead ho
   exact ⟨o,b,ho,hb,hl⟩
 
-theorem ExistingSlot.base (h : ExistingSlot c g ρ st x d) (live : Live g k ρ st d) :
-    BaseExistingSlot c g ρ st x := ⟨h.place live,h.arena,h.apart⟩
+theorem ExistingSlot.base (h : ExistingSlot c g ρ st x d) (live : Live g k ρ st d)
+    (mine : g.mine x = true) :
+    BaseExistingSlot c g ρ st x := ⟨h.place live mine,h.arena,h.apart⟩
 
 #print axioms ExistingSlot.place
 #print axioms ExistingSlot.base

@@ -443,16 +443,17 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
 /-- I gives a may-dead set at each event point. Actual looked-up slots of
-names outside that set must live. The previous memory invariant is a field,
+owned names outside that set must live. Captured names are checked by G. The previous memory invariant is a field,
 not a replacement. A missing binding is allowed (Base.set then allocates). -/
 structure Live (g : Call) (k : Nat) (ρ : Env) (st : St) (dead : List Nat) : Prop extends LiveBase g k ρ st where
-  alive : ∀ x o, x ∉ dead → ρ.lookup x = some o → ∃ b, st.objs[o]? = some b ∧ b.live = true
+  inj : ∀ x y o, g.mine x = true → g.mine y = true → ρ.lookup x = some o → ρ.lookup y = some o → x = y
+  alive : ∀ x o, g.mine x = true → x ∉ dead → ρ.lookup x = some o → ∃ b, st.objs[o]? = some b ∧ b.live = true
 
 theorem Live.same (h : Live g k ρ st d) (hs : Same st s) : Live g k ρ s d :=
-  ⟨h.toLiveBase.same hs,fun x o hx ho => by rw [hs.objs]; exact h.alive x o hx ho⟩
+  ⟨h.toLiveBase.same hs,h.inj,fun x o mine hx ho => by rw [hs.objs]; exact h.alive x o mine hx ho⟩
 
 theorem Live.weaken (h : Live g k ρ st d) (sub : ∀ x ∈ d, x ∈ d') : Live g k ρ st d' :=
-  ⟨h.toLiveBase,fun x o hx ho => h.alive x o (fun hm => hx (sub x hm)) ho⟩
+  ⟨h.toLiveBase,h.inj,fun x o mine hx ho => h.alive x o mine (fun hm => hx (sub x hm)) ho⟩
 
 /-- The fact table carries the same static dead plan for every run. -/
 def Form.pre (M : Form) (k i : Nat) (ρ : Env) (st : St) : Prop :=

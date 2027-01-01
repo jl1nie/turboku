@@ -34,22 +34,29 @@ theorem Fine.ends {g : Call} {k : Nat} {ρ : Env} {st : St} {l : List Nat}
     exact h.mem.text o u hu ht
   · rw [hs.asked]; exact h.ask
 
-theorem Live.ends {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
-    {l d : List Nat} {w : W} (h : Live g k ρ st d) (rules : EndRules c g ρ l st w) :
+theorem Live.ends {g : Call} {k : Nat} {ρ : Env} {st : St}
+    {l d : List Nat} (h : Live g k ρ st d) :
     Live g k ρ (ρ.ends st l) (d ++ l) := by
   have hs := ends_same_kill st ρ l
-  refine ⟨{h.toLiveBase with fine := Fine.ends h.fine,asked_shape := ?_},?_⟩
+  refine ⟨{h.toLiveBase with fine := Fine.ends h.fine,asked_shape := ?_},h.inj,?_⟩
   · intro p a hp; rw [hs.asked] at hp; exact h.asked_shape p a hp
-  · intro x o hx ho
+  · intro x o mine hx ho
     have hd : x ∉ d := fun hm => hx (List.mem_append_left _ hm)
     have hl : x ∉ l := fun hm => hx (List.mem_append_right _ hm)
-    obtain ⟨b,hb,bl⟩ := h.alive x o hd ho
+    obtain ⟨b,hb,bl⟩ := h.alive x o mine hd ho
     refine ⟨b,?_,bl⟩
     rw [ends_keep]
     · exact hb
     · intro hm
       obtain ⟨z,hz,hz'⟩ := List.mem_filterMap.mp hm
-      exact hl ((EndRules.names rules z hz o hz' x ho) ▸ hz)
+      have mz : g.mine z = true := by
+        cases e : g.mine z
+        · have h1 := h.toLiveBase.mine_after ho mine
+          have h2 := h.locals z o hz'
+          simp [e] at h2
+          omega
+        · rfl
+      exact hl ((h.inj z x o mz mine hz' ho) ▸ hz)
 
 /-- End adds exactly the ended names to the local may-dead set. -/
 theorem event_end_live {pr : Prog} {rest : Rest} {n k i : Nat}
@@ -74,7 +81,7 @@ theorem event_end_live {pr : Prog} {rest : Rest} {n k i : Nat}
   have eq := (end_after (e := e) (w := w) hj gone).trans (endsJ_fact (M.cx k) (reset w i) l e.gone)
   have hr := rules g' s hg ha
   have hh := ends_at ha (eq ▸ okEnd) hr (local_ g' hg)
-  exact on_live_dead hg (congrArg W.f eq.symm ▸ hh) (hl.ends hr) dead guard selected edge
+  exact on_live_dead hg (congrArg W.f eq.symm ▸ hh) (hl.ends (l := l)) dead guard selected edge
     (by intro p hp; rw [hw] at hp; cases hp)
 
 #print axioms EndRules.names

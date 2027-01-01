@@ -393,3 +393,11 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - aim: 実際の readP の Same と Judge.aimJ の後の At から Live を保持した。 #print axioms は標準3公理のみ。
 
 - end: E の EndRules.present の Lone.vars から別の変数が kill されないことを出した。Fine.ends と Live.ends で値・型・asked と生存を保持し、dead に終了名を追加。event_end_live を証明した（標準3公理のみ）。join/either/head/out/point/look/aim/end の8件の強化完了。
+
+### レビュー反映：mine と単射
+
+`Live.inj` は自分の変数の lookup の単射。`Live.alive` は自分の変数に限った。捕捉変数は G で別に保証する。D は Live の明示的引数のまま。ExistingSlot.place は mine と notDead、lookup から導出し、`existing_set_at_dead` / `assign_dead` で実際の代入先に用いた。BaseExistingSlot は旧部品の内部だけに残る。`Live.new_env` は新番地と旧番地の境界から単射を保存し、D から新しい名を除く。`Live.ends` は Lone.vars に依存せず、Live.inj と mine/captured の番地境界だけで他の名前の生存を示す（E の Cov には従来の Lone が必要）。
+
+`var_no_arena` は Typ.vars と Mem.node から変数スロットに arena が無いことを証明。`Live.write` / `Live.arena_back` は実際の root 書込み・印の後始末で変数スロットが死なないことを示した。G の CallRule は空で生きている呼出元の変数の生存を直接保証しないので、実際の選ばれた `.call` の `CallFrameRule` / `KeepsCallerSlots` を名前付き条件として用意し、`Live.call_frame` で Grown/Fine と合わせた。G がその条件を出す必要がある。
+
+修正後の既存＋移行済み Event 90ファイルを全再コンパイル、標準3公理のみ。join/either/head/out/point/look/aim/end も再確認済み。新規の代入・書込み・呼出境界の定理も標準公理のみ。
