@@ -1,3 +1,4 @@
+import Ku.EventNicheOpenEvent
 import Ku.EventNicheRewrite
 import Ku.EventNicheMatch
 import Ku.EventEachCursor

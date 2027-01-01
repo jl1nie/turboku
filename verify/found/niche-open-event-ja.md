@@ -1,0 +1,1 @@
+2027-01-02: event_open_single_copy_checked_core を Lean 4.37.1 で検証、sorry なし、標準3公理のみ。実際の Base.step、Judge.open_ の1名の非所有 copy、AtCore と Live、代入の検査 assignSiteCheck、arenaNamesCheck、掃除と辺の契約を接続。元の Option を再評価せず、cached open の同じ場所を使う。OpenKnownRead と OpenCopyMetaReady、G/H/I の共通契約は未解消で、正規化の全体定理ではない。Shape を拡張する候補を採用する前に、tag が保存する asked からこれらを導出する必要がある。
