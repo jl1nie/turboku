@@ -2,7 +2,7 @@ import Ku.EventFillRootDead
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
-set_option maxHeartbeats 500000
+set_option maxHeartbeats 2000000
 
 theorem normal_done_live_any_dead {M : MaskForm} {rest : Rest} {k i : Nat} {e : Ev}
     {g : Call} {ρ : Env} {st : St} {w mid : W} {d : List Nat}
