@@ -1,3 +1,4 @@
+import Ku.EventBareDef
 import Ku.EventScopeCall
 import Ku.EventCursorRest
 import Ku.EventBareMake
