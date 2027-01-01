@@ -420,3 +420,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 23:18: EventPastArena で arena reset の実killについて、live残存物は旧物・型表保持、Tabはlive物減少から、Liveはmineの非nodeから保存。Hの残りは実anewのCov/Moreと搬送値Saidのみ。0番予約物のnode=false（入口glob領域からG/Iで出す条件）を明示。既にresetした根writeについてNoLiveArenaAtからLastsを得て新AtCoreの実put suffixを証明。標準3公理のみ。
 
 23:19: 新規EventPast*.leanの一括importを EventRevisedAll.lean で確認（最終定理ではない）。EventPastArenaの根write補題はEventPastPutLastに既にあったため二重定義を除去し、同時importも成功。
+
+23:22: EventPastDeepNoView。views=false の型に入る実参照はすべて Shared（又は長さ0の特殊sliceでrefs無し）で、St.wholeはSharedの先を読まないことからDeepReadyを導出した。strict Fitsに沿った任意深さの配列・構造体・enum・own・count内listについて、全typeof子にnoneが無く、普通の参照へ進まないことを帰納。非bareのdeep look では Beyond Eの一般there以外のDeepReady条件を消せる。標準3公理のみ。
