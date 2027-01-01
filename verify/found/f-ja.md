@@ -10,7 +10,7 @@
 - `CleanRule` は成功時 Grown と At を返す。`GuardRule` は当該 Fact の At が成り立つ状態だけに要求。
 - `EdgeRule` は実際の `Judge.goes` の出した個々の辺と Fact についてのみ。`edge_of` は I.does rest と I の flow invariant からこれを構成。`on_pick/pick_safe` は実際の onE の非 tag の選択と安全な数式評価を分解し、`on_cov` は選ばれた辺だけを渡す。無条件の枝は `selected_any` で対応を証明した。条件つき・tag の辺の事実更新は別途実証する必要がある（SelectedRule はその残りを明示した I の局所条件）。
 - join は実際の `Judge.goes` の前処理（now/ends/gone の初期化と固定 cleanup）との等式 `join_after`、および `event_join`、`join_any_of_IH` を Lean 4.37.1 で通した。無条件枝では SelectedRule と EdgeRule を仮定せず構成する。
-- end は現在移行中。旧形の15件は移行済みとは数えない。全体の Theorems.event/Parts の完成数は0のまま。新しい基準の Val' が verify-lean に入るまで再束縛と new/fill には着手しない。
+- end も EventEndFrame.lean の `ends_back/ends_keep/ends_typ/ends_tab/ends_at` で Cov に加え Typ と Tab の保持を実証し、`end_after` で判定の実際の goes 前処理に接続、`Revised.event_end` が Lean 4.37.1 で通った。`EndLocal` (I: 終了対象はグローバルと object zero ではない) を追加。端の選択は共通の SelectedRule を使用。旧形の15件は移行済みとは数えない。全体の Theorems.event/Parts の完成数は0のまま。新しい基準の Val' が verify-lean に入るまで再束縛と new/fill には着手しない。
 
 ## 共通の文の形のレビュー依頼（過去の記録）
 
