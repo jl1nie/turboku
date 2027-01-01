@@ -61,7 +61,7 @@ def i : List Name := [``MaskEdgeFacts, ``DeadEdges, ``CoreGuardRule, ``CoreSelec
   ``ReadType, ``WhoReady, ``ScalarReady, ``ScalarDefSource, ``CheckNumbers, ``UsedNumbers, ``SizeRules, ``EndLocal, ``EndRules,
   ``PartsOk, ``DeadCorePartsRules, ``DeadCorePartRule, ``FindReady, ``IdxReady, ``Cover.okIdx, ``FillFree, ``NoVarOuts, ``DeepRule,
   ``RootUsable, ``RootNoWriteBack, ``OpenStartReady, ``OpenKnownRead, ``OpenCopyMetaReady, ``NumOpenCoreRules,
-  ``Theorems.there, ``Cover.ThereCoreFor, ``Cover.NumTy, ``Cover.NumPlaces, ``Cover.Free, ``Cover.Off]
+  ``Theorems.there, ``Cover.NumTy, ``Cover.NumPlaces, ``Cover.Free, ``Cover.Off]
 
 /-- The sides of one event, put together of the above. -/
 def sides : List Name := [``PutWholeSide, ``PutCaptureCoreSide, ``PutLastCoreSide, ``PutOrdinaryRootCoreSide, ``PutElemCoreSide, ``PutArenaRootCoreSide, ``FillNestedCoreSide,

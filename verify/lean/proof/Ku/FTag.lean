@@ -195,17 +195,17 @@ theorem found_tag_bound {g : Call} {ρ : Env} {st : St} {a : Base.At}
 
 /-- Actual discriminant read under the revised reader, retaining More
 and recording the same address as the machine. -/
-theorem tag_prefix_core {P : Place → Prop} {c : Cx} {g : Call} {ρ : Env}
+theorem tag_prefix_core {c : Cx} {g : Call} {ρ : Env}
     {st : St} {w : W} {p : Place} {i : Nat} {ts : List Ty}
     (h : AtCore c g ρ st w.f)
-    (hT : ThereCoreFor c g ρ P) (hp : P p)
+    (hp : FindReady w.f p)
     (ty : ReadType c g ρ p (.enum i ts) false)
     (ok : Ok c ((there p false c) w).2) :
     Safe (readP st ρ p) fun (a,s,v) =>
       AtCore c g ρ {s with asked := some (p,a)} ((tagJ p c) w).2.f ∧
         ∃ t l, v = .alt t l ∧ s.read a = .ok (.alt t l) ∧ t < ((tagJ p c) w).2.many := by
   obtain ⟨hr,hp',hi⟩ := ty
-  obtain ⟨hc,hfind⟩ := (hT h.tab h.typ hr hp' hi hp).spec w h.cov ok
+  obtain ⟨hc,hfind⟩ := there_ready h.tab h.typ hr hp' hi hp h.cov ok
   have hseen := tag_there_seen ok
   have hm := (tri_there_more (c := c) (p := p) (m := w.f.more)).spec w rfl ok
   unfold readP
@@ -261,7 +261,7 @@ theorem tag_select_core {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Ca
 def EmptyVarsRule (rest : Rest) : Prop :=
   ∀ ρ st, rest (.vars [] ρ) st = .ok (.int 0,st)
 
-theorem event_tag_core_of {P : Place → Prop} {pr : Prog} {rest : Rest} {n k i : Nat}
+theorem event_tag_core_of {pr : Prog} {rest : Rest} {n k i : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {p : Place}
     {c : Cx} {g : Call} {w w0 : W} {M : Form} {j : Nat} {ts : List Ty}
     {ls : List (List Nat)} {q : Ty × Bool × Bool}
@@ -271,7 +271,7 @@ theorem event_tag_core_of {P : Place → Prop} {pr : Prog} {rest : Rest} {n k i 
     (hjNode : (c.f.evs.getD i default).what = .tag p)
     (gone : c.f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hT : ThereCoreFor c g ρ P) (hp : P p)
+    (hp : FindReady w0.f p)
     (ty : ReadType c g ρ p (.enum j ts) false)
     (shape : Shape.place M.S k p = some q)
     (ok : Ok c ((there p false c) w0).2)
@@ -283,7 +283,7 @@ theorem event_tag_core_of {P : Place → Prop} {pr : Prog} {rest : Rest} {n k i 
   subst c
   subst w0
   rw [tag_machine hf he hw]
-  refine Safe.bind (tag_prefix_core h hT hp ty ok) fun (a,s,v) hs ⟨hc,t,l,_,hr,hbound⟩ => ?_
+  refine Safe.bind (tag_prefix_core h hp ty ok) fun (a,s,v) hs ⟨hc,t,l,_,hr,hbound⟩ => ?_
   have hl := live.tag (readP_place hs) (by rw [live.world]; exact shape)
   unfold doneE
   dsimp only
@@ -305,7 +305,6 @@ structure TagSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
   fn : Fun
   e : Ev
-  P : Place → Prop
   p : Place
   j : Nat
   ts : List Ty
@@ -319,8 +318,7 @@ structure TagSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hb : e.by_ = .tag ls
   hjNode : ((B.M.cx k).f.evs.getD i default).what = .tag p
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  hT : ThereCoreFor (B.M.cx k) g ρ P
-  hp : P p
+  hp : FindReady (reset w i).f p
   ty : ReadType (B.M.cx k) g ρ p (.enum j ts) false
   shape : Shape.place B.M.S k p = some q
   ok : Ok (B.M.cx k) ((there p false (B.M.cx k)) (reset w i)).2
@@ -341,6 +339,6 @@ theorem tag_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     rw [site.pending] at ha
     exact ha
   have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
-  exact event_tag_core_of (w := w) (w0 := reset w i) site.hf site.he site.hw site.hb rfl rfl site.hjNode site.gone ha h.2.1 site.hT site.hp site.ty site.shape site.ok site.empty site.restEmpty site.dead site.selected edge
+  exact event_tag_core_of (w := w) (w0 := reset w i) site.hf site.he site.hw site.hb rfl rfl site.hjNode site.gone ha h.2.1 site.hp site.ty site.shape site.ok site.empty site.restEmpty site.dead site.selected edge
 
 end Ku.Event.Revised

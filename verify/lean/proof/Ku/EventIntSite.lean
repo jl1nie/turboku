@@ -196,7 +196,7 @@ theorem def_int_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e 
     clean := fun g' s ρ' => by rw [hg]; exact clean_none q ih
     dead := next.dead, guard := next.guard, selected := next.selected, facts := next.facts, next := next.next }⟩
   · intro g st l _ ha live carry ok
-    refine Ku.Event.Safe.map (part_num_core (P := fun _ => False) ha live carry (fun _ _ _ _ _ h => h.elim) trivial live.settled trivial
+    refine Ku.Event.Safe.map (part_num_core ha live carry trivial live.settled trivial
       (.inl (by rw [world]; exact int)) ok) fun (v,s) h => ⟨g,.refl g,h⟩
   · intro g' vs v s grown hm hb
     obtain ⟨rfl,rfl⟩ := make_lit hm
@@ -449,7 +449,7 @@ theorem int_counts {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact} (ha : AtC
 theorem num_out {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W} {e : NumE} (ha : AtCore c g ρ st w.f) (settled : Settled g ρ st)
     (h : numOk c w.f e = true) (ok : Ok c (num e c w).2) : Ku.Cover.Out ρ st e := by
   obtain ⟨h1,h2,_⟩ := numOk_use ha e h
-  exact ((tri_num_core_of there_core_no_to ha.tab ha.typ settled h2 h1).spec w ha.cov ok).2
+  exact (num_ready ha.tab ha.typ settled h2 (h1.imp fun _ h => .inl h) ha.cov ok).2
 
 /-- `if` and `while`: the way is chosen by a number. -/
 abbrev WhenNext (B : ScopedBoundary) (k i : Nat) (e : Base.Ev) (w : W) (n : NumE) : Prop :=
@@ -582,7 +582,7 @@ theorem def_num_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e 
     dead := next.dead, guard := next.guard, selected := next.selected, facts := next.facts, next := next.next }⟩
   · intro g st l _ ha live carry ok
     obtain ⟨h1,h2,_⟩ := numOk_use ha _ isNum
-    exact Ku.Event.Safe.map (part_num_core (P := fun p => .to ∉ p.way) ha live carry there_core_no_to h1 live.settled h2
+    exact Ku.Event.Safe.map (part_num_core ha live carry (h1.imp fun _ h => .inl h) live.settled h2
       (.inl (by rw [world]; exact int)) ok) fun (v,s) h => ⟨g,.refl g,h⟩
   · intro g' vs v s grown hm hb
     obtain ⟨n,rfl,same,h1,h2,_⟩ := val hm

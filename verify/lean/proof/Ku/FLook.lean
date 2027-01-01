@@ -198,21 +198,21 @@ namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
-theorem look_prefix_core {P : Place → Prop} {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
+theorem look_prefix_core {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
     {p : Place} {t : Ty} {b : Bool} (h : AtCore c g ρ st w.f)
-    (hT : ThereCoreFor c g ρ P) (hP : P p) (ty : ReadType c g ρ p t b)
+    (hP : FindReady w.f p) (ty : ReadType c g ρ p t b)
     (ok : Ok c ((there p false c) w).2) :
     Safe (readP st ρ p) fun (a, s, _) =>
       AtCore c g ρ (s.saw a) ((there p false c) w).2.f ∧ Same st (s.saw a) := by
   obtain ⟨hr, hp, hi⟩ := ty
-  obtain ⟨hc, hfind⟩ := (hT h.tab h.typ hr hp hi hP).spec w h.cov ok
+  obtain ⟨hc, hfind⟩ := there_ready h.tab h.typ hr hp hi hP h.cov ok
   have hm := (tri_there_more (c := c) (m := w.f.more) (p := p)).spec w rfl ok
   exact (readP_safe_core h.typ hfind).map fun (a, s, v) hs => by
     have same : Same st (s.saw a) := hs.trans same_saw
     exact ⟨⟨same.cov hc,h.typ.same same,same.tab h.tab,
       fun p hp => (h.more.same same) p (hm.symm.trans hp)⟩,same⟩
 
-theorem look_shallow_core {P : Place → Prop} {pr : Prog} {rest : Rest} {n k i : Nat}
+theorem look_shallow_core {pr : Prog} {rest : Rest} {n k i : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {p : Place}
     {c : Cx} {g : Call} {w w0 : W} {M : Form} {t : Ty} {b : Bool}
     
@@ -221,7 +221,7 @@ theorem look_shallow_core {P : Place → Prop} {pr : Prog} {rest : Rest} {n k i 
     (ctx : c = M.cx k) (start : w0 = reset w i)
     (hj : (c.f.evs.getD i default).what = .look p false)
     (gone : c.f.gone.map (·.getD i []) = some e.gone)
-    (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i)) (hT : ThereCoreFor c g ρ P) (hP : P p) (ty : ReadType c g ρ p t b)
+    (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i)) (hP : FindReady w0.f p) (ty : ReadType c g ρ p t b)
     (ok : Ok c ((there p false c) w0).2)
     (okClean : Ok c ((cleanJ e.gone c) ((there p false c) w0).2).2)
     (clean : ∀ (a : Base.At) (s : St), CoreCleanRule M.S c k rest g ρ (s.saw a) ((there p false c) w0).2 e.gone (M.dead k i))
@@ -241,15 +241,15 @@ theorem look_shallow_core {P : Place → Prop} {pr : Prog} {rest : Rest} {n k i 
     | stop => rfl
     | bad z => rfl
   rw [hstep]
-  exact Safe.bind (look_prefix_core h hT hP ty ok) fun (a, s, v) _ ⟨hc,hs⟩ =>
+  exact Safe.bind (look_prefix_core h hP ty ok) fun (a, s, v) _ ⟨hc,hs⟩ =>
     done_core_live_dead (w := w) (i := i) (Grown.refl _) hc (live.same hs) okClean (clean a s) (by
         unfold judgeAfter
         rw [gone,look_judge hj]
         rfl) dead guard selected edge (by intro p hp; rw [hw] at hp; cases hp)
 
-theorem deepLook_read_core {P : Place → Prop} {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
+theorem deepLook_read_core {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
     {p : Place} {t : Ty} {b : Bool} (h : AtCore c g ρ st w.f)
-    (hT : ThereCoreFor c g ρ P) (hP : P p) (ty : ReadType c g ρ p t b) (ok : Ok c ((deepLookJ p c) w).2) :
+    (hP : FindReady w.f p) (ty : ReadType c g ρ p t b) (ok : Ok c ((deepLookJ p c) w).2) :
     Safe (readP st ρ p) fun (a,s,v) => AtCore c g ρ (s.sees a v) ((deepLookJ p c) w).2.f ∧ Same st (s.sees a v) := by
   let r := (there p false c w).1
   let w' := (there p false c w).2
@@ -257,7 +257,7 @@ theorem deepLook_read_core {P : Place → Prop} {c : Cx} {g : Call} {ρ : Env} {
   have ok' : Ok c w' := ht.mono w' ok
   have fact : ((deepLookJ p c) w).2.f = w'.f := ht.spec w' rfl ok
   obtain ⟨hr,hty,hi⟩ := ty
-  obtain ⟨hc,hfind⟩ := (hT h.tab h.typ hr hty hi hP).spec w h.cov ok'
+  obtain ⟨hc,hfind⟩ := there_ready h.tab h.typ hr hty hi hP h.cov ok'
   exact (readP_safe_core h.typ hfind).map fun (a,s,v) hs => by
     rw [fact]
     have same : Same st (s.sees a v) := hs.trans same_sees
@@ -265,7 +265,7 @@ theorem deepLook_read_core {P : Place → Prop} {c : Cx} {g : Call} {ρ : Env} {
     exact ⟨⟨same.cov hc,h.typ.same same,same.tab h.tab,
       fun p hp => (h.more.same same) p (hm.symm.trans hp)⟩,same⟩
 
-theorem event_look_deep_core {P : Place → Prop} {pr : Prog} {rest : Rest} {n k i : Nat}
+theorem event_look_deep_core {pr : Prog} {rest : Rest} {n k i : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {p : Place}
     {c : Cx} {g : Call} {w w0 : W} {M : Form} {t : Ty} {b : Bool} 
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
@@ -273,7 +273,7 @@ theorem event_look_deep_core {P : Place → Prop} {pr : Prog} {rest : Rest} {n k
     (ctx : c = M.cx k) (start : w0 = reset w i)
     (hj : (c.f.evs.getD i default).what = .look p true)
     (gone : c.f.gone.map (·.getD i []) = some e.gone) (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hT : ThereCoreFor c g ρ P) (hP : P p) (ty : ReadType c g ρ p t b) (ok : Ok c ((deepLookJ p c) w0).2)
+    (hP : FindReady w0.f p) (ty : ReadType c g ρ p t b) (ok : Ok c ((deepLookJ p c) w0).2)
     (ready : DeepRule st ρ p)
     (okClean : Ok c ((cleanJ e.gone c) ((deepLookJ p c) w0).2).2)
     (clean : ∀ (a : Base.At) (s : St) (v : Val),
@@ -295,7 +295,7 @@ theorem event_look_deep_core {P : Place → Prop} {pr : Prog} {rest : Rest} {n k
     | stop => rfl
     | bad z => rfl
   rw [eq]
-  exact Safe.bind (deepLook_read_core h hT hP ty ok) fun (a,s,v) he ⟨hc,hs⟩ =>
+  exact Safe.bind (deepLook_read_core h hP ty ok) fun (a,s,v) he ⟨hc,hs⟩ =>
     Safe.bind (whole_ready (ready a s v he) n) fun _ _ _ =>
       done_core_live_dead (w := w) (i := i) (Grown.refl _) hc (live.same hs) okClean (clean a s v) (by
         unfold judgeAfter
@@ -312,7 +312,6 @@ structure LookShallowSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
   fn : Fun
   e : Ev
-  P : Place → Prop
   p : Place
   t : Ty
   b : Bool
@@ -323,8 +322,7 @@ structure LookShallowSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hw : e.what = .look p false
   hj : ((B.M.cx k).f.evs.getD i default).what = .look p false
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  hT : ThereCoreFor (B.M.cx k) g ρ P
-  hP : P p
+  hP : FindReady (reset w i).f p
   ty : ReadType (B.M.cx k) g ρ p t b
   ok : Ok (B.M.cx k) ((there p false (B.M.cx k)) (reset w i)).2
   okClean : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) ((there p false (B.M.cx k)) (reset w i)).2).2
@@ -347,13 +345,12 @@ theorem lookShallow_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     rw [site.pending] at ha
     exact ha
   have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
-  exact look_shallow_core (w := w) (w0 := reset w i) site.hf site.he site.hw rfl rfl site.hj site.gone ha h.2.1 site.hT site.hP site.ty site.ok site.okClean site.clean site.dead site.guard site.selected edge
+  exact look_shallow_core (w := w) (w0 := reset w i) site.hf site.he site.hw rfl rfl site.hj site.gone ha h.2.1 site.hP site.ty site.ok site.okClean site.clean site.dead site.guard site.selected edge
 
 structure LookDeepSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
   fn : Fun
   e : Ev
-  P : Place → Prop
   p : Place
   t : Ty
   b : Bool
@@ -364,8 +361,7 @@ structure LookDeepSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hw : e.what = .look p true
   hj : ((B.M.cx k).f.evs.getD i default).what = .look p true
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  hT : ThereCoreFor (B.M.cx k) g ρ P
-  hP : P p
+  hP : FindReady (reset w i).f p
   ty : ReadType (B.M.cx k) g ρ p t b
   ok : Ok (B.M.cx k) ((deepLookJ p (B.M.cx k)) (reset w i)).2
   ready : DeepRule st ρ p
@@ -390,7 +386,7 @@ theorem lookDeep_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     rw [site.pending] at ha
     exact ha
   have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
-  exact event_look_deep_core (w := w) (w0 := reset w i) site.hf site.he site.hw rfl rfl site.hj site.gone ha h.2.1 site.hT site.hP site.ty site.ok site.ready site.okClean site.clean site.dead site.guard site.selected edge
+  exact event_look_deep_core (w := w) (w0 := reset w i) site.hf site.he site.hw rfl rfl site.hj site.gone ha h.2.1 site.hP site.ty site.ok site.ready site.okClean site.clean site.dead site.guard site.selected edge
 
 inductive LookSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) : Type

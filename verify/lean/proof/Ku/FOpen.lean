@@ -398,16 +398,16 @@ theorem open_named_num_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env}
           live.same sa,⟨⟨by simp,by simp,by simp [refs],by simp [codesOf],by simp [refs]⟩,by simp [refs]⟩,.int destTy,_,rfl⟩
     · cases bad
 
-theorem open_start_core_live {P : Place → Prop} {S : World} {pr : Prog} {c : Cx} {g : Call} {k : Nat}
+theorem open_start_core_live {S : World} {pr : Prog} {c : Cx} {g : Call} {k : Nat}
     {ρ : Env} {st : St} {w : W} {p : Place} {t : Ty} {b : Bool} {d : List Nat}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d)
-    (hT : ThereCoreFor c g ρ P) (hP : P p) (ty : ReadType c g ρ p t b) (ok : Ok c (there p false c w).2)
+    (hP : FindReady w.f p) (ty : ReadType c g ρ p t b) (ok : Ok c (there p false c w).2)
     (ready : OpenStartReady pr g k ρ st p (there p false c w).1 t b) :
     Safe (st.find ρ (knownE st p) p) fun (a,s) =>
       AtCore c g ρ s (there p false c w).2.f ∧ Live S g k ρ s d ∧
       FoundZ g ρ s a (there p false c w).1 t b ∧ St.right pr ρ k p a = .ok () := by
   obtain ⟨hr,hp,hi⟩ := ty
-  obtain ⟨hc,_⟩ := (hT h.tab h.typ hr hp hi hP).spec w h.cov ok
+  obtain ⟨hc,_⟩ := there_ready h.tab h.typ hr hp hi hP h.cov ok
   have hm := (tri_there_more (m := w.f.more) (c := c) (p := p)).spec w rfl ok
   rcases ready with stop | ⟨a,s,same,place,fnd,right⟩
   · rw [stop]; trivial
@@ -1141,7 +1141,7 @@ def variantOpenMid (c : Cx) (i : Nat) (w : W) (r : Root) (tag : Nat) (l : List (
 per-prefix contracts are actual machine read and assignment evidence;
 the serial schedule and final Judge state are proved from the static
 initial conditions. -/
-theorem event_open_many_numeric_core {P : Place → Prop} {M : Form} {pr : Prog} {rest : Rest}
+theorem event_open_many_numeric_core {M : Form} {pr : Prog} {rest : Rest}
     {n k i : Nat} {fn : Fun} {e : Ev} {ρ : Env} {st : St} {g : Call} {w : W}
     {r : Root} {tag : Nat} {lo hi : Nat → Int} {ls : List Loc} {l : List (Nat × Nat)} {t : Ty} {b : Bool}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
@@ -1149,7 +1149,7 @@ theorem event_open_many_numeric_core {P : Place → Prop} {M : Form} {pr : Prog}
     (hj : ((M.cx k).f.evs.getD i default).what = .open_ ⟨r,[]⟩ (numOpenNames (variantNames r tag lo hi l)) false)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hT : ThereCoreFor (M.cx k) g ρ P) (hP : P ⟨r,[]⟩) (type : ReadType (M.cx k) g ρ ⟨r,[]⟩ t b)
+    (hP : FindReady (reset w i).f ⟨r,[]⟩) (type : ReadType (M.cx k) g ρ ⟨r,[]⟩ t b)
     (okThere : Ok (M.cx k) (there ⟨r,[]⟩ false (M.cx k) (reset w i)).2)
     (start : OpenStartReady pr g k ρ st ⟨r,[]⟩ (there ⟨r,[]⟩ false (M.cx k) (reset w i)).1 t b)
     (root : RootUsable r (there ⟨r,[]⟩ false (M.cx k) (reset w i)).2)
@@ -1173,7 +1173,7 @@ theorem event_open_many_numeric_core {P : Place → Prop} {M : Form} {pr : Prog}
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [Ku.Event.open_machine hf he hw]
   simp only [numeric_open_not_spent,Bool.false_eq_true,ite_false]
-  refine Safe.bind (open_start_core_live (w := reset w i) h live hT hP type okThere start) fun (a,s) hp ⟨ha,hl,_,right⟩ => ?_
+  refine Safe.bind (open_start_core_live (w := reset w i) h live hP type okThere start) fun (a,s) hp ⟨ha,hl,_,right⟩ => ?_
   change Safe (do St.right pr ρ k ⟨r,[]⟩ a; let (s',ρ') ← (numOpenNames (variantNames r tag lo hi l)).foldlM (openE ⟨r,[]⟩ a) (s,ρ); doneE rest k e s' ρ') _
   rw [right]
   change Safe (((numOpenNames (variantNames r tag lo hi l)).foldlM (openE ⟨r,[]⟩ a) (s,ρ)).bind fun (s',ρ') => doneE rest k e s' ρ') _
@@ -1185,7 +1185,7 @@ theorem event_open_many_numeric_core {P : Place → Prop} {M : Form} {pr : Prog}
     (congrArg W.f after.symm) dead (guard ρ') (selected ρ') (edge ρ')
     (by intro p hp; rw [hw] at hp; cases hp)
 
-theorem event_open_single_num_checked_core {P : Place → Prop} {M : Form} {pr : Prog} {rest : Rest} {n k i x : Nat}
+theorem event_open_single_num_checked_core {M : Form} {pr : Prog} {rest : Rest} {n k i x : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {g : Call} {w : W}
     {p q : Place} {lo hi : Int} {t source : Ty} {b : Bool}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
@@ -1196,7 +1196,7 @@ theorem event_open_single_num_checked_core {P : Place → Prop} {M : Form} {pr :
     (world : g.S.ty k x = handTy (M.cx k) x)
     (scalar : (g.S.ty k x).int = true ∨ g.S.ty k x = .bool)
     (plain : marky (M.cx k).D ((M.cx k).f.types.getD x .void) = false)
-    (hT : ThereCoreFor (M.cx k) g ρ P) (hP : P p) (type : ReadType (M.cx k) g ρ p t b)
+    (hP : FindReady (reset w i).f p) (type : ReadType (M.cx k) g ρ p t b)
     (okThere : Ok (M.cx k) (there p false (M.cx k) (reset w i)).2)
     (start : OpenStartReady pr g k ρ st p (there p false (M.cx k) (reset w i)).1 t b)
     (known : ∀ a s, st.find ρ (knownE st p) p = .ok (a,s) →
@@ -1221,7 +1221,7 @@ theorem event_open_single_num_checked_core {P : Place → Prop} {M : Form} {pr :
     (edge : ∀ ρ', CoreEdgeRule M rest k i w g ρ') :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [open_single_num_machine hf he hw]
-  refine Safe.bind (open_start_core_live (w := reset w i) h live hT hP type okThere start)
+  refine Safe.bind (open_start_core_live (w := reset w i) h live hP type okThere start)
     fun (a,s) hp ⟨ha,hl,_,right⟩ => ?_
   change Safe (do St.right pr ρ k p a; let (v,s') ← (Part.num (.cut lo hi (.at_ q))).make s ρ (some (p,a)); let (s'',r) ← Base.set s' ρ x v; doneE rest k e s'' r) _
   rw [right]
@@ -1362,7 +1362,7 @@ theorem open_single_copy_machine {pr : Prog} {rest : Rest} {n k i x : Nat}
 theorem niche_ready_scalar {t : Ty} {v : Val} (kind : nicheDestination t = true) : ScalarReady t v := by
   cases t <;> simp [nicheDestination,ScalarReady,Ty.int] at *
 
-theorem event_open_single_copy_checked_core {P : Place → Prop} {M : Form} {pr : Prog} {rest : Rest} {n k i x : Nat}
+theorem event_open_single_copy_checked_core {M : Form} {pr : Prog} {rest : Rest} {n k i x : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {g : Call} {w : W}
     {p q : Place} {t source : Ty} {b : Bool}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
@@ -1374,7 +1374,7 @@ theorem event_open_single_copy_checked_core {P : Place → Prop} {M : Form} {pr 
     (dest : source = handTy (M.cx k) x)
     (kind : nicheDestination source = true)
     (plain : marky (M.cx k).D ((M.cx k).f.types.getD x .void) = false)
-    (hT : ThereCoreFor (M.cx k) g ρ P) (hP : P p) (type : ReadType (M.cx k) g ρ p t b)
+    (hP : FindReady (reset w i).f p) (type : ReadType (M.cx k) g ρ p t b)
     (okThere : Ok (M.cx k) (there p false (M.cx k) (reset w i)).2)
     (start : OpenStartReady pr g k ρ st p (there p false (M.cx k) (reset w i)).1 t b)
     (known : ∀ a s, st.find ρ (knownE st p) p = .ok (a,s) →
@@ -1404,7 +1404,7 @@ theorem event_open_single_copy_checked_core {P : Place → Prop} {M : Form} {pr 
     (edge : ∀ ρ', CoreEdgeRule M rest k i w g ρ') :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [open_single_copy_machine hf he hw]
-  refine Safe.bind (open_start_core_live (w := reset w i) h live hT hP type okThere start)
+  refine Safe.bind (open_start_core_live (w := reset w i) h live hP type okThere start)
     fun (a,s) hp ⟨ha,hl,_,right⟩ => ?_
   change Safe (do St.right pr ρ k p a; let (v,s') ← (Part.take q false).make s ρ (some (p,a)); let (s'',r) ← Base.set s' ρ x v; doneE rest k e s'' r) _
   rw [right]
@@ -1432,7 +1432,6 @@ structure SingleNumOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
   fn : Fun
   e : Ev
-  P : Place → Prop
   x : Nat
   p : Place
   q : Place
@@ -1451,8 +1450,7 @@ structure SingleNumOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   world : g.S.ty k x = handTy (B.M.cx k) x
   scalar : (g.S.ty k x).int = true ∨ g.S.ty k x = .bool
   plain : marky (B.M.cx k).D ((B.M.cx k).f.types.getD x .void) = false
-  hT : ThereCoreFor (B.M.cx k) g ρ P
-  hP : P p
+  hP : FindReady (reset w i).f p
   type : ReadType (B.M.cx k) g ρ p t b
   okThere : Ok (B.M.cx k) (there p false (B.M.cx k) (reset w i)).2
   start : OpenStartReady pr g k ρ st p (there p false (B.M.cx k) (reset w i)).1 t b
@@ -1491,13 +1489,12 @@ theorem singleNumOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     exact ha
   have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
     fun _ => scoped_core_edge ih ent scope site.facts site.next
-  exact event_open_single_num_checked_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.scalar site.plain site.hT site.hP site.type site.okThere site.start site.known site.numTy site.okPart site.assign site.check site.okGets site.okClean site.clean site.dead site.guard site.selected edge
+  exact event_open_single_num_checked_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.scalar site.plain site.hP site.type site.okThere site.start site.known site.numTy site.okPart site.assign site.check site.okGets site.okClean site.clean site.dead site.guard site.selected edge
 
 structure ManyNumOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
   fn : Fun
   e : Ev
-  P : Place → Prop
   r : Root
   tag : Nat
   lo : Nat → Int
@@ -1513,8 +1510,7 @@ structure ManyNumOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hw : e.what = .open_ ⟨r,[]⟩ (numOpenNames (variantNames r tag lo hi l)) false
   hj : ((B.M.cx k).f.evs.getD i default).what = .open_ ⟨r,[]⟩ (numOpenNames (variantNames r tag lo hi l)) false
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  hT : ThereCoreFor (B.M.cx k) g ρ P
-  hP : P ⟨r,[]⟩
+  hP : FindReady (reset w i).f ⟨r,[]⟩
   type : ReadType (B.M.cx k) g ρ ⟨r,[]⟩ t b
   okThere : Ok (B.M.cx k) (there ⟨r,[]⟩ false (B.M.cx k) (reset w i)).2
   start : OpenStartReady pr g k ρ st ⟨r,[]⟩ (there ⟨r,[]⟩ false (B.M.cx k) (reset w i)).1 t b
@@ -1551,13 +1547,12 @@ theorem manyNumOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     exact ha
   have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
     fun _ => scoped_core_edge ih ent scope site.facts site.next
-  exact event_open_many_numeric_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hT site.hP site.type site.okThere site.start site.root site.off site.asked site.held site.plain site.distinct site.empty site.scalar site.separate site.rules site.okSerial site.okClean site.clean site.dead site.guard site.selected edge
+  exact event_open_many_numeric_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hP site.type site.okThere site.start site.root site.off site.asked site.held site.plain site.distinct site.empty site.scalar site.separate site.rules site.okSerial site.okClean site.clean site.dead site.guard site.selected edge
 
 structure CopyOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
   fn : Fun
   e : Ev
-  P : Place → Prop
   x : Nat
   p : Place
   q : Place
@@ -1575,8 +1570,7 @@ structure CopyOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   dest : source = handTy (B.M.cx k) x
   kind : nicheDestination source = true
   plain : marky (B.M.cx k).D ((B.M.cx k).f.types.getD x .void) = false
-  hT : ThereCoreFor (B.M.cx k) g ρ P
-  hP : P p
+  hP : FindReady (reset w i).f p
   type : ReadType (B.M.cx k) g ρ p t b
   okThere : Ok (B.M.cx k) (there p false (B.M.cx k) (reset w i)).2
   start : OpenStartReady pr g k ρ st p (there p false (B.M.cx k) (reset w i)).1 t b
@@ -1620,7 +1614,7 @@ theorem copyOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     exact ha
   have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
     fun _ => scoped_core_edge ih ent scope site.facts site.next
-  exact event_open_single_copy_checked_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.dest site.kind site.plain site.hT site.hP site.type site.okThere site.start site.known site.nonwhole site.noOwn site.metaReady site.readyMeta site.okNamed site.okPart site.assign site.check site.okGets site.okClean site.clean site.dead site.guard site.selected edge
+  exact event_open_single_copy_checked_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.dest site.kind site.plain site.hP site.type site.okThere site.start site.known site.nonwhole site.noOwn site.metaReady site.readyMeta site.okNamed site.okPart site.assign site.check site.okGets site.okClean site.clean site.dead site.guard site.selected edge
 
 /-- The three implemented open families. Coverage is an I obligation;
 the constructor only holds the local premises for the chosen family. -/

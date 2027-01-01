@@ -150,23 +150,22 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 set_option maxHeartbeats 2000000
 
-theorem part_num_core {P : Place → Prop} {S : World} {c : Cx} {k : Nat} {extra ptr : Bool} {ρ : Env}
+theorem part_num_core {S : World} {c : Cx} {k : Nat} {extra ptr : Bool} {ρ : Env}
     {g : Call} {st : St} {w : W} {l : List (Val × Ty × VF)} {d : List Nat} {e : NumE} {t : Ty}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
-    (hT : ThereCoreFor c g ρ P) (hp : NumPlaces P e) (settled : Settled g ρ st) (numTy : NumTy c g ρ e)
+    (hp : NumPlaces (FindReady w.f) e) (settled : Settled g ρ st) (numTy : NumTy c g ρ e)
     (ty : t.int = true ∨ t = .bool ∨ t = .void)
     (ok : Ok c (defPartJ extra ptr (.num e) c w).2) :
     Safe (Part.make st ρ none (.num e)) fun (v,s) =>
       AtCore c g ρ s (defPartJ extra ptr (.num e) c w).2.f ∧ Live S g k ρ s d ∧
         Carried g ρ s (l ++ [(v,t,(defPartJ extra ptr (.num e) c w).1.v)]) := by
-  have htri := tri_num_core_of (st := st) hT h.tab h.typ settled numTy hp
   have eqFact : (defPartJ extra ptr (.num e) c w).2 = (num e c w).2 := by
     rw [part_num_judge]
     simp [bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure]; cases num e c w <;> rfl
   have eqGot : (defPartJ extra ptr (.num e) c w).1 = ({} : Judge.Got) := by
     rw [part_num_judge]
     simp [bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure]; cases num e c w <;> rfl
-  obtain ⟨cov,ho⟩ := htri.spec w h.cov (eqFact ▸ ok)
+  obtain ⟨cov,ho⟩ := num_ready h.tab h.typ settled numTy hp h.cov (eqFact ▸ ok)
   rw [part_num_machine]
   rcases ho with he | ⟨n,s,hs,he,_⟩
   · rw [he]; trivial
@@ -712,11 +711,11 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 set_option maxHeartbeats 2500000
 
-theorem part_take_meta_core {P : Place → Prop} {S : World} {c : Cx} {g : Call} {k : Nat}
+theorem part_take_meta_core {S : World} {c : Cx} {g : Call} {k : Nat}
     {ρ : Env} {st : St} {w : W} {d : List Nat} {p : Place} {t : Ty}
     {l : List (Val × Ty × VF)} {extra ptr : Bool}
     (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
-    (hT : ThereCoreFor c g ρ P) (hp : P p) (type : ReadType c g ρ p t false)
+    (hp : FindReady w.f p) (type : ReadType c g ρ p t false)
     (nonwhole : ∀ x, p ≠ ⟨.var x,[]⟩) (noOwn : c.D.own t = false)
     (metaReady : (views c.D t || shares c.D t || fns c.D t) = true)
     (ready : TakeMetaReady c g ρ st p w)
@@ -725,7 +724,7 @@ theorem part_take_meta_core {P : Place → Prop} {S : World} {c : Cx} {g : Call}
       AtCore c g ρ s (defPartJ extra ptr (.take p false) c w).2.f ∧ Live S g k ρ s d ∧
         Carried g ρ s (l ++ [(v,t,(defPartJ extra ptr (.take p false) c w).1.v)]) := by
   obtain ⟨root,ty,idx⟩ := type
-  obtain ⟨cv,hfind⟩ := (hT h.tab h.typ root ty idx hp).spec w h.cov okThere
+  obtain ⟨cv,hfind⟩ := there_ready h.tab h.typ root ty idx hp h.cov okThere
   have more := (tri_there_more (c := c) (p := p) (m := w.f.more)).spec w rfl okThere
   rcases hfind with stop | ⟨a,s,same,place,fnd⟩
   · simp [Part.make,St.find,stop,bind,Got.bind,Safe]
@@ -749,17 +748,17 @@ theorem part_take_meta_core {P : Place → Prop} {S : World} {c : Cx} {g : Call}
       exact ⟨hc.same same_saw,live.same sameAll,carried_append (carry.same sameAll) fit (Ku.Event.same_said same_saw said) full⟩
     · cases bad
 
-theorem dead_core_part_take_meta_rule {P : Place → Prop} {S : World} {c : Cx} {k : Nat} {ρ : Env} {w : W} {d : List Nat}
+theorem dead_core_part_take_meta_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {w : W} {d : List Nat}
     {p : Place} {t : Ty} {extra ptr : Bool} {prior : List Judge.Got}
-    (hP : P p)
-    (types : ∀ g st, AtCore c g ρ st w.f → Live S g k ρ st d → ThereCoreFor c g ρ P ∧ ReadType c g ρ p t false ∧ TakeMetaReady c g ρ st p w)
+    (hP : FindReady w.f p)
+    (types : ∀ g st, AtCore c g ρ st w.f → Live S g k ρ st d → ReadType c g ρ p t false ∧ TakeMetaReady c g ρ st p w)
     (nonwhole : ∀ x, p ≠ ⟨.var x,[]⟩) (noOwn : c.D.own t = false)
     (metaReady : (views c.D t || shares c.D t || fns c.D t) = true)
     (okThere : Ok c (there p false c w).2) :
     DeadCorePartRule S c k extra ptr ρ (.take p false) t d w prior := by
   intro g st l plan h live carry ok
-  obtain ⟨hT,ty,ready⟩ := types g st h live
-  exact (part_take_meta_core h live carry hT hP ty nonwhole noOwn metaReady ready okThere ok).map fun (v,s) ⟨ha,hl,hc⟩ =>
+  obtain ⟨ty,ready⟩ := types g st h live
+  exact (part_take_meta_core h live carry hP ty nonwhole noOwn metaReady ready okThere ok).map fun (v,s) ⟨ha,hl,hc⟩ =>
     ⟨g,Grown.refl _,ha,hl,hc⟩
 
 end Ku.Event.Revised

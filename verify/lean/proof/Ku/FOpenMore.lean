@@ -40,14 +40,14 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 set_option maxHeartbeats 2000000
 
-theorem open_start_ready_uncached_core {P : Place → Prop} {pr : Prog} {c : Cx} {g : Call} {k : Nat}
+theorem open_start_ready_uncached_core {pr : Prog} {c : Cx} {g : Call} {k : Nat}
     {ρ : Env} {st : St} {w : W} {p : Place} {t : Ty} {b : Bool}
     (h : AtCore c g ρ st w.f)
-    (hT : ThereCoreFor c g ρ P) (hP : P p) (ty : ReadType c g ρ p t b) (ok : Ok c (there p false c w).2)
+    (hP : FindReady w.f p) (ty : ReadType c g ρ p t b) (ok : Ok c (there p false c w).2)
     (uncached : knownE st p = none) :
     OpenStartReady pr g k ρ st p (there p false c w).1 t b := by
   obtain ⟨hr,hp,hi⟩ := ty
-  obtain ⟨_,found⟩ := (hT h.tab h.typ hr hp hi hP).spec w h.cov ok
+  obtain ⟨_,found⟩ := there_ready h.tab h.typ hr hp hi hP h.cov ok
   unfold OpenStartReady
   rw [uncached]
   change st.place ρ p = .stop ∨ _
@@ -55,7 +55,7 @@ theorem open_start_ready_uncached_core {P : Place → Prop} {pr : Prog} {c : Cx}
   · exact .inl stop
   · exact .inr ⟨a,s,same,place,fnd,open_right_place place⟩
 
-theorem event_open_single_num_core {P : Place → Prop} {M : Form} {pr : Prog} {rest : Rest} {n k i x : Nat}
+theorem event_open_single_num_core {M : Form} {pr : Prog} {rest : Rest} {n k i x : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {g : Call} {w : W}
     {p q : Place} {lo hi : Int} {t source : Ty} {b : Bool}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
@@ -66,7 +66,7 @@ theorem event_open_single_num_core {P : Place → Prop} {M : Form} {pr : Prog} {
     (world : g.S.ty k x = handTy (M.cx k) x)
     (scalar : (g.S.ty k x).int = true ∨ g.S.ty k x = .bool)
     (plain : marky (M.cx k).D ((M.cx k).f.types.getD x .void) = false)
-    (hT : ThereCoreFor (M.cx k) g ρ P) (hP : P p) (type : ReadType (M.cx k) g ρ p t b)
+    (hP : FindReady (reset w i).f p) (type : ReadType (M.cx k) g ρ p t b)
     (okThere : Ok (M.cx k) (there p false (M.cx k) (reset w i)).2)
     (start : OpenStartReady pr g k ρ st p (there p false (M.cx k) (reset w i)).1 t b)
     (known : ∀ a s, st.find ρ (knownE st p) p = .ok (a,s) →
@@ -87,7 +87,7 @@ theorem event_open_single_num_core {P : Place → Prop} {M : Form} {pr : Prog} {
     (edge : ∀ ρ', CoreEdgeRule M rest k i w g ρ') :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [open_single_num_machine hf he hw]
-  refine Safe.bind (open_start_core_live (w := reset w i) h live hT hP type okThere start)
+  refine Safe.bind (open_start_core_live (w := reset w i) h live hP type okThere start)
     fun (a,s) hp ⟨ha,hl,_,right⟩ => ?_
   change Safe (do St.right pr ρ k p a; let (v,s') ← (Part.num (.cut lo hi (.at_ q))).make s ρ (some (p,a)); let (s'',r) ← Base.set s' ρ x v; doneE rest k e s'' r) _
   rw [right]

@@ -515,14 +515,14 @@ theorem size_write_core {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact}
   have ts : (g.T a).ty = .slice t m := (h.typ.vars x a ha).1.trans ty
   exact h.more.size_write_core ts (read.trans (congrArg Got.ok hv)) hw (whole_write_lasts hw arena) rfl
 
-theorem event_size_core {P : Place → Prop} {pr : Prog} {rest : Rest} {fuel k i x : Nat}
+theorem event_size_core {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {M : Form} {g : Call}
     {w : W} {n : NumE}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
     (hw : e.what = .size x n) (hj : ((M.cx k).f.evs.getD i default).what = .size x n)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hT : ThereCoreFor (M.cx k) g ρ P) (hP : NumPlaces P n)
+    (hP : NumPlaces (FindReady (reset w i).f) n)
     (rules : SizeRules (M.cx k) g ρ st (reset w i) x n)
     (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (sizeW (M.cx k) (reset w i) x n)).2)
     (clean : ∀ s, CoreCleanRule M.S (M.cx k) k rest g ρ s (sizeW (M.cx k) (reset w i) x n) e.gone (M.dead k i))
@@ -532,7 +532,7 @@ theorem event_size_core {P : Place → Prop} {pr : Prog} {rest : Rest} {fuel k i
     (edge : CoreEdgeRule M rest k i w g ρ) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [size_machine hf he hw]
-  have num := (tri_num_core_of hT h.tab h.typ live.settled rules.numTy hP).spec (reset w i) h.cov rules.numOk
+  have num := num_ready h.tab h.typ live.settled rules.numTy hP h.cov rules.numOk
   rcases num.2 with stop | ⟨z,s,hs,hz,hev⟩
   · simp [stop,bind,Got.bind,Safe]
   · simp only [hz,bind,Got.bind]
@@ -595,7 +595,6 @@ structure SizeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
   fn : Fun
   e : Ev
-  P : Place → Prop
   x : Nat
   n : NumE
   fact : w.f = B.M.F k i
@@ -605,8 +604,7 @@ structure SizeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hw : e.what = .size x n
   hj : ((B.M.cx k).f.evs.getD i default).what = .size x n
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  hT : ThereCoreFor (B.M.cx k) g ρ P
-  hP : NumPlaces P n
+  hP : NumPlaces (FindReady (reset w i).f) n
   rules : SizeRules (B.M.cx k) g ρ st (reset w i) x n
   okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (sizeW (B.M.cx k) (reset w i) x n)).2
   clean : ∀ s, CoreCleanRule B.M.S (B.M.cx k) k rest g ρ s (sizeW (B.M.cx k) (reset w i) x n) e.gone (B.M.dead k i)
@@ -626,6 +624,6 @@ theorem size_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     rw [site.pending] at ha
     exact ha
   have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
-  exact event_size_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hT site.hP site.rules site.okClean site.clean site.dead site.guard site.selected edge
+  exact event_size_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hP site.rules site.okClean site.clean site.dead site.guard site.selected edge
 
 end Ku.Event.Revised

@@ -1,14 +1,9 @@
-import Ku.EventFindBeforeReset
+import Ku.EventThereReady
 import Ku.EventRead
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 set_option maxHeartbeats 2000000
-
-/-- Old=false permits any typed path; otherwise the currently proved
-reader covers paths without dereference. The remaining E case is
-old=true with actual .to, not an assumption about the poststate. -/
-def FindReady (f : Fact) (p : Place) : Prop := .to ∉ p.way ∨ f.old = false
 
 theorem tri_find_core_ready {c : Cx} {g : Call} {ρ : Env} {st : St}
     {f : Fact} {p : Place} {t : Ty} {b : Bool}

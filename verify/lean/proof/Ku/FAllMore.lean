@@ -39,7 +39,7 @@ theorem dead_core_part_num_rule {S : World} {c : Cx} {k : Nat} {ρ : Env} {extra
     (ty : t.int = true ∨ t = .bool ∨ t = .void) : DeadCorePartRule S c k extra ptr ρ (.num e) t d w prior := by
   intro g st l plan h live carry ok
   have numTy := types g st h live
-  exact (part_num_core h live carry there_core_no_to places live.settled numTy ty ok).map fun (v,s) ⟨ha,hl,hc⟩ =>
+  exact (part_num_core h live carry (places.imp fun _ h => .inl h) live.settled numTy ty ok).map fun (v,s) ⟨ha,hl,hc⟩ =>
     ⟨g,Grown.refl _,ha,hl,hc⟩
 
 end Ku.Event.Revised
@@ -542,7 +542,7 @@ theorem cached_variant_preconditions_core {M : Form} {pr : Prog} {k i : Nat}
     simp [knownE,cache,St.find,St.at_]
   rw [known] at read
   cases read
-  have after := open_start_core_live (w := reset w i) h live there_core_no_to (by simp) ty okThere start
+  have after := open_start_core_live (w := reset w i) h live (.inl (by simp)) ty okThere start
   rw [known] at after
   obtain ⟨ha,_,found,_⟩ := after
   have hr : (there ⟨r,[]⟩ false (M.cx k) (reset w i)).1 = rootFound (M.cx k) r := root_there_found okThere
@@ -587,7 +587,7 @@ theorem event_open_cached_variant_num_core {M : Form} {pr : Prog} {rest : Rest} 
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   obtain ⟨start,known⟩ := cached_variant_preconditions_core (pr := pr) (lo := lo) (hi := hi)
     h live type fieldTy fact cache shape okThere okPart
-  exact event_open_single_num_core hf he hw hj gone h live world scalar plain there_core_no_to (by simp) type
+  exact event_open_single_num_core hf he hw hj gone h live world scalar plain (.inl (by simp)) type
     okThere start known numTy okPart assign okGets okClean clean dead guard selected edge
 
 end Ku.Event.Revised

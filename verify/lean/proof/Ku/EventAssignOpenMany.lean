@@ -75,7 +75,7 @@ theorem open_many_numeric_checked_core {S : World} {c : Cx} {g g' : Call} {k : N
     exact ih (fun p hp => names p (List.mem_cons_of_mem _ hp)) (grow.trans gg) ((congrArg W.f hnext) ▸ ha'') hl'' tail more ok
 
 
-theorem event_open_many_numeric_checked_core {P : Place → Prop} {M : Form} {pr : Prog} {rest : Rest}
+theorem event_open_many_numeric_checked_core {M : Form} {pr : Prog} {rest : Rest}
     {n k i : Nat} {fn : Fun} {e : Ev} {ρ : Env} {st : St} {g : Call} {w : W}
     {r : Root} {tag : Nat} {lo hi : Nat → Int} {ls : List Loc} {l : List (Nat × Nat)} {t : Ty} {b : Bool}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
@@ -83,7 +83,7 @@ theorem event_open_many_numeric_checked_core {P : Place → Prop} {M : Form} {pr
     (hj : ((M.cx k).f.evs.getD i default).what = .open_ ⟨r,[]⟩ (numOpenNames (variantNames r tag lo hi l)) false)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hT : ThereCoreFor (M.cx k) g ρ P) (hP : P ⟨r,[]⟩) (type : ReadType (M.cx k) g ρ ⟨r,[]⟩ t b)
+    (hP : FindReady (reset w i).f ⟨r,[]⟩) (type : ReadType (M.cx k) g ρ ⟨r,[]⟩ t b)
     (okThere : Ok (M.cx k) (there ⟨r,[]⟩ false (M.cx k) (reset w i)).2)
     (start : OpenStartReady pr g k ρ st ⟨r,[]⟩ (there ⟨r,[]⟩ false (M.cx k) (reset w i)).1 t b)
     (root : RootUsable r (there ⟨r,[]⟩ false (M.cx k) (reset w i)).2)
@@ -107,7 +107,7 @@ theorem event_open_many_numeric_checked_core {P : Place → Prop} {M : Form} {pr
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [Ku.Event.open_machine hf he hw]
   simp only [numeric_open_not_spent,Bool.false_eq_true,ite_false]
-  refine Safe.bind (open_start_core_live (w := reset w i) h live hT hP type okThere start) fun (a,s) hp ⟨ha,hl,_,right⟩ => ?_
+  refine Safe.bind (open_start_core_live (w := reset w i) h live hP type okThere start) fun (a,s) hp ⟨ha,hl,_,right⟩ => ?_
   change Safe (do St.right pr ρ k ⟨r,[]⟩ a; let (s',ρ') ← (numOpenNames (variantNames r tag lo hi l)).foldlM (openE ⟨r,[]⟩ a) (s,ρ); doneE rest k e s' ρ') _
   rw [right]
   change Safe (((numOpenNames (variantNames r tag lo hi l)).foldlM (openE ⟨r,[]⟩ a) (s,ρ)).bind fun (s',ρ') => doneE rest k e s' ρ') _

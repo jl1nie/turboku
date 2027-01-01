@@ -147,22 +147,21 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 set_option maxHeartbeats 800000
 
-theorem check_reads_core {P : Place → Prop} {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
+theorem check_reads_core {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
     {a n : NumE} (h : AtCore c g ρ st w.f)
-    (thereCore : ThereCoreFor c g ρ P) (pa : NumPlaces P a) (pn : NumPlaces P n) (settled : Settled g ρ st)
+    (pa : NumPlaces (FindReady w.f) a) (pn : NumPlaces (FindReady w.f) n) (settled : Settled g ρ st)
     (ta : NumTy c g ρ a) (tn : NumTy c g ρ n)
     (oa : Ok c (num a c w).2) (on : Ok c (checkRead c w a n)) :
     Cov g ρ st (checkRead c w a n).f ∧ Ku.Cover.Out ρ st a ∧
       ∀ s, Same st s → Ku.Cover.Out ρ s n := by
-  obtain ⟨hca,ha⟩ := (tri_num_core_of thereCore h.tab h.typ settled ta pa).spec w h.cov oa
-  have hcn := (tri_num_core_of thereCore h.tab h.typ settled tn pn).spec (num a c w).2 hca on
+  obtain ⟨hca,ha⟩ := num_ready h.tab h.typ settled ta pa h.cov oa
+  have hcn := num_ready h.tab h.typ settled tn (pn.imp fun _ h => h.same (num_old oa)) hca on
   refine ⟨hcn.1,ha,?_⟩
   intro s hs
   have hsettled : Settled g ρ s := by simpa only [Settled, hs.var] using settled
-  exact ((tri_num_core_of thereCore (hs.tab h.tab) (h.typ.same hs) hsettled tn pn).spec
-     (num a c w).2 (hs.cov hca) on).2
+  exact (num_ready (hs.tab h.tab) (h.typ.same hs) hsettled tn (pn.imp fun _ h => h.same (num_old oa)) (hs.cov hca) on).2
 
-theorem event_check_core_of {P : Place → Prop} {pr : Prog} {rest : Rest} {fuel k i : Nat}
+theorem event_check_core_of {pr : Prog} {rest : Rest} {fuel k i : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {a n : NumE} {le sure : Bool}
     {c : Cx} {g : Call} {w w0 : W} {ν : Num.Key → Int} {M : Form}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
@@ -171,7 +170,7 @@ theorem event_check_core_of {P : Place → Prop} {pr : Prog} {rest : Rest} {fuel
     (ctx : c = M.cx k) (start : w0 = reset w i)
     (hjNode : (c.f.evs.getD i default).what = .check a n le sure)
     (gone : c.f.gone.map (·.getD i []) = some e.gone)
-    (thereCore : ThereCoreFor c g ρ P) (pa : NumPlaces P a) (pn : NumPlaces P n)
+    (pa : NumPlaces (FindReady w0.f) a) (pn : NumPlaces (FindReady w0.f) n)
     (num : CheckNumbers c g ρ st w0 a n le sure ν)
     (okClean : Ok c ((cleanJ e.gone c) ((checkThen a n le sure (pure ()) c) w0).2).2)
     (clean : ∀ s, CoreCleanRule M.S c k rest g ρ s ((checkThen a n le sure (pure ()) c) w0).2 e.gone (M.dead k i))
@@ -197,7 +196,7 @@ theorem event_check_core_of {P : Place → Prop} {pr : Prog} {rest : Rest} {fuel
     | stop => rfl
     | bad z => rfl
   rw [eq]
-  obtain ⟨hc,ha,hn⟩ := check_reads_core haAt thereCore pa pn live.settled num.tyA num.tyN num.okA num.okN
+  obtain ⟨hc,ha,hn⟩ := check_reads_core haAt pa pn live.settled num.tyA num.tyN num.okA num.okN
   exact Safe.bind (check_eval ha hn num.value num.counts) fun (x,y,s) _ ⟨hs,hx,hy⟩ => by
     dsimp only
     by_cases h : 0 ≤ x ∧ x + (if le then 0 else 1) ≤ y
@@ -235,7 +234,6 @@ structure CheckSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
   fn : Fun
   e : Ev
-  P : Place → Prop
   a : NumE
   n : NumE
   le : Bool
@@ -248,9 +246,8 @@ structure CheckSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hw : e.what = .check a n le sure
   hjNode : ((B.M.cx k).f.evs.getD i default).what = .check a n le sure
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  thereCore : ThereCoreFor (B.M.cx k) g ρ P
-  pa : NumPlaces P a
-  pn : NumPlaces P n
+  pa : NumPlaces (FindReady (reset w i).f) a
+  pn : NumPlaces (FindReady (reset w i).f) n
   num : CheckNumbers (B.M.cx k) g ρ st (reset w i) a n le sure ν
   okClean : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) ((checkThen a n le sure (pure ()) (B.M.cx k)) (reset w i)).2).2
   clean : ∀ s, CoreCleanRule B.M.S (B.M.cx k) k rest g ρ s ((checkThen a n le sure (pure ()) (B.M.cx k)) (reset w i)).2 e.gone (B.M.dead k i)
@@ -270,6 +267,6 @@ theorem check_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     rw [site.pending] at ha
     exact ha
   have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
-  exact event_check_core_of (w := w) (w0 := reset w i) site.hf site.he site.hw ha h.2.1 rfl rfl site.hjNode site.gone site.thereCore site.pa site.pn site.num site.okClean site.clean site.dead site.guard site.selected edge
+  exact event_check_core_of (w := w) (w0 := reset w i) site.hf site.he site.hw ha h.2.1 rfl rfl site.hjNode site.gone site.pa site.pn site.num site.okClean site.clean site.dead site.guard site.selected edge
 
 end Ku.Event.Revised

@@ -1,49 +1,57 @@
-import Ku.EventTypCore
+import Ku.EventThereReady
 import Ku.NumLink
 namespace Ku.Cover
-open Ku.Base Ku.Judge
+open Ku.Base Ku.Judge Ku.Event.Revised
 set_option autoImplicit true
 
-/-- Restriction on the actual places occurring in a numerical
-expression. The complete E reader will instantiate P with True;
-the no-dereference reader already supplies the restricted instance. -/
+/-- What is asked of every place that a number looks at. -/
 def NumPlaces (P : Place → Prop) : NumE → Prop
   | .any | .lit _ => True
   | .at_ p | .len p => P p
   | .bin _ a b => NumPlaces P a ∧ NumPlaces P b
   | .cut _ _ a => NumPlaces P a
 
-def ThereCoreFor (c : Cx) (g : Call) (ρ : Env) (P : Place → Prop) : Prop :=
-  ∀ {st : St} {p : Place} {t : Ty} {b : Bool}, Tab c g ρ st →
-    TypCore c g ρ st → Rooted g ρ p.root →
-    wayTy g.S.D (rootTy c p.root, false) p.way = some (t,b) →
-    (∀ i, .elem i ∈ p.way → okIdx c i) → P p →
-    Tri c (fun w => Cov g ρ st w.f) (there p) fun r w =>
-      Cov g ρ st w.f ∧ Finds g ρ st p r t b
+theorem NumPlaces.imp {P Q : Place → Prop} {e : NumE} (h : ∀ p, P p → Q p) (hp : NumPlaces P e) : NumPlaces Q e := by
+  induction e with
+  | any | lit => trivial
+  | at_ p | len p => exact h _ hp
+  | bin op a b iha ihb => exact ⟨iha hp.1, ihb hp.2⟩
+  | cut lo hi a ih => exact ih hp
 
-theorem tri_num_core_of {P : Place → Prop} (hT : ThereCoreFor c g ρ P) (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hj : Settled g ρ st) (hn : NumTy c g ρ e) (places : NumPlaces P e) :
-    Tri c (fun w => Cov g ρ st w.f) (num e) fun _ w => Cov g ρ st w.f ∧ Out ρ st e := by
+theorem tri_num_old {e : NumE} {o : Bool} : Tri c (fun w => w.f.old = o) (num e) fun _ w => w.f.old = o := by
+  induction e with
+  | any => exact tri_pure fun _ h => h
+  | lit => exact tri_pure fun _ h => h
+  | at_ p => exact by_seq tri_there_old fun _ => tri_pure fun _ h => h
+  | len p => exact by_seq tri_there_old fun _ => tri_pure fun _ h => h
+  | bin op a b iha ihb => exact by_seq iha fun _ => ihb
+  | cut lo hi a ih => exact ih
+
+theorem num_old {e : NumE} {w : W} (ok : Ok c (num e c w).2) : (num e c w).2.f.old = w.f.old := tri_num_old.spec w rfl ok
+
+theorem tri_num_ready {o : Bool} (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hj : Settled g ρ st) (hn : NumTy c g ρ e) (places : NumPlaces (fun p => .to ∉ p.way ∨ o = false) e) :
+    Tri c (fun w => Cov g ρ st w.f ∧ w.f.old = o) (num e) fun _ w => (Cov g ρ st w.f ∧ w.f.old = o) ∧ Out ρ st e := by
   induction e generalizing st with
   | any => exact tri_pure fun _ h => ⟨h, .inr ⟨_, _, same_any, rfl, fun _ _ _ => trivial⟩⟩
   | lit n => exact tri_pure fun _ h => ⟨h, .inr ⟨n, st, .rfl_, rfl, fun _ _ _ => rfl⟩⟩
   | at_ p =>
     obtain ⟨h1, h2, t, h3, h4⟩ := hn
-    exact tri_bind (hT hb ht h1 h3 h2 places) fun r => tri_pure fun w hw => ⟨hw.1, at_out hj hw.2 h4⟩
+    exact tri_bind (tri_there_at hb ht h1 h3 h2 places) fun r => tri_pure fun w hw => ⟨hw.1, at_out hj hw.2 h4⟩
   | len p =>
     obtain ⟨h1, h2, t, h3, h4⟩ := hn
-    exact tri_bind (hT hb ht h1 h3 h2 places) fun r => tri_pure fun w hw => ⟨hw.1, len_out hw.2 h4⟩
+    exact tri_bind (tri_there_at hb ht h1 h3 h2 places) fun r => tri_pure fun w hw => ⟨hw.1, len_out hw.2 h4⟩
   | cut lo hi a ih =>
     refine (ih hb ht hj hn places).post fun _ w hw => ⟨hw.1, ?_⟩
     rcases hw.2 with e | ⟨x, st', h1, h2, h3⟩
     · exact .inl (by simp only [NumE.eval, e, bind, Got.bind])
     · exact .inr ⟨_, st', h1, by simp only [NumE.eval, h2, bind, Got.bind], fun ν hν hk => ⟨x, h3 ν hν hk, rfl⟩⟩
   | bin op a b iha ihb =>
-    refine tri_bind (iha hb ht hj hn.1 places.1) fun _ => tri_pull (Q0 := fun _ w => Cov g ρ st w.f ∧ Out ρ st b) (ihb hb ht hj hn.2 places.2) fun ha => ?_
+    refine tri_bind (iha hb ht hj hn.1 places.1) fun _ => tri_pull (Q0 := fun _ w => (Cov g ρ st w.f ∧ w.f.old = o) ∧ Out ρ st b) (ihb hb ht hj hn.2 places.2) fun ha => ?_
     rcases ha with e | ⟨x, st1, h1, h2, h3⟩
     · refine (ihb hb ht hj hn.2 places.2).post fun _ w hw => ⟨hw.1, .inl ?_⟩
       unfold NumE.eval; split <;> simp_all [bind, Got.bind]
     · have hj1 : Settled g ρ st1 := by simp only [Settled, h1.var]; exact hj
-      refine ((ihb (h1.tab hb) (ht.same h1) hj1 hn.2 places.2).pre fun w hw => h1.cov hw).post fun _ w hw => ⟨h1.symm.cov hw.1, ?_⟩
+      refine ((ihb (h1.tab hb) (ht.same h1) hj1 hn.2 places.2).pre fun w hw => ⟨h1.cov hw.1, hw.2⟩).post fun _ w hw => ⟨⟨h1.symm.cov hw.1.1, hw.1.2⟩, ?_⟩
       have hb2 := hw.2.back h1
       by_cases h8 : op = 8
       · subst h8
@@ -80,5 +88,11 @@ theorem tri_num_core_of {P : Place → Prop} (hT : ThereCoreFor c g ρ P) (hb : 
         · obtain ⟨o1, o2⟩ := ops_right (st := st') (a := x) (b := y) h8 h9
           refine .inr ⟨_, _, k1.trans o1, by simp only [he, h2, Got.bind, k2]; rfl, fun ν hν hk => ⟨x, h3 ν hν hk, ?_⟩⟩
           simp only [h8, h9, h13, ite_false]; exact ⟨y, k3 ν hν hk, o2⟩
+
+theorem num_ready {e : NumE} {w : W} (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hj : Settled g ρ st) (hn : NumTy c g ρ e)
+    (ready : NumPlaces (FindReady w.f) e) (hc : Cov g ρ st w.f) (ok : Ok c (num e c w).2) :
+    Cov g ρ st (num e c w).2.f ∧ Out ρ st e :=
+  have h := (tri_num_ready hb ht hj hn ready).spec w ⟨hc, rfl⟩ ok
+  ⟨h.1.1, h.2⟩
 
 end Ku.Cover

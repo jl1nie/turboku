@@ -685,14 +685,14 @@ theorem count_write_fit_core {c : Cx} {g : Call} {ρ : Env} {st s : St} {a : Bas
     rw [← eq] at e
     exact set_count_fit ((ht.typed.fits _ _ hb).resolve_left hne) ty fit hg e
 
-theorem change_event_core {P : Place → Prop} {pr : Prog} {rest : Rest} {fuel k i room : Nat}
+theorem change_event_core {pr : Prog} {rest : Rest} {fuel k i room : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {M : Form} {g : Call}
     {w : W} {p : Place} {n : NumE} {t : Ty}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
     (hw : e.what = .change p n) (hj : ((M.cx k).f.evs.getD i default).what = .change p n)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hT : ThereCoreFor (M.cx k) g ρ P) (hp : P p) (hn : NumPlaces P n)
+    (hp : FindReady (reset w i).f p) (hn : NumPlaces (FindReady (reset w i).f) n)
     (ty : ReadType (M.cx k) g ρ p (.list room t) false)
     (numTy : NumTy (M.cx k) g ρ n)
     (okFind : Ok (M.cx k) (changeFind (M.cx k) (reset w i) p).2)
@@ -715,14 +715,13 @@ theorem change_event_core {P : Place → Prop} {pr : Prog} {rest : Rest} {fuel k
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
   rw [change_machine_exact hf he hw]
   obtain ⟨hr,hty,hi⟩ := ty
-  obtain ⟨hc,_⟩ := (hT h.tab h.typ hr hty hi hp).spec (reset w i) h.cov okFind
-  obtain ⟨hnum,out⟩ := (tri_num_core_of hT h.tab h.typ live.settled numTy hn).spec
-    (changeFind (M.cx k) (reset w i) p).2 hc okNum
+  obtain ⟨hc,_⟩ := there_ready h.tab h.typ hr hty hi hp h.cov okFind
+  obtain ⟨hnum,out⟩ := num_ready h.tab h.typ live.settled numTy
+    (hn.imp fun _ h => h.same (there_old okFind)) hc okNum
   rcases out with stop | ⟨z,s,hs,hz,hev⟩
   · simp [stop,bind,Got.bind,Safe]
   · simp only [hz,bind,Got.bind]
-    have hfnd := ((hT (hs.tab h.tab) (h.typ.same hs) hr hty hi hp).spec
-      (reset w i) (hs.cov h.cov) okFind).2
+    have hfnd := (there_ready (hs.tab h.tab) (h.typ.same hs) hr hty hi hp (hs.cov h.cov) okFind).2
     rcases hfnd with stop | ⟨a,s',hss,hplace,hfound⟩
     · simp [stop,Safe,bind,Got.bind]
     · simp only [hplace,Got.bind]
@@ -801,7 +800,6 @@ structure ChangeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
   fn : Fun
   e : Ev
-  P : Place → Prop
   room : Nat
   p : Place
   n : NumE
@@ -813,9 +811,8 @@ structure ChangeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   hw : e.what = .change p n
   hj : ((B.M.cx k).f.evs.getD i default).what = .change p n
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  hT : ThereCoreFor (B.M.cx k) g ρ P
-  hp : P p
-  hn : NumPlaces P n
+  hp : FindReady (reset w i).f p
+  hn : NumPlaces (FindReady (reset w i).f) n
   ty : ReadType (B.M.cx k) g ρ p (.list room t) false
   numTy : NumTy (B.M.cx k) g ρ n
   okFind : Ok (B.M.cx k) (changeFind (B.M.cx k) (reset w i) p).2
@@ -847,6 +844,6 @@ theorem change_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr
     rw [site.pending] at ha
     exact ha
   have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
-  exact change_event_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hT site.hp site.hn site.ty site.numTy site.okFind site.okNum site.okWrites site.shapeSub site.arena site.aside site.okClean site.clean site.dead site.guard site.selected edge
+  exact change_event_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hp site.hn site.ty site.numTy site.okFind site.okNum site.okWrites site.shapeSub site.arena site.aside site.okClean site.clean site.dead site.guard site.selected edge
 
 end Ku.Event.Revised

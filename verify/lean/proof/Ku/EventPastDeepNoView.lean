@@ -116,8 +116,8 @@ theorem deep_ready_nofollow {S : World} {T : Objs} {st : St} {v : Val} {t : Ty}
     exact (nofollow_slice_false (deep_nofollow_reachable h hv).2 hj).elim
 
 
-theorem deep_rule_noview_core {P : Place → Prop} {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
-    {p : Place} {t : Ty} (h : AtCore c g ρ st w.f) (hT : ThereCoreFor c g ρ P) (hP : P p)
+theorem deep_rule_noview_core {c : Cx} {g : Call} {ρ : Env} {st : St} {w : W}
+    {p : Place} {t : Ty} (h : AtCore c g ρ st w.f) (hP : FindReady w.f p)
     (ty : ReadType c g ρ p t false) (hv : views g.S.D t = false)
     (ok : Ok c ((deepLookJ p c) w).2) :
     DeepRule st ρ p := by
@@ -126,7 +126,7 @@ theorem deep_rule_noview_core {P : Place → Prop} {c : Cx} {g : Call} {ρ : Env
   have ht : Tri c (fun z => z.f = w'.f) (deepTail r) fun _ z => z.f = w'.f := tri_deepTail_f
   have ok' : Ok c w' := ht.mono w' ok
   obtain ⟨hr,hty,hi⟩ := ty
-  obtain ⟨_,hfind⟩ := (hT h.tab h.typ hr hty hi hP).spec w h.cov ok'
+  obtain ⟨_,hfind⟩ := there_ready h.tab h.typ hr hty hi hP h.cov ok'
   intro a s v he
   rcases hfind with hstop | ⟨a',s',same,hplace,hfound⟩
   · simp [readP,hstop,bind,Base.Got.bind] at he
@@ -141,7 +141,7 @@ theorem deep_rule_noview_core {P : Place → Prop} {c : Cx} {g : Call} {ρ : Env
       exact deep_ready_nofollow hfit (refs_noview_nodes hfit hv)
     · cases hfalse
 
-theorem event_look_deep_core_noview {P : Place → Prop} {pr : Prog} {rest : Rest} {n k i : Nat}
+theorem event_look_deep_core_noview {pr : Prog} {rest : Rest} {n k i : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {p : Place}
     {c : Cx} {g : Call} {w w0 : W} {M : Form} {t : Ty} 
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
@@ -149,7 +149,7 @@ theorem event_look_deep_core_noview {P : Place → Prop} {pr : Prog} {rest : Res
     (ctx : c = M.cx k) (start : w0 = reset w i)
     (hj : (c.f.evs.getD i default).what = .look p true)
     (gone : c.f.gone.map (·.getD i []) = some e.gone) (h : AtCore c g ρ st w0.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hT : ThereCoreFor c g ρ P) (hP : P p) (ty : ReadType c g ρ p t false) (ok : Ok c ((deepLookJ p c) w0).2)
+    (hP : FindReady w0.f p) (ty : ReadType c g ρ p t false) (ok : Ok c ((deepLookJ p c) w0).2)
     (noview : views g.S.D t = false)
     (okClean : Ok c ((cleanJ e.gone c) ((deepLookJ p c) w0).2).2)
     (clean : ∀ (a : Base.At) (s : St) (v : Val),
@@ -159,7 +159,7 @@ theorem event_look_deep_core_noview {P : Place → Prop} {pr : Prog} {rest : Res
     (selected : CoreSelectedRule c i w ρ e)
     (edge : CoreEdgeRule M rest k i w g ρ) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s :=
-  event_look_deep_core hf he hw ctx start hj gone h live hT hP ty ok (deep_rule_noview_core h hT hP ty noview ok) okClean clean dead guard selected edge
+  event_look_deep_core hf he hw ctx start hj gone h live hP ty ok (deep_rule_noview_core h hP ty noview ok) okClean clean dead guard selected edge
 
 #print axioms refs_nonnode_typed
 #print axioms refs_noview_nodes

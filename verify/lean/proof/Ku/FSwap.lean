@@ -70,9 +70,6 @@ namespace Ku.Cover
 open Ku.Base Ku.Judge
 set_option autoImplicit true
 
-theorem there_core_no_to : ThereCoreFor c g ρ (fun p => .to ∉ p.way) :=
-  fun hb ht hr hs hi noTo => tri_there_no_to hb ht hr hs noTo hi
-
 end Ku.Cover
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
@@ -949,10 +946,10 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 set_option maxHeartbeats 2000000
 
-theorem swap_read_prefix_core {P : Place → Prop} {S : World} {c : Cx} {g : Call} {k : Nat}
+theorem swap_read_prefix_core {S : World} {c : Cx} {g : Call} {k : Nat}
     {ρ : Env} {st : St} {d : List Nat} {w : W} {p : Place} {t : Ty}
     (at_ : AtCore c g ρ st w.f) (live : Live S g k ρ st d)
-    (hT : ThereCoreFor c g ρ P) (hP : P p) (ty : ReadType c g ρ p t false)
+    (hP : FindReady w.f p) (ty : ReadType c g ρ p t false)
     (ok : Ok c (there p false c w).2) :
     Safe (readP st ρ p) fun (a,s,v) =>
       Same st s ∧ AtCore c g ρ s (there p false c w).2.f ∧ Live S g k ρ s d ∧
@@ -960,7 +957,7 @@ theorem swap_read_prefix_core {P : Place → Prop} {S : World} {c : Cx} {g : Cal
       s.read a = .ok v ∧ v ≠ .none ∧ a.s = none ∧
       tyAt g.S.D (g.T a.o).ty a.way = some t ∧ Fits g.S false g.T v t := by
   obtain ⟨hr, hp, hi⟩ := ty
-  obtain ⟨hc, hfind⟩ := (hT at_.tab at_.typ hr hp hi hP).spec w at_.cov ok
+  obtain ⟨hc, hfind⟩ := there_ready at_.tab at_.typ hr hp hi hP at_.cov ok
   have hm := (tri_there_more (c := c) (m := w.f.more) (p := p)).spec w rfl ok
   unfold readP
   rcases hfind with hstop | ⟨a,s,hs,hp,hfound⟩
@@ -1048,7 +1045,7 @@ structure SwapOtherCoreSide (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St)
   assign : ∀ s, st.write a v = .ok s →
     AssignDeadRule c g k ρ s (swapMarked c r G was w old) old u was d
 
-theorem swap_other_event_core {P : Place → Prop} {pr : Prog} {rest : Rest} {fuel k i x old : Nat}
+theorem swap_other_event_core {pr : Prog} {rest : Rest} {fuel k i x old : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {M : Form} {g : Call} {w : W} {p : Place} {t : Ty}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
     (hw : e.what = .swap old p x)
@@ -1062,7 +1059,7 @@ theorem swap_other_event_core {P : Place → Prop} {pr : Prog} {rest : Rest} {fu
     (other : swapWhole (M.cx k) p = none)
     (arena : arenaTy (M.cx k).D (swapThereW (M.cx k) (reset w i) x p).1.ty = false)
     (sameTy : handTy (M.cx k) x = t)
-    (hT : ThereCoreFor (M.cx k) g ρ P) (hP : P p)
+    (hP : FindReady (swapHandW (M.cx k) (reset w i) x).2.f p)
     (typeRead : ReadType (M.cx k) g ρ p t false)
     (okThere : Ok (M.cx k) (swapThereW (M.cx k) (reset w i) x p).2)
     (okWas : Ok (M.cx k) (swapWasW (M.cx k) (reset w i) x p).2)
@@ -1109,7 +1106,7 @@ theorem swap_other_event_core {P : Place → Prop} {pr : Prog} {rest : Rest} {fu
   let r := swapThereW c (reset w i) x p
   let G := (swapHandW c (reset w i) x).1
   let was := swapWasW c (reset w i) x p
-  refine Safe.bind (swap_read_prefix_core hat hlive hT hP typeRead okThere) fun (a,s',u) hr ⟨same,hat',hlive',found,read,hnone,atNone,ty,oldfit⟩ => ?_
+  refine Safe.bind (swap_read_prefix_core hat hlive hP typeRead okThere) fun (a,s',u) hr ⟨same,hat',hlive',found,read,hnone,atNone,ty,oldfit⟩ => ?_
   have nb : u.isNone = false := by cases u <;> simp_all [Val.isNone]
   simp only [nb,Bool.false_eq_true,ite_false]
   obtain ⟨feq,oldsaid,oldfull⟩ := swapWas_other_said_core hat' found read hnone oldfit (codes a s s' v u hh hr found read) (gatherReady a s s' v u hh hr found read) okWas
@@ -1447,7 +1444,7 @@ theorem swap_whole_event_core {pr : Prog} {rest : Rest} {fuel k i x old y : Nat}
   let c := M.cx k
   let G := (swapHandW c (reset w i) x).1
   let was := swapWasWholeW c (reset w i) x y
-  refine Safe.bind (swap_read_prefix_core hat hlive there_core_no_to (by simp) typeRead okThere) fun (a,s',u) hr ⟨same,hat',hlive',found,read,hnone,atNone,ty,oldfit⟩ => ?_
+  refine Safe.bind (swap_read_prefix_core hat hlive (.inl (by simp)) typeRead okThere) fun (a,s',u) hr ⟨same,hat',hlive',found,read,hnone,atNone,ty,oldfit⟩ => ?_
   obtain ⟨o,ho⟩ := typeRead.1
   obtain ⟨rfl,rfl,oldRead⟩ := readP_var_success ho hr
   have nb : u.isNone = false := by cases u <;> first | rfl | exact (hnone rfl).elim
@@ -1470,7 +1467,6 @@ structure OtherSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
   fn : Fun
   e : Ev
-  P : Place → Prop
   x : Nat
   old : Nat
   p : Place
@@ -1489,8 +1485,7 @@ structure OtherSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   other : swapWhole (B.M.cx k) p = none
   arena : arenaTy (B.M.cx k).D (swapThereW (B.M.cx k) (reset w i) x p).1.ty = false
   sameTy : handTy (B.M.cx k) x = t
-  hT : ThereCoreFor (B.M.cx k) g ρ P
-  hP : P p
+  hP : FindReady (swapHandW (B.M.cx k) (reset w i) x).2.f p
   typeRead : ReadType (B.M.cx k) g ρ p t false
   okThere : Ok (B.M.cx k) (swapThereW (B.M.cx k) (reset w i) x p).2
   okWas : Ok (B.M.cx k) (swapWasW (B.M.cx k) (reset w i) x p).2
@@ -1542,7 +1537,7 @@ theorem otherSwap_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     exact ha
   have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
     fun _ => scoped_core_edge ih ent scope site.facts site.next
-  exact swap_other_event_core site.hf site.he site.hw site.fresh site.hj site.gone ha h.2.1 site.agree site.move site.okHand site.other site.arena site.sameTy site.hT site.hP site.typeRead site.okThere site.okWas site.codes site.gatherReady site.okWrite site.okStore site.okMark site.okBind site.side site.okClean site.clean site.dead site.guard site.selected edge
+  exact swap_other_event_core site.hf site.he site.hw site.fresh site.hj site.gone ha h.2.1 site.agree site.move site.okHand site.other site.arena site.sameTy site.hP site.typeRead site.okThere site.okWas site.codes site.gatherReady site.okWrite site.okStore site.okMark site.okBind site.side site.okClean site.clean site.dead site.guard site.selected edge
 
 structure WholeSwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
