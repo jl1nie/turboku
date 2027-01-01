@@ -35,3 +35,5 @@ STOP までの累積 2,215 例（near 576: index270–845、tab 391、fm 512、n
 c2_unset index457（458例目）「配列のあるenum / 数3 / 番号1 / 何も入れない / じか / 構造体の欄」。compiler と Judge とも受理、新旧とも ok 0、bad [empty] 12。診断では全seedの small false/true とも see #3 の v[0] の数読みで .empty。CODEX-ja.md の既知項目、lean/machine-gaps.txt の「スの続き」そのもの（enum Q の最初の変わり種 A([2]u8)、配列か構造体内の配列の要素が .none で始まる場合）。全長・初期値変更による回帰ではないが、16:53指示の「受理でbad/lostは必ず停止」により停止した。直していない。
 
 停止前3,433例比較：判定3,433一致、受理1,349（bad/lost 0）、拒絶2,012、no_tree 72。機械比較3,361件、194例で分布が変化。ok増53/減119、changed差40、拒絶でbad回数のみ差11、理由差の96seed再検査8（旧の理由が新版から消えた例0）。受理で新版ok0は13、旧14。新版ok0はfmの範囲・呼出し1と200／3と4・中身sliceまたは[4]u8の12例とunsetの1例（停止例は別に数えた）。ログ、正確な再開範囲は fullroom-policy-*.log/checkpoint.json。fixture と診断も別に置く。
+
+17:00の継続指示により記録済の index457 の次 index458 から再開。他群も直前の終了範囲から再開。直ちに c2_unset index458（459例目、同じ enum、スライスで読む、構造体の欄）が新旧とも判定受理、bad [empty] 12 で停止。これも既知の「スの続き」。他群192件は判定・安全条件一致。fullroom-accepted-empty-slice.ku、fullroom-policy2-checkpoint.json とログ保存。既知例の扱いを改めて確認するまで停止。
