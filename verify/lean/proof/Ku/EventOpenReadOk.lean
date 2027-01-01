@@ -83,8 +83,34 @@ theorem actual_variant_early_ok {c : Cx} {w : W} {r : Root} {tag field x : Nat} 
   rw [variant_read_state root asked held] at late
   exact late
 
+/-- The entire judge W, not only its Fact, commutes for these numeric
+names. This includes the sum, errors, held values, and clock. -/
+theorem actual_variant_get_read_state_commute {c : Cx} {w : W} {r : Root} {tag field x : Nat} {ls : List Loc}
+    (empty : (w.f.vs.getD x {}).has = .none)
+    (scalar : (shares c.D (handTy c x) || views c.D (handTy c x)) = false)
+    (root : RootUsable r w)
+    (asked : w.f.asked = some (⟨r,[]⟩,[tag],ls))
+    (held : w.held = [])
+    (distinct : r ≠ .var x) (off : .var x ∉ ls) :
+    (there ⟨r,[.in_ tag field none]⟩ true c (gets x {} c w).2).2 =
+    (gets x {} c (there ⟨r,[.in_ tag field none]⟩ true c w).2).2 := by
+  have get := gets_empty_num_state empty scalar
+  have late := variant_read_state (c := c) (field := field) root asked held
+  have root' := plainNumGet_root_usable (c := c) root distinct
+  have asked' : (plainNumGet c x w.f).asked = some (⟨r,[]⟩,[tag],ls) :=
+    (plainNumGet_asked_same (c := c) (x := x) asked off).trans asked
+  have early := variant_read_state (c := c) (field := field) (w := {w with f := plainNumGet c x w.f}) root' asked' held
+  have empty' : ((there ⟨r,[.in_ tag field none]⟩ true c w).2.f.vs.getD x {}).has = .none := by
+    rw [late]
+    exact read_keeps_empty empty
+  have get' := gets_empty_num_state empty' scalar
+  rw [get,early,get',late]
+  unfold variantReadState
+  simp only [plain_get_read_commute]
+
 #print axioms variant_read_state
 #print axioms plainNumGet_root_usable
 #print axioms plainNumGet_asked_same
 #print axioms actual_variant_early_ok
+#print axioms actual_variant_get_read_state_commute
 end Ku.Event.Revised
