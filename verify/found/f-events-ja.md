@@ -107,3 +107,5 @@ EventPutWholeJudge / EventPutWholeAfter: 実際の Judge.does の裸変数 put �
 EventMoreEmptyFrame: 古い root の値が none なら、既存の More の root にもリストを含む物にもなれないことを実際の read/place から証明。More.write_empty_root は別々の番地であることを仮定に置かず、書込後の More を保存する。gets が古い Fact の has=none で more を残す場合に使う。標準公理のみ。
 
 EventGetsMore.gets_more_fact: 実際の Judge.gets は、旧 Fact の has が none なら more を残し、そうでなければ clears の write が more を消す。後続の knows/loses/marked/renames/aged は more を変えない。More.write_empty_root とつなげるための分岐を導出。標準公理のみ。
+
+EventHandMore.hand_live_more: hand が owner を移す時、実際の moveOut は more を消す。コピーの場合は there/inLoc が more を保存し、機械も同じ状態のまま。従って hand はもとの AtMore から AtMore/Live/Said/Fits を返す。標準3公理のみ。この部品を put/swap/fill/def/call の共通境界で利用可能。
