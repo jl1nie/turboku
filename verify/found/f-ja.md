@@ -140,3 +140,5 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実際の判定ループの各 endOneJ について Went を得た。存在しない変数の場合も absent_went_cov で Cov を保つ。ends_cons_same で複数変数の一括 kill と単独 kill の列を結んだ。ends_loop_cov は帰納法で実際の Env.ends と endsJ の Cov を示す。event_ends が共通の cleanup と successor の帰納仮定へ接続する。
 
 - end: event_end の局所本体を証明、共通仮定下 10/23。sorryAx なし。
+
+- turn: event_turn の局所本体を証明、共通仮定下 11/23。sorryAx なし。
