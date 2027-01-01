@@ -1,4 +1,4 @@
-import Ku.Fits
+import Ku.ShapeJunk
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 
@@ -40,9 +40,23 @@ def emptyRoomCheck (c : Cx) (x : Nat) (slot : Shp) (ps : List Part) : Bool :=
   | .list _ u => if ps.isEmpty then c.D.numbers Defs.deep u && slot == Mean.shape c.D u else !c.D.numbers Defs.deep u
   | _ => false
 
+/-- I: storage that is materialized by the machine must not be clipped.
+For an empty numeric list this is the same condition used by numerical_shape_fits.
+For a begin aggregate also check its outer/nested list rooms. -/
+def storageRoomCheck (c : Cx) (e : Mean.Node) : Bool :=
+  match e.what with
+  | .def_ x (.empty ..) _ =>
+    match c.f.types.getD x .void with
+    | .list _ u => !c.D.numbers Defs.deep u || !clipped c.D Defs.deep u
+    | _ => true
+  | .begin_ x (.tup _) | .begin_ x (.list ..) | .begin_ x (.alt ..) =>
+    !clipped c.D Defs.deep (c.f.types.getD x .void)
+  | _ => true
+
 /-- Inspect the actual Mean event before any abstract fact is needed.
 Swap/open/begin are separate diagnostics for preservation of Settled. -/
 def settledEventBad (c : Cx) (e : Mean.Node) : List String :=
+  (if storageRoomCheck c e then [] else ["empty-clipped-room"]) ++
   match e.what with
   | .def_ x how ps =>
     (if ps.all (takeModeCheck c) then [] else ["take-mv"]) ++

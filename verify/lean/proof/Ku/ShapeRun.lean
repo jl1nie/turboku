@@ -38,7 +38,7 @@ def main (a : List String) : IO Unit := do
          let seen := reach f.evs [0] (f.evs.map fun _ => false)
          for (e, i) in f.evs.zipIdx do if seen.getD i false then
           n := n + 1
-          if let some w := Shape.ev S k e.what then
+          if let some w := Shape.ev S k (Mean.machineWhat p.D f.types e.what) then
             let w : String := if (f.name.splitOn ".").length > 1 && f.name.front.isLower && !(f.name.contains '_') then "lib " ++ f.name else w ++ (if (f.types.any fun t => p.D.some_ (fun | .ptr _ => true | _ => false) Defs.deep t) then " (with pointers)" else "") ++ (if (f.name.splitOn ".").length > 1 && !(f.name.startsWith "t_") then " lib " ++ f.name else "")
             let ex := s!"{p.name} / {f.name} #{i}: {(reprStr e.what).replace "\n" " " |>.replace "Ku.Base." ""} types {match e.what with | .def_ x .. | .put _ x | .ret (some x) => show_ (S.ty k x) | .open_ _ l _ => " ".intercalate (l.map fun (q : Nat × Base.Part) => show_ (S.ty k q.1)) | .call r (.fn j) l => show_ (S.ty k r) ++ " <- " ++ " ".intercalate (l.map fun q => show_ (S.ty k q)) ++ " for " ++ show_ (S.ret j) ++ " <- " ++ " ".intercalate ((S.params j).map show_) | _ => ""} ret {show_ (S.ret k)}"
             all := match all.lookup w with | some (m, y) => (w, m + 1, if (y.splitOn "\n").length < 4 && !((y.splitOn s!"/ {f.name} ").length > 1) then y ++ "\n    " ++ ex else y) :: all.filter (·.1 != w) | none => (w, 1, ex) :: all

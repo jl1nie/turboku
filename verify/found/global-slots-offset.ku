@@ -1,0 +1,9 @@
+struct P { a: u8, b: u16 }
+var arr: [6]u8
+var second: P
+var g: [..2]P
+fn main() {
+    arr[5] = 3
+    second.a = 1
+    print("{arr[5]}{second.a}")
+}

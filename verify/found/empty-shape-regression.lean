@@ -19,7 +19,23 @@ def status : Got (Val × St) → String
   | .ok _ => "ok"
   | .bad w => reprStr w
   | .stop => "stop"
+#guard status (trial false false) == "Ku.Base.Why.shape"
 #eval status (trial false false)
+#guard status (trial false true) == "ok"
 #eval status (trial false true)
+#guard status (trial true false) == "Ku.Base.Why.shape"
 #eval status (trial true false)
+#guard status (trial true true) == "ok"
 #eval status (trial true true)
+
+def P : Defs := { (default : Defs) with structs := #[{ (default : StructDef) with name := "P", fields := [("a", .u8), ("b", .u16)] }] }
+def globalP := Mean.globalSlots P Defs.deep (.list 2 (.struct 0 [])) (.list [.tup [.int 5,.int 9],.junk] 1)
+#guard reprStr globalP == reprStr (Val.list [.tup [.int 5, .int 9], .tup [.junk, .junk]] 1)
+#guard reprStr (Mean.zero P Defs.deep (.list 2 (.struct 0 []))) ==
+  reprStr (Val.list [.tup [.junk,.junk], .tup [.junk,.junk]] 0)
+#guard reprStr (Mean.zero P Defs.deep (.list 2 (.slice .u8 false))) ==
+  reprStr (Val.list [.none,.none] 0)
+
+-- An inconsistent dump must not lose a field.
+#guard reprStr (Mean.globalSlots P Defs.deep (.struct 0 []) (.tup [.junk,.junk,.int 17])) ==
+  reprStr (Val.tup [.junk,.junk,.int 17])

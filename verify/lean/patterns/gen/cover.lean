@@ -15,7 +15,7 @@ def runT (pr : Prog) : Nat → Rest
 end Ku.Base
 def Ku.Loaded.ready (p : Loaded) (r : Said) : Base.Prog × Nat × Bool :=
   let q := p.case
-  let globs := q.pr.globs.zipIdx.map fun (v,i) => Mean.globalSlots p.D Defs.deep ((p.D.globals.getD i default).ty) v
+  let globs := q.pr.globs.zipIdx.map fun (v,i) => if i = 0 then v else Mean.globalSlots p.D Defs.deep ((p.D.globals.getD (i-1) default).ty) v
   let funs := p.fs.toList.zipIdx.map fun (f, k) =>
     let was := q.pr.funs.getD k { params := f.params, evs := [] }
     let gone := r.gone.getD k #[]

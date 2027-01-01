@@ -228,7 +228,7 @@ theorem make_keeps {l : List Part} (hm : Mem S T st) (he : EnvT S T k ρ) (hg : 
       have hlt := (List.getElem?_eq_some_iff.mp hn).1
       exact hf.2 n v _ hn (by rw [List.getElem?_replicate, ite_eq_left (by rw [← List.length_replicate (n := l.length), ← hf.1]; exact hlt)])
     · simp at h
-  | empty room =>
+  | empty room slot =>
     cases hb
     simp only [Shape.make] at h; split at h
     · rename_i n u e; cases t <;> simp [Shape.listed] at e; obtain ⟨rfl, rfl⟩ := e
@@ -241,7 +241,10 @@ theorem make_keeps {l : List Part} (hm : Mem S T st) (he : EnvT S T k ρ) (hg : 
         subst h0
         have h1 := hf.1; simp at h1
         have : l = [] := List.eq_nil_of_length_eq_zero (by omega)
-        subst this; simp at h; exact .junk (num_or h.2)
+        subst this; simp at h
+        obtain ⟨⟨hn, hz⟩, hc⟩ := h.2
+        rw [hz]
+        exact numerical_shape_fits Defs.deep _ hn hc
       · exact .none rfl
     · simp at h
   | alt n =>

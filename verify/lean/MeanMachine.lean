@@ -18,10 +18,11 @@ def main (a : List String) : IO Unit := do
       let mut funs := q.pr.funs.toArray
       for f in p.last do for n in List.range (f.clos.size + 1) do
         let k := code f.id n
-        let mine := events { D := p.defs, F := f, code, first } n
+        let (mine, types) := eventsT { D := p.defs, F := f, code, first } n
         let gone := (q.pr.funs.getD k { params := [], evs := [] }).evs.toArray.map (·.gone)
         let at_ := mine.foldl (fun (l, i) e => if e.extra then (l.push [], i) else (l.push (gone.getD i []), i + 1)) (#[], 0) |>.1
-        funs := funs.modify k fun x => { x with evs := (mine.mapIdx fun i e => { what := e.what, to := e.to, by_ := e.by_, gone := at_.getD i [] }).toList }
+        funs := funs.modify k fun x => { x with evs := (mine.mapIdx fun i e => { what := machineWhat p.defs types e.what, to := e.to, by_ := e.by_, gone := at_.getD i [] }).toList }
       let mains := q.fnames.findIdx? (·.startsWith "t_")
-      let q := { q with pr := { q.pr with funs := funs.toList }, main := (q.fnames.findIdx? (· == "main")).getD (mains.getD 0) }
+      let globs := q.pr.globs.zipIdx.map fun (v,i) => if i = 0 then v else globalSlots p.defs Defs.deep ((p.defs.globals.getD (i-1) default).ty) v
+      let q := { q with pr := { q.pr with funs := funs.toList, globs }, main := (q.fnames.findIdx? (· == "main")).getD (mains.getD 0) }
       IO.println (q.runs seeds steps)

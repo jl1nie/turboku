@@ -765,9 +765,13 @@ def globalSlots (D : Defs) : Nat → Ty → Val → Val
       else if D.numbers Defs.deep t then zero D d t else .none) n
   | d + 1, .arr _ t, .tup l => .tup (l.map (globalSlots D d t))
   | d + 1, .struct i a, .tup l =>
-    .tup ((l.zip (D.fields i a)).map fun (v,t) => globalSlots D d t v)
+    let ts := D.fields i a
+    if l.length != ts.length then .tup l
+    else .tup ((l.zip ts).map fun (v,t) => globalSlots D d t v)
   | d + 1, .enum i a, .alt tag l =>
-    .alt tag ((l.zip ((D.variants i a).getD tag [])).map fun (v,t) => globalSlots D d t v)
+    let ts := (D.variants i a).getD tag []
+    if l.length != ts.length then .alt tag l
+    else .alt tag ((l.zip ts).map fun (v,t) => globalSlots D d t v)
   | _, _, v => v
 
 end Ku.Mean

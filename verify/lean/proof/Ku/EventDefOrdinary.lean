@@ -14,7 +14,7 @@ inductive MakeReady (g : Call) : Make → Ty → List Ty → List Val → Prop
   | alt {args : List Ty} : (g.S.D.variants i args)[tag]? = some ts → MakeReady g (.alt tag) (.enum i args) ts vs
   | own {args : List Ty} : g.S.params j = [.struct i args] ∧ g.S.D.isOwn (.struct i args) = true →
       MakeReady g (.own j) (.struct i args) (g.S.D.fields i args) vs
-  | empty : EmptyRoomRule g.S u vs → MakeReady g (.empty n) (.list n u) ts vs
+  | empty : EmptyRoomRule g.S u slot vs → MakeReady g (.empty n slot) (.list n u) ts vs
   | wrap {args : List Ty} : (g.S.D.variants i args)[tag]? = some [u] → (g.S.D.variants i args)[1-tag]? = some [] →
       MakeReady g (.wrap tag) (.enum i args) [u] [v]
 

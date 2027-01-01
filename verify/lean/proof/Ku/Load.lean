@@ -40,7 +40,7 @@ def load (c : String) (mode : Nat) : Except String Loaded := do
 /-- With the events of Lean, and cleaned up where the judge says. -/
 def Loaded.runs (p : Loaded) (r : Said) (seeds steps : Nat) : String :=
   let q := p.case
-  let globs := q.pr.globs.zipIdx.map fun (v,i) => Mean.globalSlots p.D Defs.deep ((p.D.globals.getD i default).ty) v
+  let globs := q.pr.globs.zipIdx.map fun (v,i) => if i = 0 then v else Mean.globalSlots p.D Defs.deep ((p.D.globals.getD (i-1) default).ty) v
   let funs := p.fs.toList.zipIdx.map fun (f, k) =>
     let was := q.pr.funs.getD k { params := f.params, evs := [] }
     let gone := r.gone.getD k #[]

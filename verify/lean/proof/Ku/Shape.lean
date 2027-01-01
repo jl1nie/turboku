@@ -1,4 +1,5 @@
 import Ku.Keep
+import Ku.ShapeJunk
 /-! # Each event fits its types: a check that is run, and what it says
 
 `Shape.ev` says nothing against an event if every place in it is there by the types, and what is put anywhere is of the type of that place. -/
@@ -51,7 +52,11 @@ def listed : Ty → Option (Nat × Ty) | .list n u => some (n, u) | _ => none
 def make (S : World) (k : Nat) (t : Ty) (how : Make) (l : List Part) : Bool := match how with
   | .same => match l with | [p] => part S k t p | _ => false
   | .tup => match fields S t, element t with | some ts, _ => parts S k ts l | none, some (n, u) => l.length == n && l.all (part S k u) | none, none => false
-  | .empty room => match listed t with | some (n, u) => room == n && l.all (part S k .u8) && (!l.isEmpty || isNum u) | none => false
+  | .empty room slot => match listed t with
+    | some (n, u) => room == n && l.all (part S k .u8) &&
+        (if l.isEmpty then S.D.numbers Defs.deep u && slot == Mean.shape S.D u && !clipped S.D Defs.deep u
+         else !S.D.numbers Defs.deep u)
+    | none => false
   | .alt n => match variant S n t with | some ts => parts S k ts l | none => false
   | .wrap n => match variant S n t, variant S (1 - n) t, l with | some [u], some [], [p] => part S k u p | _, _, _ => false
   | .own j => (sameL (S.params j) [t] && S.D.isOwn t) && match fields S t with | some ts => parts S k ts l | none => false
