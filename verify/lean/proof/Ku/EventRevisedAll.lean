@@ -1,3 +1,4 @@
+import Ku.EventAssignOpenMany
 import Ku.EventAssignSites
 import Ku.EventDefLiteralExact
 import Ku.EventDefMetaReady
