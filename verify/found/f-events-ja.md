@@ -173,3 +173,5 @@ EventSwapWholeSet.swap_whole_set: ghost の Base.set/actual Judge bringing [was.
 EventSwapWholeBind.swap_bind_whole: whole の old 代入で移る marks を実際の swapBindJ と同定し、C の assign_dead から Grown/AtMore/Live を返す。more=none は実際の gets の規則から。標準3公理のみ。
 
 EventSwapWholeTail.swap_after_whole: 非arena の actual Judge.does の whole 分岐を hand/there/was/rename/gets/old束縛/clean の列と同定した。EventSwapWholeReady.swap_whole_old_ready: 裸変数の旧値に対する ScalarReady は Live.Settled と型一致から出す。I の余分な仮定にしない。標準3公理のみ。
+
+この形式証明を処理系設計へつなげる方針と具体例は [f-theory-process-ja.md](f-theory-process-ja.md) に整理した。
