@@ -1,0 +1,19 @@
+{
+  "run": 53168623898,
+  "job": 164645344889,
+  "programs": 800,
+  "selected": 9,
+  "changedSlots": 12,
+  "oldAccept": 353,
+  "newAccept": 353,
+  "oldAcceptNewReject": 0,
+  "oldRejectNewAccept": 0,
+  "oldShapeOk": 311,
+  "newShapeOk": 316,
+  "pairedOldOk": 311,
+  "pairedNewOk": 316,
+  "machineRuns": 5,
+  "accept_bad": 0,
+  "accept_lost": 0,
+  "candidate": "typed Each pointer slots only; no production Mean change"
+}
