@@ -1,0 +1,32 @@
+{
+  "run": 53169199204,
+  "job": 164647192830,
+  "scope": "wrap",
+  "rows": [
+    {
+      "file": "c2_wrap.txt",
+      "programs": 37876,
+      "selected": 0,
+      "unaffected": 37876,
+      "compiler_accepted": 0,
+      "no_tree": 0,
+      "old_accepted": 0,
+      "new_accepted": 0,
+      "old_rejected": 0,
+      "new_rejected": 0,
+      "old_accept_new_reject": 0,
+      "old_reject_new_accept": 0,
+      "old_accept_new_reject_empty12": 0,
+      "old_accept_new_reject_empty96": 0,
+      "old_accept_new_reject_no_empty96": 0,
+      "old_accept_new_reject_other_bad12": 0,
+      "old_accept_new_reject_no_bad12": 0,
+      "old_accepted_zero_ok": 0,
+      "old_accept_bad": 0,
+      "old_accept_lost": 0,
+      "accept_bad": 0,
+      "accept_lost": 0,
+      "accepted_zero_ok": 0
+    }
+  ]
+}
