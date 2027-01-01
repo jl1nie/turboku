@@ -420,11 +420,14 @@ def Part.make (st : St) (ρ : Env) (known : Option (Place × At) := .none) : Par
     match as with
     | .some_ => do
       let (i, n) ← all
-      let (x, st) := st.coin
-      .ok (if n = 0 then .ref a.o a.way w .none born false else .ref a.o (a.way ++ [.idx (i + x % n)]) w .none born false, st)
+      if n = 0 then .stop else
+        let (x, st) := st.coin
+        .ok (.ref a.o (a.way ++ [.idx (i + x % n)]) w .none born false, st)
     | .other => do
       let (x, st) := st.coin
-      .ok (match ← around with | some (u, n) => if n = 0 then .ref a.o a.way w .none born false else .ref a.o (u ++ [.idx (x % n)]) w .none born false | none => .ref a.o a.way w .none born false, st)
+      match ← around with
+      | some (u, n) => if n = 0 then .bad .outside else .ok (.ref a.o (u ++ [.idx (x % n)]) w .none born false, st)
+      | none => .ok (.ref a.o a.way w .none born false, st)
     | .rest => do
       let (x, st) := st.coin; let (y, st) := st.coin
       .ok (match ← around with | some (u, n) => .ref a.o u w (some (x % (n + 1), y % (n - x % (n + 1) + 1))) born false | none => .ref a.o a.way w a.s born false, st)

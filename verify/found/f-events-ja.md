@@ -283,3 +283,5 @@ EventOpenReadOk.actual_variant_early_ok: actual there (root variant、singleton 
 - `open_variant_numeric_judge_serial` は actual judgeAfter（実際の事象・gone・cleanJ）を任意個数の numeric 名の逐次 read/get の W と結んだ。判定側の入口は there p false の結果であり、その時点の root usable、RootNoWriteBack、asked、held、名前の相異・空・scalar を用いる。ここで判定の逐次性は証明済み、機械での複数名の set 安全の接続は未完。標準3公理で通った。
 
 - EventOpenSerialReady は機械順の各 read/get に必要な Judge の root usable/noWriteBack/asked/held・空・scalar 条件を `variant_serial_ready` で入口の事実からまとめて導出。根とは別で Asked の loans に含まれない相異なる名前に絞った。さらに `variant_serial_ok_back` は実際の Sum touch の単調性から、末尾の Ok が各前段の Ok を含意することを示した。段ごとの Ok を仮定しなくてよい。5定理、Lean 4.37.1、標準3公理のみ。
+
+- EventLendSomeMachine の `some_make_at_elem`：修正後の実際の .some_ は `St.at_ ρ false a [.elem .any]` と同じ選択・状態を返すことを証明。空窓は stop、正の窓でだけ要素を選び、since/now から born を保存する。C/E の既存の goes_elem/found_on を再利用する入口。Base修正後で Lean 4.37.1、標準3公理のみ。なお現在の Shape.part は .some_/.other/.rest を拒否するので、これらの C/F の型条件は補題を追加してから Shape への接続を検討する。全依存証明の再構築と5例の回帰は実行中。
