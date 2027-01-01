@@ -7,10 +7,12 @@
 1と2は Judge の3つの写しに入れた。3は proof/Ku だけで、`verify/lean` と `verify/run/judge` の読み込みは前のまま。
 
 ## 確かめた事
-- 新しい Judge で、証明のファイルは CallLink.lean のほか全部通る（空の out から）。holders を使う4ファイルは新しい形に直し、EventHeldRunning.lean は EventReached.lean に入ったので消した。`arenaTy` を使う証明は、そのまま通った。Review.lean は `.change` の形が古かったので直した。
+- 新しい Judge で、証明のファイルは、空の out から449本全部通る。holders を使う4ファイルは新しい形に直し、EventHeldRunning.lean は EventReached.lean に入ったので消した。`arenaTy` を使う証明は、そのまま通った。Review.lean は `.change` の形が古かったので直した。
 - arena-inside-examples.txt の22例: 受理して gone の9例は全部拒否。使うだけ、別の欄だけを書く、関係ない構造体の例は受理のまま。2例は木が無い。
 - holders-running-examples.txt: good wrap other だけが拒否から受理に変わり、機械は 12/12 で壊れない。壊れる例は全部拒否のまま。
 - 標本1,670本（c1 の12ファイルと added-corpus の全ファイルから。木がある物は1,656本、受理は681本、12 seed）: 受理した物の bad と lost は 0。受理から拒否は 0、拒否から受理は 1（もらったクロージャを2段で呼ぶ例。2の直しの狙いどおりで、機械は 12/12）。
+
+- CallLink.lean は消した。`Call.outs` が番号だけだった頃の形のままで、どのファイルも import していなかった。要る補題（seenAs、onward、funsAt）は、今の形（`Ref`）で G の新しいファイルに書き直す。
 
 ## 確かめていない事
 - 全部のコーパスでの3つ一緒の比較。holders、each、bare の3つは CI 53175155870 が古い Judge で比べていて、アリーナの直しは入っていない。全部かけ直すのは最後。
