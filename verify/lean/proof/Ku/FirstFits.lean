@@ -1,5 +1,5 @@
 import Ku.FirstIntoSites
-import Ku.FirstEnds
+import Ku.FirstDeep
 import Ku.FirstCertify
 
 /-! # Which events of an accepted program have what their sites ask for, and why the others do not -/
@@ -10,7 +10,7 @@ set_option autoImplicit false
 /-- What is computed for the event alone. Nothing is computed yet for the names that say so. -/
 def siteFit (p : Loaded) (C : Cert) (k i : Nat) : Option Bool := match (mev p C k i).what with
   | .aim q => some (aimFit p C k i q)
-  | .look q d => some (lookFit p C k i q d)
+  | .look q d => some (seeFit p C k i q d)
   | .check a n le sure => some (checkFit p C k i a n le sure)
   | .size x n => some (sizeFit p C k i x n)
   | .tag q => some (tagFit p C k i q)

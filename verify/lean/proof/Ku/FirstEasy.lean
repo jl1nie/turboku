@@ -98,19 +98,15 @@ theorem aim_sites (a : accepts p C = true) (clean : CleanOk p C G) (way : ∀ k 
   exact ⟨_,⟨{ toSiteOn := h.on a (way k i h.r (by simp [hw])), p := q, t, b := d, hw, hj := hw, ty, ready, ok := l.1, okClean := l.2
               clean := fun s => clean rest h.ih h.also k i ρ s g _ h.r h.ent }⟩⟩
 
-theorem look_sites (a : accepts p C = true) (clean : CleanOk p C G) (way : ∀ k i, Reached p C k i → (∀ q, (mev p C k i).what ≠ .tag q) → wayOk p C k i = true)
-    (fit : ∀ k i, Reached p C k i → ∀ q d, (mev p C k i).what = .look q d → lookFit p C k i q d = true) :
-    EventSites (B p C G) (pr p C) .look (LookSite (B p C G) (pr p C)) := sites_of a fun rest k i ρ st g h hn => by
-  obtain ⟨q,deep,hw⟩ : ∃ q deep, (mev p C k i).what = .look q deep := by
-    revert hn; generalize (mev p C k i).what = d; intro hn; cases d <;> first | (cases hn; done) | exact ⟨_,_,rfl⟩
-  have f := fit k i h.r q deep hw
+theorem look_site (a : accepts p C = true) (clean : CleanOk p C G) {rest : Rest} {k i : Nat} {ρ : Env} {st : St} {g : Call} (h : Here p C G rest k i ρ st g) (way : wayOk p C k i = true)
+    {q : Place} {deep : Bool} (hw : (mev p C k i).what = .look q deep) (f : lookFit p C k i q deep = true) : Nonempty (LookSite (B p C G) (pr p C) rest k i ρ st g (at_ C k i)) := by
   simp only [lookFit,Bool.and_eq_true] at f
   obtain ⟨ready,t,d,e,ty⟩ := h.place f.1
   cases deep with
   | false =>
     have l := leaves_ok (by simpa using f.2)
-    exact ⟨_,⟨.lookShallow { toSiteOn := h.on a (way k i h.r (by simp [hw])), p := q, t, b := d, hw, hj := hw, ty, hP := ready, ok := l.1, okClean := l.2
-                             clean := fun s s' => clean rest h.ih h.also k i ρ _ g _ h.r h.ent }⟩⟩
+    exact ⟨.lookShallow { toSiteOn := h.on a way, p := q, t, b := d, hw, hj := hw, ty, hP := ready, ok := l.1, okClean := l.2
+                          clean := fun s s' => clean rest h.ih h.also k i ρ _ g _ h.r h.ent }⟩
   | true =>
     have f2 := f.2
     simp only [ite_true,Bool.and_eq_true,e] at f2
@@ -119,9 +115,17 @@ theorem look_sites (a : accepts p C = true) (clean : CleanOk p C G) (way : ∀ k
     | false =>
       have l := leaves_ok f2.2
       have nv : views g.S.D t = false := by rw [h.core.typ.D]; exact (Bool.not_eq_true' _).mp f2.1
-      exact ⟨_,⟨.lookDeep { toSiteOn := h.on a (way k i h.r (by simp [hw])), p := q, t, b := false, hw, hj := hw, ty, hP := ready, ok := l.1, okClean := l.2
-                            ready := deep_rule_noview_core (w := start C k i) h.core ready ty nv l.1
-                            clean := fun s s' v => clean rest h.ih h.also k i ρ _ g _ h.r h.ent }⟩⟩
+      exact ⟨.lookDeep { toSiteOn := h.on a way, p := q, t, b := false, hw, hj := hw, ty, hP := ready, ok := l.1, okClean := l.2
+                         ready := deep_rule_noview_core (w := start C k i) h.core ready ty nv l.1
+                         clean := fun s s' v => clean rest h.ih h.also k i ρ _ g _ h.r h.ent }⟩
+
+theorem look_sites (a : accepts p C = true) (clean : CleanOk p C G) (way : ∀ k i, Reached p C k i → (∀ q, (mev p C k i).what ≠ .tag q) → wayOk p C k i = true)
+    (fit : ∀ k i, Reached p C k i → ∀ q d, (mev p C k i).what = .look q d → lookFit p C k i q d = true) :
+    EventSites (B p C G) (pr p C) .look (LookSite (B p C G) (pr p C)) := sites_of a fun rest k i ρ st g h hn => by
+  obtain ⟨q,deep,hw⟩ : ∃ q deep, (mev p C k i).what = .look q deep := by
+    revert hn; generalize (mev p C k i).what = d; intro hn; cases d <;> first | (cases hn; done) | exact ⟨_,_,rfl⟩
+  have f := fit k i h.r q deep hw
+  exact ⟨_,look_site a clean h (way k i h.r (by simp [hw])) hw f⟩
 
 theorem check_sites (a : accepts p C = true) (clean : CleanOk p C G) (way : ∀ k i, Reached p C k i → (∀ q, (mev p C k i).what ≠ .tag q) → wayOk p C k i = true)
     (fit : ∀ k i, Reached p C k i → ∀ x n le sure, (mev p C k i).what = .check x n le sure → checkFit p C k i x n le sure = true) :
