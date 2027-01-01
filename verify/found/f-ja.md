@@ -2,6 +2,10 @@
 
 基準版: `ca2abb3ccf1872f0e91510a20efdd57b75f73b00` (verify-lean)。作業枝: verify-codex-proof。
 
+## mask の共通部品（new / fill は未完）
+
+EventMask.lean: 判定本体の事実を変更せず、初期化待ちの変数一つだけを proof 側の mask で bad と読む。mask_cov / mask_at は既存の Cov / At から導出し、unmask_cov / unmask_at は当該変数の presence と Val' を戻せば元の不変条件に復帰する。Pending は機械上の実在する空の生きたアリーナ節点を要求する。MaskEdgeFacts は実際の goes の辺ごとに、mask 後の has とサイズ、元の判定の full を要求し、masked_edge_of が帰納仮定から MaskEdgeRule を導く。I で pending の位置と辺の条件を導く必要がある。new / fill 全体の証明にはまだ数えない。Lean 4.37.1、sorry なし、#print axioms は標準のみ。
+
 ## OutOff の実際の判定による確認（2027-01-01）
 
 結論: **判定は最初の store で拒否する。OutOff を維持する設計は妥当。Cov.outs を弱める必要は今回の例からは認められない。** ループの後で上書きすることによっても、拒否は解消しない。
