@@ -8,6 +8,7 @@ variable {c : Cx} {g : Call} {ρ : Env} {st st' : St} {a : Base.At} {x : Val} {q
 structure Rely (c : Cx) (g : Call) (ρ : Env) : Prop where
   /-- what is put where somebody else looks is told to the caller, and leads to what was there before or to where nothing turns into something else -/
   puts : ∀ l m, (l, m) ∈ c.said.stores → g.puts l m
+  wrote : ∀ (q : Loan) (a : Base.At), Listed c q → (∃ x d, q.loc = .out x d) → a.o < g.start → Way g ρ q false a.o a.way → g.wrote q.loc a.o a.way
   before : ∀ x d m, (.out x d, m) ∈ c.said.stores → ∀ r, Tells g ρ m r → Firm g r ∨ r.o < g.start
   /-- if by another name somebody here looks at what is put there, then it is where nothing turns into something else -/
   over : ∀ l m, (l, m) ∈ c.said.stores → ∀ (q : Loan) (a : Base.At), q.loc = l → Listed c q → Way g ρ q false a.o a.way → ∀ y d k, g.hot (.out y d) → g.outs y d k → k.o = a.o → Over a.way k.way → l ≠ .out y d →
@@ -153,7 +154,7 @@ theorem put_since (hc : Since g ρ st f.outs) (W : Wr c g ρ st a x st' q tw) (R
       intro o p hp
       cases e5 : q.loc <;> rw [e5] at hp w1 hx <;> try exact hp.elim
       rename_i y d
-      obtain ⟨k, p1, p2, p3⟩ := hp
+      obtain ⟨⟨k, p1, p2, p3⟩, _⟩ := hp
       have ek : k0 = k := by
         rcases w1 with w1 | ⟨_, _, w1, _⟩
         · exact (W.apart.one y d k0 k hx w1 p1).1
@@ -178,7 +179,7 @@ theorem put_since (hc : Since g ρ st f.outs) (W : Wr c g ρ st a x st' q tw) (R
       rw [e] at hK w1
       rcases w1 with w1 | ⟨l, w1, _, w4, _⟩
       · obtain ⟨u, g6, g7⟩ := h2.out q hq y d e
-        exact .inr ⟨.out y d, m, R.puts _ m (hK m g4), ⟨k0, w1, w2, covers_app (by rw [← w3]; exact hp)⟩, g5.1, ⟨u, e ▸ g6, g7 m g4⟩,
+        exact .inr ⟨.out y d, m, R.puts _ m (hK m g4), ⟨⟨k0, w1, w2, covers_app (by rw [← w3]; exact hp)⟩, a.way, e ▸ R.wrote q a (h1.told q hq) ⟨y, d, e⟩ lt W.way, hp⟩, g5.1, ⟨u, e ▸ g6, g7 m g4⟩,
           (R.before _ _ m (hK m g4) r g5.1).imp (fun h => .inr ⟨h, g5.2 (.inr h) r .here⟩) fun h => ⟨h, fun _ h => g5.2 h r .here⟩⟩
       · cases l with
         | glob n => exact glob (by rw [← w2, w4.1]; exact w4.2)

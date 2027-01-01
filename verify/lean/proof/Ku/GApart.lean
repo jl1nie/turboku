@@ -114,7 +114,7 @@ theorem clear_apart {S : World} {q : Loan} {es : List Nat} (cl : Clear c g) (ht 
     refine ⟨h3, fun eo e he k1 rb hu hk ht m hm => ?_⟩
     rcases high hw (eo ▸ h1) with h | ⟨x, d, k0, e1, _⟩
     · exact absurd (eo ▸ h) h2
-    · rw [et]; exact h4 _ (told_writes clo (told ⟨_, _, e1⟩) e1) q ρ a tw rfl (fun e => by simp [e]) hw eo e he k1 rb hu hk ht m hm
+    · rw [et]; exact h4 _ (told_writes clo (told ⟨_, _, e1⟩) e1) q ρ a.o a.way tw rfl (fun e => by simp [e]) (reach hw) eo e he k1 rb hu hk ht m hm
   · intro mine a hw x d k0 hot ho ho' ne e k1 rb tw he hu hk htw m hm hes
     by_cases hh : Hard g k0.o
     · have := (cl.hard x d k0 ho hh).1 hot e he

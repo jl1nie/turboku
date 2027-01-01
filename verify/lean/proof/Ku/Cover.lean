@@ -127,6 +127,8 @@ structure Call where
   kept : Nat → Prop := fun _ => True
   /-- the places that are written for the caller, as this function tells it (`Sum.writes`) -/
   hit : Nat → List Sel → Prop := fun _ _ => True
+  /-- where it writes by this name -/
+  wrote : Loc → Nat → List Sel → Prop := fun _ _ _ => True
   /-- what it tells of what it puts somewhere (`Sum.stores`) -/
   puts : Loc → Loan → Prop := fun _ _ => True
   /-- the references that none of these writes breaks, and that lead somewhere when it begins -/
@@ -256,9 +258,9 @@ theorem covers_app : ∀ {a b : List Sel} {p : List (Nat × Nat)}, Covers (a ++ 
   | _ :: _, _, _ :: _, h => ⟨h.1, covers_app h.2⟩
 /-- The reference at this place of a value. -/
 def RefAt (v : Val) (p : List (Nat × Nat)) (r : Ref) : Prop := ∃ u, down v p = some u ∧ parts u = [] ∧ r ∈ refs u
-/-- This place is one where the caller's references lead. -/
+/-- This place is one where the caller's references lead, and something is written there by this name. -/
 def PutAt (l : Loc) (o : Nat) (p : List (Nat × Nat)) : Prop := match l with
-  | .out x d => ∃ k, g.outs x d k ∧ k.o = o ∧ Covers k.way p
+  | .out x d => (∃ k, g.outs x d k ∧ k.o = o ∧ Covers k.way p) ∧ ∃ w, g.wrote l o w ∧ Covers w p
   | _ => False
 /-- The judge knows of this loan that it is there. -/
 def HeldAt (f : List (Loc × VF)) (l : Loc) (m : Loan) : Prop := ∃ u, (l, u) ∈ f ∧ m ∈ u.loans

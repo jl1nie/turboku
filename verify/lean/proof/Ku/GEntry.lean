@@ -27,13 +27,15 @@ def entryBase (c c' : Cx) (g : Call) (st : St) (l : List Nat) (vs : List Val) : 
 def Hard (g : Call) (o : Nat) : Prop := o < g.globs ∨ (g.T o).text = true ∨ (g.T o).node = true
 theorem firm_hard (h : Firm g k) : Hard g k.o := h.1
 /-- None of the writes that it tells makes something else of what this reference goes through. -/
-def Spared (c' : Cx) (g : Call) (r : Ref) : Prop := ∀ p ∈ c'.said.writes, ∀ (q : Loan) (ρ0 : Env) (a : Base.At) (tw : Ty), q.loc = p.1 → (c'.exact q.loc = true → q.way = p.2.1) → Way g ρ0 q false a.o a.way → r.o = a.o →
-  ∀ e, Ext r e → ∀ k1 rb, Und a.way (r.way ++ e) rb → r.way ++ e = k1 ++ rb → tyAt g.S.D (g.T r.o).ty k1 = some tw → ∀ m ∈ marksOf g.S.D tw rb, m ∉ p.2.2
+def Spared (c' : Cx) (g : Call) (r : Ref) : Prop := ∀ p ∈ c'.said.writes, ∀ (q : Loan) (ρ0 : Env) (o : Nat) (way : List Sel) (tw : Ty), q.loc = p.1 → (c'.exact q.loc = true → q.way = p.2.1) →
+  (∃ b w0 rest, Way g ρ0 q b o w0 ∧ way = w0 ++ rest ∧ (b = true → ∃ i r, rest = .idx i :: r)) → r.o = o →
+  ∀ e, Ext r e → ∀ k1 rb, Und way (r.way ++ e) rb → r.way ++ e = k1 ++ rb → tyAt g.S.D (g.T r.o).ty k1 = some tw → ∀ m ∈ marksOf g.S.D tw rb, m ∉ p.2.2
 /-- **What a call of the function is to begin with.** What the caller is promised is what the summary says: nothing that could not be so is asked for. -/
 def entryCall (c c' : Cx) (g : Call) (st : St) (l : List Nat) (vs : List Val) : Call :=
   { entryBase c c' g st l vs with
     began := st.objs
     hit := fun o _ => Hard (entryBase c c' g st l vs) o ∨ ∃ p ∈ c'.said.writes, ∃ x d k, p.1 = .out x d ∧ outsAt st (firstOf l vs) x d k ∧ k.o = o
+    wrote := fun l0 o w => ∃ p ∈ c'.said.writes, p.1 = l0 ∧ ∃ (q : Loan) (ρ0 : Env), q.loc = p.1 ∧ (c'.exact q.loc = true → q.way = p.2.1) ∧ Way (entryBase c c' g st l vs) ρ0 q false o w
     puts := fun l m => (l, m) ∈ c'.said.stores
     safe := fun r => r.o < st.objs.length ∧ ¬ Hard g r.o ∧ RefT g.S g.T r ∧ Leads st r ∧ Spared c' (entryBase c c' g st l vs) r }
 /-- One who is called, seen from the call. `c'`: the judge at the callee. -/

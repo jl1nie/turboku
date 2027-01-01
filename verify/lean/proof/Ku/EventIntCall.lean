@@ -172,7 +172,7 @@ theorem call_back {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st s : S
       refine ⟨b,(low (Nat.lt_of_lt_of_le lt live.base_le)).trans h3,h4,h5,h6,h7,fun p r hr => (h8 p r hr).imp id (.imp (.imp id fast) ?_)⟩
       rintro ⟨l,m,_,e,_⟩
       cases l with
-      | out x d => obtain ⟨k,e,_⟩ := e; exact (outs _ _ _ e).elim
+      | out x d => obtain ⟨⟨k,e,_⟩,_⟩ := e; exact (outs _ _ _ e).elim
       | _ => exact e.elim
     · rw [vs]; exact ha.cov.size
     · rw [vs]; intro x h
