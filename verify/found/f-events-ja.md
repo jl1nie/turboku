@@ -111,3 +111,5 @@ EventGetsMore.gets_more_fact: 実際の Judge.gets は、旧 Fact の has が no
 EventHandMore.hand_live_more: hand が owner を移す時、実際の moveOut は more を消す。コピーの場合は there/inLoc が more を保存し、機械も同じ状態のまま。従って hand はもとの AtMore から AtMore/Live/Said/Fits を返す。標準3公理のみ。この部品を put/swap/fill/def/call の共通境界で利用可能。
 
 EventPutWholeMore.whole_put_after_clean_more は裸変数の local/非arena put の more=none 仮定を消す。実際の gets_more_fact に従い、旧 has が none なら旧値が本当に none であることを Cov から出し、More.write_empty_root で保持する。それ以外は実際の Judge が more を消す。掃除後 AtMore から AtMore/Live を返し、標準3公理のみ。
+
+EventWriteCarry.said_after_write / Carried.write: 実際の Wr、元の strict Fits、Judge.bringing が検査する Free から、運んでいる別の値の Said/Carried を書込後も保存する。swap の旧値を新値書込から old への代入まで運ぶ時に使える。標準3公理のみ。
