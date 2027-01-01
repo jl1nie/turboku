@@ -119,3 +119,5 @@ EventPutWholeLive.put_whole_mine_event_live: 裸変数の mine/非arena put を�
 EventArenaWrite: resetArena は実際の root write と同じ arena 番地で node を kill する。Live.resetArena は g.mine の変数は node でないことと C kill_mem、Settled.kill から Live を保持。whole_write_lasts_dead は NoArenaAt より弱い NoLiveArenaAt（dead node の表行は残ってよい）で、以後の root write が live bit を変えないことを証明。H の anew との Cov/Said 対応を別に接続する。標準公理のみ。
 
 EventArenaCommute.resetArena_write は実際の空 way の St.write が、root 自身が reset 対象でない時、先に同じ arena の node を resetArena で消してから root を書く結果と厳密に等しいことを示す。機械を変えずに H の reset と E の通常書込みを切り分けられる。標準3公理のみ。
+
+EventStoreStable.weak_store_cov は機械を変更しないまま実際の弱い Sto が古い Cov を保存する（追加 loan/code、stale/renew/fresh の向き、bad guard の対応から導出）。印と数の Aside だけ別部品。捕捉変数の put の gets 後に続く store に使う。標準公理のみ。
