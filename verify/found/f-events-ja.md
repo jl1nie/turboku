@@ -11,7 +11,7 @@
 | point | ○ | ○ | 同上 |
 | begin | ○ | ○ | I: mine、初期化する型の zeroReady、NoVarOuts、H/I: Aside（Fits・ScalarReady・参照/コードなしは zero から導出） |
 | def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
-| put | △ | △ | hand の At/Live、last の実際の find と Way、strict Typed の書込保存、More 生成が証明済み。掃除を挟む Said、Judge の全 suffix、Typ.outs/Tab と組合せ出口は残り |
+| put | △ | △ | hand の At/Live、last の実際の find と Way、strict Typed の書込保存、More 生成が証明済み。実際の write の Tab と Typ の保存も証明済み（Typ.outs に挿入参照の局所条件 WriteOutSafe）。掃除を挟む Said、Judge の全 suffix、組合せ出口は残り |
 | swap | — | — | EventSwap.swap_old は旧値の読み出しのみ。At・Live、old/new の ScalarReady は未接続 |
 | fill | △ | △ | root node の形は LiveBase、nested fill と full Live 化 |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
@@ -56,3 +56,6 @@ EventMoreFrame は More.transport、新変数、別の物への書込みを証�
 
 ## put の接続の途中
 EventLiveHand.hand_live は一般の実際の hand の At/Live/Said/Fits/非none を返す。EventPutLast.put_last_find は find の末尾 .last を型付き prefix の find に分け、実際の count で番地を選び、Way を返す（対象 slot の nonnone を仮定しない）。EventPutTyped.list_slot_write_typed は新要素の strict Fits と実際の write から全 Typed を保存。これらは独立コンパイル成功、追加公理/sorry 0。前段の change を含む 168ファイル（Event120）の空 out 再構築は成功。
+
+## put の表と型の保存
+EventPutTables.nested_write_tab は E の Lay と実際の Wr から、global/node の全表を保存する。挿入参照だけ Lay、既存参照は元の表の事実を使い、Tab を仮定しない。nested_write_typ は非空の道の実際の書込が global の非none と生存性を保つこと、元の out の参照を Coll.get_set で追えることを証明。新しい参照についてだけ WriteOutSafe（overlap する out または firm parameter から見える global への挿入時に node でない）を G/H/I の局所条件として残す。3定理とも標準公理のみ、sorry/追加公理なし。put はまだ部分証明。
