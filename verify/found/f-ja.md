@@ -381,3 +381,5 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 `event_join_live` が通った。既存 81 Event ファイルをすべて再コンパイルし、今回の新しい定理も #print axioms は標準3公理のみ、sorry なし。残る出来事は順に強い形へ付け直す。
 
 - either: 実際の判定の either_after、cleanup、選択で Live を保持した。 #print axioms は標準3公理のみ。
+
+- head: head_after と同じ後続包含で Live を保持した。 #print axioms は標準3公理のみ。
