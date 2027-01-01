@@ -415,3 +415,5 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - `DeadPartRule` / `DeadPartsRules` と `def_parts_dead` は実際の makes・defPartsJ のリスト帰納法に、mine/単射/dead の Live を通す。num、fn、変数全体の take のコピー・移動、普通の lend .one をその規則に接続した。各 Part の条件を渡すだけで、列全体の事後状態を仮定していない。標準3公理のみ。
 
 - `def_ordinary_parts` / `def_ordinary_split` が通った。実際の Judge.does を defPrepare（実際の Part 列＋metadata）、gets、defTail、cleanJ に分けられる。 #print axioms は標準公理のみ。
+
+- Make.same、empty、wrap の実際の built と Fits/Said を証明。bare は Shape.make が false。empty の未使用スロットが none である場合、数を保持すべき要素型でないことは Shape.make の現状から直接出ないため I の EmptyRoomRule を残した。 #print axioms は標準公理のみ。
