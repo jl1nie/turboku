@@ -61,4 +61,11 @@ def eventPriorBad (c : Cx) (i : Nat) (w : W) : List (String × Nat × Nat) :=
     (priorOpenBad c s.f.asked ps s [] 0).map fun (a,b) => ("open",a,b)
   | _ => []
 
+def callPriorCheck (c : Cx) (xs : List Nat) (w : W) : Bool :=
+  (priorCallBad c xs w [] 0).isEmpty
+
+def openPriorCheck (c : Cx) (p : Place) (ps : List (Nat × Part)) (w : W) : Bool :=
+  let s := (there p false c w).2
+  (priorOpenBad c s.f.asked ps s [] 0).isEmpty
+
 end Ku.Event.Revised

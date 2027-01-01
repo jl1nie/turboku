@@ -431,3 +431,5 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 `DeadPartRule` の W は実際の prefix に固定し、`DeadPartsRules` は W と先行 Got の列を添字にして defPartJ の実際の .2 と .1 で再帰する。`carriedVF l = prior.map (·.v)` により値の列の VF を固定。各組の g/st と実行値以外の任意の Fact/VF を要求しない。数・型・aside 等は各固定 prefix で必要な条件だけ。take の full は `hand_full_ok`（find→there→usableAt→usable）から、通常 lend .one の full も `lend_one_root_full`（begun または貸出しの usableAt）から導き、dead_part_*_rule の full 仮定を除いた。
 
 `EventPriorCheck` の `defPriorCheck` は各 actual defPartJ と、先行 Got の loans から whole move の priorOff を検査する。`defPriorCheck_sound` は実際の W/先行 Got の再帰的な `DefPriorPlan` を生成し、`priorOff_actual` は先行 VF の一致から実行中の Off を出す。move の定理では任意の運搬値に Off を要求しない。call/open の候補についても順序どおりの hand/part を走らせる検査を用意した。総当たり結果の確定前なので、これらの条件がコンパイラ出力すべてで成立したとはまだ言わない。修正後の依存先 Make/Meta/Ordinary も再コンパイル済み。標準公理のみ。
+
+- `callPriorCheck_sound` と `openPriorCheck_sound` も通った。call の先行 Got と hand の移動に対する同じ Off 条件、open の whole-variable take に対する先行 Got と asked を固定した条件を生成する。open のネストした take と最後の spend/apart は別：そこでは経路ごとの書込み・最後の無効化を示す必要があり、この全体名の検査だけで安全を言わない。総当たりは進行中。
