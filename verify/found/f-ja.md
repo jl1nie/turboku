@@ -162,3 +162,9 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - DeepRule (G/I) は受理された Judge.deep と型付きメモリから DeepReady を構成する残る義務。CallLink の定理との接続が必要。浅い場合は前回の look_shallow。両方の局所本体が通ったので条件付き局所本体は13/23（G/I の DeepRule に依存することを明示）。9個の追加定理に sorryAx なし。
 
 - EventDeepPlain: 参照を持たない型の値では追加の DeepRule が不要であることを証明。DeepFrom の帰納法で実際の型付き値の子の Fits と空の refs を維持し、DeepReady を構成した。deep_rule_plain は実際の there の型付き読出しにこの結果を適用する。普通の参照を辿る一般の場合は G/I で残る。追加4定理も sorryAx なし。
+
+## 第3巡: 一般の hand
+- EventHandGeneral.hand_eval は実際の Judge.hand を、there → 必要に応じた inLoc → raw Got → moveOut → fitG に厳密に分解した等式。普通型に限定しない。tri_inLoc_var で返る loans/codes と full、Fact の保持を得た。
+- raw_loan / tells_loc_way / hand_raw_said / hand_said_before は実際の Got の loans/codes・node の追加・by_ の装飾・fitG を通して、移動前の運搬値の Said/Fits を証明した。inLoc 後の事実の Cov も E の tri_there と組み合わせて得た。
+- hand_general は一般型のコピー・移動の両方を実際の機械と結び、移動後の Cov と運搬中の値の Said/Fits を示した。G/H/I の HandMoveRule は Lone、NoArenaAt（アリーナの消去は H で別）、Off（運搬する値の借用が空にする元変数へ戻らない）、Aside を要求する。Off を judge/full/型付きプログラムから構成するのが残る義務。移動後の Cov/Said そのものは仮定していない。
+- 13定理の #print axioms を確認済み、sorryAx なし。既存ファイルは不変。この共通補題を put / swap / fill / def / call / ret に利用できる。
