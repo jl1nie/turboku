@@ -8,6 +8,10 @@ EventMask.lean: 判定本体の事実を変更せず、初期化待ちの変数�
 
 EventUnmask.lean: filled_there は実際の節点内容が非 none で、格納値の参照が There を満たすと、節点の到達先全体も There を満たすことを Reach の帰納法で証明する。root_tells と filled_handle_val により node loan に対応する Val' を導出し、unmask_filled は実際のハンドルと格納後の read から mask を外して通常の At に戻す。fill の書込み自体の保存証明と Judge の対応は残る。#print axioms は標準のみ。
 
+## NoVarOuts は I の表の性質
+
+EventInitOut.lean: 実際の Judge.begins を開き、数の入口の二重ループと引数・捕捉変数の初期化ループに対して forIn_id_inv を適用し、begins_noVar を証明した。TableNoVar は Form.F の全 Fact に対する性質であり At には加えない。table_outOff は各出来事で必要な OutOff を直接導く。tableFact_noVar は入口・保存する辺・Fact.join による生成の帰納法。残る I の仕事は実際の flow の表（meet を含む）と受理された goes の保存則をこの帰納法につなげること。ここも sorry / 新しい公理なし。
+
 ## OutOff の実際の判定による確認（2027-01-01）
 
 結論: **判定は最初の store で拒否する。OutOff を維持する設計は妥当。Cov.outs を弱める必要は今回の例からは認められない。** ループの後で上書きすることによっても、拒否は解消しない。
