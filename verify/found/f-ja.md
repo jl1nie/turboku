@@ -389,3 +389,5 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - point: point_after と cleanup で Live を保持した。 #print axioms は標準3公理のみ。
 
 - look: shallow と deep の両方で実際の readP の Same と saw/sees の Same から Live を保持した。DeepRule は従来通り。 #print axioms は標準3公理のみ。
+
+- aim: 実際の readP の Same と Judge.aimJ の後の At から Live を保持した。 #print axioms は標準3公理のみ。
