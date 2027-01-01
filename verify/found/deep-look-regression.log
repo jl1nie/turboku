@@ -1,0 +1,24 @@
+MACHINE	direct	true	direct	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 24
+MACHINE	scalar_control	false	scalar_control	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 24
+MACHINE	struct	true	struct	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 24
+MACHINE	copy	true	copy	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 24
+MACHINE	before	true	before	=	ok 24 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	literal	true	literal	=	ok 24 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	global_alias	true	global_alias	! 14: 'f' changes 'global', but that is used by what is lent to it here	ok 24 stop 0 changed 24 lost 0 bad [] 0
+MACHINE	fmt_direct	false	fmt_direct	! 4: 'fmt.room' changes, but 'a' from line 3 is used later, which may lead there	ok 24 stop 0 changed 24 lost 0 bad [] 0
+MACHINE	fmt_direct_hex	false	fmt_direct_hex	! 4: 'fmt.room' changes, but 'a' from line 3 is used later, which may lead there	ok 24 stop 0 changed 24 lost 0 bad [] 0
+MACHINE	fmt_safe	true	fmt_safe	=	ok 24 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	fmt_unsigned	true	fmt_unsigned	=	ok 24 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	fmt_indirect	true	fmt_indirect	! 7: 'show' changes 'fmt.room', but that is used by what is lent to it here	ok 24 stop 0 changed 24 lost 0 bad [] 0
+MACHINE	direct	false	direct	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 24
+MACHINE	scalar_control	false	scalar_control	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 24
+MACHINE	struct	false	struct	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 24
+MACHINE	copy	false	copy	=	ok 0 stop 0 changed 0 lost 0 bad [gone] 24
+MACHINE	before	true	before	=	ok 24 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	literal	true	literal	=	ok 24 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	global_alias	false	global_alias	! 14: 'f' changes 'global', but that is used by what is lent to it here	ok 24 stop 0 changed 24 lost 0 bad [] 0
+MACHINE	fmt_direct	false	fmt_direct	! 4: 'fmt.room' changes, but 'a' from line 3 is used later, which may lead there	ok 24 stop 0 changed 24 lost 0 bad [] 0
+MACHINE	fmt_direct_hex	false	fmt_direct_hex	! 4: 'fmt.room' changes, but 'a' from line 3 is used later, which may lead there	ok 24 stop 0 changed 24 lost 0 bad [] 0
+MACHINE	fmt_safe	true	fmt_safe	=	ok 24 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	fmt_unsigned	true	fmt_unsigned	=	ok 24 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	fmt_indirect	false	fmt_indirect	! 7: 'show' changes 'fmt.room', but that is used by what is lent to it here	ok 24 stop 0 changed 24 lost 0 bad [] 0

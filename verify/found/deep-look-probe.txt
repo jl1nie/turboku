@@ -1,0 +1,157 @@
+### direct
+use arena
+struct ND { v: u16, a: [4]u8 } new unsafe tree
+struct H { s: []u8 }
+var room: [600]u8
+var trees: arena.Arena
+var z: [4]u8
+var global: [4]u8
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+fn f(s: []u8) { again()
+ let n = new ND(7,z)
+ print("{s}") }
+fn main() { again()
+ let n = new ND(5,z)
+ f(n.a[..])
+}
+### scalar_control
+use arena
+struct ND { v: u16, a: [4]u8 } new unsafe tree
+struct H { s: []u8 }
+var room: [600]u8
+var trees: arena.Arena
+var z: [4]u8
+var global: [4]u8
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+fn f(s: []u8) { again()
+ let n = new ND(7,z)
+ print("{s[0]}") }
+fn main() { again()
+ let n = new ND(5,z)
+ f(n.a[..])
+}
+### struct
+use arena
+struct ND { v: u16, a: [4]u8 } new unsafe tree
+struct H { s: []u8 }
+var room: [600]u8
+var trees: arena.Arena
+var z: [4]u8
+var global: [4]u8
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+fn f(h: H) { again()
+ let n = new ND(7,z)
+ print("{h.s}") }
+fn main() { again()
+ let n = new ND(5,z)
+ f(H(n.a[..]))
+}
+### copy
+use arena
+struct ND { v: u16, a: [4]u8 } new unsafe tree
+struct H { s: []u8 }
+var room: [600]u8
+var trees: arena.Arena
+var z: [4]u8
+var global: [4]u8
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+fn f(s: []u8) { let t = s
+ again()
+ let n = new ND(7,z)
+ print("{t}") }
+fn main() { again()
+ let n = new ND(5,z)
+ f(n.a[..])
+}
+### before
+use arena
+struct ND { v: u16, a: [4]u8 } new unsafe tree
+struct H { s: []u8 }
+var room: [600]u8
+var trees: arena.Arena
+var z: [4]u8
+var global: [4]u8
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+fn f(s: []u8) { print("{s}")
+ again()
+ let n = new ND(7,z) }
+fn main() { again()
+ let n = new ND(5,z)
+ f(n.a[..])
+}
+### literal
+use arena
+struct ND { v: u16, a: [4]u8 } new unsafe tree
+struct H { s: []u8 }
+var room: [600]u8
+var trees: arena.Arena
+var z: [4]u8
+var global: [4]u8
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+fn f(s: []u8) { again()
+ let n = new ND(7,z)
+ print("{s}") }
+fn main() { again()
+ let n = new ND(5,z)
+ f("abcd")
+}
+### global_alias
+use arena
+struct ND { v: u16, a: [4]u8 } new unsafe tree
+struct H { s: []u8 }
+var room: [600]u8
+var trees: arena.Arena
+var z: [4]u8
+var global: [4]u8
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+fn f(s: []u8) { global[0] = 7
+ print("{s}") }
+fn main() { again()
+ let n = new ND(5,z)
+ f(global[..])
+}
+### fmt_direct
+use fmt
+fn main() {
+ let a = fmt.digits(12, 0)
+ print("{5} ")
+ print("{a}")
+}
+### fmt_direct_hex
+use fmt
+fn main() {
+ let a = fmt.digits(12, 0)
+ print("{5:x} ")
+ print("{a}")
+}
+### fmt_safe
+use fmt
+fn main() {
+ let a = fmt.digits(12, 0)
+ print("{a}")
+ print("{5:x} ")
+}
+### fmt_unsigned
+use fmt
+fn main() {
+ let a = fmt.digits(12, 0)
+ let n: u16 = 5
+ print("{n} ")
+ print("{a}")
+}
+### fmt_indirect
+use fmt
+fn show(s: []u8) {
+ print("{7} ")
+ print("{s}")
+}
+fn main() {
+ show(fmt.digits(12, 0))
+}

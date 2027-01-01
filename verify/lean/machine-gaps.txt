@@ -114,3 +114,5 @@ print と format が呼ぶ関数(数、幅、32ビット、bool、文字)を、�
 
 # セ (新発見、ダンプの文字列配列)
 2027-01-01: con.hexes と fmt.hexes は [16]u8 で宣言されるが G 行が ref 0 0 0 1 0 16 0 0（slice）を出す。zero-depth 回帰7例のユーザーグローバルは globalInputOk を通るが、このライブラリ2件は各例で失敗。verify/found/zero-type-mismatch.lean の no_ref_arr で型不一致を実証。2027-01-01 修正済み: f8bec7ee062c4a058d4def2015c18b931da098b9。dumper.first の [n]u8 文字列配列を実際の初期バイトと0埋めの tup に直した。回帰8例の配列 begin 69件・グローバル33件が全て型検査を通る。
+
+2027-01-01 22:50追加: サの残りとして分類した間接呼出しの差は R8/far ではなかった。341e4dc の深い look の修正で、新判定も拒否することを確認。深い look が St.whole に対応する参照先の touch/looks/past を記録しなかったことが原因。verify/found/deep-look-ja.md 参照。

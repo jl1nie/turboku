@@ -14,3 +14,5 @@
 | indirect | 拒否 | 受理 | 12 | 12 | 0 |
 
 indirect は calls の R8 が far の要素を除く既存の Rust拒否/Lean受理差。グローバルのスライスを渡して中で同じグローバルを書く形にもある。メモリ安全性の破壊ではなく、借用の先の値の変化の見逃し。今回の変更と区別し、後で見直す。self/borrow（Ku自己実装）は未変更。全比較を新版の dump/Mean/Base で0から再開した。旧停止記録・集計は保存し、旧判定と新past判定の比較は同じ新版の機械上で行う。Fの全体証明は未完。
+
+2027-01-01 22:50訂正: 上記の R8/far という原因分類は誤り。深い look が引数の参照先の touch/looks/past を記録しないことが原因だった。341e4dc により global_alias と fmt_indirect を新判定でも拒否することを確認（24/24 changed、新判定拒否、bad/lost 0）。deep-look-ja.md を参照。
