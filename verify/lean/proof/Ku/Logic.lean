@@ -12,8 +12,9 @@ structure Up (s s' : Sum) : Prop where
   inner : ∀ l ∈ s.inner, l ∈ s'.inner
   writes : ∀ l ∈ s.writes, l ∈ s'.writes
   stores : ∀ l ∈ s.stores, l ∈ s'.stores
-theorem Up.refl : Up s s := ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩
-theorem Up.trans (h : Up a b) (k : Up b c) : Up a c := ⟨fun _ x => k.touch _ (h.touch _ x), fun _ x => k.inner _ (h.inner _ x), fun _ x => k.writes _ (h.writes _ x), fun _ x => k.stores _ (h.stores _ x)⟩
+  past : ∀ l ∈ s.past, l ∈ s'.past
+theorem Up.refl : Up s s := ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩
+theorem Up.trans (h : Up a b) (k : Up b c) : Up a c := ⟨fun _ x => k.touch _ (h.touch _ x), fun _ x => k.inner _ (h.inner _ x), fun _ x => k.writes _ (h.writes _ x), fun _ x => k.stores _ (h.stores _ x), fun _ x => k.past _ (h.past _ x)⟩
 /-- What the table says of this function. -/
 def _root_.Ku.Judge.Cx.said (c : Cx) : Sum := c.t.sums.getD c.me {}
 /-- So far nothing was said against it, and all that it does is in the table: that was made in rounds until nothing was new. -/
@@ -147,6 +148,58 @@ theorem tri_upd {g : Fact → Fact} (h : ∀ w, P w → Q () { w with f := g w.f
 /-- What is told is in the table. -/
 theorem tri_tell {g : Sum → Sum} (hg : ∀ s, Up s (g s)) (h : ∀ w, P w → Up (g w.sum) c.said → Q () { w with sum := g w.sum }) : Tri c P (Judge.tell g) Q :=
   ⟨fun _ h => ⟨h.1, (hg _).trans h.2.1, h.2.2⟩, fun w hp he => h w hp he.2.1⟩
+/-- Exactly the exception of passed: an entire out y 1 has been
+replaced, so the second hop need not be recorded in the incoming
+arena-reset summary. -/
+def PastExempt (f : Fact) (y d : Nat) : Prop :=
+  d = 2 ∧ Loc.out y 1 ∈ f.renew
+
+def PastRecorded (c : Cx) (f : Fact) (l : Loc) : Prop :=
+  f.old = true → ∀ y d, l = .out y d → PastExempt f y d ∨ l ∈ c.said.past
+
+theorem past_add (s : Sum) (l : Loc) :
+    Up s {s with past := un s.past [l]} := by
+  refine ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, ?_⟩
+  intro x hx
+  simp only [un,List.foldl_cons,List.foldl_nil]
+  split
+  · exact hx
+  · simp [hx]
+
+theorem past_added (s : Sum) (l : Loc) : l ∈ un s.past [l] := by
+  simp only [un,List.foldl_cons,List.foldl_nil]
+  split
+  · simpa using ‹s.past.contains l = true›
+  · simp
+
+/-- The actual passed action does not change facts. Whenever it is
+required to record an incoming loan, a successful judge run proves
+membership in the declared fixed-point summary. -/
+theorem tri_passed (F : Fact → Prop) :
+    Tri c (fun w => F w.f) (passed l) (fun _ w => F w.f ∧ PastRecorded c w.f l) := by
+  unfold passed
+  refine by_get fun w0 => tri_ite (fun old => ?_) fun no => ?_
+  · cases l with
+    | out y d =>
+      refine tri_ite (fun _ => ?_) fun exempt => ?_
+      · exact tri_tell (fun s => past_add s (.out y d)) fun w h hu =>
+          ⟨h.2, fun _ x j eq => by cases eq; exact .inr (hu.past _ (past_added _ _))⟩
+      · refine tri_pure fun w h => ⟨h.2, fun _ x j eq => ?_⟩
+        cases eq
+        left
+        rw [h.1]
+        unfold PastExempt
+        simpa using exempt
+    | _ =>
+      exact tri_pure fun w h => ⟨h.2, by simp [PastRecorded]⟩
+  · exact tri_pure fun w h => ⟨h.2, fun old => (no (h.1 ▸ old)).elim⟩
+
+theorem tri_passed_f (F : Fact → Prop) :
+    Tri c (fun w => F w.f) (passed l) (fun _ w => F w.f) :=
+  (tri_passed F).post fun _ _ h => h.1
+
+#print axioms tri_passed
+#print axioms tri_passed_f
 theorem tri_ty : Tri c P (Judge.ty x) (fun t w => t = c.f.types.getD x .void ∧ P w) := ⟨fun _ h => h, fun _ hp _ => ⟨rfl, hp⟩⟩
 theorem tri_vf : Tri c P (Judge.vf x) (fun v w => v = w.f.vs.getD x {} ∧ P w) := ⟨fun _ h => h, fun _ hp _ => ⟨rfl, hp⟩⟩
 /-- **R1**: who gets past this has a value. -/
