@@ -1,0 +1,220 @@
+import Ku.EventPastMask
+import Ku.EventPastHead
+import Ku.EventPastOut
+import Ku.EventPastPoint
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+set_option maxHeartbeats 1000000
+
+/-- F uses the same masked boundary at every reachable event. G/H supply
+the other Todo interfaces separately. Scope is a checked overapproximation
+of functions reachable from the entry, not all library functions. -/
+structure ScopedBoundary where
+  M : MaskForm
+  scope : List Nat
+  other : Theorems.Inv
+
+def ScopedBoundary.inv (B : ScopedBoundary) : Theorems.Inv where
+  Pre := fun todo st => match todo with
+    | .ev k i ρ => k ∈ B.scope ∧ B.M.corePre k i ρ st
+    | t => B.other.Pre t st
+  Post := fun todo st v s => match todo with
+    | .ev k i ρ => B.M.corePost k i ρ st v s
+    | t => B.other.Post t st v s
+
+/-- The actual Judge edge, not the next-state result, provides the fact
+weakening. The smaller-fuel induction hypothesis supplies execution. -/
+theorem scoped_mask_edge {B : ScopedBoundary} {rest : Rest} {k i : Nat} {w : W}
+    {g : Call} {ρ : Env} (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (facts : MaskEdgeFacts B.M k i w) : MaskCoreEdgeRule B.M rest k i w g ρ := by
+  intro g' s t f grown actual ⟨h,live,fresh⟩
+  obtain ⟨size,weak,full⟩ := facts t f actual
+  have ready : MaskedCore (B.M.cx k) g' ρ s (B.M.F k t) (B.M.pending k t) := by
+    cases hm : B.M.pending k t with
+    | none =>
+      rw [hm] at h weak full
+      exact masked_core_has (f' := B.M.F k t) h weak size full
+    | some x =>
+      rw [hm] at h weak full
+      exact masked_core_has (f' := B.M.F k t) h weak size full
+  have hready : LiveMaskedCore B.M.S (B.M.cx k) g' k ρ s (B.M.F k t) (B.M.pending k t) (B.M.dead k t) :=
+    ⟨ready,live,fresh⟩
+  have hp : B.inv.Pre (.ev k t ρ) s := ⟨scope,g',hready⟩
+  have hh := ih (.ev k t ρ) s hp
+  unfold Safe
+  split at hh <;> simp_all
+  exact B.M.ret grown (hh g' hready)
+
+/-- Ordinary events can only use ordinary successor boundaries. A pending
+edge must instead use the masked new/fill branch. -/
+theorem scoped_core_edge {B : ScopedBoundary} {rest : Rest} {k i : Nat} {w : W}
+    {g : Call} {ρ : Env} (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (facts : MaskEdgeFacts B.M k i w)
+    (plan : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none) :
+    CoreEdgeRule B.M.toForm rest k i w g ρ := by
+  intro g' s t f grown actual h live
+  apply scoped_mask_edge ih scope facts g' s t f grown actual
+  rw [plan t f actual]
+  exact ⟨h,live,fun _ h => by cases h⟩
+
+def plainControl : Do → Bool
+  | .join | .either | .head | .out | .point => true
+  | _ => false
+
+/-- Actual machine row and actual Judge row, with I's local checks.
+No hypothesis claiming the operational safety of this entire event. -/
+structure ControlSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
+    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
+  fn : Fun
+  e : Ev
+  hf : pr.funs[k]? = some fn
+  he : fn.evs[i]? = some e
+  control : plainControl e.what = true
+  matching : ((B.M.cx k).f.evs.getD i default).what = e.what
+  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
+  fact : w.f = B.M.F k i
+  pending : B.M.pending k i = none
+  ok : Ok (B.M.cx k) ((cleanJ e.gone (B.M.cx k)) (reset w i)).2
+  clean : CoreCleanRule B.M.S (B.M.cx k) k rest g ρ st (reset w i) e.gone (B.M.dead k i)
+  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
+  guard : CoreGuardRule (B.M.cx k) ρ e (judgeAfter (B.M.cx k) i w).f
+  selected : CoreSelectedRule (B.M.cx k) i w ρ e
+  facts : MaskEdgeFacts B.M k i w
+  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
+
+theorem control_event_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
+    {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
+    (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
+    (site : ControlSite B pr rest k i ρ st g w) :
+    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
+  have ha : AtCore (B.M.cx k) g ρ st w.f := by
+    rw [site.fact]
+    have ha := h.1
+    rw [site.pending] at ha
+    exact ha
+  have edge := scoped_core_edge ih scope site.facts site.next (g := g) (ρ := ρ)
+  have hc := site.control
+  cases hw : site.e.what <;> simp [plainControl,hw] at hc
+  case join =>
+    exact event_join_core site.hf site.he hw (site.matching.trans hw) site.gone ha h.2.1
+      site.ok site.clean site.dead site.guard site.selected edge
+  case either =>
+    exact event_either_core site.hf site.he hw (site.matching.trans hw) site.gone ha h.2.1
+      site.ok site.clean site.dead site.guard site.selected edge
+  case head =>
+    exact event_head_core site.hf site.he hw (site.matching.trans hw) site.gone ha h.2.1
+      site.ok site.clean site.dead site.guard site.selected edge
+  case out =>
+    exact event_out_core site.hf site.he hw (site.matching.trans hw) site.gone ha h.2.1
+      site.ok site.clean site.dead site.guard site.selected edge
+  case point =>
+    exact event_point_core site.hf site.he hw (site.matching.trans hw) site.gone ha h.2.1
+      site.ok site.clean site.dead site.guard site.selected edge
+
+/-- The five control events are routed through their verified local
+bodies. I/G/H provide individual site checks, not the final Safe result. -/
+def controlName : Theorems.Name → Bool
+  | .join | .either | .head | .out | .point => true
+  | _ => false
+
+def ControlSites (B : ScopedBoundary) (pr : Prog) : Prop :=
+  ∀ rest, B.inv.does rest → ∀ k i ρ st g m,
+    k ∈ B.scope → Theorems.what pr k i = some m → controlName m = true →
+    LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i) →
+    ∃ w, Nonempty (ControlSite B pr rest k i ρ st g w)
+
+theorem control_name_event {B : ScopedBoundary} {pr : Prog}
+    (sites : ControlSites B pr) {m : Theorems.Name} (control : controlName m = true) :
+    Theorems.event pr B.inv m := by
+  intro rest n ih k i ρ st hm pre
+  obtain ⟨scope,g,h⟩ := pre
+  have safeFor : ∀ g, LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i)
+      (B.M.pending k i) (B.M.dead k i) →
+      Safe (step pr rest n (.ev k i ρ) st) (fun (v,s) => B.M.Ret k g v s) := by
+    intro g h
+    obtain ⟨w,⟨site⟩⟩ := sites rest ih k i ρ st g m scope hm control h
+    exact control_event_induction ih scope h site
+  cases hs : step pr rest n (.ev k i ρ) st with
+  | bad bad =>
+    have hf := safeFor g h
+    rw [hs] at hf
+    exact hf
+  | stop => trivial
+  | ok out =>
+    obtain ⟨v,s⟩ := out
+    intro g h
+    have hf := safeFor g h
+    rw [hs] at hf
+    exact hf
+
+/-- F assembly has separate obligations for every remaining name. This
+is a conditional induction, not a claim that those 18 cases are proved.
+G/H give call and cleanup steps and I rules out missing event indices. -/
+structure RemainingF (B : ScopedBoundary) (pr : Prog) : Prop where
+  sites : ControlSites B pr
+  begin_ : Theorems.event pr B.inv .begin_
+  def_ : Theorems.event pr B.inv .def_
+  put : Theorems.event pr B.inv .put
+  swap : Theorems.event pr B.inv .swap
+  fill : Theorems.event pr B.inv .fill
+  look : Theorems.event pr B.inv .look
+  aim : Theorems.event pr B.inv .aim
+  tag : Theorems.event pr B.inv .tag
+  change : Theorems.event pr B.inv .change
+  check : Theorems.event pr B.inv .check
+  size : Theorems.event pr B.inv .size
+  open_ : Theorems.event pr B.inv .open_
+  call : Theorems.event pr B.inv .call
+  drop : Theorems.event pr B.inv .drop
+  end_ : Theorems.event pr B.inv .end_
+  turn : Theorems.event pr B.inv .turn
+  fail : Theorems.event pr B.inv .fail
+  ret : Theorems.event pr B.inv .ret
+  there : Theorems.there pr B.inv
+  callStep : Theorems.call pr B.inv
+  cleanStep : Theorems.clean pr B.inv
+
+theorem scoped_parts {B : ScopedBoundary} {pr : Prog} (h : RemainingF B pr) :
+    Theorems.Parts pr B.inv := by
+  refine ⟨?_,h.there,h.callStep,h.cleanStep⟩
+  intro m
+  exact match m with
+  | .join => control_name_event (m := .join) h.sites rfl
+  | .either => control_name_event (m := .either) h.sites rfl
+  | .head => control_name_event (m := .head) h.sites rfl
+  | .out => control_name_event (m := .out) h.sites rfl
+  | .point => control_name_event (m := .point) h.sites rfl
+  | .begin_ => h.begin_
+  | .def_ => h.def_
+  | .put => h.put
+  | .swap => h.swap
+  | .fill => h.fill
+  | .look => h.look
+  | .aim => h.aim
+  | .tag => h.tag
+  | .change => h.change
+  | .check => h.check
+  | .size => h.size
+  | .open_ => h.open_
+  | .call => h.call
+  | .drop => h.drop
+  | .end_ => h.end_
+  | .turn => h.turn
+  | .fail => h.fail
+  | .ret => h.ret
+
+/-- Fuel induction is the existing machine induction; the invariant here
+is the reached-function, mask-aware F interface, not a replacement machine. -/
+theorem scoped_run_does {B : ScopedBoundary} {pr : Prog} (h : RemainingF B pr) (fuel : Nat) :
+    B.inv.does (Base.run pr fuel) :=
+  Theorems.run_does (scoped_parts h) fuel
+
+#print axioms control_name_event
+#print axioms scoped_parts
+#print axioms scoped_run_does
+#print axioms scoped_mask_edge
+#print axioms scoped_core_edge
+#print axioms control_event_induction
+end Ku.Event.Revised
