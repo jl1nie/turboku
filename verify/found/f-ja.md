@@ -49,3 +49,5 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 | aim | EventAim.event_aim。実際の judge の aimJ (find→全候補の usableAt) と機械の place/read を結合。root が値なしの場合、judge が拒否する形であることも tri_aim 内で示した。成功時の Cov を共通の cleanup/edge につなぐ。 | I: ReadType（型・根・番号）、Ok の前後、残りの辺の事実と cleanup の仮定を、採用されたプログラム全体から与える。 |
 
 **現時点のFの個別本体:** aim 1/23（名前付き共通仮定の下で本体を証明）。look は浅い場合のみ。begin, def, put, swap は部品のみで未完。全体の Theorems.event と Parts を完成したとは言わない。全追加定理の #print axioms は許された範囲内、sorryAx なし。
+
+- join: EventJoin.event_join と join_judge 通過。機械は doneE、判定は cleanJ に厳密に一致。共通仮定下の本体は 2/23。
