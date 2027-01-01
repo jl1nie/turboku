@@ -6,9 +6,9 @@ set_option autoImplicit true
 
 /-- A write that leaves live bits unchanged also preserves every required
 live slot. Fine.env and Mem supply the actual object in the new memory. -/
-theorem Live.grown_same_env {g g' : Call} {k : Nat} {ρ : Env} {st s : St} {d : List Nat}
-    (h : Live g k ρ st d) (grow : Grown g g') (fine : Fine g'.S g'.T k ρ s)
-    (asked : s.asked = st.asked) (small : s.small = st.small) (settled : Settled g' ρ s) (lasts : Lasts st s) : Live g' k ρ s d := by
+theorem Live.grown_same_env {S : World} {g g' : Call} {k : Nat} {ρ : Env} {st s : St} {d : List Nat}
+    (h : Live S g k ρ st d) (grow : Grown g g') (fine : Fine g'.S g'.T k ρ s)
+    (asked : s.asked = st.asked) (small : s.small = st.small) (settled : Settled g' ρ s) (lasts : Lasts st s) : Live S g' k ρ s d := by
   obtain ⟨U,rfl,le⟩ := grow
   refine ⟨h.toLiveBase.grown_same_env ⟨U,rfl,le⟩ fine asked small settled,h.inj,?_⟩
   intro x o mine hx ho
@@ -19,10 +19,10 @@ theorem Live.grown_same_env {g g' : Call} {k : Nat} {ρ : Env} {st s : St} {d : 
 
 /-- New variable slots are actually live; all preceding slots are unchanged.
 Removing the fresh/rebound name from the dead set needs no postulate. -/
-theorem Live.new_env {g g' : Call} {k x : Nat} {ρ : Env} {st : St} {d : List Nat} {v : Val}
-    (h : Live g k ρ st d) (grow : Grown g g')
+theorem Live.new_env {S : World} {g g' : Call} {k x : Nat} {ρ : Env} {st : St} {d : List Nat} {v : Val}
+    (h : Live S g k ρ st d) (grow : Grown g g')
     (fine : Fine g'.S g'.T k (newEnv ρ st x) (newSt st v))
-    (mine : g.mine x = true) (ready : ScalarReady (g'.S.ty k x) v) : Live g' k (newEnv ρ st x) (newSt st v) (d.filter (· != x)) := by
+    (mine : g.mine x = true) (ready : ScalarReady (g'.S.ty k x) v) : Live S g' k (newEnv ρ st x) (newSt st v) (d.filter (· != x)) := by
   obtain ⟨U,rfl,le⟩ := grow
   refine ⟨h.toLiveBase.grown_new_env ⟨U,rfl,le⟩ fine mine ready,?_,?_⟩
   · intro a b o ma mb ha hb

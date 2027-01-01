@@ -36,13 +36,13 @@ theorem carried_same_take {g : Call} {ρ : Env} {st s : St} {l : List (Val × Ty
 
 /-- A whole variable, without moving its owner. Machine Part.make records
 the saw operation; E's hand proof supplies the actual Judge metadata. -/
-theorem part_take_copy_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
+theorem part_take_copy_live {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x : Nat} {extra ptr : Bool} {l : List (Val × Ty × VF)} {d : List Nat}
-    (h : At c g ρ st w.f) (live : Live g k ρ st d) (carry : Carried g ρ st l)
+    (h : At c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
     (full : (w.f.vs.getD x {}).has = .full) (ho : c.D.own (handTy c x) = false)
     (ok : Ok c (defPartJ extra ptr (.take ⟨.var x,[]⟩ false) c w).2) :
     Safe (Part.make st ρ none (.take ⟨.var x,[]⟩ false)) fun (v,s) =>
-      At c g ρ s (defPartJ extra ptr (.take ⟨.var x,[]⟩ false) c w).2.f ∧ Live g k ρ s d ∧
+      At c g ρ s (defPartJ extra ptr (.take ⟨.var x,[]⟩ false) c w).2.f ∧ Live S g k ρ s d ∧
         Carried g ρ s (l ++ [(v,handTy c x,(defPartJ extra ptr (.take ⟨.var x,[]⟩ false) c w).1.v)]) := by
   rw [part_take_var_judge ho.symm] at ok ⊢
   obtain ⟨o,b,hl,hb,hlive,hr,hne,hfit,hcov,hsaid,hfull⟩ :=
@@ -56,15 +56,15 @@ theorem part_take_copy_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
 
 /-- The prior held values are explicitly checked by E's Off condition;
 for an owner move no whole-event postcondition is assumed. -/
-theorem part_take_move_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
+theorem part_take_move_live {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x : Nat} {extra ptr : Bool} {l : List (Val × Ty × VF)} {d : List Nat}
-    (h : At c g ρ st w.f) (live : Live g k ρ st d) (carry : Carried g ρ st l)
+    (h : At c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
     (full : (w.f.vs.getD x {}).has = .full) (ho : c.D.own (handTy c x) = true)
     (ok : Ok c (defPartJ extra ptr (.take ⟨.var x,[]⟩ true) c w).2)
     (rule : HandMoveRule c g ρ st w x)
     (prior : ∀ v t A, (v,t,A) ∈ l → Off x A.loans) :
     Safe (Part.make st ρ none (.take ⟨.var x,[]⟩ true)) fun (v,s) =>
-      At c g ρ s (defPartJ extra ptr (.take ⟨.var x,[]⟩ true) c w).2.f ∧ Live g k ρ s d ∧
+      At c g ρ s (defPartJ extra ptr (.take ⟨.var x,[]⟩ true) c w).2.f ∧ Live S g k ρ s d ∧
         Carried g ρ s (l ++ [(v,handTy c x,(defPartJ extra ptr (.take ⟨.var x,[]⟩ true) c w).1.v)]) := by
   rw [part_take_var_judge ho.symm] at ok ⊢
   obtain ⟨o,b,hl,hb,hlive,hr,hne,hfit,hcov,hsaid,hfull⟩ :=

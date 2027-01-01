@@ -35,9 +35,9 @@ theorem Fine.ends {g : Call} {k : Nat} {ρ : Env} {st : St} {l : List Nat}
     exact h.mem.text o u hu ht
   · rw [hs.asked]; exact h.ask
 
-theorem Live.ends {g : Call} {k : Nat} {ρ : Env} {st : St}
-    {l d : List Nat} (h : Live g k ρ st d) :
-    Live g k ρ (ρ.ends st l) (d ++ l) := by
+theorem Live.ends {S : World} {g : Call} {k : Nat} {ρ : Env} {st : St}
+    {l d : List Nat} (h : Live S g k ρ st d) :
+    Live S g k ρ (ρ.ends st l) (d ++ l) := by
   have hs := ends_same_kill st ρ l
   refine ⟨{h.toLiveBase with fine := Fine.ends h.fine,asked_shape := ?_, real := (ends_small st ρ l).trans h.real, settled := Settled.ends h.settled l},h.inj,?_⟩
   · intro p a hp; rw [hs.asked] at hp; exact h.asked_shape p a hp
@@ -65,10 +65,10 @@ theorem event_end_live {pr : Prog} {rest : Rest} {n k i : Nat}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
     (hw : e.what = .end_ l) (hj : ((M.cx k).f.evs.getD i default).what = .end_ l)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : At (M.cx k) g ρ st w.f) (live : Live g k ρ st (M.dead k i))
+    (h : At (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) (reset w i)).2)
     (okEnd : Ok (M.cx k) (judgeAfter (M.cx k) i w))
-    (clean : CleanRule (M.cx k) k rest g ρ st (reset w i) e.gone (M.dead k i))
+    (clean : CleanRule M.S (M.cx k) k rest g ρ st (reset w i) e.gone (M.dead k i))
     (rules : ∀ g' s, Grown g g' → At (M.cx k) g' ρ s ((cleanJ e.gone (M.cx k)) (reset w i)).2.f →
       EndRules (M.cx k) g' ρ l s ((cleanJ e.gone (M.cx k)) (reset w i)).2)
     (local_ : ∀ g', Grown g g' → EndLocal g' ρ l)

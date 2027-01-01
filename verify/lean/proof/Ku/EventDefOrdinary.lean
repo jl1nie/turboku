@@ -57,10 +57,10 @@ theorem event_def_aggregate_live {M : Form} {pr : Prog} {rest : Rest} {fuel k i 
     (hw : e.what = .def_ x how ps) (hj : ((M.cx k).f.evs.getD i default).what = .def_ x how ps)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (ordinary : defOrdinary how) (ns : how ≠ .same)
-    (h : At (M.cx k) g ρ st w.f) (live : Live g k ρ st (M.dead k i))
+    (h : At (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
     (world : g.S.ty k x = handTy (M.cx k) x)
     (noPtr : deref ((M.cx k).f.types.getD x .void) = none)
-    (rules : DeadPartsRules (M.cx k) k ((M.cx k).f.evs.getD i default).extra
+    (rules : DeadPartsRules M.S (M.cx k) k ((M.cx k).f.evs.getD i default).extra
       (defPtr (M.cx k) x) ρ (M.dead k i) ps ts (reset w i) [])
     (okParts : PartsOk (M.cx k) ((M.cx k).f.evs.getD i default).extra (defPtr (M.cx k) x) ps (reset w i))
     (prepare : let p := defPrepare (M.cx k) x ((M.cx k).f.evs.getD i default).extra ps (M.cx k) (reset w i)
@@ -76,7 +76,7 @@ theorem event_def_aggregate_live {M : Form} {pr : Prog} {rest : Rest} {fuel k i 
       Ok (M.cx k) (cleanJ e.gone (M.cx k) tail).2)
     (clean : ∀ g' s ρ', let p := defPrepare (M.cx k) x ((M.cx k).f.evs.getD i default).extra ps (M.cx k) (reset w i)
       let tail := (defTail (M.cx k) x how ps w.f.nums (M.cx k) (gets x p.1 (M.cx k) p.2).2).2
-      CleanRule (M.cx k) k rest g' ρ' s tail e.gone (M.dead k i))
+      CleanRule M.S (M.cx k) k rest g' ρ' s tail e.gone (M.dead k i))
     (dead : DeadEdges M k e (M.dead k i))
     (guard : ∀ ρ', GuardRule (M.cx k) ρ' e (judgeAfter (M.cx k) i w).f)
     (selected : ∀ ρ', SelectedRule (M.cx k) i w ρ' e)

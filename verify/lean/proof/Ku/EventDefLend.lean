@@ -27,16 +27,16 @@ theorem ref_fit_strict {S : World} {T : Objs} {o : Nat} {way : List Sel} {wr : B
 /-- One reference, where the actual judge uses its normal (non-extra,
 non-pointer) lending rule. C gives the strict type, E its meaning, and
 I supplies the numeric part of Lent.cov. -/
-theorem part_lend_one_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
+theorem part_lend_one_live {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {d : List Nat} {p : Place} {wr b : Bool} {u t : Ty} {l : List (Val × Ty × VF)}
-    (h : At c g ρ st w.f) (live : Live g k ρ st d) (carry : Carried g ρ st l)
+    (h : At c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
     (ty : ReadType c g ρ p u b) (full : ∀ x, p.root = .var x → (w.f.vs.getD x {}).has = .full)
     (shape : Shape.part g.S k t (.lend p wr .one) = true)
     (view : views g.S.D t = true)
     (ok : Ok c (defPartJ false false (.lend p wr .one) c w).2)
     (numbers : ∃ ν, numOf ρ st ν ∧ Num.Holds (defPartJ false false (.lend p wr .one) c w).2.f.nums ν) :
     Safe (Part.make st ρ none (.lend p wr .one)) fun (v,s) =>
-      At c g ρ s (defPartJ false false (.lend p wr .one) c w).2.f ∧ Live g k ρ s d ∧
+      At c g ρ s (defPartJ false false (.lend p wr .one) c w).2.f ∧ Live S g k ρ s d ∧
         Carried g ρ s (l ++ [(v,t,(defPartJ false false (.lend p wr .one) c w).1.v)]) := by
   have jEq : defPartJ false false (.lend p wr .one) = lend p wr false .one := rfl
   rw [jEq] at ok numbers ⊢

@@ -124,23 +124,23 @@ outer node reached via a captured reference. -/
 def PendingFresh (g : Call) (ρ : Env) (st : St) (x : Nat) : Prop :=
   ∃ o born, st.var ρ x = .ok (.ref o [] true none born true) ∧ g.start ≤ o
 
-def BaseLiveMaskedAt (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St) (f : Fact) (mode : Option Nat) : Prop :=
-  MaskedAt c g ρ st f mode ∧ LiveBase g k ρ st ∧
+def BaseLiveMaskedAt (S : World) (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St) (f : Fact) (mode : Option Nat) : Prop :=
+  MaskedAt c g ρ st f mode ∧ LiveBase S g k ρ st ∧
     (∀ x, mode = some x → PendingFresh g ρ st x)
 
 def MaskForm.basePre (M : MaskForm) (k i : Nat) (ρ : Env) (st : St) : Prop :=
-  ∃ g, BaseLiveMaskedAt (M.cx k) g k ρ st (M.F k i) (M.pending k i)
+  ∃ g, BaseLiveMaskedAt M.S (M.cx k) g k ρ st (M.F k i) (M.pending k i)
 
 def MaskForm.basePost (M : MaskForm) (k i : Nat) (ρ : Env) (st : St) (v : Val) (st' : St) : Prop :=
-  ∀ g, BaseLiveMaskedAt (M.cx k) g k ρ st (M.F k i) (M.pending k i) → M.Ret k g v st'
+  ∀ g, BaseLiveMaskedAt M.S (M.cx k) g k ρ st (M.F k i) (M.pending k i) → M.Ret k g v st'
 
-def BasePendingCleanRule (c : Cx) (k : Nat) (rest : Rest) (g : Call) (ρ : Env)
+def BasePendingCleanRule (S : World) (c : Cx) (k : Nat) (rest : Rest) (g : Call) (ρ : Env)
     (st : St) (w : W) (l : List (Nat × Bool)) (x : Nat) : Prop :=
-  PendingAt c g ρ st w.f x → LiveBase g k ρ st → PendingFresh g ρ st x →
+  PendingAt c g ρ st w.f x → LiveBase S g k ρ st → PendingFresh g ρ st x →
   Ok c ((cleanJ l c) w).2 →
   Safe (rest (.vars l ρ) st) fun (_,s') =>
     ∃ g', Grown g g' ∧ PendingAt c g' ρ s' ((cleanJ l c) w).2.f x ∧
-      LiveBase g' k ρ s' ∧ PendingFresh g' ρ s' x
+      LiveBase S g' k ρ s' ∧ PendingFresh g' ρ s' x
 
 /-- The masked edge still uses precisely the actual judge edge. The
 pending handle remains exactly the same through intermediate events. -/
@@ -189,7 +189,7 @@ theorem local_masked_edge_of {M : MaskForm} {rest : Rest} {I : Theorems.Inv} (hI
 
 def BaseMaskEdgeRule (M : MaskForm) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
   ∀ g' s t f, Grown g g' → (t,f) ∈ (goes (M.cx k) i w).2 →
-    BaseLiveMaskedAt (M.cx k) g' k ρ s f (M.pending k t) →
+    BaseLiveMaskedAt M.S (M.cx k) g' k ρ s f (M.pending k t) →
     Safe (rest (.ev k t ρ) s) (fun (v,s') => M.Ret k g v s')
 
 theorem base_masked_edge_of {M : MaskForm} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
@@ -206,7 +206,7 @@ theorem base_masked_edge_of {M : MaskForm} {rest : Rest} {I : Theorems.Inv} (hI 
     | some x =>
       rw [hm] at h weak full
       exact masked_has (f' := M.F k t) h weak size full
-  have hready : BaseLiveMaskedAt (M.cx k) g' k ρ s (M.F k t) (M.pending k t) :=
+  have hready : BaseLiveMaskedAt M.S (M.cx k) g' k ρ s (M.F k t) (M.pending k t) :=
     ⟨ready,live,fresh⟩
   have hh := hI (.ev k t ρ) s (pre k t ρ s ⟨g',hready⟩)
   unfold Safe
@@ -224,28 +224,28 @@ namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
-def LiveMaskedAt (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St) (f : Fact)
+def LiveMaskedAt (S : World) (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St) (f : Fact)
     (mode : Option Nat) (dead : List Nat) : Prop :=
-  MaskedAt c g ρ st f mode ∧ Live g k ρ st dead ∧
+  MaskedAt c g ρ st f mode ∧ Live S g k ρ st dead ∧
     (∀ x, mode = some x → PendingFresh g ρ st x)
 
 def MaskForm.pre (M : MaskForm) (k i : Nat) (ρ : Env) (st : St) : Prop :=
-  ∃ g, LiveMaskedAt (M.cx k) g k ρ st (M.F k i) (M.pending k i) (M.dead k i)
+  ∃ g, LiveMaskedAt M.S (M.cx k) g k ρ st (M.F k i) (M.pending k i) (M.dead k i)
 
 def MaskForm.post (M : MaskForm) (k i : Nat) (ρ : Env) (st : St) (v : Val) (st' : St) : Prop :=
-  ∀ g, LiveMaskedAt (M.cx k) g k ρ st (M.F k i) (M.pending k i) (M.dead k i) → M.Ret k g v st'
+  ∀ g, LiveMaskedAt M.S (M.cx k) g k ρ st (M.F k i) (M.pending k i) (M.dead k i) → M.Ret k g v st'
 
-def PendingCleanRule (c : Cx) (k : Nat) (rest : Rest) (g : Call) (ρ : Env)
+def PendingCleanRule (S : World) (c : Cx) (k : Nat) (rest : Rest) (g : Call) (ρ : Env)
     (st : St) (w : W) (l : List (Nat × Bool)) (x : Nat) (dead : List Nat) : Prop :=
-  PendingAt c g ρ st w.f x → Live g k ρ st dead → PendingFresh g ρ st x →
+  PendingAt c g ρ st w.f x → Live S g k ρ st dead → PendingFresh g ρ st x →
   Ok c ((cleanJ l c) w).2 →
   Safe (rest (.vars l ρ) st) fun (_,s') =>
     ∃ g', Grown g g' ∧ PendingAt c g' ρ s' ((cleanJ l c) w).2.f x ∧
-      Live g' k ρ s' dead ∧ PendingFresh g' ρ s' x
+      Live S g' k ρ s' dead ∧ PendingFresh g' ρ s' x
 
 def MaskEdgeRule (M : MaskForm) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
   ∀ g' s t f, Grown g g' → (t,f) ∈ (goes (M.cx k) i w).2 →
-    LiveMaskedAt (M.cx k) g' k ρ s f (M.pending k t) (M.dead k t) →
+    LiveMaskedAt M.S (M.cx k) g' k ρ s f (M.pending k t) (M.dead k t) →
     Safe (rest (.ev k t ρ) s) (fun (v,s') => M.Ret k g v s')
 
 theorem masked_edge_of {M : MaskForm} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
@@ -262,7 +262,7 @@ theorem masked_edge_of {M : MaskForm} {rest : Rest} {I : Theorems.Inv} (hI : I.d
     | some x =>
       rw [hm] at h weak full
       exact masked_has (f' := M.F k t) h weak size full
-  have hready : LiveMaskedAt (M.cx k) g' k ρ s (M.F k t) (M.pending k t) (M.dead k t) :=
+  have hready : LiveMaskedAt M.S (M.cx k) g' k ρ s (M.F k t) (M.pending k t) (M.dead k t) :=
     ⟨ready,live,fresh⟩
   have hh := hI (.ev k t ρ) s (pre k t ρ s ⟨g',hready⟩)
   unfold Safe

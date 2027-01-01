@@ -97,8 +97,8 @@ structure MaskMoveRule (c : Cx) (g : Call) (ρ : Env) (st : St) (w : W) (x y : N
   aside : ∀ o s, ρ.lookup x = some o → st.write {o := o} .none = .ok s →
     Aside g ρ s (mask y (hand x c w).2.f)
 
-theorem masked_hand_move {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {w : W}
-    {x y : Nat} (h : PendingAt c g ρ st w.f y) (live : LiveBase g k ρ st)
+theorem masked_hand_move {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {w : W}
+    {x y : Nat} (h : PendingAt c g ρ st w.f y) (live : LiveBase S g k ρ st)
     (fresh : PendingFresh g ρ st y)
     (ne : x ≠ y) (full : (w.f.vs.getD x {}).has = .full)
     (ho : c.D.own (handTy c x) = true)
@@ -106,7 +106,7 @@ theorem masked_hand_move {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {w :
     (rule : MaskMoveRule c g ρ st w x y)
     (pendingFull : (((hand x c w).2.f).vs.getD y {}).has = .full) :
     Safe (st.hand ρ x true) fun (v,s) =>
-      PendingAt c g ρ s (hand x c w).2.f y ∧ LiveBase g k ρ s ∧ PendingFresh g ρ s y ∧
+      PendingAt c g ρ s (hand x c w).2.f y ∧ LiveBase S g k ρ s ∧ PendingFresh g ρ s y ∧
       Said g ρ s v (handTy c x) (hand x c w).1.v ∧ (hand x c w).1.v.has = .full ∧
       Fits g.S false g.T v (handTy c x) := by
   have hf0 : ((mask y w.f).vs.getD x {}).has = .full := by rwa [mask_get_other ne]
@@ -158,8 +158,8 @@ theorem masked_hand_move {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {w :
   rw [hh]
   exact ⟨⟨⟨cov,typ,tab⟩,hp,pendingFull⟩,live',pf,said_after_move said left (rule.lone o hl) h.at_.tab rule.off,full',hf⟩
 
-theorem masked_hand_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {w : W}
-    {x y : Nat} {own : Bool} (h : PendingAt c g ρ st w.f y) (live : LiveBase g k ρ st)
+theorem masked_hand_live {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {w : W}
+    {x y : Nat} {own : Bool} (h : PendingAt c g ρ st w.f y) (live : LiveBase S g k ρ st)
     (fresh : PendingFresh g ρ st y)
     (ne : x ≠ y) (full : (w.f.vs.getD x {}).has = .full)
     (agree : own = c.D.own (handTy c x))
@@ -167,7 +167,7 @@ theorem masked_hand_live {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {w :
     (rule : own = true → MaskMoveRule c g ρ st w x y)
     (pendingFull : (((hand x c w).2.f).vs.getD y {}).has = .full) :
     Safe (st.hand ρ x own) fun (v,s) =>
-      PendingAt c g ρ s (hand x c w).2.f y ∧ LiveBase g k ρ s ∧ PendingFresh g ρ s y ∧
+      PendingAt c g ρ s (hand x c w).2.f y ∧ LiveBase S g k ρ s ∧ PendingFresh g ρ s y ∧
       Said g ρ s v (handTy c x) (hand x c w).1.v ∧ (hand x c w).1.v.has = .full ∧
       Fits g.S false g.T v (handTy c x) := by
   cases own with

@@ -451,6 +451,5 @@ EventSmall.lean: Same に small の一致を足し、num/eval/place/part/makes�
 LiveBase に real : st.small = false を足したので、Live と mask の pre/clean/edge に同じ条件が入る。Same、実際の write/set/new/ends、arena_back から保たれる。呼び出しのフレームには small の保存が要るが、CallFrameRule と同じく G の帰納法で出す。EventSizeFull の SizeRules.real は削除し Live.real と eval_small から導出。EventCheck の改訂版は Live.real を使い、sure なら範囲内を示す I の omitted 条件から .bad に行かない。
 空の out から156ファイル（Event108個）を Lean 4.37.1 で再構築、すべて通過。sorryAx 0、標準公理のみ。f-small-build.log。旧ファイルの判定・機械は変更していない。
 
-## 数・bool の Settled と check・size の Live 出口
-
-EventSettled.lean で型付き変数の Settled を定義し、Same、実際の write/new、kill/ends/back の保存を証明。数と bool の裸の junk を禁止する ScalarReady を部品の出力から示し、LiveBase.settled（Live に継承）にした。begin で必要な条件は I、getter の new/set は実際の型と値で transport、G は呼び出しの戻りの Settled を保つ。NumLink.at_out は裸の変数の番地と Here の型から Settled を使用する。CheckNumbers.settled、SizeRules.settled、dead_part_num_rule の settled 仮定を削除。check・size は done_live_dead で次の事象へ Live を渡し、size の unique は Live.inj と I の mine から導出済み。lenRange と NoArenaAt は残る（後者は別の物の arena ID が参照先番地を指さない条件、型だけでは保証しない）。23事象の表 f-events-ja.md を追加。G の OutsideSmall は Promise の約束から出ると明記。157ファイル、Event109個、空の out から全件成功、sorry 0、標準公理のみ。
+### World 固定と tag/drop
+Form.S、LiveBase.world を追加。Grown は S を保存する。PartRule/DeadPartRule は固定 S で関数署名と Shape 条件を求める。EventLiveTag は実際の st.place、enum の読み出し、Fine.ask、asked の更新、辺の選択を接続。EventLiveDrop は DropLiveRule を名前付き掃除契約として done_live_dead に接続する。159 ファイル（Event 111）を空の out から再構築し、エラー・sorry・追加 axiom は 0。事象表は f-events-ja.md。

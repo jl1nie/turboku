@@ -10,19 +10,19 @@
 | out | ○ | ○ | 同上 |
 | point | ○ | ○ | 同上 |
 | begin | ○ | ○ | I: mine、型に合う初期値・ScalarReady、NoVarOuts、H/I: Aside |
-| def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、World 固定、I: prior/型/ScalarReady |
+| def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
 | put | — | — | 局所証明あり、Live で書込/hand/掃除を接続 |
 | swap | — | — | 局所証明あり、old/new の ScalarReady、Live への接続 |
 | fill | △ | △ | root node の形は LiveBase、nested fill と full Live 化 |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
 | aim | ○ | ○ | I: 型と辺、G/H: 掃除 |
-| tag | — | — | 局所証明あり、tag の辺・asked の保持 |
+| tag | ○ | ○ | I: Shape.place、実際に読んだ enum tag と辺の対応、G/H: TagLiveClean |
 | check | ○ | ○ | I: numTy/Ok、fine/enabled、omitted 範囲、数: counts/valuation |
 | size | ○ | ○ | I: mine（unique は Live.inj から）、numTy/Ok、fine/enabled、数: counts、lenRange、H: NoArenaAt |
 | change | — | — | 局所証明あり、Live の書込保存 |
 | open | — | — | 局所証明あり、名前付けの ScalarReady と Kind.walks/.lent |
 | call | — | — | G: CallFrameRule、caller の Settled/real 保存、外の関数は Promise.run の証明から OutsideSmall |
-| drop | — | — | 局所証明あり、G/H: 掃除 |
+| drop | ○ | ○ | G/H: DropLiveRule（実際の drop の掃除）、I: 辺・dead |
 | end | ○ | ○ | I: mine、dead、H/G: 掃除、Live.inj |
 | turn | — | — | end と同じ部品、ループ辺 |
 | fail | — | — | end と同じ部品、失敗辺 |
@@ -38,3 +38,6 @@ Settled g ρ st は ρ.lookup x = some o で、(g.T o).ty が整数または boo
 * arena: NoArenaAt は「x の物そのものが node でない」より強い。別の物 b の arena の整数が x の番地の arena と一致しないという条件で、Fits.slice や Typ.vars が b.arena の由来を決めない。H のアリーナ識別子と所有場所の対応から消す。今は名前付きで残す。
 * numTy / numOk / usableOk: I の型検査・判定 Ok。fine / enabled: 数の式の I チェックと nums が有効なモード。counts: NumOf の長さ対応、数の契約。
 * G OutsideSmall: 任意コールバックには保存契約が要るが、Promise.run の場合は outside_small_of_promises で証明済み（約束から出る）。
+
+## World 固定・tag/drop
+Form.S と LiveBase.world で g.S を固定し、Grown で保存する。def の関数の署名と lend の Shape 条件はこの固定 S に対して与える。tag は実際の場所・読み出し・asked の更新から Live を保存して、選ばれた辺へ渡す。drop は名前付き掃除契約から done_live_dead を通す。159 ファイル（Event 111）、空の out から Lean 4.37.1 で全て成功。sorry/追加 axiom なし。

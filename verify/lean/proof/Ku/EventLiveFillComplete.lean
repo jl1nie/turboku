@@ -13,7 +13,7 @@ theorem event_fill_node_plain_live {M : MaskForm} {pr : Prog} {rest : Rest} {fue
     (hw : e.what = .fill (pendingPlace y) x)
     (hj : ((M.cx k).f.evs.getD i default).what = .fill (pendingPlace y) x)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : PendingAt (M.cx k) g ρ st w.f y) (live : LiveBase g k ρ st)
+    (h : PendingAt (M.cx k) g ρ st w.f y) (live : LiveBase M.S g k ρ st)
     (fresh : PendingFresh g ρ st y) (ne : x ≠ y)
     (sourceFull : (w.f.vs.getD x {}).has = .full)
     (targetTy : handTy (M.cx k) y = .ref t) (sourceTy : handTy (M.cx k) x = t)
@@ -35,7 +35,7 @@ theorem event_fill_node_plain_live {M : MaskForm} {pr : Prog} {rest : Rest} {fue
       st.hand ρ x false = .ok (v,st) → st.write {o := o} v = .ok s →
       Aside g ρ s (mask y (fillW (M.cx k) i x y w).f))
     (okClean : Ok (M.cx k) ((cleanJ e.gone (M.cx k) (fillW (M.cx k) i x y w)).2))
-    (clean : ∀ s, BaseCleanRule (M.cx k) k rest g ρ s (fillW (M.cx k) i x y w) e.gone)
+    (clean : ∀ s, BaseCleanRule M.S (M.cx k) k rest g ρ s (fillW (M.cx k) i x y w) e.gone)
     (hb : e.by_ = .any) (hjb : ((M.cx k).f.evs.getD i default).by_ = .any)
     (ht : ((M.cx k).f.evs.getD i default).to = e.to)
     (ends : (judgeAfter (M.cx k) i w).ends = false)
@@ -59,7 +59,7 @@ theorem event_fill_node_plain_live {M : MaskForm} {pr : Prog} {rest : Rest} {fue
   have hty' : (g.T o).ty = (fillP (M.cx k) i x y w).1.ty := hty.trans rty'.symm
   have wa : ∀ s, st.write {o := o} v = .ok s → Aside g ρ s (mask y (fillW (M.cx k) i x y w).f) :=
     fun s hw => aside o born v s handle hhand hw
-  have write : Safe (st.write {o := o} v) fun s => At (M.cx k) g ρ s (fillW (M.cx k) i x y w).f ∧ LiveBase g k ρ s := by
+  have write : Safe (st.write {o := o} v) fun s => At (M.cx k) g ρ s (fillW (M.cx k) i x y w).f ∧ LiveBase M.S g k ρ s := by
     exact fill_root_live (c := M.cx k) (g := g) (k := k) (ρ := ρ) (st := st)
       (w := (fillP (M.cx k) i x y w).2) (r := (fillP (M.cx k) i x y w).1)
       (p := pendingPlace y) (G := (fillH (M.cx k) i x w).1) (v := v) (x := y) (o := o) (born := born)
@@ -79,7 +79,7 @@ theorem event_fill_node_copy_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel
     (hw : e.what = .fill (pendingPlace y) x)
     (hj : ((M.cx k).f.evs.getD i default).what = .fill (pendingPlace y) x)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : PendingAt (M.cx k) g ρ st w.f y) (live : LiveBase g k ρ st)
+    (h : PendingAt (M.cx k) g ρ st w.f y) (live : LiveBase M.S g k ρ st)
     (fresh : PendingFresh g ρ st y) (ne : x ≠ y)
     (sourceFull : (w.f.vs.getD x {}).has = .full)
     (targetTy : handTy (M.cx k) y = .ref t) (sourceTy : handTy (M.cx k) x = t)
@@ -98,7 +98,7 @@ theorem event_fill_node_copy_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel
       st.hand ρ x false = .ok (v,st) → st.write {o := o} v = .ok s →
       Aside g ρ s (mask y (fillW (M.cx k) i x y w).f))
     (okClean : Ok (M.cx k) ((cleanJ e.gone (M.cx k) (fillW (M.cx k) i x y w)).2))
-    (clean : ∀ s, BaseCleanRule (M.cx k) k rest g ρ s (fillW (M.cx k) i x y w) e.gone)
+    (clean : ∀ s, BaseCleanRule M.S (M.cx k) k rest g ρ s (fillW (M.cx k) i x y w) e.gone)
     (hb : e.by_ = .any) (hjb : ((M.cx k).f.evs.getD i default).by_ = .any)
     (ht : ((M.cx k).f.evs.getD i default).to = e.to)
     (ends : (judgeAfter (M.cx k) i w).ends = false)
@@ -122,7 +122,7 @@ theorem event_fill_node_copy_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel
   have hty' : (g.T o).ty = (fillP (M.cx k) i x y w).1.ty := hty.trans rty'.symm
   have wa : ∀ s, st.write {o := o} v = .ok s → Aside g ρ s (mask y (fillW (M.cx k) i x y w).f) :=
     fun s hw => aside o born v s handle hhand hw
-  have write : Safe (st.write {o := o} v) fun s => At (M.cx k) g ρ s (fillW (M.cx k) i x y w).f ∧ LiveBase g k ρ s := by
+  have write : Safe (st.write {o := o} v) fun s => At (M.cx k) g ρ s (fillW (M.cx k) i x y w).f ∧ LiveBase M.S g k ρ s := by
     exact fill_root_live (c := M.cx k) (g := g) (k := k) (ρ := ρ) (st := st)
       (w := (fillP (M.cx k) i x y w).2) (r := (fillP (M.cx k) i x y w).1)
       (p := pendingPlace y) (G := (fillH (M.cx k) i x w).1) (v := v) (x := y) (o := o) (born := born)

@@ -31,14 +31,14 @@ theorem Carried.same {g : Call} {ρ : Env} {st s : St} {l : List (Val × Ty × V
 /-- I's numeric hypotheses are required only at this concrete prefix.
 The actual judgment and evaluator are related by tri_num/Out, not by
 a separate assumed success of Part.make. -/
-theorem part_num_live {c : Cx} {k : Nat} {extra ptr : Bool} {ρ : Env}
+theorem part_num_live {S : World} {c : Cx} {k : Nat} {extra ptr : Bool} {ρ : Env}
     {g : Call} {st : St} {w : W} {l : List (Val × Ty × VF)} {d : List Nat} {e : NumE} {t : Ty}
-    (h : At c g ρ st w.f) (live : Live g k ρ st d) (carry : Carried g ρ st l)
+    (h : At c g ρ st w.f) (live : Live S g k ρ st d) (carry : Carried g ρ st l)
     (settled : Settled g ρ st) (numTy : NumTy c g ρ e)
     (ty : t.int = true ∨ t = .bool ∨ t = .void)
     (ok : Ok c (defPartJ extra ptr (.num e) c w).2) :
     Safe (Part.make st ρ none (.num e)) fun (v,s) =>
-      At c g ρ s (defPartJ extra ptr (.num e) c w).2.f ∧ Live g k ρ s d ∧
+      At c g ρ s (defPartJ extra ptr (.num e) c w).2.f ∧ Live S g k ρ s d ∧
         Carried g ρ s (l ++ [(v,t,(defPartJ extra ptr (.num e) c w).1.v)]) := by
   have htri := tri_num (st := st) h.tab h.typ settled numTy
   have eqFact : (defPartJ extra ptr (.num e) c w).2 = (num e c w).2 := by

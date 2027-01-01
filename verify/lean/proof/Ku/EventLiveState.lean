@@ -4,20 +4,20 @@ namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
-theorem LiveBase.boundary {g : Call} {k : Nat} {ρ : Env} {st : St} (h : LiveBase g k ρ st) :
+theorem LiveBase.boundary {S : World} {g : Call} {k : Nat} {ρ : Env} {st : St} (h : LiveBase S g k ρ st) :
     NewBoundary g ρ st :=
   ⟨fun _ _ e => h.var_bound e,fun _ _ _ e => h.out_bound e,h.glob_bound⟩
 
-theorem LiveBase.var_disjoint {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {x o : Nat}
-    (h : LiveBase g k ρ st) (hx : ρ.lookup x = some o) (mine : g.mine x = true) :
+theorem LiveBase.var_disjoint {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {x o : Nat}
+    (h : LiveBase S g k ρ st) (hx : ρ.lookup x = some o) (mine : g.mine x = true) :
     VarOutDisjoint c g o := by
   intro y d r hr eq _
   have h0 := h.outs_before y d r hr
   have h1 := h.mine_after hx mine
   omega
 
-theorem LiveBase.node_disjoint {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {o : Nat}
-    (h : LiveBase g k ρ st) (base : g.start ≤ o) : NodeOutDisjoint c g o := by
+theorem LiveBase.node_disjoint {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {o : Nat}
+    (h : LiveBase S g k ρ st) (base : g.start ≤ o) : NodeOutDisjoint c g o := by
   intro y d r hr eq _
   have h0 := h.outs_before y d r hr
   omega
@@ -29,33 +29,33 @@ def CapturedOutTypes (c : Cx) (g : Call) (ρ : Env) (x : Nat) : Prop :=
   g.mine x = false → ∀ o, ρ.lookup x = some o →
     ∀ y d r, g.outs y d r → r.o = o → toNode c.D 20 (c.f.types.getD y .void) ≠ false
 
-theorem LiveBase.assignment_disjoint {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {x : Nat}
-    (h : LiveBase g k ρ st) (capture : CapturedOutTypes c g ρ x) :
+theorem LiveBase.assignment_disjoint {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {x : Nat}
+    (h : LiveBase S g k ρ st) (capture : CapturedOutTypes c g ρ x) :
     ∀ o, ρ.lookup x = some o → VarOutDisjoint c g o := by
   intro o ho
   cases e : g.mine x
   · exact fun y d r hr eq hn => capture e o ho y d r hr eq hn
   · exact h.var_disjoint ho e
 
-theorem LiveBase.grown_same_env {g g' : Call} {k : Nat} {ρ : Env} {st s : St}
-    (h : LiveBase g k ρ st) (grow : Grown g g') (fine : Fine g'.S g'.T k ρ s)
-    (asked : s.asked = st.asked) (small : s.small = st.small) (settled : Settled g' ρ s) : LiveBase g' k ρ s := by
+theorem LiveBase.grown_same_env {S : World} {g g' : Call} {k : Nat} {ρ : Env} {st s : St}
+    (h : LiveBase S g k ρ st) (grow : Grown g g') (fine : Fine g'.S g'.T k ρ s)
+    (asked : s.asked = st.asked) (small : s.small = st.small) (settled : Settled g' ρ s) : LiveBase S g' k ρ s := by
   obtain ⟨U,rfl,le⟩ := grow
   exact ⟨fine,Nat.le_trans h.base_le le.1,h.globals_le,h.outs_before,h.locals,
-    fun p a hp => h.asked_shape p a (by rwa [asked] at hp), small.trans h.real,settled⟩
+    fun p a hp => h.asked_shape p a (by rwa [asked] at hp), small.trans h.real,settled,h.world⟩
 
-theorem LiveBase.grown_new_env {g g' : Call} {k x : Nat} {ρ : Env} {st : St} {v : Val}
-    (h : LiveBase g k ρ st) (grow : Grown g g')
+theorem LiveBase.grown_new_env {S : World} {g g' : Call} {k x : Nat} {ρ : Env} {st : St} {v : Val}
+    (h : LiveBase S g k ρ st) (grow : Grown g g')
     (fine : Fine g'.S g'.T k (newEnv ρ st x) (newSt st v))
     (mine : g.mine x = true) (ready : ScalarReady (g'.S.ty k x) v) :
-    LiveBase g' k (newEnv ρ st x) (newSt st v) := by
+    LiveBase S g' k (newEnv ρ st x) (newSt st v) := by
   have hs : Settled g' (newEnv ρ st x) (newSt st v) := by
     apply Settled.new_env h.settled grow (fun y o ho => (h.fine.env y o ho).1) h.fine.mem.size.symm
     rw [(fine.env x _ (new_lookup_self ρ st x)).2.1]
     exact ready
   obtain ⟨U,rfl,le⟩ := grow
   refine ⟨fine,Nat.le_trans h.base_le le.1,h.globals_le,h.outs_before,?_,
-    h.asked_shape,h.real,hs⟩
+    h.asked_shape,h.real,hs,h.world⟩
   intro y o ho
   by_cases e : y = x
   · subst y

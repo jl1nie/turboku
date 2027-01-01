@@ -8,7 +8,7 @@ may-dead set at the actual successor (not an arbitrary post-state). -/
 theorem on_live_dead {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}
     {ρ : Env} {st : St} {w : W} {d : List Nat}
     (grow : Grown g g') (h : At (M.cx k) g' ρ st (judgeAfter (M.cx k) i w).f)
-    (live : Live g' k ρ st d) (dead : DeadEdges M k e d)
+    (live : Live M.S g' k ρ st d) (dead : DeadEdges M k e d)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
     (selected : SelectedRule (M.cx k) i w ρ e)
     (edge : EdgeRule M rest k i w g ρ) (notTag : ∀ p, e.what ≠ .tag p) :
@@ -24,9 +24,9 @@ theorem on_live_dead {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}
 
 theorem done_live_dead {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}
     {ρ : Env} {st : St} {w mid : W} {d : List Nat}
-    (grow : Grown g g') (h : At (M.cx k) g' ρ st mid.f) (live : Live g' k ρ st d)
+    (grow : Grown g g') (h : At (M.cx k) g' ρ st mid.f) (live : Live M.S g' k ρ st d)
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) mid).2)
-    (clean : CleanRule (M.cx k) k rest g' ρ st mid e.gone d)
+    (clean : CleanRule M.S (M.cx k) k rest g' ρ st mid e.gone d)
     (after : ((cleanJ e.gone (M.cx k)) mid).2.f = (judgeAfter (M.cx k) i w).f)
     (dead : DeadEdges M k e d)
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
@@ -42,9 +42,9 @@ theorem event_join_live {pr : Prog} {rest : Rest} {n k i : Nat}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
     (hw : e.what = .join) (hj : ((M.cx k).f.evs.getD i default).what = .join)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : At (M.cx k) g ρ st w.f) (live : Live g k ρ st (M.dead k i))
+    (h : At (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) (reset w i)).2)
-    (clean : CleanRule (M.cx k) k rest g ρ st (reset w i) e.gone (M.dead k i))
+    (clean : CleanRule M.S (M.cx k) k rest g ρ st (reset w i) e.gone (M.dead k i))
     (dead : DeadEdges M k e (M.dead k i))
     (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
     (selected : SelectedRule (M.cx k) i w ρ e)

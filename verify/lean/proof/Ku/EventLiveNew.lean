@@ -7,10 +7,10 @@ set_option autoImplicit true
 theorem pending_done_live_any {M : MaskForm} {rest : Rest} {k i x : Nat} {e : Ev}
     {g g' : Call} {ρ : Env} {st : St} {w mid : W}
     (grown : Grown g g') (h : PendingAt (M.cx k) g' ρ st mid.f x)
-    (live : LiveBase g' k ρ st) (fresh : PendingFresh g' ρ st x)
+    (live : LiveBase M.S g' k ρ st) (fresh : PendingFresh g' ρ st x)
     (eq : judgeAfter (M.cx k) i w = (cleanJ e.gone (M.cx k) mid).2)
     (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k) mid).2))
-    (clean : BasePendingCleanRule (M.cx k) k rest g' ρ st mid e.gone x)
+    (clean : BasePendingCleanRule M.S (M.cx k) k rest g' ρ st mid e.gone x)
     (hb : e.by_ = .any) (hj : ((M.cx k).f.evs.getD i default).by_ = .any)
     (ht : ((M.cx k).f.evs.getD i default).to = e.to)
     (ends : (judgeAfter (M.cx k) i w).ends = false)
@@ -47,7 +47,7 @@ theorem event_new_fresh_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i 
     (hw : e.what = .def_ x .same [.new])
     (hj : ((M.cx k).f.evs.getD i default).what = .def_ x .same [.new])
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : At (M.cx k) g ρ st w.f) (live : LiveBase g k ρ st)
+    (h : At (M.cx k) g ρ st w.f) (live : LiveBase M.S g k ρ st)
     (ty : g.S.ty k x = .ref t) (world : g.S.ty k x = handTy (M.cx k) x)
     (fresh : ρ.lookup x = none) (mine : g.mine x = true) (hx : x < w.f.vs.size)
     (aside0 : Aside (newG g t) ρ st w.f)
@@ -58,7 +58,7 @@ theorem event_new_fresh_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i 
       (mask x (newDefGets (M.cx k) x (reset w i)).f))
     (okGets : Ok (M.cx k) (newDefGets (M.cx k) x (reset w i)))
     (okClean : Ok (M.cx k) ((cleanJ e.gone (M.cx k) (newTailW (M.cx k) k i x w)).2))
-    (clean : BasePendingCleanRule (M.cx k) k rest (newVarG (newG g t) k x)
+    (clean : BasePendingCleanRule M.S (M.cx k) k rest (newVarG (newG g t) k x)
       (newEnv ρ (pendingSt st) x) (newSt (pendingSt st) (pendingVal st))
       (newTailW (M.cx k) k i x w) e.gone x)
     (hb : e.by_ = .any) (hjb : ((M.cx k).f.evs.getD i default).by_ = .any)
@@ -92,7 +92,7 @@ theorem event_new_existing_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k
     (hw : e.what = .def_ x .same [.new])
     (hj : ((M.cx k).f.evs.getD i default).what = .def_ x .same [.new])
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : At (M.cx k) g ρ st w.f) (live : LiveBase g k ρ st)
+    (h : At (M.cx k) g ρ st w.f) (live : LiveBase M.S g k ρ st)
     (ty : g.S.ty k x = .ref t) (world : g.S.ty k x = handTy (M.cx k) x)
     (aside0 : Aside (newG g t) ρ st w.f)
     (aside1 : Aside (newG g t) ρ (pendingSt st) (newPartW (M.cx k) i w).f)
@@ -102,7 +102,7 @@ theorem event_new_existing_live {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k
       Aside (newG g t) ρ s (mask x (newDefGets (M.cx k) x (reset w i)).f))
     (okGets : Ok (M.cx k) (newDefGets (M.cx k) x (reset w i)))
     (okClean : Ok (M.cx k) ((cleanJ e.gone (M.cx k) (newTailW (M.cx k) k i x w)).2))
-    (clean : ∀ s, BasePendingCleanRule (M.cx k) k rest (newG g t) ρ s
+    (clean : ∀ s, BasePendingCleanRule M.S (M.cx k) k rest (newG g t) ρ s
       (newTailW (M.cx k) k i x w) e.gone x)
     (hb : e.by_ = .any) (hjb : ((M.cx k).f.evs.getD i default).by_ = .any)
     (ht : ((M.cx k).f.evs.getD i default).to = e.to)
@@ -144,14 +144,14 @@ structure ExistingSlot (c : Cx) (g : Call) (ρ : Env) (st : St) (x : Nat) (dead 
   arena : ∀ o, ρ.lookup x = some o → NoArenaAt st o
   apart : Apart c g ρ {loc := .var x} (turns g.S.D (handTy c x))
 
-theorem ExistingSlot.place (h : ExistingSlot c g ρ st x d) (live : Live g k ρ st d)
+theorem ExistingSlot.place {S : World} (h : ExistingSlot c g ρ st x d) (live : Live S g k ρ st d)
     (mine : g.mine x = true) :
     ∃ o b, ρ.lookup x = some o ∧ st.objs[o]? = some b ∧ b.live = true := by
   obtain ⟨o,ho⟩ := h.bound
   obtain ⟨b,hb,hl⟩ := live.alive x o mine h.notDead ho
   exact ⟨o,b,ho,hb,hl⟩
 
-theorem ExistingSlot.base (h : ExistingSlot c g ρ st x d) (live : Live g k ρ st d)
+theorem ExistingSlot.base {S : World} (h : ExistingSlot c g ρ st x d) (live : Live S g k ρ st d)
     (mine : g.mine x = true) :
     BaseExistingSlot c g ρ st x := ⟨h.place live mine,h.arena,h.apart⟩
 
