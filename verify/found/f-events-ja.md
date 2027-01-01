@@ -213,3 +213,5 @@ EventNewExistingDead.event_new_existing_live_dead: .new の再利用される mi
 EventDefScalarMore.assign_dead_scalar_more: put と change の間に入る scalar の def は実際の gets の more 保持/消去と既存 More の scalar-frame（fresh/再束縛の両方）から AtMore/Live を返す。more=none を仮定しない。標準3公理のみ。
 
 EventDefLiteralMore.event_def_literal_more_live は数リテラル def を full AtMore/Live に移行した。実際の counts/lit flag が more を変更しないこと、scalar の fresh/既存の書込が pending slot を保つことを導出し、次の辺まで接続。more=none の仮定なし。標準3公理のみ。
+
+EventDefTailGeneral.defTail_at_more_general: ordinary def の末尾を実際の flag/lit 更新と数の更新（num、裸take、all lend、text の4形）へ分ける。数の実際の評価対応と literal が本当にその値である条件から AtMore を導出し、more が復活・消去されないことも示す。事象全体や post-Cov は仮定しない。標準3公理のみ。
