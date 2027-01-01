@@ -323,3 +323,5 @@ Finds.Clean を PastClean にし、新 tri_stales/tri_looks/tri_looks' が使う
 - EventInLocCore の tri_inLoc_tells は、実際の inLoc の全分岐（var/glob/out の直接・firm・node/text/raw）を TypCore に移し、値に含まれる各参照について対応する Tells が出ることを示す。旧 Typ.outs に頼らない。tri_inLoc_clean は新 Clean と Seen を返し、tri_inLoc_core が両者をまとめる。この段階で「値を読んだだけで全参照の There が成り立つ」とは主張しない。実際の次の使用の時点に passed/renew/stale と結びつける残件を明示。Lean4.37.1、sorryなし、標準3公理以内。
 
 21:54: past新版での全例再実行は重複を除き5,541/172,558例（c1_tab 完了933、c1_ways 1088、near 1696、wrap 1824）まで。旧新受理1,873、拒否3,495、木なし173、判定変化0、新受理 bad/lost 0、受理ok0 は8例。既知の再開重複は除外し、集計は past-full-checkpoint.json に固定。Stores/Gone/Lend の passed/Up の機械的移行も新Judgeでコンパイル済み（旧の意味論の前提を解消したことは意味しない）。
+
+- tri_looks_recorded と tri_inLoc_recorded を追加。looks/inLoc の実際の passed で、renew 当該位置でも d=2/out1 renew の明示例外を除き過去の使用を記録することを示す（Clean の「renew 又は past」より強い記録結果）。mapped_way_cases は、呼出しで翻訳された Way が非nodeであるか、唯一残る From の深い firm 分岐か、を具体的に分ける。後者を無関係な全 Firm への禁止で消さず、実到達の契約で扱う。Lean4.37.1、標準公理以内。新Judgeの依存再構築は97ファイルまでエラーなし（旧前提の解消とは別）。

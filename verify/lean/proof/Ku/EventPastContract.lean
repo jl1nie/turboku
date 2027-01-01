@@ -280,6 +280,42 @@ theorem tri_past_first_contract {c : Cx} {F : Fact → Prop}
   (tri_past_first hl hv name).post fun _ _ h =>
     ⟨h.1,mapped_entry_contract h.2 cover entry vars glob text⟩
 
+/-- When a translated actual path is not classified as a node, the
+only remaining case not covered by the direct entry contract is the
+explicit firm fallback of From. This exposes the precise G obligation
+instead of claiming that every Firm object is in the entry map. -/
+theorem mapped_way_cases {c : Cx} {g : Call} {ρ : Env} {st : St}
+    {a : Loan} {b : Bool} {o : Nat} {w : List Sel}
+    (check : pastMapped c a) (way : Way g ρ a b o w)
+    (entry : EntryPast c g)
+    (vars : ∀ x o, ρ.lookup x = some o → (g.T o).node = false)
+    (glob : ∀ o, o < g.globs → (g.T o).node = false)
+    (text : ∀ o, (g.T o).text = true → (g.T o).node = false) :
+    (g.T o).node = false ∨
+      ∃ x d k, a.loc = .out x d ∧ g.firm x ∧ 2 ≤ d ∧ Firm g k ∧ k.o = o :=
+  by
+    obtain ⟨k,_,_,from_,eq,_,_,_,_⟩ := way
+    cases e : a.loc with
+    | out x d =>
+      rw [e] at from_
+      rcases from_ with direct | ⟨hf,hd,hk⟩
+      · left
+        have origin : Is g ρ st a.loc o := by rw [e]; exact ⟨k,direct,eq⟩
+        exact mapped_is_nonnode check entry origin vars glob text
+      · exact .inr ⟨x,d,k,rfl,hf,hd,hk,eq⟩
+    | var x =>
+      rw [e] at from_
+      exact .inl (vars x o (eq ▸ from_.1))
+    | glob n =>
+      rw [e] at from_
+      exact .inl (glob o (eq ▸ (from_.1.symm ▸ from_.2.1)))
+    | text =>
+      rw [e] at from_
+      exact .inl (text o (eq ▸ from_.1))
+    | node => exact (check.1 e).elim
+    | raw => rw [e] at from_; exact from_.elim
+
+#print axioms mapped_way_cases
 #print axioms tri_past_first_contract
 #print axioms seenAs_first
 #print axioms tri_past_first
