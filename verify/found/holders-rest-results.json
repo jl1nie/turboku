@@ -1,0 +1,27 @@
+{
+  "run": 53160011177,
+  "job": 164618197984,
+  "judge": "5c7bbf0",
+  "compared_to": "f20c3a2",
+  "file": "rest.txt.xz",
+  "seeds": 12,
+  "recheck_seeds": 96,
+  "counts": {
+    "programs": 3500,
+    "compiler_accepted": 1651,
+    "no_tree": 0,
+    "old_accepted": 1506,
+    "new_accepted": 1506,
+    "old_rejected": 1994,
+    "new_rejected": 1994,
+    "old_accept_new_reject": 0,
+    "old_reject_new_accept": 0,
+    "reject_bad12": 0,
+    "reject_no_bad12": 0,
+    "reject_bad96": 0,
+    "reject_no_bad96": 0,
+    "accept_bad": 0,
+    "accept_lost": 0,
+    "accepted_zero_ok": 0
+  }
+}
