@@ -1,0 +1,47 @@
+name: Final-table cleanup replay audit
+on:
+  push:
+    branches: [verify-codex-proof]
+    paths:
+      - '.github/workflows/gone-replay-sample.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 53167553078
+          github-token: ${{ github.token }}
+          name: shape-scope-sample
+          path: ${{ runner.temp }}/shape-original
+      - name: Install Lean
+        run: |
+          curl --fail --location --retry 3 https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+      - name: Compare automatic and stored cleanup at final table
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$GITHUB_WORKSPACE"
+          W="$RUNNER_TEMP/gone-replay"
+          mkdir -p "$W"/{out/Ku,nat,results}
+          echo 'aabbb0394afe27475b0fbe3203b05562b2760e5247880816ad065bbec44325f9  sample.dump.txt' | (cd "$RUNNER_TEMP/shape-original"; sha256sum -c -)
+          cp -r "$ROOT/verify/lean/proof/Ku" "$W/"
+          python3 "$ROOT/verify/found/gone-replay-standalone.py" "$ROOT" "$W/MachineAudit.lean"
+          (cd "$W"; LEAN_PATH=out python3 "$ROOT/verify/found/holders-native-build.py") > "$W/results/build.log" 2>&1
+          "$W/nat/MachineAudit" "$RUNNER_TEMP/shape-original/sample.dump.txt" | tee "$W/results/result.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gone-replay-result
+          path: ${{ runner.temp }}/gone-replay/results/
+          retention-days: 7

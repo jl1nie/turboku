@@ -1,0 +1,1 @@
+gone の補題を確認。EventGoneReplay.lean の gone_replay_exact/ok/edges/same_fact/table は、final pass の実 W と保存された cleanup の各行を完全な構造等号で検査すれば、Ok と出辺・Fact が同じことを保証する。標準3公理、sorryなし。solve は partial で at_ を返さないので、無条件に solve がこの証明書を作る定理はまだない。現行 flow の実装を転用した観測用 final pass で、動的 cleanup と r.gone を固定した flow の結果、全出辺と W を同じ最終 t で比較する。固定800本の受理・到達関数に対する確認を実行。失敗は記録して停止する。
