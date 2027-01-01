@@ -114,7 +114,7 @@ inductive FillSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   | pending : PendingFillSite B pr rest k i ρ st g w → FillSite B pr rest k i ρ st g w
 
 theorem fill_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .fill (FillSite B pr)) : Theorems.event pr B.inv .fill := by
+    (sites : EventSites B pr .fill (FillSite B pr)) : B.Keeps pr .fill := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
   cases site with

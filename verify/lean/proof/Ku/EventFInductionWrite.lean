@@ -397,7 +397,7 @@ inductive PutSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   | ordinaryPut : OrdinaryPutSite B pr rest k i ρ st g w → PutSite B pr rest k i ρ st g w
 
 theorem put_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .put (PutSite B pr)) : Theorems.event pr B.inv .put := by
+    (sites : EventSites B pr .put (PutSite B pr)) : B.Keeps pr .put := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
   cases site with
@@ -411,7 +411,7 @@ inductive SwapSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   | wholeSwap : WholeSwapSite B pr rest k i ρ st g w → SwapSite B pr rest k i ρ st g w
 
 theorem swap_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .swap (SwapSite B pr)) : Theorems.event pr B.inv .swap := by
+    (sites : EventSites B pr .swap (SwapSite B pr)) : B.Keeps pr .swap := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
   cases site with

@@ -13,6 +13,7 @@ whole-event results. This is conditional on complete branch coverage
 and the named I/G/H contracts, not a closed proof for the compiler. -/
 structure FLocalContracts (B : ScopedBoundary) (pr : Prog) : Prop where
   steady : Steady B pr
+  runs : ∀ n, B.also (Base.run pr n)
   sites : ControlSites B pr
   begin_ : EventSites B pr .begin_ (BeginSite B pr)
   def_ : EventSites B pr .def_ (DefSite B pr)
@@ -31,11 +32,10 @@ structure FLocalContracts (B : ScopedBoundary) (pr : Prog) : Prop where
   ends : EndSites B pr
   ret : EventSites B pr .ret (RetSite B pr)
   there : Theorems.there pr B.inv
-  callStep : Theorems.call pr B.inv
-  cleanStep : Theorems.clean pr B.inv
+  callStep : B.KeepsCall pr
+  cleanStep : B.KeepsClean pr
 
-theorem FLocalContracts.parts {B : ScopedBoundary} {pr : Prog} (h : FLocalContracts B pr) : Theorems.Parts pr B.inv := by
-  refine ⟨?_,h.there,h.callStep,h.cleanStep⟩
+theorem FLocalContracts.event {B : ScopedBoundary} {pr : Prog} (h : FLocalContracts B pr) : ∀ m, B.Keeps pr m := by
   have c := h.steady
   intro m
   exact match m with
@@ -63,11 +63,23 @@ theorem FLocalContracts.parts {B : ScopedBoundary} {pr : Prog} (h : FLocalContra
   | .fail => end_name_event c (m := .fail) h.ends rfl
   | .ret => ret_name_event c h.ret
 
-/-- Fuel induction is the existing machine induction; the invariant here
+/-- Fuel induction is the existing machine induction (`Theorems.run_does`); the invariant here
 is the reached-function, mask-aware F interface, not a replacement machine. -/
-theorem f_scoped_run_all {B : ScopedBoundary} {pr : Prog} (h : FLocalContracts B pr) (fuel : Nat) :
-    B.inv.does (Base.run pr fuel) :=
-  Theorems.run_does h.parts fuel
+theorem f_scoped_run_all {B : ScopedBoundary} {pr : Prog} (h : FLocalContracts B pr) : ∀ fuel : Nat,
+    B.inv.does (Base.run pr fuel)
+  | 0 => fun _ _ _ => trivial
+  | n+1 => by
+    have ih := f_scoped_run_all h n
+    have also := h.runs n
+    intro t st hp
+    cases t with
+    | ev k i ρ =>
+      cases hm : Theorems.what pr k i with
+      | none => exact absurd hm (h.there k i ρ st hp)
+      | some m => exact h.event m _ n ih also k i ρ st hm hp
+    | call k args vars => exact h.callStep _ n ih also k args vars st hp
+    | clean l => exact (h.cleanStep _ n ih also st).1 l hp
+    | vars l ρ => exact (h.cleanStep _ n ih also st).2 l ρ hp
 
 theorem f_scoped_right {B : ScopedBoundary} {pr : Prog} {k : Nat}
     (h : FLocalContracts B pr)
@@ -78,7 +90,7 @@ theorem f_scoped_right {B : ScopedBoundary} {pr : Prog} {k : Nat}
   simp only [Prog.go] at bad
   simp [bad] at safe
 
-#print axioms FLocalContracts.parts
+#print axioms FLocalContracts.event
 #print axioms f_scoped_run_all
 #print axioms f_scoped_right
 end Ku.Event.Revised

@@ -286,7 +286,7 @@ inductive DefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   | existingNodeDef : ExistingNodeDefSite B pr rest k i ρ st g w → DefSite B pr rest k i ρ st g w
 
 theorem def_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .def_ (DefSite B pr)) : Theorems.event pr B.inv .def_ := by
+    (sites : EventSites B pr .def_ (DefSite B pr)) : B.Keeps pr .def_ := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
   cases site with

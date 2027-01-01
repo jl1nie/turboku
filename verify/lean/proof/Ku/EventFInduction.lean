@@ -28,6 +28,10 @@ structure ScopedBoundary where
   bound : Nat → Nat → List Nat
   /-- the variable that the event before put this literal into (`Fact.lit`) -/
   lit : Nat → Nat → Option (Nat × Int)
+  /-- What is known of every run of this program from a proof of its own (`Steady.also` and `FLocalContracts.runs`): that a call
+  leaves the variables of its caller alone, for one. What a call returns to (`MaskForm.Ret`) speaks of the end of the call only
+  and cannot say what was there when it began. -/
+  also : Rest → Prop
 
 /-- Cleaning up nothing does nothing, by the invariant that was chosen for it (of the machine this is true by definition). -/
 structure Quiet (B : ScopedBoundary) : Prop where
@@ -42,6 +46,8 @@ structure Steady (B : ScopedBoundary) (pr : Prog) : Prop where
   lit : ∀ {k i : Nat} {fn : Fun} {e : Base.Ev} {t x n}, k ∈ B.scope → pr.funs[k]? = some fn → fn.evs[i]? = some e → t ∈ e.to → B.lit k t = some (x,n) →
     e.what = .def_ x .same [.num (.lit n)] ∧ e.gone = [] ∧ e.by_ = .any
   quiet : Quiet B
+  /-- it speaks of calls and of cleaning up, not of where an event goes on -/
+  also : ∀ {r r' : Rest}, (∀ t s, (∀ k i ρ, t ≠ .ev k i ρ) → r t s = r' t s) → B.also r → B.also r'
 
 /-- What `bound` and `lit` say, here and now. -/
 structure ScopedBoundary.Names (B : ScopedBoundary) (k i : Nat) (ρ : Env) (st : St) : Prop where
@@ -165,11 +171,25 @@ theorem scoped_core_edge {B : ScopedBoundary} {rest : Rest} {k i : Nat} {w : W}
   rw [plan t f actual]
   exact ⟨h,live,fun _ h => by cases h⟩
 
+/-- `Theorems.event`, for the runs that `also` is true of. -/
+def ScopedBoundary.Keeps (B : ScopedBoundary) (pr : Prog) (m : Theorems.Name) : Prop :=
+  ∀ f n, B.inv.does f → B.also f → ∀ k i ρ st, Theorems.what pr k i = some m → B.inv.Pre (.ev k i ρ) st →
+    match step pr f n (.ev k i ρ) st with | .bad _ => False | .stop => True | .ok (v, st') => B.inv.Post (.ev k i ρ) st v st'
+
+/-- `Theorems.call` and `Theorems.clean`, in the same way. -/
+def ScopedBoundary.KeepsCall (B : ScopedBoundary) (pr : Prog) : Prop :=
+  ∀ f n, B.inv.does f → B.also f → ∀ k args vars st, B.inv.Pre (.call k args vars) st →
+    match step pr f n (.call k args vars) st with | .bad _ => False | .stop => True | .ok (v, st') => B.inv.Post (.call k args vars) st v st'
+def ScopedBoundary.KeepsClean (B : ScopedBoundary) (pr : Prog) : Prop :=
+  ∀ f n, B.inv.does f → B.also f → ∀ st, (∀ l, B.inv.Pre (.clean l) st →
+      match step pr f n (.clean l) st with | .bad _ => False | .stop => True | .ok (v, st') => B.inv.Post (.clean l) st v st') ∧
+    ∀ l ρ, B.inv.Pre (.vars l ρ) st → match step pr f n (.vars l ρ) st with | .bad _ => False | .stop => True | .ok (v, st') => B.inv.Post (.vars l ρ) st v st'
+
 /-- What one event may take for granted: the boundary with the judge's fact, what is true of the call from its entry on, and
 that the names of `bound` and `lit` stand for what they say. `g` is any call that fits, so that no world is chosen here. -/
 def EventSites (B : ScopedBoundary) (pr : Prog) (m : Theorems.Name)
     (Site : Rest → Nat → Nat → Env → St → Call → W → Type) : Prop :=
-  ∀ rest, B.inv.does rest → ∀ k i ρ st g,
+  ∀ rest, B.inv.does rest → B.also rest → ∀ k i ρ st g,
     k ∈ B.scope → Theorems.what pr k i = some m →
     LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i) →
     B.entry k g ρ → B.Names k i ρ st →
@@ -185,8 +205,8 @@ theorem site_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr) 
       LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i) →
       Site rest k i ρ st g w →
       Safe (step pr rest n (.ev k i ρ) st) (fun (v,s) => B.M.Ret k g v s)) :
-    Theorems.event pr B.inv m := by
-  intro rest n ih k i ρ st hm pre
+    B.Keeps pr m := by
+  intro rest n ih also k i ρ st hm pre
   obtain ⟨scope,names,g,h,ent⟩ := pre
   obtain ⟨fn,e,hf,he⟩ : ∃ fn e, pr.funs[k]? = some fn ∧ fn.evs[i]? = some e := by
     unfold Theorems.what at hm
@@ -200,7 +220,8 @@ theorem site_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr) 
       Safe (step pr rest n (.ev k i ρ) st) (fun (v,s) => B.M.Ret k g v s) := by
     intro g h ent
     rw [step_same hf he (guard_same steady.quiet ih k e ρ)]
-    obtain ⟨w,⟨site⟩⟩ := sites (guard rest k e ρ) (guard_does ih k e ρ) k i ρ st g scope hm h ent names
+    obtain ⟨w,⟨site⟩⟩ := sites (guard rest k e ρ) (guard_does ih k e ρ)
+      (steady.also (guard_same steady.quiet ih k e ρ).other also) k i ρ st g scope hm h ent names
     exact local_ _ n k i ρ st g w (guard_near steady ih scope hf he names) ent scope h site
   cases hs : step pr rest n (.ev k i ρ) st with
   | bad bad =>
@@ -277,7 +298,7 @@ def controlName : Theorems.Name → Bool
   | _ => false
 
 def ControlSites (B : ScopedBoundary) (pr : Prog) : Prop :=
-  ∀ rest, B.inv.does rest → ∀ k i ρ st g m,
+  ∀ rest, B.inv.does rest → B.also rest → ∀ k i ρ st g m,
     k ∈ B.scope → Theorems.what pr k i = some m → controlName m = true →
     LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i) →
     B.entry k g ρ → B.Names k i ρ st →
@@ -285,9 +306,9 @@ def ControlSites (B : ScopedBoundary) (pr : Prog) : Prop :=
 
 theorem control_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : ControlSites B pr) {m : Theorems.Name} (control : controlName m = true) :
-    Theorems.event pr B.inv m :=
+    B.Keeps pr m :=
   site_name_event steady (Site := ControlSite B pr)
-    (fun rest ih k i ρ st g scope hm h ent names => sites rest ih k i ρ st g m scope hm control h ent names)
+    (fun rest ih also k i ρ st g scope hm h ent names => sites rest ih also k i ρ st g m scope hm control h ent names)
     fun _ _ _ _ _ _ _ _ ih ent scope h site => control_event_induction ih ent scope h site
 
 def endName : Theorems.Name → Bool
@@ -335,7 +356,7 @@ theorem end_event_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     site.clean site.rules site.local_ site.dead site.guard site.selected edge
 
 def EndSites (B : ScopedBoundary) (pr : Prog) : Prop :=
-  ∀ rest, B.inv.does rest → ∀ k i ρ st g m,
+  ∀ rest, B.inv.does rest → B.also rest → ∀ k i ρ st g m,
     k ∈ B.scope → Theorems.what pr k i = some m → endName m = true →
     LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i) →
     B.entry k g ρ → B.Names k i ρ st →
@@ -343,9 +364,9 @@ def EndSites (B : ScopedBoundary) (pr : Prog) : Prop :=
 
 theorem end_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EndSites B pr) {m : Theorems.Name} (end_ : endName m = true) :
-    Theorems.event pr B.inv m :=
+    B.Keeps pr m :=
   site_name_event steady (Site := EndSite B pr)
-    (fun rest ih k i ρ st g scope hm h ent names => sites rest ih k i ρ st g m scope hm end_ h ent names)
+    (fun rest ih also k i ρ st g scope hm h ent names => sites rest ih also k i ρ st g m scope hm end_ h ent names)
     fun _ _ _ _ _ _ _ _ ih ent scope h site => end_event_induction ih ent scope h site
 
 structure DropSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
@@ -371,7 +392,7 @@ structure DropSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem drop_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .drop (DropSite B pr)) : Theorems.event pr B.inv .drop := by
+    (sites : EventSites B pr .drop (DropSite B pr)) : B.Keeps pr .drop := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
   have ha : AtCore (B.M.cx k) g ρ st w.f := by
@@ -402,7 +423,7 @@ structure RetSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   post : ∀ g' v s0 z s, Grown g g' → retHand pr k ρ st x = .ok (v,s0) → rest (.vars e.gone ρ) s0 = .ok (z,s) → RetCoreFrameRule B.M.toForm k g' ρ s (reset w i) x e.gone fn.mine (B.M.dead k i) v
 
 theorem ret_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .ret (RetSite B pr)) : Theorems.event pr B.inv .ret := by
+    (sites : EventSites B pr .ret (RetSite B pr)) : B.Keeps pr .ret := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
   have ha : AtCore (B.M.cx k) g ρ st w.f := by
@@ -445,7 +466,7 @@ structure BeginSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem begin_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .begin_ (BeginSite B pr)) : Theorems.event pr B.inv .begin_ := by
+    (sites : EventSites B pr .begin_ (BeginSite B pr)) : B.Keeps pr .begin_ := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
   have ha : AtCore (B.M.cx k) g ρ st w.f := by
@@ -508,7 +529,7 @@ structure CallSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem call_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .call (CallSite B pr)) : Theorems.event pr B.inv .call := by
+    (sites : EventSites B pr .call (CallSite B pr)) : B.Keeps pr .call := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
   have ha : AtCore (B.M.cx k) g ρ st w.f := by

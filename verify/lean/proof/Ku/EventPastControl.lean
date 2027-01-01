@@ -56,8 +56,9 @@ theorem core_edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does re
   split at this <;> simp_all
   exact M.ret grow (post k t ρ s _ _ this g' a live)
 
+/-- A number that nobody set (`junk`) gives any number, which the judge does not reckon with: so `Settled` is needed here. -/
 def CoreGuardRule (c : Cx) (ρ : Env) (e : Ev) (f : Fact) : Prop :=
-  ∀ g s, AtCore c g ρ s f → ∀ l all n, e.by_ = .when l all n → Ku.Cover.Out ρ s n
+  ∀ g s, AtCore c g ρ s f → Settled g ρ s → ∀ l all n, e.by_ = .when l all n → Ku.Cover.Out ρ s n
 
 /-- Since a non-tag choice only changes the coin, I need supply the
 new Cov, not a new TypCore or table or More witness. -/
@@ -67,7 +68,7 @@ def CoreSelectedRule (c : Cx) (i : Nat) (w : W) (ρ : Env) (e : Ev) : Prop :=
     ∃ f, (t,f) ∈ (goes c i w).2 ∧ Cov g ρ s f
 
 theorem pick_core_safe {c : Cx} {g : Call} {ρ : Env} {e : Ev} {st : St} {f : Fact}
-    (h : AtCore c g ρ st f) (guard : CoreGuardRule c ρ e f) :
+    (h : AtCore c g ρ st f) (settled : Settled g ρ st) (guard : CoreGuardRule c ρ e f) :
     Safe (pick e ρ st) fun (_,s) => Same st s := by
   unfold pick
   split
@@ -78,7 +79,7 @@ theorem pick_core_safe {c : Cx} {g : Call} {ρ : Env} {e : Ev} {st : St} {f : Fa
       · exact Same.rfl_
       · split
         · exact same_coin
-        · rcases guard g st h l all n hb with h0 | ⟨v,s,hs,he,_⟩
+        · rcases guard g st h settled l all n hb with h0 | ⟨v,s,hs,he,_⟩
           · simp [h0,bind,Got.bind,Safe]
           · simp [he,bind,Got.bind,Safe,hs]
     · exact Same.rfl_
@@ -107,7 +108,7 @@ theorem on_core_live_dead {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : 
     (edge : CoreEdgeRule M rest k i w g ρ) (notTag : ∀ p, e.what ≠ .tag p) :
     Safe (onE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
   rw [on_pick notTag]
-  refine Safe.bind (pick_core_safe h guard) fun (j,s) hp hs => ?_
+  refine Safe.bind (pick_core_safe h live.settled guard) fun (j,s) hp hs => ?_
   cases ht : e.to[j]? with
   | none => simp [goE,ht,Safe]
   | some t =>

@@ -38,7 +38,7 @@ structure CheckSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem check_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .check (CheckSite B pr)) : Theorems.event pr B.inv .check := by
+    (sites : EventSites B pr .check (CheckSite B pr)) : B.Keeps pr .check := by
   apply site_name_event steady sites
   intro rest fuel k i ρ st g w ih ent scope h site
   have ha : AtCore (B.M.cx k) g ρ st w.f := by
@@ -75,7 +75,7 @@ structure SizeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem size_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .size (SizeSite B pr)) : Theorems.event pr B.inv .size := by
+    (sites : EventSites B pr .size (SizeSite B pr)) : B.Keeps pr .size := by
   apply site_name_event steady sites
   intro rest fuel k i ρ st g w ih ent scope h site
   have ha : AtCore (B.M.cx k) g ρ st w.f := by
@@ -127,7 +127,7 @@ structure ChangeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem change_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .change (ChangeSite B pr)) : Theorems.event pr B.inv .change := by
+    (sites : EventSites B pr .change (ChangeSite B pr)) : B.Keeps pr .change := by
   apply site_name_event steady sites
   intro rest fuel k i ρ st g w ih ent scope h site
   have ha : AtCore (B.M.cx k) g ρ st w.f := by
@@ -169,7 +169,7 @@ structure TagSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
 theorem tag_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .tag (TagSite B pr)) : Theorems.event pr B.inv .tag := by
+    (sites : EventSites B pr .tag (TagSite B pr)) : B.Keeps pr .tag := by
   apply site_name_event steady sites
   intro rest fuel k i ρ st g w ih ent scope h site
   have ha : AtCore (B.M.cx k) g ρ st w.f := by

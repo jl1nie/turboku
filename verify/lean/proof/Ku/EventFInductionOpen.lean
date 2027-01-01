@@ -210,7 +210,7 @@ inductive OpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   | copyOpen : CopyOpenSite B pr rest k i ρ st g w → OpenSite B pr rest k i ρ st g w
 
 theorem open_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .open_ (OpenSite B pr)) : Theorems.event pr B.inv .open_ := by
+    (sites : EventSites B pr .open_ (OpenSite B pr)) : B.Keeps pr .open_ := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
   cases site with

@@ -233,14 +233,9 @@ theorem var_of {st : St} {ρ : Env} {x o : Nat} {b : Obj} (ho : ρ.lookup x = so
   simp [St.var,Env.obj,ho,St.read,obj_ok h hl,bind,Got.bind,Val.get]
 
 /-- Writing a whole number over what `x` stood for. -/
-theorem int_old {S : World} (live : Live S g k ρ st d) (plain : arenaTy g.S.D (g.T o).ty = false)
-    (ho : ρ.lookup x = some o) (hs : Base.set st ρ x (.int n) = .ok (s,ρ)) : IntSet g g ρ ρ st s x n := by
-  simp only [Base.set,ho,bind] at hs
-  obtain ⟨old,_,hs⟩ := Got.bind_ok hs
-  obtain ⟨s',hw,e⟩ := Got.bind_ok hs
-  cases e
-  have same : Same st (st.loses old) := same_loses
-  have noA : NoArenaAt (st.loses old) o := fun i b hb => live.no_arena ho plain i b (same.objs ▸ hb)
+theorem int_write {u : St} (noA : NoArenaAt st o) (inj : ∀ x y o, ρ.lookup x = some o → ρ.lookup y = some o → x = y) (same : Same st u)
+    (ho : ρ.lookup x = some o) (hw : u.write {o := o} (.int n) = .ok s) : IntSet g g ρ ρ st s x n := by
+  have noA : NoArenaAt u o := fun i b hb => noA i b (same.objs ▸ hb)
   have lasts := whole_write_lasts hw noA
   obtain ⟨len,keep⟩ := write_objs hw
   rw [same.objs] at len keep
@@ -309,8 +304,7 @@ theorem int_old {S : World} (live : Live S g k ρ st d) (plain : arenaTy g.S.D (
       obtain ⟨b',h1,h2,_⟩ := keep i b hb
       exact ⟨b',h1,h2 ▸ ha⟩
     | _ => exact hi
-  · have := (ArenasOk.write (S := g.S) (T := g.T) (live.arenas.same same) hw)
-    simp only [St.write,bind] at hw
+  · simp only [St.write,bind] at hw
     obtain ⟨_,_,hw⟩ := Got.bind_ok hw
     obtain ⟨_,_,hw⟩ := Got.bind_ok hw
     cases hw; exact same.last
@@ -326,10 +320,18 @@ theorem int_old {S : World} (live : Live S g k ρ st d) (plain : arenaTy g.S.D (
     obtain ⟨b0,h0,_,hl0,h1⟩ := back i b hb
     rcases h1 with ⟨_,h1⟩ | ⟨rfl,_⟩
     · rw [h1]; exact var_of hi h0 (hl0 ▸ hli)
-    · exact absurd (live.injective y x i hi ho) hne
+    · exact absurd (inj y x i hi ho) hne
+
+theorem int_old {S : World} (live : Live S g k ρ st d) (plain : arenaTy g.S.D (g.T o).ty = false)
+    (ho : ρ.lookup x = some o) (hs : Base.set st ρ x (.int n) = .ok (s,ρ)) : IntSet g g ρ ρ st s x n := by
+  simp only [Base.set,ho,bind] at hs
+  obtain ⟨old,_,hs⟩ := Got.bind_ok hs
+  obtain ⟨s',hw,e⟩ := Got.bind_ok hs
+  cases e
+  exact int_write (live.no_arena ho plain) live.injective same_loses ho hw
 
 /-- A whole number in a variable that had no slot yet. -/
-theorem int_new {S : World} (live : Live S g k ρ st d) (ho : ρ.lookup x = none) :
+theorem int_fresh (bound : ∀ y i, ρ.lookup y = some i → i < st.objs.length) (ho : ρ.lookup x = none) :
     IntSet g (newVarG g k x) ρ (newEnv ρ st x) st (newSt st (.int n)) x n := by
   have back : ∀ (i : Nat) (b : Obj), (newSt st (.int n)).objs[i]? = some b →
       st.objs[i]? = some b ∨ (i = st.objs.length ∧ b = {val := .int n}) := by
@@ -398,8 +400,11 @@ theorem int_new {S : World} (live : Live S g k ρ st d) (ho : ρ.lookup x = none
     rcases back _ b hb with h | ⟨e,_⟩
     · exact var_of hi h hli
     · subst e
-      have := live.var_bound hi
+      have := bound y _ hi
       omega
+
+theorem int_new {S : World} (live : Live S g k ρ st d) (ho : ρ.lookup x = none) :
+    IntSet g (newVarG g k x) ρ (newEnv ρ st x) st (newSt st (.int n)) x n := int_fresh (fun _ _ => live.var_bound) ho
 
 #print axioms aside_int
 #print axioms int_old

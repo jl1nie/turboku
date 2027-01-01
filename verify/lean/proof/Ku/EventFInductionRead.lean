@@ -174,7 +174,7 @@ inductive AimSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   | aimBeforeReset : AimBeforeResetSite B pr rest k i ρ st g w → AimSite B pr rest k i ρ st g w
 
 theorem aim_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .aim (AimSite B pr)) : Theorems.event pr B.inv .aim := by
+    (sites : EventSites B pr .aim (AimSite B pr)) : B.Keeps pr .aim := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
   cases site with
@@ -186,7 +186,7 @@ inductive LookSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   | lookDeep : LookDeepSite B pr rest k i ρ st g w → LookSite B pr rest k i ρ st g w
 
 theorem look_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
-    (sites : EventSites B pr .look (LookSite B pr)) : Theorems.event pr B.inv .look := by
+    (sites : EventSites B pr .look (LookSite B pr)) : B.Keeps pr .look := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
   cases site with
