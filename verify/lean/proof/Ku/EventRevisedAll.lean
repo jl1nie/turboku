@@ -1,4 +1,3 @@
-import Ku.EventAssignOpenMany
 import Ku.EventBareDef
 import Ku.EventEachCursor
 import Ku.EventFInductionAll

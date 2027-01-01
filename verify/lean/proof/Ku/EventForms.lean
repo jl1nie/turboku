@@ -27,39 +27,30 @@ def partGaps (f : Fact) (extra ptr : Bool) : Part → List String
   | .take p mv => late f p ++ if mv && !bare p then ["def: moved out of a place"] else []
   | .lend p _ _ => late f p ++ if ptr && !extra then ["def: lent to a pointer"] else []
 
-/-- A name that `open_` gives to a part. -/
-def nameKind (c : Cx) : Nat × Part → String
-  | (x, q) => if marky c.D (tyOf c x) then "marks" else match q with
-    | .num (.cut _ _ (.at_ _)) => "number"
-    | .take _ true => "moved"
-    | .take _ false => match tyOf c x with | .ref _ | .lent _ false => "reference" | .slice .. | .lent .. | .ptr _ | .clo .. | .fn .. => "other reference" | _ => "copy"
-    | .lend _ false _ => "lent"
-    | .lend _ true _ => "lent to write"
-    | _ => "other"
+def fixed : Step → Bool | .part _ | .in_ .. => true | _ => false
 
-def openGaps (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart : Bool) : List String :=
-  let ks := names.map (nameKind c)
-  let what := (ks.eraseDups.mergeSort (· ≤ ·)) |> String.intercalate "+"
-  let known := match f.asked with | some (q, [_], _) => q == p | _ => false
-  if apart then [s!"open: taken apart, {what}"]
-  else if ks == ["number"] || ks == ["reference"] then []
-  else if ks.all (· == "number") && p.way.isEmpty then if known then [] else ["open: numbers, variant not known"]
-  else if ks.all (· == "number") then ["open: numbers out of a place"]
-  else [s!"open: {if ks.length = 1 then "one" else "several"}, {what}"]
+/-- A name that `open_` gives to a part that stays where it is (`OpenPartRule`). -/
+def nameHas : Nat × Part → Bool
+  | (_, .num (.cut _ _ (.at_ q))) | (_, .take q false) | (_, .lend q _ .one) | (_, .lend q _ .all) => !q.way.isEmpty
+  | _ => false
 
-/-- Whether both orders come out at the same, and where not. -/
-def serialSays (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart : Bool) : String :=
+/-- Both orders come out at the same, and nothing is said against either (EventOpenSerial.lean). -/
+def inTurn (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart : Bool) : Bool :=
   let w : W := {f}
-  let took := names.any fun x => tookPart x.2
   let a := (openMidJ p names apart c w).2
   let b := match names with
-    | [(x,q)] => if took then (openTakenJ p x q apart c w).2 else (openSerialJ p names apart c w).2
+    | [(x, .take q true)] => (openTakenJ p x (.take q true) apart c w).2
     | _ => (openSerialJ p names apart c w).2
-  let d := (if a.f.vs == b.f.vs then [] else ["vs"]) ++ (if a.f.marks == b.f.marks then [] else ["marks"]) ++ (if a.f.asked == b.f.asked then [] else ["asked"])
-    ++ (if a.f.nums == b.f.nums then [] else ["nums"]) ++ (if a.f == b.f then [] else ["fact"])
-  let t := (there p false c w).1.ty
-  let own := if (took || apart) then (if c.D.own t then ", owner" else ", no owner") ++ (if (match p.root with | .var x => c.f.mine.getD x true | _ => false) then "" else ", not mine") else ""
-  s!" [names {if names.length ≤ 1 then "1" else "more"}, {if p.way.isEmpty then "whole" else "place"}{if took then ", took" else ""}{own}{if a.errs.isEmpty then "" else ", err"}{if b.errs.isEmpty then "" else ", serial err"}{if d.isEmpty then "" else s!", differs {d}"}]"
+  a.errs.isEmpty && b.errs.isEmpty && a.f == b.f
+
+def openGaps (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart : Bool) : List String :=
+  let owner := match p with | ⟨.var y, []⟩ => c.D.own (tyOf c y) | _ => false
+  if !inTurn c f p names apart then ["open: another order, another fact"]
+  else if names.any fun x => tookPart x.2 then match names with
+    | [(_, .take q true)] => if owner && q.root == p.root && !q.way.isEmpty && q.way.all fixed then [] else ["open: taken out of a place"]
+    | _ => ["open: taken out, and another name"]
+  else if apart && !owner then ["open: taken apart, and it has no owner"]
+  else if names.all nameHas then [] else ["open: another part"]
 
 def formGaps (c : Cx) (f : Fact) (i : Nat) : List String :=
   let e := c.f.evs.getD i default
@@ -82,7 +73,7 @@ def formGaps (c : Cx) (f : Fact) (i : Nat) : List String :=
   | .change p n => late f p ++ lateN f n
   | .check a n .. => lateN f a ++ lateN f n
   | .size _ n => lateN f n
-  | .open_ p names apart => late f p ++ (openGaps c f p names apart).map (· ++ serialSays c f p names apart)
+  | .open_ p names apart => late f p ++ openGaps c f p names apart
   | _ => []
 
 /-- The name of the event, with the form that it has where there are several. -/

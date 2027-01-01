@@ -34,10 +34,10 @@ theorem tri_lendAt_more {c : Cx} {m : Option Place} {wr : Bool} {by_ : List Nat}
   · unfold lone
     exact tri_ite (fun _ => tri_err) (fun _ => tri_pure fun _ h => h)
 
-theorem tri_lend_more {c : Cx} {m : Option Place} {p : Place} {wr : Bool} {as : View} :
-    Tri c (fun w => MoreFrame m w.f) (lend p wr false as) fun _ w => MoreFrame m w.f := by
+theorem tri_lend_more_named {names : Bool} {c : Cx} {m : Option Place} {p : Place} {wr : Bool} {as : View} :
+    Tri c (fun w => MoreFrame m w.f) (lend p wr names as) fun _ w => MoreFrame m w.f := by
   unfold lend
-  have hf : Tri c (fun w => MoreFrame m w.f) (find p false) fun _ w => MoreFrame m w.f :=
+  have hf : Tri c (fun w => MoreFrame m w.f) (find p names) fun _ w => MoreFrame m w.f :=
     tri_fix (F := MoreFrame m) (find_f (f := default)) fun f h => find_f.post (fun _ w hh => hh.symm ▸ h)
   refine by_seq hf fun r => by_read ?_
   refine by_seq ((tri_forM (P := fun w => MoreFrame m w.f) (Z := fun _ => True) (l := (viewed c.D as r).at_)
@@ -47,5 +47,9 @@ theorem tri_lend_more {c : Cx} {m : Option Place} {p : Place} {wr : Bool} {as : 
   refine by_get fun z => ?_
   unfold ages
   refine by_seq (by_read (by_get fun _ => tri_pure fun _ h => h.2)) fun _ => tri_pure fun _ h => h.2
+
+theorem tri_lend_more {c : Cx} {m : Option Place} {p : Place} {wr : Bool} {as : View} :
+    Tri c (fun w => MoreFrame m w.f) (lend p wr false as) fun _ w => MoreFrame m w.f :=
+  tri_lend_more_named
 
 end Ku.Event.Revised

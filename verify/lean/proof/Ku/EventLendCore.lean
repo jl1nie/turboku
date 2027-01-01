@@ -29,9 +29,13 @@ theorem tri_lend_core {p : Place} {w : Bool} {as : View} {b : Bool} (hb : Tab c 
     obtain ⟨_, ⟨h1, h2⟩, h3, h4⟩ := h
     exact ⟨h1, r, h4, fun l hl => ⟨h3 l hl, h2 l hl⟩, rfl, rfl, fun l hl => ⟨_, List.mem_map.mpr ⟨l, hl, rfl⟩, rfl, rfl⟩⟩
 
-theorem lend_val_core {p : Place} {w : Bool} {as : View} {b : Bool} {G : Got} (ht : TypCore c g ρ st) (F : Finds g ρ st p r t b) (hv : Seeable as b t) (hl : ∀ l ∈ (viewed c.D as r).at_, Firmly c l) (hh : G.v.has = .full)
-    (hG : ∀ l ∈ (viewed c.D as r).at_, ∃ l' ∈ G.v.loans, l'.loc = l.loc ∧ l'.way = l.way) (ok : (Part.lend p w as).make st ρ .none = .ok (v, st')) : Same st st' ∧ v ≠ .none ∧ Val' g ρ st v G.v := by
-  simp only [Part.make, bind, St.find] at ok
+/-- `Finds`, where another place may have been found before (`St.find`). -/
+def FindsFrom (g : Call) (ρ : Env) (st : St) (K : Option (Place × Base.At)) (p : Place) (r : Found) (t : Ty) (b : Bool) : Prop :=
+  st.find ρ K p = .stop ∨ ∃ a st', Same st st' ∧ st.find ρ K p = .ok (a, st') ∧ FoundZ g ρ st' a r t b
+
+theorem lend_val_from {K : Option (Place × Base.At)} {p : Place} {w : Bool} {as : View} {b : Bool} {G : Got} (ht : TypCore c g ρ st) (F : FindsFrom g ρ st K p r t b) (hv : Seeable as b t) (hl : ∀ l ∈ (viewed c.D as r).at_, Firmly c l) (hh : G.v.has = .full)
+    (hG : ∀ l ∈ (viewed c.D as r).at_, ∃ l' ∈ G.v.loans, l'.loc = l.loc ∧ l'.way = l.way) (ok : (Part.lend p w as).make st ρ K = .ok (v, st')) : Same st st' ∧ v ≠ .none ∧ Val' g ρ st v G.v := by
+  simp only [Part.make, bind] at ok
   obtain ⟨⟨a, s1⟩, h1, ok⟩ := Got.bind_ok ok; obtain ⟨x, h2, ok⟩ := Got.bind_ok ok
   rcases F with F | ⟨a', s1', hs, h3, F⟩
   · rw [F] at h1; cases h1
@@ -105,5 +109,9 @@ theorem lend_val_core {p : Place} {w : Bool} {as : View} {b : Bool} {G : Got} (h
             congr 2 <;> omega
         · exact k2
       rw [z1, z2, this] at hr; simp [refs] at hr
+
+theorem lend_val_core {p : Place} {w : Bool} {as : View} {b : Bool} {G : Got} (ht : TypCore c g ρ st) (F : Finds g ρ st p r t b) (hv : Seeable as b t) (hl : ∀ l ∈ (viewed c.D as r).at_, Firmly c l) (hh : G.v.has = .full)
+    (hG : ∀ l ∈ (viewed c.D as r).at_, ∃ l' ∈ G.v.loans, l'.loc = l.loc ∧ l'.way = l.way) (ok : (Part.lend p w as).make st ρ .none = .ok (v, st')) : Same st st' ∧ v ≠ .none ∧ Val' g ρ st v G.v :=
+  lend_val_from (K := .none) ht F hv hl hh hG ok
 
 end Ku.Cover

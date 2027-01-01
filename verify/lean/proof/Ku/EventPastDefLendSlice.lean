@@ -1,3 +1,4 @@
+import Ku.EventLendCore
 import Ku.EventDefLendSlice
 import Ku.EventPastLook
 namespace Ku.Event.Revised
@@ -5,14 +6,13 @@ open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 set_option maxHeartbeats 3000000
 
-theorem lend_slice_machine_safe_core {c : Cx} {g : Call} {ρ : Env} {st : St}
+theorem lend_slice_from_safe {K : Option (Place × Base.At)} {c : Cx} {g : Call} {ρ : Env} {st : St}
     {p : Place} {r : Found} {t : Ty} {b wr : Bool} {as : View}
-    (ht : TypCore c g ρ st) (find : Finds g ρ st p r t b)
+    (ht : TypCore c g ρ st) (find : FindsFrom g ρ st K p r t b)
     (kind : as = .all ∨ as = .cut)
     (view : ∃ n u, t = .arr n u ∨ t = .list n u ∨ b = true) :
-    Safe (Part.make st ρ none (.lend p wr as)) fun _ => True := by
+    Safe (Part.make st ρ K (.lend p wr as)) fun _ => True := by
   unfold Part.make
-  simp only [St.find]
   rcases find with stop | ⟨a,s,hs,hp,fnd⟩
   · simp [stop,bind,Got.bind,Safe]
   · obtain ⟨v,hv⟩ := found_read_core (ht.same hs) fnd
@@ -37,5 +37,13 @@ theorem lend_slice_machine_safe_core {c : Cx} {g : Call} {ρ : Env} {st : St}
     rcases kind with rfl | rfl
     · cases he : a.s <;> cases hc : count v <;> simp_all [bind,Got.bind,Safe]
     · cases he : a.s <;> cases hc : count v <;> simp_all [bind,Got.bind,Safe]
+
+theorem lend_slice_machine_safe_core {c : Cx} {g : Call} {ρ : Env} {st : St}
+    {p : Place} {r : Found} {t : Ty} {b wr : Bool} {as : View}
+    (ht : TypCore c g ρ st) (find : Finds g ρ st p r t b)
+    (kind : as = .all ∨ as = .cut)
+    (view : ∃ n u, t = .arr n u ∨ t = .list n u ∨ b = true) :
+    Safe (Part.make st ρ none (.lend p wr as)) fun _ => True :=
+  lend_slice_from_safe (K := none) ht find kind view
 
 end Ku.Event.Revised

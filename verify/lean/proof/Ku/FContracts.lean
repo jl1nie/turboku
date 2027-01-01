@@ -43,7 +43,7 @@ def g : List Name := [``ScopedBoundary.entry, ``ScopedBoundary.also, ``Steady, `
   ``Cover.Apart, ``Cover.Rely, ``Cover.EntryPast, ``Cover.Lone, ``Cover.There, ``Cover.Firm, ``Cover.Listed]
 
 /-- H, marks and arenas: `Aside` and where no node is of the arena that is written over. -/
-def h : List Name := [``Cover.Aside, ``HandMoveRule, ``MaskMoveRule, ``NoArenaAt, ``NoLiveArenaAt,
+def h : List Name := [``Cover.Aside, ``HandMoveRule, ``MaskMoveRule, ``NoArenaAt, ``NoLiveArenaAt, ``GiveUpRule,
   ``AssignDeadRule, ``AssignMarksRule, ``AssignAfterContracts, ``ExistingSlot, ``BaseExistingSlot,
   ``SwapGhostRule, ``SwapCoreMarkRule, ``SwapRenameCoreRule, ``ArenaCoreResetRule]
 
@@ -52,11 +52,11 @@ the types and the numbers say. -/
 def i : List Name := [``MaskEdgeFacts, ``DeadEdges, ``CoreGuardRule, ``CoreSelectedRule, ``TagSelectedCoreRule,
   ``ReadType, ``WhoReady, ``ScalarReady, ``ScalarDefSource, ``CheckNumbers, ``UsedNumbers, ``SizeRules, ``EndLocal, ``EndRules,
   ``PartsOk, ``DeadCorePartsRules, ``DeadCorePartRule, ``FindReady, ``IdxReady, ``Cover.okIdx, ``FillFree, ``NoVarOuts, ``DeepRule,
-  ``RootUsable, ``RootNoWriteBack, ``OpenStartReady, ``OpenKnownRead, ``OpenCopyMetaReady, ``NumOpenCoreRules,
+  ``OpenStartReady, ``OpenPartRule, ``OpenTakenRule,
   ``Theorems.there, ``Cover.NumTy, ``Cover.NumPlaces, ``Cover.Free, ``Cover.Off]
 
 /-- The sides of one event, put together of the above. -/
 def sides : List Name := [``PutWholeSide, ``PutCaptureCoreSide, ``PutLastCoreSide, ``PutOrdinaryRootCoreSide, ``PutElemCoreSide, ``PutArenaRootCoreSide, ``FillNestedCoreSide,
-  ``SwapOtherCoreSide, ``SwapWholeCoreSide, ``RetHandRule]
+  ``OpenNamesReady, ``OpenNamesRules, ``OpenTakenReady, ``SwapOtherCoreSide, ``SwapWholeCoreSide, ``RetHandRule]
 
 end Ku.Event.Revised.Contracts

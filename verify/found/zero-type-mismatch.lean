@@ -1,4 +1,4 @@
-import Ku.EventZeroFit
+import Ku.FBeginMore
 open Ku Ku.Cover Ku.Base
 theorem no_ref_arr (S : World) (T : Objs) (H : Bool) :
   ¬ Fits S H T (.ref 0 [] false (some (0,16)) 0 false) (.arr 16 .u8) := by

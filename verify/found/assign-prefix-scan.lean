@@ -1,9 +1,6 @@
 import Ku.EventScope
 import Ku.EventBareMake
-import Ku.EventAssignSites
-import Ku.EventAssignOpenMany
-import Ku.EventSwapTailLink
-import Ku.EventSwapWholeTail
+import Ku.FContracts
 open Ku Ku.Base Ku.Judge Ku.Event Ku.Event.Revised
 
 /-- Adapted from the user's independently checked least may-dead scan. -/
@@ -66,9 +63,9 @@ def assignPrefixes (c : Cx) (i : Nat) (w : W) : List (String × Nat × Fact) := 
       result := result ++ [("open.delayed",x,pre.f)]
       current := (openBindJ c r marks [(x,g)] c current).2
     if ns.length == 1 then
-      for (x,q) in ns do result := result ++ [("open.single",x,(openSinglePart c w p q).2.f)]
+      for (x,q) in ns do result := result ++ [("open.single",x,(part q true c (there p false c w).2).2.f)]
     -- Only numerical, mark-free names: inspect the concrete serial
-    -- prefix schedule used by EventAssignOpenMany.
+    -- prefix schedule of the machine (EventOpenSerial.lean).
     if ns.all (fun (x,q) => (match q with | .num _ => true | _ => false) && !marky c.D (c.f.types.getD x .void)) then
       let mut serial := mid
       for (x,q) in ns do

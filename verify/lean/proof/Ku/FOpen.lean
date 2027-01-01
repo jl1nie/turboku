@@ -1,14 +1,22 @@
+import Ku.EventAlikeOrder
 import Ku.EventAssignGrow
 import Ku.EventFInduction
+import Ku.EventHandMore
 import Ku.EventJoin
 import Ku.EventMoreJudge
 import Ku.EventNicheMatch
 import Ku.EventNumCore
 import Ku.EventOpenSerial
+import Ku.EventPastHand
 import Ku.EventPastSwapOther
 import Ku.EventRead
 
-/-! # `open_`: what lies in a variant gets names -/
+/-! # `open_`, what lies in a variable or in its variant gets names
+
+One name after the other (`openSerialJ`): what a part is when it is made is a rule of its own (`OpenPartRule`), and so is the name
+that gets it. Then what is left is given up, if it is taken apart. That this order comes out at the same fact as the judge's own
+is asked of the program (`openMidJ` and `openSerialJ` are run). The rules speak of the memory that is really reached: an address that
+was found before is of no use in any other. -/
 
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
@@ -39,7 +47,7 @@ end Ku.Event
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
-set_option maxHeartbeats 400000
+set_option maxHeartbeats 3000000
 
 theorem open_judge {node : Ku.Mean.Node} {p : Place} {names : List (Nat × Part)} {apart : Bool}
     (h : node.what = .open_ p names apart) (gone : List (Nat × Bool)) :
@@ -48,157 +56,6 @@ theorem open_judge {node : Ku.Mean.Node} {p : Place} {names : List (Nat × Part)
   rw [h]
   simp only [pure_bind]
   rfl
-
-end Ku.Event.Revised
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-
-theorem open_holds_marky {c : Cx} {all : List (Nat × Judge.Got)} {x : Nat × Judge.Got}
-    (hx : x ∈ all) :
-    ((all.filter fun y => marky c.D (c.f.types.getD y.1 .void)).any (·.1 == x.1)) =
-      marky c.D (c.f.types.getD x.1 .void) := by
-  cases h : marky c.D (c.f.types.getD x.1 .void) with
-  | false =>
-    apply Bool.eq_false_iff.mpr
-    intro ht
-    obtain ⟨y,hy,he⟩ := List.any_eq_true.mp ht
-    have hmark := (List.mem_filter.mp hy).2
-    have he' : y.1 = x.1 := beq_iff_eq.mp he
-    rw [he',h] at hmark
-    contradiction
-  | true =>
-    apply List.any_eq_true.mpr
-    exact ⟨x,List.mem_filter.mpr ⟨hx,h⟩,by simp⟩
-
-theorem forIn_same_on_mem {α β : Type} (l : List α) (b : β)
-    (f g : α → β → J (ForInStep β)) (h : ∀ a ∈ l, ∀ b, f a b = g a b) :
-    forIn l b f = forIn l b g := by
-  induction l generalizing b with
-  | nil => rfl
-  | cons a l ih =>
-    simp only [List.forIn_cons,h a (by simp)]
-    congr 1
-    funext x
-    cases x with
-    | done => rfl
-    | yield b => exact ih b (fun a ha => h a (List.mem_cons_of_mem _ ha))
-
-/-- The mark decision for each name depends on that destination's type,
-not on the length or remaining values of the list. -/
-theorem openBindJ_forM (c : Cx) (r : Found) (marks : List Nat) (all : List (Nat × Judge.Got)) :
-    openBindJ c r marks all = all.forM (openBindOneJ c r marks) := by
-  rw [← forIn_unit_event]
-  unfold openBindJ
-  apply forIn_same_on_mem
-  intro x hx b
-  rw [open_holds_marky hx]
-  unfold openBindOneJ
-  cases b
-  by_cases h : marky c.D (c.f.types.getD x.1 .void) = true
-  · have h' : marky c.D (c.f.types[x.1]?.getD .void) = true := by simpa using h
-    cases marks <;> cases r.ty <;> simp [h,h',bind_assoc,pure_bind]
-  · have h' : ¬ marky c.D (c.f.types[x.1]?.getD .void) = true := by simpa using h
-    simp [h,h',bind_assoc,pure_bind]
-
-def openPartsFromJ (asked : Option (Place × List Nat × List Loc))
-    (names : List (Nat × Part)) (acc : Bool × List (Nat × Judge.Got)) :
-    J (Bool × List (Nat × Judge.Got)) :=
-  forIn names acc fun x acc => do
-    upd fun f => { f with asked := asked }
-    match x.2 with
-    | .take _ true => do
-      let g ← part x.2 true
-      pure (.yield (true, acc.2 ++ [(x.1,g)]))
-    | _ => do
-      let g ← part x.2 true
-      pure (.yield (acc.1, acc.2 ++ [(x.1,g)]))
-
-def openPartW (asked : Option (Place × List Nat × List Loc)) (w : W) : W :=
-  { w with f := {w.f with asked} }
-
-theorem openPartsJ_eq (asked : Option (Place × List Nat × List Loc)) (names : List (Nat × Part)) :
-    openPartsJ asked names = openPartsFromJ asked names (false,[]) := rfl
-
-theorem openPartsFrom_cons (c : Cx) (asked : Option (Place × List Nat × List Loc))
-    (x : Nat) (p : Part) (names : List (Nat × Part)) (acc : Bool × List (Nat × Judge.Got)) (w : W) :
-    openPartsFromJ asked ((x,p)::names) acc c w =
-      let step := part p true c (openPartW asked w)
-      openPartsFromJ asked names (acc.1 || tookPart p,acc.2 ++ [(x,step.1)]) c step.2 := by
-  unfold openPartsFromJ tookPart openPartW
-  rw [List.forIn_cons]
-  obtain ⟨took,gs⟩ := acc
-  cases took <;> cases p <;> try rfl
-  all_goals rename_i q mv
-  all_goals cases mv <;> rfl
-
-theorem openPartsFrom_nil (c : Cx) (asked : Option (Place × List Nat × List Loc))
-    (acc : Bool × List (Nat × Judge.Got)) (w : W) :
-    openPartsFromJ asked [] acc c w = (acc,w) := rfl
-
-end Ku.Event.Revised
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-set_option maxHeartbeats 400000
-
-def openSinglePart (c : Cx) (w : W) (p : Place) (q : Part) : Judge.Got × W :=
-  let s := (there p false c w).2
-  part q true c s
-
-def openSingleStored (c : Cx) (w : W) (p : Place) (x : Nat) (q : Part) : W :=
-  let mid := openSinglePart c w p q
-  (gets x {mid.1 with marks := []} c mid.2).2
-
-theorem openFinish_no_move (c : Cx) (r : Found) (v : Option Nat)
-    (asked : Option (Place × List Nat × List Loc)) (names : List (Nat × Part))
-    (gone : List (Nat × Bool)) :
-    openFinishJ c r v asked names false false gone = cleanJ gone := by
-  unfold openFinishJ cleanJ
-  rfl
-
-theorem openBindOne_plain {c : Cx} {r : Found} {marks : List Nat} {x : Nat} {G : Judge.Got}
-    (h : marky c.D (c.f.types.getD x .void) = false) :
-    openBindOneJ c r marks (x,G) = gets x {G with marks := []} := by
-  unfold openBindOneJ
-  simp only [h,Bool.false_eq_true,ite_false]
-
-theorem open_single_judge {c : Cx} {i : Nat} {w : W} {e : Ev} {p : Place} {x : Nat} {q : Part}
-    (hj : (c.f.evs.getD i default).what = .open_ p [(x,q)] false)
-    (gone : c.f.gone.map (·.getD i []) = some e.gone)
-    (plain : marky c.D (c.f.types.getD x .void) = false)
-    (notMove : tookPart q = false) :
-    judgeAfter c i w = (cleanJ e.gone c (openSingleStored c (reset w i) p x q)).2 := by
-  unfold judgeAfter reset
-  rw [gone,open_judge hj]
-  unfold openFullJ
-  simp only [openPartsJ_eq]
-  -- Express the actual reader/state sequence in terms of the prefix.
-  generalize h0 : { w with gone := [], ends := false, now := i } = w0
-  have hseq : ∀ u, (openPartsFromJ u.f.asked [(x,q)] (false,[]) c u) =
-      ((false,[(x,(part q true c u).1)]),(part q true c u).2) := by
-    intro u
-    rw [openPartsFrom_cons,openPartsFrom_nil]
-    simp [notMove,openPartW]
-  unfold openSingleStored openSinglePart
-  -- Expose only the outer state operations, without evaluating there or part.
-  simp only [ReaderT.run,StateT.run,bind,ReaderT.bind,StateT.bind,isOwned,ofD,read,readThe,MonadReaderOf.read,ReaderT.read,
-    get,getThe,MonadStateOf.get,liftM,monadLift,MonadLift.monadLift,StateT.get,
-    pure,ReaderT.pure,StateT.pure]
-  generalize hr : there p false c w0 = result
-  obtain ⟨r,s⟩ := result
-  simp only [Prod.snd,Prod.fst]
-  rw [hseq]
-  simp only [Prod.snd,Prod.fst,openBindJ_forM]
-  simp only [List.forM,openBindOne_plain plain,bind_assoc,pure_bind]
-  simp only [ReaderT.run,StateT.run,bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure]
-  simp only [openFinish_no_move]
-  rfl
-
-end Ku.Event.Revised
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
 
 /-- The names=true path has the same fact-preserving read effect,
 independent of how the actual discriminant location is chosen. -/
@@ -231,12 +88,6 @@ def OpenKnownRead (g : Call) (ρ : Env) (st : St) (p : Place) (a : Base.At)
     ∃ b s, Same st s ∧ st.find ρ (some (p,a)) q = .ok (b,s) ∧
       FoundZ g ρ s b r t false
 
-end Ku.Event.Revised
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-set_option maxHeartbeats 500000
-
 /-- Same actual starting-address correspondence for cached or uncached
 open. This contains no assigned values and no post-event invariant. -/
 def OpenStartReady (pr : Prog) (g : Call) (k : Nat) (ρ : Env) (st : St)
@@ -244,86 +95,6 @@ def OpenStartReady (pr : Prog) (g : Call) (k : Nat) (ρ : Env) (st : St)
   st.find ρ (knownE st p) p = .stop ∨
     ∃ a s, Same st s ∧ st.find ρ (knownE st p) p = .ok (a,s) ∧
       FoundZ g ρ s a r t b ∧ St.right pr ρ k p a = .ok ()
-
-theorem open_num_got (c : Cx) (w : W) (q : Place) (lo hi : Int) :
-    (part (.num (.cut lo hi (.at_ q))) true c w).1 = {} := by
-  unfold part
-  simp [discard,Functor.mapConst,StateT.map,bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure]
-  cases there q true c w <;> rfl
-
-theorem open_single_num_machine {pr : Prog} {rest : Rest} {n k i x : Nat}
-    {fn : Fun} {e : Ev} {ρ : Env} {st : St} {p q : Place} {lo hi : Int}
-    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
-    (hw : e.what = .open_ p [(x,.num (.cut lo hi (.at_ q)))] false) :
-    step pr rest n (.ev k i ρ) st = (do
-      let (a,s) ← st.find ρ (knownE st p) p
-      St.right pr ρ k p a
-      let (v,s) ← (Part.num (.cut lo hi (.at_ q))).make s ρ (some (p,a))
-      let (s,r) ← Base.set s ρ x v
-      doneE rest k e s r) := by
-  rw [open_machine hf he hw]
-  have spent : pr.spent k p [(x,.num (.cut lo hi (.at_ q)))] false = false := by
-    cases p with | mk root way => cases root <;> cases way <;> simp [Prog.spent]
-  simp only [spent,Bool.false_eq_true,ite_false,List.foldlM_cons,List.foldlM_nil,openE,bind,Got.bind,pure]
-  cases hfind : st.find ρ (knownE st p) p with
-  | stop => rfl
-  | bad why => rfl
-  | ok pair =>
-    obtain ⟨a,s⟩ := pair
-    simp only [Prod.fst,Prod.snd]
-    cases hright : St.right pr ρ k p a with
-    | stop => rfl
-    | bad why => rfl
-    | ok u =>
-      cases hpart : (Part.num (.cut lo hi (.at_ q))).make s ρ (some (p,a)) with
-      | stop => rfl
-      | bad why => rfl
-      | ok pair =>
-        obtain ⟨v,s⟩ := pair
-        simp only [Prod.fst,Prod.snd]
-        cases hset : Base.set s ρ x v <;> rfl
-
-end Ku.Event.Revised
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-set_option maxHeartbeats 2000000
-
-theorem open_named_num_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
-    {w : W} {p q : Place} {a : Base.At} {lo hi : Int} {d : List Nat} {t dest : Ty}
-    (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d)
-    (known : OpenKnownRead g ρ st p a q (there q true c w).1 t)
-    (numTy : t.int = true) (destTy : dest.int = true ∨ dest = .bool ∨ dest = .void)
-    (ok : Ok c (part (.num (.cut lo hi (.at_ q))) true c w).2) :
-    Safe (Part.make st ρ (some (p,a)) (.num (.cut lo hi (.at_ q)))) fun (v,s) =>
-      AtCore c g ρ s (part (.num (.cut lo hi (.at_ q))) true c w).2.f ∧ Live S g k ρ s d ∧
-      Said g ρ s v dest ({} : Judge.Got).v ∧ Fits g.S false g.T v dest ∧ ∃ n, v = .int n := by
-  have fact : (part (.num (.cut lo hi (.at_ q))) true c w).2 = (there q true c w).2 := by
-    unfold part
-    simp [discard,Functor.mapConst,StateT.map,bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure]
-    cases there q true c w <;> rfl
-  obtain ⟨hc,hm⟩ := (tri_open_there (m := w.f.more) (p := q) (c := c)).spec w ⟨h.cov,rfl⟩ (fact ▸ ok)
-  unfold OpenKnownRead at known
-  rcases known with stop | ⟨b,s,same,find,hf⟩
-  · simp [Part.make,stop,bind,Got.bind,Safe]
-  · rcases hf with found | ⟨bad,_⟩
-    · obtain ⟨v,hr,hn,hfit⟩ := found.here
-      have hs : b.s = none := by cases e : b.s <;> simp_all
-      rw [hs] at hfit
-      rcases int_fits hfit.2 numTy with hv | ⟨n,hv⟩
-      · subst v
-        simp only [Part.make,find,hr,bind,Got.bind,St.num]
-        have sa : Same st ((s.any).2.saw b) := same.trans ((same_any (st := s)).trans same_saw)
-        rw [fact]
-        exact ⟨⟨sa.cov hc,h.typ.same sa,sa.tab h.tab,fun q hq => h.more.same sa q (hm.symm.trans hq)⟩,
-          live.same sa,⟨⟨by simp,by simp,by simp [refs],by simp [codesOf],by simp [refs]⟩,by simp [refs]⟩,.int destTy,_,rfl⟩
-      · subst v
-        simp only [Part.make,find,hr,bind,Got.bind,St.num]
-        have sa : Same st (s.saw b) := same.trans same_saw
-        rw [fact]
-        exact ⟨⟨sa.cov hc,h.typ.same sa,sa.tab h.tab,fun q hq => h.more.same sa q (hm.symm.trans hq)⟩,
-          live.same sa,⟨⟨by simp,by simp,by simp [refs],by simp [codesOf],by simp [refs]⟩,by simp [refs]⟩,.int destTy,_,rfl⟩
-    · cases bad
 
 theorem open_start_core_live {S : World} {pr : Prog} {c : Cx} {g : Call} {k : Nat}
     {ρ : Env} {st : St} {w : W} {p : Place} {t : Ty} {b : Bool} {d : List Nat}
@@ -342,1072 +113,635 @@ theorem open_start_core_live {S : World} {pr : Prog} {c : Cx} {g : Call} {k : Na
     exact ⟨⟨same.cov hc,h.typ.same same,same.tab h.tab,
       fun q hq => h.more.same same q (hm.symm.trans hq)⟩,live.same same,fnd,right⟩
 
-end Ku.Event.Revised
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
+/-! ## More may be known of marks -/
 
-def rootFound (c : Cx) (r : Root) : Found :=
-  { at_ := [{loc := rootLoc r, w := true}], ty := rootTy c r, via := [rootLoc r] }
+theorem cov_more_marks {g : Call} {ρ : Env} {st : St} {f : Fact} {l : List MF}
+    (h : Cov g ρ st f) : Cov g ρ st {f with marks := l ++ f.marks} := by
+  refine {h with marks := ?_,made := ?_,classes := ?_}
+  · intro z n v k a s e hv hk
+    obtain ⟨m,h1,h2⟩ := h.marks z n v k a s e hv hk
+    exact ⟨m,List.mem_append_right _ h1,h2⟩
+  · obtain ⟨m,h1,h2⟩ := h.made
+    exact ⟨m,List.mem_append_right _ h1,h2⟩
+  · intro z v a h1 h2 h3 r hr h4
+    obtain ⟨m,h5,h6⟩ := h.classes z v a h1 h2 h3 r hr h4
+    exact ⟨m,List.mem_append_right _ h5,h6⟩
 
-end Ku.Event.Revised
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-set_option maxHeartbeats 500000
+def addMarks (l : List MF) (w : W) : W := {w with f := {w.f with marks := l ++ w.f.marks}}
 
-def numOpenNames (l : List (Nat × NumE)) : List (Nat × Part) :=
-  l.map fun (x,e) => (x,.num e)
+/-- `openMarksJ`, as what it does to the state. -/
+def openMarksW (c : Cx) (r : Found) (marks : List Nat) (x : Nat) (w : W) : W :=
+  if marky c.D (c.f.types.getD x .void) then
+    let w := addMarks ((w.f.marks.filter fun (m : MF) => marks.contains m.var).map (fun m => { m with var := 1000005 })) w
+    if marks.isEmpty && (match r.ty with | .enum .. => true | _ => false) then addMarks [⟨1000005, [], [], [], []⟩] w else w
+  else w
 
-def numOpenGots (l : List (Nat × NumE)) : List (Nat × Judge.Got) :=
-  l.map fun (x,_) => (x,{})
+def openGot (c : Cx) (x : Nat) (G : Judge.Got) : Judge.Got :=
+  {G with marks := if marky c.D (c.f.types.getD x .void) then [1000005] else []}
 
-theorem num_part_got (c : Cx) (w : W) (p : NumE) :
-    (part (.num p) true c w).1 = {} := by
-  cases p with
-  | cut lo hi e =>
-    cases e with
-    | at_ q => exact open_num_got c w q lo hi
-    | any | lit | len | bin | cut =>
-      all_goals
-        unfold part
-        simp [bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure]
-        split <;> rfl
-  | any | lit | at_ | len | bin =>
-    all_goals
-      unfold part
-      simp [bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure]
-      split <;> rfl
+theorem openMarks_eq (c : Cx) (r : Found) (marks : List Nat) (x : Nat) (w : W) :
+    (openMarksJ c r marks x c w).2 = openMarksW c r marks x w := by
+  unfold openMarksJ openMarksW
+  split
+  · generalize r.ty = t; cases t <;> cases marks <;> rfl
+  · rfl
 
-theorem open_parts_numeric_gots (c : Cx) (asked : Option (Place × List Nat × List Loc))
-    (l : List (Nat × NumE)) (acc : Bool × List (Nat × Judge.Got)) (w : W) :
-    (openPartsFromJ asked (numOpenNames l) acc c w).1 =
-    (acc.1,acc.2 ++ numOpenGots l) := by
-  induction l generalizing acc w with
-  | nil =>
-    rw [numOpenNames, List.map_nil,openPartsFrom_nil]
-    simp [numOpenGots]
-  | cons x tail ih =>
-    obtain ⟨x,e⟩ := x
-    change (openPartsFromJ asked ((x,.num e)::numOpenNames tail) acc c w).1 =
-      (acc.1,acc.2 ++ (x,({} : Judge.Got)) :: numOpenGots tail)
-    rw [openPartsFrom_cons,ih,num_part_got]
-    simp [tookPart,List.append_assoc]
+theorem openBindOne_eq (c : Cx) (r : Found) (marks : List Nat) (x : Nat) (G : Judge.Got) (w : W) :
+    (openBindOneJ c r marks (x,G) c w).2 = (gets x (openGot c x G) c (openMarksW c r marks x w)).2 := by
+  unfold openBindOneJ openMarksW openGot
+  split
+  · generalize r.ty = t; cases t <;> cases marks <;> rfl
+  · rfl
 
-/-- Each numeric name contributes a plain default Got, and receives
-exactly one delayed gets. No marks originate in numeric names. -/
-def numOpenGets (l : List (Nat × NumE)) : J Unit :=
-  l.forM fun (x,_) => gets x {}
+theorem openMarksW_core {c : Cx} {g : Call} {ρ : Env} {st : St} {r : Found} {marks : List Nat} {x : Nat} {w : W}
+    (h : AtCore c g ρ st w.f) : AtCore c g ρ st (openMarksW c r marks x w).f := by
+  have one : ∀ (l : List MF) (w : W), AtCore c g ρ st w.f → AtCore c g ρ st (addMarks l w).f :=
+    fun _ _ h => ⟨cov_more_marks h.cov,h.typ,h.tab,h.more⟩
+  unfold openMarksW
+  split
+  · dsimp only
+    by_cases e : (marks.isEmpty && (match r.ty with | .enum .. => true | _ => false)) = true
+    · rw [ite_eq_left e]; exact one _ _ (one _ _ h)
+    · rw [ite_eq_right e]; exact one _ _ h
+  · exact h
 
-theorem open_bind_numeric_gots {c : Cx} {r : Found} {marks : List Nat}
-    {l : List (Nat × NumE)}
-    (plain : ∀ x ∈ l, marky c.D (c.f.types.getD x.1 .void) = false) :
-    openBindJ c r marks (numOpenGots l) = numOpenGets l := by
-  rw [openBindJ_forM]
-  induction l with
+theorem openMarksW_ok {c : Cx} {r : Found} {marks : List Nat} {x : Nat} {w : W}
+    (h : Ok c (openMarksW c r marks x w)) : Ok c w := by
+  unfold openMarksW at h
+  split at h
+  · dsimp only at h
+    by_cases e : (marks.isEmpty && (match r.ty with | .enum .. => true | _ => false)) = true
+    · rw [ite_eq_left e] at h; exact h
+    · rw [ite_eq_right e] at h; exact h
+  · exact h
+
+/-! ## One name after the other -/
+
+/-- What one name needs of its part: made where it is, it is of the type of the name and as the judge says. -/
+def OpenPartRule (S : World) (c : Cx) (g : Call) (k : Nat) (d : List Nat) (ρ : Env) (st : St)
+    (p : Place) (a : Base.At) (q : Part) (t : Ty) (w : W) : Prop :=
+  AtCore c g ρ st w.f → Live S g k ρ st d → AskT g.S g.T k (some (p,a)) → Ok c (part q true c w).2 →
+  Safe (q.make st ρ (some (p,a))) fun (v,s) =>
+    AtCore c g ρ s (part q true c w).2.f ∧ Live S g k ρ s d ∧ Said g ρ s v t (part q true c w).1.v ∧
+      Fits g.S false g.T v t ∧ ScalarReady t v ∧ (part q true c w).1.v.has = .full
+
+/-- The judge's state when a name is about to get its part, and when it has it. -/
+def openGetW (c : Cx) (r : Found) (marks : List Nat) (x : Nat) (q : Part) (w : W) : W := openMarksW c r marks x (part q true c w).2
+def openNextW (c : Cx) (r : Found) (marks : List Nat) (x : Nat) (q : Part) (w : W) : W :=
+  (gets x (openGot c x (part q true c w).1) c (openGetW c r marks x q w)).2
+def openNamesW (c : Cx) (r : Found) (marks : List Nat) : List (Nat × Part) → W → W
+  | [],w => w
+  | (x,q)::l,w => openNamesW c r marks l (openNextW c r marks x q w)
+
+theorem openNames_eq (c : Cx) (r : Found) (marks : List Nat) (l : List (Nat × Part)) (w : W) :
+    (l.forM (openStepJ c r marks) c w).2 = openNamesW c r marks l w := by
+  induction l generalizing w with
   | nil => rfl
-  | cons x tail ih =>
-    obtain ⟨x,e⟩ := x
-    have hx := plain (x,e) (by simp)
-    have rest := ih (fun y hy => plain y (List.mem_cons_of_mem _ hy))
-    change (((x,({} : Judge.Got)) :: numOpenGots tail).forM (openBindOneJ c r marks)) =
-      ((numOpenGets ((x,e)::tail)))
-    simp only [List.forM,numOpenGets]
-    rw [openBindOne_plain hx]
-    have eq : (numOpenGots tail).forM (openBindOneJ c r marks) = numOpenGets tail := rest
-    rw [eq]
+  | cons x l ih =>
+    obtain ⟨x,q⟩ := x
+    show (l.forM (openStepJ c r marks) c (openStepJ c r marks (x,q) c w).2).2 = _
+    rw [ih]
+    show openNamesW c r marks l (openBindOneJ c r marks (x,(part q true c w).1) c (part q true c w).2).2 = _
+    rw [openBindOne_eq]
     rfl
 
-/-- This is the judge's state after *all* numeric parts, before any gets. -/
-def numOpenMid (c : Cx) (w : W) (p : Place) (l : List (Nat × NumE)) : W :=
-  let s := (there p false c w).2
-  (openPartsFromJ s.f.asked (numOpenNames l) (false,[]) c s).2
+/-- What the names need, each in the memory that the ones before it left. -/
+def OpenNamesRules (S : World) (c : Cx) (g : Call) (k : Nat) (d : List Nat) (m : Fun) (e : Ev) (p : Place) (a : Base.At)
+    (r : Found) (marks : List Nat) : List (Nat × Part) → W → Env → St → Prop
+  | [],_,_,_ => True
+  | (x,q)::l,w,ρ,st =>
+    x ∈ writesSlot e.what ∧ Ok c (part q true c w).2 ∧ Ok c (openNextW c r marks x q w) ∧
+    (assignSiteCheck c.f m e d (openGetW c r marks x q w).f = true ∧ arenaNamesCheck (openGetW c r marks x q w).f = true) ∧
+    (∀ g', Grown g g' → AtCore c g' ρ st w.f → Live S g' k ρ st d →
+      g'.S.ty k x = handTy c x ∧ OpenPartRule S c g' k d ρ st p a q (handTy c x) w ∧
+      ∀ v s, q.make st ρ (some (p,a)) = .ok (v,s) → AtCore c g' ρ s (part q true c w).2.f → Live S g' k ρ s d →
+        AssignAfterContracts c g' k ρ s (openGetW c r marks x q w) x v (openGot c x (part q true c w).1)) ∧
+    ∀ v s s' ρ', q.make st ρ (some (p,a)) = .ok (v,s) → Base.set s ρ x v = .ok (s',ρ') →
+      OpenNamesRules S c g k d m e p a r marks l (openNextW c r marks x q w) ρ' s'
 
-def numOpenStored (c : Cx) (w : W) (p : Place) (l : List (Nat × NumE)) : W :=
-  (numOpenGets l c (numOpenMid c w p l)).2
+theorem open_names_core {S : World} {c : Cx} {g g' : Call} {k : Nat} {d : List Nat} {m : Fun} {e : Ev}
+    {p : Place} {a : Base.At} {r : Found} {marks : List Nat} {l : List (Nat × Part)} {w : W} {ρ : Env} {st : St}
+    (he : e ∈ m.evs) (grow : Grown g g') (h : AtCore c g' ρ st w.f) (live : Live S g' k ρ st d)
+    (ask : AskT g'.S g'.T k (some (p,a)))
+    (rules : OpenNamesRules S c g k d m e p a r marks l w ρ st) :
+    Safe (l.foldlM (openE p a) (st,ρ)) fun (s,ρ') =>
+      ∃ g'', Grown g g'' ∧ AtCore c g'' ρ' s (openNamesW c r marks l w).f ∧ Live S g'' k ρ' s d := by
+  induction l generalizing w g' ρ st with
+  | nil => exact ⟨g',grow,h,live⟩
+  | cons y l ih =>
+    obtain ⟨x,q⟩ := y
+    obtain ⟨hx,ok,okGets,check,now,next⟩ := rules
+    obtain ⟨world,rule,assign⟩ := now g' grow h live
+    have eq : ((x,q)::l).foldlM (openE p a) (st,ρ) =
+        (q.make st ρ (some (p,a))).bind fun (v,s) => (Base.set s ρ x v).bind fun sr => l.foldlM (openE p a) sr := by
+      rw [List.foldlM_cons]
+      simp only [openE,bind]
+      cases q.make st ρ (some (p,a)) <;> rfl
+    rw [eq]
+    refine Safe.bind (rule h live ask ok) fun (v,s) hv ⟨ha,hl,hs,hfit,hscalar,full⟩ => ?_
+    have set := assign_checked_grow_core (openMarksW_core (r := r) (marks := marks) (x := x) ha) hl (world.symm ▸ hfit)
+      (world.symm ▸ hscalar) world (G := openGot c x (part q true c w).1) hs full he hx check (assign v s hv ha hl) okGets
+    refine Safe.bind set fun (s',ρ') hset ⟨g'',gg,_,ha',hl'⟩ => ?_
+    refine ih (grow.trans gg) ha' hl' ?_ (next v s s' ρ' hv hset)
+    obtain ⟨T,rfl,le⟩ := gg
+    exact ask.le le
 
-theorem open_numeric_judge {c : Cx} {i : Nat} {w : W} {e : Ev} {p : Place}
-    {l : List (Nat × NumE)}
-    (hj : (c.f.evs.getD i default).what = .open_ p (numOpenNames l) false)
-    (gone : c.f.gone.map (·.getD i []) = some e.gone)
-    (plain : ∀ x ∈ l, marky c.D (c.f.types.getD x.1 .void) = false) :
-    judgeAfter c i w = (cleanJ e.gone c (numOpenStored c (reset w i) p l)).2 := by
+/-! ## What is left is given up -/
+
+/-- What was looked into has no value any more, and its marks are gone. -/
+theorem tri_openRest {c : Cx} {r : Found} {y : Nat} {asked : Option (Place × List Nat × List Loc)}
+    {names : List (Nat × Part)} {took apart : Bool} {f : Fact} (go : (took || apart) = true) :
+    Tri c (fun w => w.f = f) (openRestJ c r (some y) asked names took apart) fun _ w => Went y f w.f ∧ w.f.more = none := by
+  unfold openRestJ
+  simp only [go,ite_true]
+  refine tri_bind (Q := fun _ w => w.f = f) ?_ fun _ => ?_
+  · refine tri_for (I := fun _ w => w.f = f) fun x _ b => ?_
+    obtain ⟨s,t⟩ := x
+    dsimp only
+    exact tri_ite (fun _ => by_seq tri_err fun _ => tri_pure fun _ h => h) fun _ => tri_pure fun _ h => h
+  · have move : Tri c (fun w => w.f = f) (moveOut y) fun _ w => Went y f w.f ∧ w.f.more = none := by
+      have fix : ∀ H, Tri c (fun w => w.f = f ∧ w.held = H) (moveOut y) fun _ w => Went y f w.f ∧ w.held = H ∧ ∀ A ∈ H, Off y A.loans :=
+        fun H => tri_moveOut
+      exact ⟨(fix []).mono,fun w h ok => ⟨((fix w.held).spec w ⟨h,rfl⟩ ok).1,(tri_move_more_none (c := c) (x := y) (over := false)).spec w trivial ok⟩⟩
+    refine tri_bind move fun _ => tri_upd fun f' h => ?_
+    exact ⟨⟨h.1.size,h.1.vs,h.1.it,h.1.outs,h.1.flags,h.1.rest,h.1.asked⟩,h.2⟩
+
+/-- H/G, for what is given up: nobody else leads there, it is the arena of no node, and marks and numbers after it. -/
+structure GiveUpRule (g : Call) (ρ : Env) (st : St) (f : Fact) (y : Nat) : Prop where
+  lone : ∀ o, ρ.lookup y = some o → Lone g ρ y o
+  arena : ∀ o, ρ.lookup y = some o → NoArenaAt st o
+  aside : ∀ o s, ρ.lookup y = some o → st.write {o := o} .none = .ok s → Aside g ρ s f
+
+theorem spend_eq {st : St} {a : Base.At} (way : a.way = []) :
+    st.spend a = (st.read a).bind fun v => (v.left.foldl St.loses st).write {o := a.o} .none := by
+  unfold St.spend
+  show ((st.read a).bind fun v => (v.left.foldl St.loses st).write a .none) = _
+  have e : ∀ (s : St) (v : Val), s.write a v = s.write {o := a.o} v := by intro s v; simp only [St.write,way]
+  simp only [e]
+
+theorem give_up_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {d : List Nat}
+    {f f' : Fact} {a : Base.At} {y : Nat}
+    (h : AtCore c g ρ st f) (live : Live S g k ρ st d)
+    (full : (f.vs.getD y {}).has = .full) (at_ : ρ.lookup y = some a.o) (way : a.way = [])
+    (went : Went y f f') (more : f'.more = none) (rule : GiveUpRule g ρ st f' y) :
+    Safe (st.spend a) fun s => AtCore c g ρ s f' ∧ Live S g k ρ s d ∧ ∃ t, st.write {o := a.o} .none = .ok t ∧ Alike t s := by
+  obtain ⟨o,b,ho,hb,hlive⟩ := h.cov.there y full
+  have eo : o = a.o := Option.some.inj (ho.symm.trans at_)
+  subst eo
+  rw [spend_eq way]
+  have read : st.read a = .ok b.val := by simp [St.read,St.obj,hb,hlive,way,bind,Got.bind,Val.get]
+  rw [read]
+  show Safe ((b.val.left.foldl St.loses st).write {o := a.o} .none) _
+  have same : Same st (b.val.left.foldl St.loses st) := same_foldl (fun _ _ => same_loses) _
+  generalize b.val.left.foldl St.loses st = s0 at same
+  have hb0 : s0.objs[a.o]? = some b := by rw [same.objs]; exact hb
+  have wr : ∀ z : St, z.objs[a.o]? = some b → ∃ s, z.write {o := a.o} .none = .ok s := by
+    intro z hz
+    simp [St.write,St.obj,hz,hlive,bind,Got.bind,Val.set]
+  obtain ⟨s,hw⟩ := wr s0 hb0
+  obtain ⟨t,ht⟩ := wr st hb
+  rw [hw]
+  have last : Lasts st t := hand_write_lasts ht (rule.arena _ at_)
+  have left := write_left ht last
+  have ⟨typ,tab⟩ := move_typ_tab_core h.typ h.tab live.fine.mem at_ (live.toLiveBase.local_bound at_) ht last
+  have fine := live.fine.write (live.fine.var_ty at_) (.none rfl) ht
+  have live' := live.grown_same_env (Grown.refl _) fine (write_asked ht) (write_small ht)
+    (Settled.write live.settled ht (fun _ _ _ => scalar_ready_none _)) last (live.arenas.write ht)
+  have cov : Cov g ρ t f' := gone_cov h.cov left (rule.lone _ at_) h.tab went (rule.aside _ t at_ ht)
+  have alike : Alike t s := by
+    simp only [St.write,St.obj,hb,hb0,hlive,bind,Got.bind,Val.set,ite_true,Got.ok.injEq] at ht hw
+    subst ht hw
+    exact Alike.of_same ⟨by simp only [same.objs,same.now],by simp only [same.now],same.last,same.asked,same.small⟩
+  have core : AtCore c g ρ t f' := ⟨cov,typ,tab,More.none more⟩
+  exact ⟨core.alike alike more,live'.alike alike,t,ht,alike⟩
+
+/-! ## The event -/
+
+theorem openHead_there (c : Cx) (p : Place) (w : W) :
+    (openHeadJ p c w).2 = (there p false c w).2 ∧ (openHeadJ p c w).1.1 = (there p false c w).1 := ⟨rfl,rfl⟩
+
+theorem openSerial_eq (c : Cx) (p : Place) (names : List (Nat × Part)) (apart : Bool) (w : W) :
+    (openSerialJ p names apart c w).2 =
+      (openRestJ c (openHeadJ p c w).1.1 (openHeadJ p c w).1.2.1 (openHeadJ p c w).1.2.2.2 names (names.any fun x => tookPart x.2) apart c
+        (openNamesW c (openHeadJ p c w).1.1 (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2)).2 := by
+  rw [← openNames_eq]
+  rfl
+
+theorem openFinish_eq (c : Cx) (r : Found) (v : Option Nat) (asked : Option (Place × List Nat × List Loc))
+    (names : List (Nat × Part)) (took apart : Bool) (gone : List (Nat × Bool)) :
+    openFinishJ c r v asked names took apart gone = openRestJ c r v asked names took apart >>= fun _ => cleanJ gone := by
+  unfold openFinishJ openRestJ cleanJ
+  by_cases go : (took || apart) = true
+  · simp only [go,ite_true]
+    cases v with
+    | some x => simp only [bind_assoc]
+    | none =>
+      simp only [bind_assoc]
+      congr 1
+      funext o
+      cases o <;> simp [pure_bind]
+  · simp only [go,ite_false,pure_bind,Bool.false_eq_true]
+
+/-- The judge's own order, and then it cleans up. -/
+theorem open_judge_mid {c : Cx} {i : Nat} {w : W} {e : Ev} {p : Place} {names : List (Nat × Part)} {apart : Bool}
+    (hj : (c.f.evs.getD i default).what = .open_ p names apart)
+    (gone : c.f.gone.map (·.getD i []) = some e.gone) :
+    judgeAfter c i w = (cleanJ e.gone c (openMidJ p names apart c (reset w i)).2).2 := by
   unfold judgeAfter reset
   rw [gone,open_judge hj]
   unfold openFullJ
-  simp only [openPartsJ_eq]
-  generalize h0 : {w with gone := [],ends := false,now := i} = w0
-  unfold numOpenStored numOpenMid
-  simp only [ReaderT.run,StateT.run,bind,ReaderT.bind,StateT.bind,isOwned,ofD,read,readThe,MonadReaderOf.read,ReaderT.read,
-    get,getThe,MonadStateOf.get,liftM,monadLift,MonadLift.monadLift,StateT.get,
-    pure,ReaderT.pure,StateT.pure]
-  generalize hr : there p false c w0 = result
-  obtain ⟨r,s⟩ := result
-  simp only [Prod.fst,Prod.snd]
-  generalize hp : openPartsFromJ s.f.asked (numOpenNames l) (false,[]) c s = result
-  obtain ⟨⟨took,gots⟩,s'⟩ := result
-  have h := open_parts_numeric_gots c s.f.asked l (false,[]) s
-  rw [hp] at h
-  simp only [Prod.fst,Prod.snd,List.nil_append,Prod.mk.injEq] at h
-  obtain ⟨rfl,rfl⟩ := h
-  simp only [Prod.fst,Prod.snd,open_bind_numeric_gots plain,openFinish_no_move]
+  simp only [openFinish_eq]
   rfl
 
-/-- The fact update for a plain default numeric value in a previously
-empty destination. This is extracted from actual gets, not postulated. -/
-def plainNumGet (c : Cx) (x : Nat) (f : Fact) : Fact :=
-  { f with vs := f.vs.setIfInBounds x { has := .full }
-           flags := f.flags.filter (·.1 != x)
-           asked := match f.asked with | some (p,l,v) => if v.contains (.var x) then none else some (p,l,v) | none => none
-           nums := c.loses x f.nums }
+theorem set_lookup {st s : St} {ρ ρ' : Env} {x y : Nat} {v : Val}
+    (h : Base.set st ρ x v = .ok (s,ρ')) (ne : y ≠ x) : ρ'.lookup y = ρ.lookup y := by
+  unfold Base.set at h
+  split at h
+  · simp only [bind] at h
+    obtain ⟨_,_,h⟩ := Got.bind_ok h
+    obtain ⟨_,_,h⟩ := Got.bind_ok h
+    cases h; rfl
+  · cases h
+    simp [List.lookup,show (y == x) = false by simpa using ne]
 
-theorem fit_default_got (D : Defs) (t : Ty) :
-    fitG D t {} = {} := by
-  simp [fitG,un]
+theorem openE_lookup {p : Place} {a : Base.At} {l : List (Nat × Part)} {st s : St} {ρ ρ' : Env} {y : Nat}
+    (h : l.foldlM (openE p a) (st,ρ) = .ok (s,ρ')) (ne : ∀ x ∈ l, y ≠ x.1) : ρ'.lookup y = ρ.lookup y := by
+  induction l generalizing st ρ with
+  | nil => cases h; rfl
+  | cons x l ih =>
+    rw [List.foldlM_cons] at h
+    obtain ⟨⟨s1,ρ1⟩,h1,h⟩ := Got.bind_ok h
+    simp only [openE,bind] at h1
+    obtain ⟨_,_,h1⟩ := Got.bind_ok h1
+    exact (ih h fun z hz => ne z (List.mem_cons_of_mem _ hz)).trans (set_lookup h1 (ne x (by simp)))
 
-/-- A read leaves an empty destination and a just-installed, loan-free
-numeric destination unchanged. -/
-theorem left_empty_get {c : Cx} {now x : Nat} {a : Loan} {by_ : List Nat} {v : VF}
-    (h : v.has = .none) :
-    c.left now a .read by_ x v = v := by
-  simp [Cx.left,VF.has_,h]
+/-- The names that an `open_` gives, the program and the judge in hand: where it begins, what each name needs, and what is given up. -/
+structure OpenNamesReady (S : World) (pr : Prog) (c : Cx) (g : Call) (k : Nat) (d : List Nat) (fn : Fun) (e : Ev) (ρ : Env) (st : St)
+    (p : Place) (names : List (Nat × Part)) (apart : Bool) (w : W) : Prop where
+  copies : (names.any fun x => tookPart x.2) = false
+  /-- the machine's order comes out at the same -/
+  same : (openMidJ p names apart c w).2.f = (openSerialJ p names apart c w).2.f
+  okSerial : Ok c (openSerialJ p names apart c w).2
+  rules : ∀ a s, st.find ρ (knownE st p) p = .ok (a,s) →
+    OpenNamesRules S c g k d fn e p a (openHeadJ p c w).1.1 (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2 ρ s
+  /-- what is taken apart is a variable that has one owner, and it is given up -/
+  left : apart = true → ∃ y, p = ⟨.var y,[]⟩ ∧ pr.solo k y = true ∧ (openHeadJ p c w).1.2.1 = some y ∧ (∀ x ∈ names, y ≠ x.1) ∧
+    ((openNamesW c (openHeadJ p c w).1.1 (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2).f.vs.getD y {}).has = .full ∧
+    ∀ a s g' s' ρ', st.find ρ (knownE st p) p = .ok (a,s) → names.foldlM (openE p a) (s,ρ) = .ok (s',ρ') → Grown g g' →
+      AtCore c g' ρ' s' (openNamesW c (openHeadJ p c w).1.1 (openHeadJ p c w).1.2.2.1 names (openHeadJ p c w).2).f → Live S g' k ρ' s' d →
+        GiveUpRule g' ρ' s' (openSerialJ p names apart c w).2.f y
 
-theorem left_full_numeric {c : Cx} {now x : Nat} {a : Loan} {by_ : List Nat} :
-    c.left now a .read by_ x {has := .full} = {has := .full} := by
-  simp [Cx.left,VF.has_,VF.spoilt]
-
-/-- At the Fact level, a read commutes with a plain numeric installation:
-the new loan-free variable cannot be spoiled by that read. -/
-theorem plain_get_read_commute (c : Cx) (now x : Nat) (a : Loan)
-    (by_ : List Nat) (busy : Bool) (f : Fact) :
-    c.actOn now a .read by_ busy (plainNumGet c x f) =
-      plainNumGet c x (c.actOn now a .read by_ busy f) := by
-  cases busy
-  · rfl
-  · have vs :
-        (f.vs.setIfInBounds x {has := .full}).mapIdx (c.left now a .read by_) =
-        (f.vs.mapIdx (c.left now a .read by_)).setIfInBounds x {has := .full} := by
-      apply Array.ext
-      · simp
-      · intro y hy hz
-        simp only [Array.size_mapIdx,Array.size_setIfInBounds] at hy hz
-        have eq :
-           ((f.vs.setIfInBounds x {has := .full}).mapIdx (c.left now a .read by_)).getD y {} =
-           ((f.vs.mapIdx (c.left now a .read by_)).setIfInBounds x {has := .full}).getD y {} := by
-          rw [getD_mapIdx_eq,Array.size_setIfInBounds,getD_set,getD_set,Array.size_mapIdx,getD_mapIdx_eq]
-          by_cases hx : x = y ∧ x < f.vs.size
-          · obtain ⟨rfl,hh⟩ := hx
-            simp [hh,left_full_numeric]
-          · simp [hx,hy]
-        simpa [Array.getD_eq_getD_getElem?,hy,hz] using eq
-    simp [Cx.actOn,plainNumGet,vs]
-
-end Ku.Event.Revised
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-
-/-- Explicit named variant field of a root. This is the actual Found
-returned by the named field step; the root type fixes its semantic path. -/
-def variantRootFound (c : Cx) (r : Root) (tag field : Nat) : Found :=
-  (rootFound c r).on
-    (.in_ (match (rootFound c r).ty with | .enum j _ => j+1 | _ => 0) tag field)
-    (Ty.of_ c.D tag field (rootFound c r).ty)
-
-def variantRootLoan (c : Cx) (r : Root) (tag field : Nat) : Loan :=
-  {loc := rootLoc r, w := true, way := [.in_ (match rootTy c r with | .enum j _ => j+1 | _ => 0) tag field]}
-
-theorem gets_empty_num_state {c : Cx} {w : W} {x : Nat}
-    (empty : (w.f.vs.getD x {}).has = .none)
-    (scalar : (shares c.D (handTy c x) || views c.D (handTy c x)) = false) :
-    (gets x {} c w).2 = {w with f := plainNumGet c x w.f} := by
-  have empty' : (w.f.vs[x]?.getD {}).has = .none := by simpa using empty
-  have s1 : shares c.D (c.f.types[x]?.getD .void) = false := by
-    have h := (Bool.or_eq_false_iff.mp scalar).1
-    simpa [handTy] using h
-  have s2 : views c.D (c.f.types[x]?.getD .void) = false := by
-    have h := (Bool.or_eq_false_iff.mp scalar).2
-    simpa [handTy] using h
-  have hclear : (clears x (handTy c x) {} c w).2 = w := by
-    unfold clears vf
-    simp [bind,ReaderT.bind,StateT.bind,get,getThe,MonadStateOf.get,liftM,monadLift,MonadLift.monadLift,StateT.get,
-      empty', pure,ReaderT.pure,StateT.pure]
-  unfold gets
-  simp only [ReaderT.run,StateT.run,bind,ReaderT.bind,StateT.bind,ty,fit,ofD,read,readThe,MonadReaderOf.read,ReaderT.read,
-    pure,ReaderT.pure,StateT.pure]
-  rw [fit_default_got]
-  generalize hcl : clears x (handTy c x) {} c w = out
-  obtain ⟨v,s⟩ := out
-  have se : s = w := by rw [hcl] at hclear; exact hclear
-  subst s
-  unfold knows loses plainNumGet
-  simp [upd,modify,modifyGet,MonadStateOf.modifyGet,StateT.modifyGet,liftM,monadLift,MonadLift.monadLift,ReaderT.run,StateT.run,bind,ReaderT.bind,StateT.bind,read,readThe,MonadReaderOf.read,ReaderT.read,
-    pure,ReaderT.pure,StateT.pure,scalar,s1,s2,List.forM]
-  cases w.f.asked <;> rfl
-
-theorem read_keeps_empty {c : Cx} {f : Fact} {x now : Nat} {a : Loan} {by_ : List Nat}
-    (empty : (f.vs.getD x {}).has = .none) :
-    ((c.actOn now a .read by_ true f).vs.getD x {}).has = .none := by
-  simp only [Cx.actOn,beq_self_eq_true,ite_true,getD_mapIdx_eq]
-  by_cases hx : x < f.vs.size
-  · rw [if_pos hx,left_empty_get empty]; exact empty
-  · simp [hx]
-
-end Ku.Event.Revised
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-set_option maxHeartbeats 1000000
-
-def variantReadSum (c : Cx) (r : Root) (s : Sum) : Sum :=
-  if mineB c (rootLoc r) || cloB c (rootLoc r) then s
-  else {s with touch := un s.touch [rootLoc r]}
-
-def variantReadState (c : Cx) (r : Root) (tag field : Nat) (w : W) : W :=
-  {w with f := c.actOn w.now (variantRootLoan c r tag field) .read [] true w.f,
-          sum := variantReadSum c r w.sum}
-
-def RootUsable (r : Root) (w : W) : Prop :=
-  match r with | .var x => (w.f.vs.getD x {}).has = .full | .glob _ => True
-
-/-- With a known singleton discriminator, a usable root, and nothing
-held in transit, the actual named field read updates only Fact and
-the touch summary. In particular no error is introduced. -/
-theorem variant_read_state {c : Cx} {w : W} {r : Root} {tag field : Nat} {ls : List Loc}
-    (usable : RootUsable r w)
-    (asked : w.f.asked = some (⟨r,[]⟩,[tag],ls))
-    (held : w.held = []) :
-    (there ⟨r,[.in_ tag field none]⟩ true c w).2 = variantReadState c r tag field w := by
-  unfold there find begun stepsOn
-  have full : ∀ x, r = .var x → (w.f.vs[x]?.getD {}).has = .full := by
-    intro x hx; subst r; simpa [RootUsable] using usable
-  cases r with
-  | var x =>
-    have hx := full x rfl
-    cases hm : c.f.mine[x]?.getD true <;> simp [stepsOn,stepOn,knownE,rootFound,variantRootFound,variantRootLoan,Found.on,S.join,rootLoc,rootTy,usableAt,
-      Judge.usable,vf,act,told,passed,holders,touch,mine,ofClo,mineB,cloB,variantReadState,variantReadSum,
-      bind,ReaderT.bind,StateT.bind,ReaderT.run,StateT.run,get,getThe,MonadStateOf.get,
-      read,readThe,MonadReaderOf.read,ReaderT.read,pure,ReaderT.pure,StateT.pure,
-      upd,tell,modify,modifyGet,MonadStateOf.modifyGet,StateT.modifyGet,StateT.get,liftM,monadLift,MonadLift.monadLift,
-      List.forM,ForM.forM,-List.forM_eq_forM,asked,hx,held,hm] <;> try rfl
-  | glob x =>
-    simp [stepsOn,stepOn,knownE,rootFound,variantRootFound,variantRootLoan,Found.on,S.join,rootLoc,rootTy,usableAt,
-      Judge.usable,vf,act,told,passed,holders,touch,mine,ofClo,mineB,cloB,variantReadState,variantReadSum,
-      bind,ReaderT.bind,StateT.bind,ReaderT.run,StateT.run,get,getThe,MonadStateOf.get,
-      read,readThe,MonadReaderOf.read,ReaderT.read,pure,ReaderT.pure,StateT.pure,
-      upd,tell,modify,modifyGet,MonadStateOf.modifyGet,StateT.modifyGet,StateT.get,liftM,monadLift,MonadLift.monadLift,
-      List.forM,ForM.forM,-List.forM_eq_forM,asked,held] <;> try rfl
-
-/-- Installing an empty numeric name outside the read root and the
-Asked loan set preserves the preconditions for the next named read. -/
-theorem plainNumGet_root_usable {c : Cx} {w : W} {r : Root} {x : Nat}
-    (hr : RootUsable r w) (distinct : r ≠ .var x) :
-    RootUsable r {w with f := plainNumGet c x w.f} := by
-  cases r with
-  | glob g => trivial
-  | var y =>
-    change (w.f.vs.getD y {}).has = .full at hr
-    change ((w.f.vs.setIfInBounds x {has := .full}).getD y {}).has = .full
-    rw [getD_set]
-    simp only [show x ≠ y by intro eq; subst y; exact distinct rfl, false_and, ite_false]; exact hr
-
-theorem plainNumGet_asked_same {c : Cx} {w : W} {r : Root} {tag x : Nat} {ls : List Loc}
-    (asked : w.f.asked = some (⟨r,[]⟩,[tag],ls))
-    (off : .var x ∉ ls) :
-    (plainNumGet c x w.f).asked = w.f.asked := by
-  simp [plainNumGet,asked,off]
-
-end Ku.Event.Revised
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-
-/-- The W-level update of gets for an empty scalar destination. -/
-def numGetState (c : Cx) (x : Nat) (w : W) : W :=
-  {w with f := plainNumGet c x w.f}
-
-theorem variant_num_step_commute (c : Cx) (r : Root) (tag field x : Nat) (w : W) :
-    variantReadState c r tag field (numGetState c x w) =
-    numGetState c x (variantReadState c r tag field w) := by
-  unfold variantReadState numGetState
-  simp only [plain_get_read_commute]
-
-/-- All delayed reads, with no destination installation yet. -/
-def variantReads (c : Cx) (r : Root) (tag : Nat) (l : List (Nat × Nat)) (w : W) : W :=
-  l.foldl (fun s p => variantReadState c r tag p.2 s) w
-
-/-- All installations, in original name order. -/
-def variantGets (c : Cx) (l : List (Nat × Nat)) (w : W) : W :=
-  l.foldl (fun s p => numGetState c p.1 s) w
-
-/-- The order used by the machine: read then install each name. -/
-def variantSerial (c : Cx) (r : Root) (tag : Nat) (l : List (Nat × Nat)) (w : W) : W :=
-  l.foldl (fun s p => numGetState c p.1 (variantReadState c r tag p.2 s)) w
-
-theorem variant_reads_get_commute (c : Cx) (r : Root) (tag x : Nat)
-    (l : List (Nat × Nat)) (w : W) :
-    variantReads c r tag l (numGetState c x w) =
-      numGetState c x (variantReads c r tag l w) := by
-  induction l generalizing w with
-  | nil => rfl
-  | cons a l ih =>
-    simp only [variantReads,List.foldl_cons]
-    rw [variant_num_step_commute]
-    exact ih _
-
-/-- The transformations derived from the actual judge have the same
-final W for arbitrary-length lists in serial or delayed order. This
-algebra does not assert that the actual reads/gets are valid; those
-premises are given by variant_read_state and gets_empty_num_state. -/
-theorem variant_serial_delayed (c : Cx) (r : Root) (tag : Nat)
-    (l : List (Nat × Nat)) (w : W) :
-    variantSerial c r tag l w = variantGets c l (variantReads c r tag l w) := by
-  induction l generalizing w with
-  | nil => rfl
-  | cons a l ih =>
-    simp only [variantSerial,variantGets,variantReads,List.foldl_cons]
-    rw [show List.foldl (fun s p => numGetState c p.1 (variantReadState c r tag p.2 s))
-        (numGetState c a.1 (variantReadState c r tag a.2 w)) l =
-        variantGets c l (variantReads c r tag l (numGetState c a.1 (variantReadState c r tag a.2 w))) from ih _]
-    rw [variant_reads_get_commute]
-    rfl
-
-end Ku.Event.Revised
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-set_option maxHeartbeats 500000
-
-def variantNames (r : Root) (tag : Nat) (lo hi : Nat → Int) (l : List (Nat × Nat)) : List (Nat × NumE) :=
-  l.map fun (x,f) => (x,.cut (lo f) (hi f) (.at_ ⟨r,[.in_ tag f none]⟩))
-
-def VariantReadReady (c : Cx) (r : Root) (tag : Nat) (ls : List Loc) :
-    List (Nat × Nat) → W → Prop
-  | [], _ => True
-  | (_,f)::tl,w =>
-    RootUsable r w ∧ w.f.asked = some (⟨r,[]⟩,[tag],ls) ∧ w.held = [] ∧
-    VariantReadReady c r tag ls tl (variantReadState c r tag f w)
-
-def VariantGetReady (c : Cx) : List (Nat × Nat) → W → Prop
-  | [], _ => True
-  | (x,_)::tl,w =>
-    (w.f.vs.getD x {}).has = .none ∧
-    (shares c.D (handTy c x) || views c.D (handTy c x)) = false ∧
-    VariantGetReady c tl (numGetState c x w)
-
-theorem part_variant_num_state (c : Cx) (w : W) (p : Place) (lo hi : Int) :
-    (part (.num (.cut lo hi (.at_ p))) true c w).2 = (there p true c w).2 := by
-  unfold part
-  simp [discard,Functor.mapConst,StateT.map,bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure]
-  cases there p true c w <;> rfl
-
-/-- Actual openPartsFromJ, including its reset of Asked at every part,
-coincides with the delayed read schedule under the per-part readiness
-conditions. No event safety is assumed. -/
-theorem actual_variant_reads {c : Cx} {r : Root} {tag : Nat} {ls : List Loc}
-    {l : List (Nat × Nat)} {w : W} (lo hi : Nat → Int)
-    (acc : Bool × List (Nat × Judge.Got))
-    (ready : VariantReadReady c r tag ls l w) :
-    (openPartsFromJ (some (⟨r,[]⟩,[tag],ls)) (numOpenNames (variantNames r tag lo hi l)) acc c w).2 =
-      variantReads c r tag l w := by
-  induction l generalizing w acc with
-  | nil => rfl
-  | cons a tl ih =>
-    obtain ⟨x,f⟩ := a
-    obtain ⟨root,asked,held,tail⟩ := ready
-    change (openPartsFromJ (some (⟨r,[]⟩,[tag],ls))
-        ((x,.num (.cut (lo f) (hi f) (.at_ ⟨r,[.in_ tag f none]⟩)))::numOpenNames (variantNames r tag lo hi tl)) acc c w).2 =
-      variantReads c r tag ((x,f)::tl) w
-    rw [openPartsFrom_cons]
-    have hreset : openPartW (some (⟨r,[]⟩,[tag],ls)) w = w := by
-      unfold openPartW
-      rw [← asked]
-    rw [hreset]
-    dsimp only
-    rw [part_variant_num_state,variant_read_state root asked held]
-    exact ih _ tail
-
-/-- Actual numeric gets after all the reads agree with the delayed
-installations under empty-destination and scalar readiness. -/
-theorem actual_variant_gets {c : Cx} {r : Root} {tag : Nat}
-    {l : List (Nat × Nat)} {w : W} (lo hi : Nat → Int)
-    (ready : VariantGetReady c l w) :
-    (numOpenGets (variantNames r tag lo hi l) c w).2 = variantGets c l w := by
-  induction l generalizing w with
-  | nil => rfl
-  | cons a tl ih =>
-    obtain ⟨x,f⟩ := a
-    obtain ⟨empty,scalar,tail⟩ := ready
-    change ((do gets x {}; numOpenGets (variantNames r tag lo hi tl)) c w).2 =
-      variantGets c ((x,f)::tl) w
-    simp only [ReaderT.run,StateT.run,bind,ReaderT.bind,StateT.bind]
-    have hg := gets_empty_num_state empty scalar
-    generalize he : gets x {} c w = v
-    obtain ⟨u,s⟩ := v
-    rw [he] at hg
-    simp only [Prod.snd] at hg
-    subst s
-    exact ih tail
-
-/-- The actual delayed judge part/bind state is the serial schedule
-computed from its extracted updates, for any number of scalar names. -/
-theorem actual_variant_delayed_serial {c : Cx} {r : Root} {tag : Nat} {ls : List Loc}
-    {l : List (Nat × Nat)} {w : W} (lo hi : Nat → Int)
-    (readReady : VariantReadReady c r tag ls l w)
-    (getReady : VariantGetReady c l (variantReads c r tag l w)) :
-    (numOpenGets (variantNames r tag lo hi l) c
-      (openPartsFromJ (some (⟨r,[]⟩,[tag],ls))
-        (numOpenNames (variantNames r tag lo hi l)) (false,[]) c w).2).2 =
-      variantSerial c r tag l w := by
-  rw [actual_variant_reads lo hi (false,[]) readReady,
-      actual_variant_gets lo hi getReady, ← variant_serial_delayed]
-
-theorem numGet_preserves_other_empty {c : Cx} {w : W} {x y : Nat}
-    (distinct : x ≠ y) (empty : (w.f.vs.getD y {}).has = .none) :
-    ((numGetState c x w).f.vs.getD y {}).has = .none := by
-  change ((w.f.vs.setIfInBounds x {has := .full}).getD y {}).has = .none
-  rw [getD_set]
-  simp only [distinct,false_and,ite_false]
-  exact empty
-
-/-- Empty distinct numeric destinations suffice for every delayed
-gets. There is no separate readiness assumption for each prefix. -/
-theorem variant_get_ready_of_distinct {c : Cx} {l : List (Nat × Nat)} {w : W}
-    (distinct : (l.map Prod.fst).Nodup)
-    (empty : ∀ p ∈ l, (w.f.vs.getD p.1 {}).has = .none)
-    (scalar : ∀ p ∈ l, (shares c.D (handTy c p.1) || views c.D (handTy c p.1)) = false) :
-    VariantGetReady c l w := by
-  induction l generalizing w with
-  | nil => trivial
-  | cons a tl ih =>
-    obtain ⟨x,f⟩ := a
-    simp only [List.map_cons,List.nodup_cons] at distinct
-    refine ⟨empty (x,f) (by simp),scalar (x,f) (by simp),?_⟩
-    apply ih distinct.2
-    · intro p hp
-      have ne : x ≠ p.1 := by
-        intro eq
-        apply distinct.1
-        exact eq ▸ List.mem_map_of_mem hp
-      exact numGet_preserves_other_empty ne (empty p (List.mem_cons_of_mem _ hp))
-    · intro p hp
-      exact scalar p (List.mem_cons_of_mem _ hp)
-
-theorem variant_reads_preserve_empty {c : Cx} {r : Root} {tag x : Nat}
-    {l : List (Nat × Nat)} {w : W} (empty : (w.f.vs.getD x {}).has = .none) :
-    ((variantReads c r tag l w).f.vs.getD x {}).has = .none := by
-  induction l generalizing w with
-  | nil => exact empty
-  | cons a tl ih =>
-    apply ih
-    unfold variantReadState
-    exact read_keeps_empty empty
-
-/-- The whole delayed gets readiness follows from the *initial*
-emptiness, distinct names and scalar types: reads preserve emptiness. -/
-theorem variant_get_ready_after_reads {c : Cx} {r : Root} {tag : Nat}
-    {l : List (Nat × Nat)} {w : W}
-    (distinct : (l.map Prod.fst).Nodup)
-    (empty : ∀ p ∈ l, (w.f.vs.getD p.1 {}).has = .none)
-    (scalar : ∀ p ∈ l, (shares c.D (handTy c p.1) || views c.D (handTy c p.1)) = false) :
-    VariantGetReady c l (variantReads c r tag l w) :=
-  variant_get_ready_of_distinct distinct (fun p hp => variant_reads_preserve_empty (empty p hp)) scalar
-
-end Ku.Event.Revised
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-
-/-- A read cannot spoil a variable through a loan which points
-elsewhere, or is a read-only loan. -/
-theorem hits_read_off (c : Cx) (a l : Loan) (quiet : Bool)
-    (h : l.loc ≠ a.loc ∨ l.w = false) :
-    c.hits a .read quiet l = none := by
-  rcases h with h | h
-  · simp [Cx.hits,h]
-  · simp [Cx.hits,h]
-
-theorem left_read_off (c : Cx) (now x : Nat) (a : Loan) (by_ : List Nat) (v : VF)
-    (off : ∀ l ∈ v.loans, l.loc ≠ a.loc ∨ l.w = false) :
-    c.left now a .read by_ x v = v := by
-  have hnone : ∀ q : Loan → Bool, v.loans.findSome? (fun l => c.hits a .read (q l) l) = .none := by
-    intro q
-    apply List.findSome?_eq_none_iff.mpr
-    intro l in_
-    exact hits_read_off _ _ _ _ (off l in_)
-  unfold Cx.left
-  dsimp only
-  rw [hnone]
-  simp [VF.spoilt]
-
-/-- Root cannot be invalidated by reading one of its own fields
-if its outgoing loans contain no mutable reference back to itself. -/
-def RootNoWriteBack (r : Root) (w : W) : Prop :=
-  match r with
-  | .glob _ => True
-  | .var x => ∀ l ∈ (w.f.vs.getD x {}).loans, l.loc ≠ .var x ∨ l.w = false
-
-theorem variant_read_root_vf {c : Cx} {w : W} {x tag field : Nat}
-    (off : RootNoWriteBack (.var x) w) :
-    ((variantReadState c (.var x) tag field w).f.vs.getD x {}) = w.f.vs.getD x {} := by
-  change ((c.actOn w.now (variantRootLoan c (.var x) tag field) .read [] true w.f).vs.getD x {}) = _
-  simp only [Cx.actOn,beq_self_eq_true,ite_true,getD_mapIdx_eq]
-  by_cases hx : x < w.f.vs.size
-  · rw [if_pos hx]
-    exact left_read_off _ _ _ _ _ _ off
-  · have h := Nat.le_of_not_gt hx
-    simp [hx,Array.getD_eq_getD_getElem?]
-
-theorem variant_read_preserves_root {c : Cx} {w : W} {r : Root} {tag field : Nat}
-    (root : RootUsable r w) (off : RootNoWriteBack r w) :
-    RootUsable r (variantReadState c r tag field w) ∧ RootNoWriteBack r (variantReadState c r tag field w) := by
-  cases r with
-  | glob x => exact ⟨trivial,trivial⟩
-  | var x =>
-    have eq := variant_read_root_vf (c := c) (tag := tag) (field := field) off
-    exact ⟨by simpa only [RootUsable,eq] using root,by simpa only [RootNoWriteBack,eq] using off⟩
-
-/-- Derive readiness at every delayed read from its starting root
-condition and cache. Read-only field accesses preserve this cache. -/
-theorem variant_read_ready_of_off {c : Cx} {w : W} {r : Root} {tag : Nat} {ls : List Loc}
-    {l : List (Nat × Nat)} (root : RootUsable r w) (off : RootNoWriteBack r w)
-    (asked : w.f.asked = some (⟨r,[]⟩,[tag],ls)) (held : w.held = []) :
-    VariantReadReady c r tag ls l w := by
-  induction l generalizing w with
-  | nil => trivial
-  | cons a tl ih =>
-    obtain ⟨x,f⟩ := a
-    refine ⟨root,asked,held,?_⟩
-    obtain ⟨hr,ho⟩ := variant_read_preserves_root (c := c) (tag := tag) (field := f) root off
-    exact ih hr ho (by simpa [variantReadState,Cx.actOn] using asked) held
-
-/-- The actual post-event W is the serial read/get schedule followed
-by the actual Judge cleanup, with no per-prefix readiness conditions.
-The conditions concern only the state right after the source read. -/
-theorem open_variant_numeric_judge_serial {c : Cx} {i : Nat} {w : W} {e : Ev}
-    {r : Root} {tag : Nat} {ls : List Loc} {l : List (Nat × Nat)} (lo hi : Nat → Int)
-    (hj : (c.f.evs.getD i default).what = .open_ ⟨r,[]⟩ (numOpenNames (variantNames r tag lo hi l)) false)
-    (gone : c.f.gone.map (·.getD i []) = some e.gone)
-    (plain : ∀ p ∈ variantNames r tag lo hi l, marky c.D (c.f.types.getD p.1 .void) = false)
-    (root : RootUsable r (there ⟨r,[]⟩ false c (reset w i)).2)
-    (off : RootNoWriteBack r (there ⟨r,[]⟩ false c (reset w i)).2)
-    (asked : (there ⟨r,[]⟩ false c (reset w i)).2.f.asked = some (⟨r,[]⟩,[tag],ls))
-    (held : (there ⟨r,[]⟩ false c (reset w i)).2.held = [])
-    (distinct : (l.map Prod.fst).Nodup)
-    (empty : ∀ p ∈ l, ((there ⟨r,[]⟩ false c (reset w i)).2.f.vs.getD p.1 {}).has = .none)
-    (scalar : ∀ p ∈ l, (shares c.D (handTy c p.1) || views c.D (handTy c p.1)) = false) :
-    judgeAfter c i w =
-      (cleanJ e.gone c (variantSerial c r tag l (there ⟨r,[]⟩ false c (reset w i)).2)).2 := by
-  rw [open_numeric_judge hj gone plain]
-  unfold numOpenStored numOpenMid
-  dsimp only
-  rw [asked,actual_variant_delayed_serial lo hi
-    (variant_read_ready_of_off root off asked held)
-    (variant_get_ready_after_reads distinct empty scalar)]
-
-theorem variantReadSum_up (c : Cx) (r : Root) (s : Sum) :
-    Up s (variantReadSum c r s) := by
-  unfold variantReadSum
-  split
-  · exact Up.refl
-  · exact ⟨fun _ h => mem_un.mpr (.inl h),fun _ h => h,fun _ h => h,fun _ h => h, fun _ h => h, fun _ h => by first | exact h | exact mem_un.mpr (.inl h) | cases h⟩
-
-theorem variant_read_ok_back (c : Cx) (r : Root) (tag field : Nat) (w : W)
-    (ok : Ok c (variantReadState c r tag field w)) : Ok c w :=
-  ⟨ok.1,(variantReadSum_up c r w.sum).trans ok.2.1,ok.2.2⟩
-
-theorem num_get_ok_iff (c : Cx) (x : Nat) (w : W) :
-    Ok c (numGetState c x w) ↔ Ok c w := Iff.rfl
-
-theorem variant_serial_ok_back {c : Cx} {r : Root} {tag : Nat} {l : List (Nat × Nat)} {w : W}
-    (ok : Ok c (variantSerial c r tag l w)) : Ok c w := by
-  induction l generalizing w with
-  | nil => exact ok
-  | cons a tl ih =>
-    exact variant_read_ok_back c r tag a.2 w ((num_get_ok_iff c a.1 _).mp (ih ok))
-
-theorem numGet_preserves_root_off {c : Cx} {w : W} {r : Root} {x : Nat}
-    (off : RootNoWriteBack r w) (distinct : r ≠ .var x) :
-    RootNoWriteBack r (numGetState c x w) := by
-  cases r with
-  | glob g => trivial
-  | var y =>
-    unfold RootNoWriteBack numGetState plainNumGet
-    dsimp only
-    rw [getD_set]
-    have h : x ≠ y := fun he => distinct (by rw [he])
-    simpa [h,RootNoWriteBack] using off
-
-def VariantSerialReady (c : Cx) (r : Root) (tag : Nat) (ls : List Loc) :
-    List (Nat × Nat) → W → Prop
-  | [],_ => True
-  | (x,f)::tl,w =>
-    RootUsable r w ∧ RootNoWriteBack r w ∧
-    w.f.asked = some (⟨r,[]⟩,[tag],ls) ∧ w.held = [] ∧
-    (w.f.vs.getD x {}).has = .none ∧
-    (shares c.D (handTy c x) || views c.D (handTy c x)) = false ∧
-    VariantSerialReady c r tag ls tl (numGetState c x (variantReadState c r tag f w))
-
-/-- A list of numeric names needs just the initial judge facts, with
-distinct empty destinations which are separate from Asked and its root.
-The serial schedule preserves the necessary properties at each prefix. -/
-theorem variant_serial_ready {c : Cx} {r : Root} {tag : Nat} {ls : List Loc}
-    {l : List (Nat × Nat)} {w : W}
-    (root : RootUsable r w) (off : RootNoWriteBack r w)
-    (asked : w.f.asked = some (⟨r,[]⟩,[tag],ls)) (held : w.held = [])
-    (distinct : (l.map Prod.fst).Nodup)
-    (empty : ∀ p ∈ l, (w.f.vs.getD p.1 {}).has = .none)
-    (scalar : ∀ p ∈ l, (shares c.D (handTy c p.1) || views c.D (handTy c p.1)) = false)
-    (separate : ∀ p ∈ l, r ≠ .var p.1 ∧ .var p.1 ∉ ls) :
-    VariantSerialReady c r tag ls l w := by
-  induction l generalizing w with
-  | nil => trivial
-  | cons a tl ih =>
-    obtain ⟨x,f⟩ := a
-    have hx := empty (x,f) (by simp)
-    have hs := scalar (x,f) (by simp)
-    obtain ⟨ne,nmem⟩ := separate (x,f) (by simp)
-    refine ⟨root,off,asked,held,hx,hs,?_⟩
-    obtain ⟨r1,o1⟩ := variant_read_preserves_root (c := c) (field := f) (tag := tag) root off
-    have a1 : (variantReadState c r tag f w).f.asked = some (⟨r,[]⟩,[tag],ls) := by
-      simpa [variantReadState,Cx.actOn] using asked
-    have a2 : (numGetState c x (variantReadState c r tag f w)).f.asked = some (⟨r,[]⟩,[tag],ls) :=
-      (plainNumGet_asked_same (c := c) (x := x) a1 nmem).trans a1
-    simp only [List.map_cons,List.nodup_cons] at distinct
-    apply ih (plainNumGet_root_usable r1 ne) (numGet_preserves_root_off o1 ne) a2 held distinct.2
-    · intro p hp
-      have diff : x ≠ p.1 := fun he => distinct.1 (he ▸ List.mem_map_of_mem hp)
-      exact numGet_preserves_other_empty diff (read_keeps_empty (empty p (List.mem_cons_of_mem _ hp)))
-    · intro p hp; exact scalar p (List.mem_cons_of_mem _ hp)
-    · intro p hp; exact separate p (List.mem_cons_of_mem _ hp)
-
-end Ku.Event.Revised
-namespace Ku.Event.Revised
-open Ku.Base Ku.Judge Ku.Cover
-set_option autoImplicit true
-set_option maxHeartbeats 3000000
-
-/-- Each numeric name uses the particular serial Judge prefix, rather
-than assuming a read/assignment judgment for every unrelated W. The
-remaining address evidence is the ordinary E read and I destination
-condition at that prefix. -/
-def NumOpenCoreRules (S : World) (c : Cx) (g : Call) (k : Nat)
-    (d : List Nat) (r : Root) (tag : Nat) (a : Base.At) (lo hi : Nat → Int) :
-    List (Nat × Nat) → W → Prop
-  | [], _ => True
-  | (x,f)::tl,w =>
-      (∀ g' ρ st, Grown g g' → AtCore c g' ρ st w.f → Live S g' k ρ st d →
-        ∃ t, t.int = true ∧
-          OpenKnownRead g' ρ st ⟨r,[]⟩ a ⟨r,[.in_ tag f none]⟩
-            (there ⟨r,[.in_ tag f none]⟩ true c w).1 t ∧
-          (g'.S.ty k x = handTy c x) ∧
-          ((handTy c x).int = true ∨ handTy c x = .bool) ∧
-          ∀ v s, (Part.num (.cut (lo f) (hi f) (.at_ ⟨r,[.in_ tag f none]⟩))).make st ρ (some (⟨r,[]⟩,a)) = .ok (v,s) →
-            AtCore c g' ρ s (there ⟨r,[.in_ tag f none]⟩ true c w).2.f → Live S g' k ρ s d →
-            AssignDeadRule c g' k ρ s (there ⟨r,[.in_ tag f none]⟩ true c w).2 x v {} d) ∧
-      NumOpenCoreRules S c g k d r tag a lo hi tl (numGetState c x (variantReadState c r tag f w))
-
-/-- Preservation through the machine's real foldlM of numeric opens,
-with the Judge serial schedule (already proved equal to its delayed
-read/get sequence). -/
-theorem open_many_numeric_core {S : World} {c : Cx} {g g' : Call} {k : Nat}
-    {d : List Nat} {r : Root} {tag : Nat} {a : Base.At} {lo hi : Nat → Int} {ls : List Loc}
-    {l : List (Nat × Nat)} {w : W} {ρ : Env} {st : St}
-    (grow : Grown g g') (h : AtCore c g' ρ st w.f) (live : Live S g' k ρ st d)
-    (ready : VariantSerialReady c r tag ls l w)
-    (rules : NumOpenCoreRules S c g k d r tag a lo hi l w)
-    (ok : Ok c (variantSerial c r tag l w)) :
-    Safe ((numOpenNames (variantNames r tag lo hi l)).foldlM (fun (st,ρ) (x,q) => do
-      let (v,st) ← q.make st ρ (some (⟨r,[]⟩,a)); Base.set st ρ x v) (st,ρ)) fun (s,ρ') =>
-      ∃ g'', Grown g g'' ∧ AtCore c g'' ρ' s (variantSerial c r tag l w).f ∧ Live S g'' k ρ' s d := by
-  induction l generalizing w g' ρ st with
-  | nil => exact ⟨g',grow,h,live⟩
-  | cons p tl ih =>
-    obtain ⟨x,f⟩ := p
-    obtain ⟨root,off,asked,held,empty,scalar,tail⟩ := ready
-    obtain ⟨head,more⟩ := rules
-    obtain ⟨t,num,known,world,ty,assign⟩ := head g' ρ st grow h live
-    let q : Place := ⟨r,[.in_ tag f none]⟩
-    let w1 := (there q true c w).2
-    have hr : w1 = variantReadState c r tag f w := variant_read_state root asked held
-    have empty1 : (w1.f.vs.getD x {}).has = .none := by
-      rw [hr]; unfold variantReadState; exact read_keeps_empty empty
-    have hg : (gets x {} c w1).2 = numGetState c x w1 := gets_empty_num_state empty1 scalar
-    have hnext : (gets x {} c w1).2 = numGetState c x (variantReadState c r tag f w) := hg.trans (congrArg (numGetState c x) hr)
-    have ok1 : Ok c ((gets x {} c w1).2) := hnext.symm ▸ variant_serial_ok_back (l := tl) ok
-    have okread : Ok c w1 := by
-      rw [hg] at ok1; exact (num_get_ok_iff c x w1).mp ok1
-    have fact := part_variant_num_state c w q (lo f) (hi f)
-    have hp := open_named_num_core (lo := lo f) (hi := hi f) h live known num
-      (Or.imp_right Or.inl ty) (fact.symm ▸ okread)
-    have eq : ((numOpenNames (variantNames r tag lo hi ((x,f)::tl))).foldlM (fun (st,ρ) (x,q) => do
-        let (v,st) ← q.make st ρ (some (⟨r,[]⟩,a)); Base.set st ρ x v) (st,ρ)) =
-      (((Part.num (.cut (lo f) (hi f) (.at_ q))).make st ρ (some (⟨r,[]⟩,a))).bind fun (v,s) =>
-      (Base.set s ρ x v).bind fun sr => (numOpenNames (variantNames r tag lo hi tl)).foldlM
-        (fun (st,ρ) (x,q) => do let (v,st) ← q.make st ρ (some (⟨r,[]⟩,a)); Base.set st ρ x v) sr) := by
-      simp only [variantNames,numOpenNames,List.map_cons,List.foldlM_cons]
-      cases h : (Part.num (.cut (lo f) (hi f) (.at_ q))).make st ρ (some (⟨r,[]⟩,a)) with
-      | stop => rfl
-      | bad z => rfl
-      | ok z => cases z; rfl
-    rw [eq]
-    refine Safe.bind hp fun (v,s) hv ⟨ha,hl,hs,hfit,⟨z,hz⟩⟩ => ?_
-    have ha' : AtCore c g' ρ s w1.f := (congrArg W.f fact) ▸ ha
-    have set := assign_core ha' hl (world.symm ▸ hfit) (hz.symm ▸ scalar_ready_int _) world hs rfl (assign v s hv ha' hl) ok1
-    refine Safe.bind set fun (s',ρ') _ ⟨g'',gg,_,ha'',hl''⟩ => ?_
-    exact ih (grow.trans gg) ((congrArg W.f hnext) ▸ ha'') hl'' tail more ok
-
-theorem numeric_open_not_spent (pr : Prog) (k : Nat) (r : Root) (l : List (Nat × NumE)) :
-    pr.spent k ⟨r,[]⟩ (numOpenNames l) false = false := by
-  cases r <;> simp [Prog.spent,numOpenNames]
-
-def variantOpenMid (c : Cx) (i : Nat) (w : W) (r : Root) (tag : Nat) (l : List (Nat × Nat)) : W :=
-  variantSerial c r tag l (there ⟨r,[]⟩ false c (reset w i)).2
-
-/-- All numeric names of a non-apart cached variant. The only
-per-prefix contracts are actual machine read and assignment evidence;
-the serial schedule and final Judge state are proved from the static
-initial conditions. -/
-theorem event_open_many_numeric_core {M : Form} {pr : Prog} {rest : Rest}
-    {n k i : Nat} {fn : Fun} {e : Ev} {ρ : Env} {st : St} {g : Call} {w : W}
-    {r : Root} {tag : Nat} {lo hi : Nat → Int} {ls : List Loc} {l : List (Nat × Nat)} {t : Ty} {b : Bool}
-    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
-    (hw : e.what = .open_ ⟨r,[]⟩ (numOpenNames (variantNames r tag lo hi l)) false)
-    (hj : ((M.cx k).f.evs.getD i default).what = .open_ ⟨r,[]⟩ (numOpenNames (variantNames r tag lo hi l)) false)
-    (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (hP : FindReady (reset w i).f ⟨r,[]⟩) (type : ReadType (M.cx k) g ρ ⟨r,[]⟩ t b)
-    (okThere : Ok (M.cx k) (there ⟨r,[]⟩ false (M.cx k) (reset w i)).2)
-    (start : OpenStartReady pr g k ρ st ⟨r,[]⟩ (there ⟨r,[]⟩ false (M.cx k) (reset w i)).1 t b)
-    (root : RootUsable r (there ⟨r,[]⟩ false (M.cx k) (reset w i)).2)
-    (off : RootNoWriteBack r (there ⟨r,[]⟩ false (M.cx k) (reset w i)).2)
-    (asked : (there ⟨r,[]⟩ false (M.cx k) (reset w i)).2.f.asked = some (⟨r,[]⟩,[tag],ls))
-    (held : (there ⟨r,[]⟩ false (M.cx k) (reset w i)).2.held = [])
-    (plain : ∀ p ∈ variantNames r tag lo hi l, marky (M.cx k).D ((M.cx k).f.types.getD p.1 .void) = false)
-    (distinct : (l.map Prod.fst).Nodup)
-    (empty : ∀ p ∈ l, ((there ⟨r,[]⟩ false (M.cx k) (reset w i)).2.f.vs.getD p.1 {}).has = .none)
-    (scalar : ∀ p ∈ l, (shares (M.cx k).D (handTy (M.cx k) p.1) || views (M.cx k).D (handTy (M.cx k) p.1)) = false)
-    (separate : ∀ p ∈ l, r ≠ .var p.1 ∧ .var p.1 ∉ ls)
-    (rules : ∀ a s, st.find ρ (knownE st ⟨r,[]⟩) ⟨r,[]⟩ = .ok (a,s) →
-      NumOpenCoreRules M.S (M.cx k) g k (M.dead k i) r tag a lo hi l (there ⟨r,[]⟩ false (M.cx k) (reset w i)).2)
-    (okSerial : Ok (M.cx k) (variantOpenMid (M.cx k) i w r tag l))
-    (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (variantOpenMid (M.cx k) i w r tag l)).2)
-    (clean : ∀ g' s ρ', CoreCleanRule M.S (M.cx k) k rest g' ρ' s (variantOpenMid (M.cx k) i w r tag l) e.gone (M.dead k i))
-    (dead : DeadEdges M k e (M.dead k i))
-    (guard : ∀ ρ', CoreGuardRule (M.cx k) ρ' e (judgeAfter (M.cx k) i w).f)
-    (selected : ∀ ρ', CoreSelectedRule (M.cx k) i w ρ' e)
-    (edge : ∀ ρ', CoreEdgeRule M rest k i w g ρ') :
-    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
-  rw [Ku.Event.open_machine hf he hw]
-  simp only [numeric_open_not_spent,Bool.false_eq_true,ite_false]
-  refine Safe.bind (open_start_core_live (w := reset w i) h live hP type okThere start) fun (a,s) hp ⟨ha,hl,_,right⟩ => ?_
-  change Safe (do St.right pr ρ k ⟨r,[]⟩ a; let (s',ρ') ← (numOpenNames (variantNames r tag lo hi l)).foldlM (openE ⟨r,[]⟩ a) (s,ρ); doneE rest k e s' ρ') _
-  rw [right]
-  change Safe (((numOpenNames (variantNames r tag lo hi l)).foldlM (openE ⟨r,[]⟩ a) (s,ρ)).bind fun (s',ρ') => doneE rest k e s' ρ') _
-  have ready := variant_serial_ready root off asked held distinct empty scalar separate
-  have fold := open_many_numeric_core (lo := lo) (hi := hi) (Grown.refl g) ha hl ready (rules a s hp) okSerial
-  refine Safe.bind fold fun (s',ρ') _ ⟨g',hg,ha',hl'⟩ => ?_
-  have after := open_variant_numeric_judge_serial lo hi hj gone plain root off asked held distinct empty scalar
-  exact done_core_live_dead (w := w) (i := i) hg ha' hl' okClean (clean g' s' ρ')
-    (congrArg W.f after.symm) dead (guard ρ') (selected ρ') (edge ρ')
-    (by intro p hp; rw [hw] at hp; cases hp)
-
-theorem event_open_single_num_checked_core {M : Form} {pr : Prog} {rest : Rest} {n k i x : Nat}
-    {fn : Fun} {e : Ev} {ρ : Env} {st : St} {g : Call} {w : W}
-    {p q : Place} {lo hi : Int} {t source : Ty} {b : Bool}
-    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
-    (hw : e.what = .open_ p [(x,.num (.cut lo hi (.at_ q)))] false)
-    (hj : ((M.cx k).f.evs.getD i default).what = .open_ p [(x,.num (.cut lo hi (.at_ q)))] false)
-    (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
-    (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (world : g.S.ty k x = handTy (M.cx k) x)
-    (scalar : (g.S.ty k x).int = true ∨ g.S.ty k x = .bool)
-    (plain : marky (M.cx k).D ((M.cx k).f.types.getD x .void) = false)
-    (hP : FindReady (reset w i).f p) (type : ReadType (M.cx k) g ρ p t b)
-    (okThere : Ok (M.cx k) (there p false (M.cx k) (reset w i)).2)
-    (start : OpenStartReady pr g k ρ st p (there p false (M.cx k) (reset w i)).1 t b)
-    (known : ∀ a s, st.find ρ (knownE st p) p = .ok (a,s) →
-      OpenKnownRead g ρ s p a q (there q true (M.cx k) (there p false (M.cx k) (reset w i)).2).1 source)
-    (numTy : source.int = true)
-    (okPart : Ok (M.cx k) (openSinglePart (M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2)
-    (assign : ∀ a s v s', st.find ρ (knownE st p) p = .ok (a,s) →
-      (Part.num (.cut lo hi (.at_ q))).make s ρ (some (p,a)) = .ok (v,s') →
-      AtCore (M.cx k) g ρ s' (openSinglePart (M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2.f → Live M.S g k ρ s' (M.dead k i) →
-      AssignAfterContracts (M.cx k) g k ρ s' (openSinglePart (M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2
-        x v {})
-    (check : assignSiteCheck (M.cx k).f fn e (M.dead k i)
-      (openSinglePart (M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2.f = true ∧
-      arenaNamesCheck (openSinglePart (M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2.f = true)
-    (okGets : Ok (M.cx k) (openSingleStored (M.cx k) (reset w i) p x (.num (.cut lo hi (.at_ q)))))
-    (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (openSingleStored (M.cx k) (reset w i) p x (.num (.cut lo hi (.at_ q))))).2)
-    (clean : ∀ g' s ρ', CoreCleanRule M.S (M.cx k) k rest g' ρ' s
-      (openSingleStored (M.cx k) (reset w i) p x (.num (.cut lo hi (.at_ q)))) e.gone (M.dead k i))
-    (dead : DeadEdges M k e (M.dead k i))
-    (guard : ∀ ρ', CoreGuardRule (M.cx k) ρ' e (judgeAfter (M.cx k) i w).f)
-    (selected : ∀ ρ', CoreSelectedRule (M.cx k) i w ρ' e)
-    (edge : ∀ ρ', CoreEdgeRule M rest k i w g ρ') :
-    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
-  rw [open_single_num_machine hf he hw]
-  refine Safe.bind (open_start_core_live (w := reset w i) h live hP type okThere start)
-    fun (a,s) hp ⟨ha,hl,_,right⟩ => ?_
-  change Safe (do St.right pr ρ k p a; let (v,s') ← (Part.num (.cut lo hi (.at_ q))).make s ρ (some (p,a)); let (s'',r) ← Base.set s' ρ x v; doneE rest k e s'' r) _
-  rw [right]
-  change Safe (((Part.num (.cut lo hi (.at_ q))).make s ρ (some (p,a))).bind fun (v,s') =>
-    (Base.set s' ρ x v).bind fun (s'',r) => doneE rest k e s'' r) _
-  have ht : (handTy (M.cx k) x).int = true ∨ handTy (M.cx k) x = .bool := world ▸ scalar
-  have hpart := open_named_num_core (lo := lo) (hi := hi) ha hl (known a s hp) numTy
-    (Or.imp_right Or.inl ht) okPart
-  refine Safe.bind hpart fun (v,s') hmk ⟨ha',hl',said,fit,⟨z,hz⟩⟩ => ?_
-  have stored : openSingleStored (M.cx k) (reset w i) p x (.num (.cut lo hi (.at_ q))) =
-      (gets x {} (M.cx k) (openSinglePart (M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2).2 := by
-    unfold openSingleStored openSinglePart
-    dsimp only
-    rw [open_num_got]
-  have ready : ScalarReady (g.S.ty k x) v := hz.symm ▸ scalar_ready_int _
-  have hs := assign_checked_grow_core ha' hl' (world.symm ▸ fit) ready world said rfl
-    (List.mem_of_getElem? he) (by simp [writesSlot,hw]) check (assign a s v s' hp hmk ha' hl') (stored ▸ okGets)
-  refine Safe.bind hs fun (s'',ρ') _ ⟨g',hg,_,hat,hlt⟩ => ?_
-  have after := open_single_judge (w := w) (e := e) hj gone plain rfl
-  exact done_core_live_dead (w := w) (i := i) (mid := openSingleStored (M.cx k) (reset w i) p x (.num (.cut lo hi (.at_ q))))
-    hg (congrArg W.f stored.symm ▸ hat) hlt okClean (clean g' s'' ρ')
-    (congrArg W.f after.symm) dead (guard ρ') (selected ρ') (edge ρ')
-    (by intro r hr; rw [hw] at hr; cases hr)
-
-theorem take_copy_gather_names_eq {c : Cx} {w : W} {p : Place} {names : Bool}
-    (nonwhole : ∀ x, p ≠ ⟨.var x,[]⟩)
-    (noOwn : c.D.own (there p names c w).1.ty = false)
-    (metaReady : (views c.D (there p names c w).1.ty || shares c.D (there p names c w).1.ty || fns c.D (there p names c w).1.ty) = true) :
-    let r := (there p names c w).1
-    let w' := (there p names c w).2
-    (take p false names c w).2 = (swapWasOtherJ r c w').2 ∧
-      (take p false names c w).1.v = (swapWasOtherJ r c w').1.v := by
-  unfold take swapWasOtherJ gatherJ gatherStep swapWasRaw swapWasLoans isOwned ofD
-  simp only [bind,ReaderT.bind,StateT.bind,read,readThe,MonadReaderOf.read,ReaderT.read,
-    pure,ReaderT.pure,StateT.pure]
-  generalize he : there p names c w = result at noOwn metaReady ⊢
-  obtain ⟨r,s⟩ := result
-  dsimp only at noOwn metaReady ⊢
-  simp only [metaReady,ite_true,noOwn,Bool.false_eq_true,Bool.false_and,ite_false,
-    bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure]
-  cases p with
-  | mk root way =>
-    cases root with
-    | var x => cases way with
-      | nil => exact (nonwhole x rfl).elim
-      | cons a tl =>
-        by_cases h : shares c.D r.ty = true <;> simp [Gathered,h,noOwn,fit,fitG,ages,bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure,read,readThe,MonadReaderOf.read,ReaderT.read,get,getThe,MonadStateOf.get,StateT.get,liftM,monadLift,MonadLift.monadLift] <;> (generalize hg : (forIn r.at_ (([] : List Loan),([] : List Nat)) (fun a b => ReaderT.bind (inLoc a.loc) fun q => ReaderT.pure (ForInStep.yield (un b.1 q.1,un b.2 q.2)))) c s = ge; generalize hg2 : (forIn r.at_ (([],[]) : Gathered) (fun a b => ReaderT.bind (inLoc a.loc) fun q => ReaderT.pure (ForInStep.yield (un b.1 q.1,un b.2 q.2)))) c s = ge2; have z : ge = ge2 := hg.symm.trans hg2; subst ge2; cases ge; constructor <;> rfl)
-    | glob x =>
-      cases way <;> by_cases h : shares c.D r.ty = true <;> simp [Gathered,h,noOwn,fit,fitG,ages,bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure,read,readThe,MonadReaderOf.read,ReaderT.read,get,getThe,MonadStateOf.get,StateT.get,liftM,monadLift,MonadLift.monadLift] <;> (generalize hg : (forIn r.at_ (([] : List Loan),([] : List Nat)) (fun a b => ReaderT.bind (inLoc a.loc) fun q => ReaderT.pure (ForInStep.yield (un b.1 q.1,un b.2 q.2)))) c s = ge; generalize hg2 : (forIn r.at_ (([],[]) : Gathered) (fun a b => ReaderT.bind (inLoc a.loc) fun q => ReaderT.pure (ForInStep.yield (un b.1 q.1,un b.2 q.2)))) c s = ge2; have z : ge = ge2 := hg.symm.trans hg2; subst ge2; cases ge; constructor <;> rfl)
-
-/-- Exact cached source, with the metadata gather only for the actual
-successful read. Its loan correspondence remains the E/G obligation,
-as for a projected copy outside an open. -/
-def OpenCopyMetaReady (c : Cx) (g : Call) (ρ : Env) (st : St)
-    (p q : Place) (a : Base.At) (w : W) : Prop :=
-  ∀ b s v, st.find ρ (some (p,a)) q = .ok (b,s) → s.read b = .ok v →
-    let r := (there q true c w).1
-    let w' := (there q true c w).2
-    SwapGatherReady g ρ s w'.f r b v ∧
-      SwapOldCodes g ρ s v (gatherJ r.at_ ([],[]) c w').1
-
-/-- Active niche open takes a real copy of the selected enum field.
-No nullable Shared is introduced, and no second root lookup/coin is
-performed. The actual Judge names=true gather retains the value's
-Said metadata. -/
-theorem open_named_copy_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
-    {w : W} {p q : Place} {a : Base.At} {d : List Nat} {t : Ty}
-    (h : AtCore c g ρ st w.f) (live : Live S g k ρ st d)
-    (known : OpenKnownRead g ρ st p a q (there q true c w).1 t)
-    (nonwhole : ∀ x, q ≠ ⟨.var x,[]⟩)
-    (noOwn : c.D.own t = false)
-    (metaReady : (views c.D t || shares c.D t || fns c.D t) = true)
-    (ready : OpenCopyMetaReady c g ρ st p q a w)
-    (okThere : Ok c (there q true c w).2)
-    (ok : Ok c (part (.take q false) true c w).2) :
-    Safe (Part.make st ρ (some (p,a)) (.take q false)) fun (v,s) =>
-      AtCore c g ρ s (part (.take q false) true c w).2.f ∧ Live S g k ρ s d ∧
-      Said g ρ s v t (part (.take q false) true c w).1.v ∧
-      Fits g.S false g.T v t ∧ (part (.take q false) true c w).1.v.has = .full := by
-  obtain ⟨cv,more⟩ := (tri_open_there (m := w.f.more) (p := q) (c := c)).spec w ⟨h.cov,rfl⟩ okThere
-  rcases known with stop | ⟨b,s,same,find,fnd⟩
-  · simp [Part.make,stop,bind,Got.bind,Safe]
-  · rcases fnd with found | ⟨bad,_⟩
-    · obtain ⟨v,read,nonnull,hfit⟩ := found.here
-      have bare : b.s = none := by cases e : b.s <;> simp_all
-      rw [bare] at hfit
-      have fit : Fits g.S false g.T v t := hfit.2
-      have cv' : AtCore c g ρ s (there q true c w).2.f :=
-        ⟨same.cov cv,h.typ.same same,same.tab h.tab,fun p hp => (h.more.same same) p (more.symm.trans hp)⟩
-      obtain ⟨gather,codes⟩ := ready b s v find read
-      have ht : (there q true c w).1.ty = t := found.ty
-      obtain ⟨state,hmeta⟩ := take_copy_gather_names_eq nonwhole (ht.symm ▸ noOwn) (ht.symm ▸ metaReady)
-      have partEq : part (.take q false) true = take q false true := rfl
-      rw [partEq,state] at ok
-      obtain ⟨fact,said,full⟩ := swapWas_other_said_core cv' found read nonnull fit codes gather ok
-      have own := plain_no_owned fit (by rw [h.typ.D]; exact noOwn)
-      have made : Part.make st ρ (some (p,a)) (.take q false) = .ok (v,s.saw b) := by
-        simp only [Part.make,find,read,bind,Got.bind]
-        cases v <;> simp_all
-      rw [made,partEq,state,hmeta]
-      have sameAll : Same st (s.saw b) := same.trans same_saw
-      have hc : AtCore c g ρ s (swapWasOtherJ (there q true c w).1 c (there q true c w).2).2.f := fact.symm ▸ cv'
-      exact ⟨hc.same same_saw,live.same sameAll,Ku.Event.same_said same_saw said,fit,full⟩
-    · cases bad
-
-theorem open_single_copy_machine {pr : Prog} {rest : Rest} {n k i x : Nat}
-    {fn : Fun} {e : Ev} {ρ : Env} {st : St} {p q : Place}
-    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
-    (hw : e.what = .open_ p [(x,.take q false)] false) :
-    step pr rest n (.ev k i ρ) st = (do
-      let (a,s) ← st.find ρ (knownE st p) p
-      St.right pr ρ k p a
-      let (v,s) ← (Part.take q false).make s ρ (some (p,a))
-      let (s,r) ← Base.set s ρ x v
-      doneE rest k e s r) := by
+theorem open_names_machine {pr : Prog} {rest : Rest} {n k i : Nat} {fn : Fun} {e : Ev} {ρ : Env} {st : St}
+    {p : Place} {names : List (Nat × Part)} {apart : Bool}
+    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e) (hw : e.what = .open_ p names apart) :
+    step pr rest n (.ev k i ρ) st = (st.find ρ (knownE st p) p).bind fun (a,s) => (St.right pr ρ k p a).bind fun _ =>
+      (names.foldlM (openE p a) (s,ρ)).bind fun (s,r) =>
+        (if pr.spent k p names apart then s.spend a else if apart then apartE s a else .ok s).bind fun s => doneE rest k e s r := by
   rw [open_machine hf he hw]
-  have spent : pr.spent k p [(x,.take q false)] false = false := by
-    cases p with | mk root way => cases root <;> cases way <;> simp [Prog.spent]
-  simp only [spent,Bool.false_eq_true,ite_false,List.foldlM_cons,List.foldlM_nil,openE,bind,Got.bind,pure]
-  cases hfind : st.find ρ (knownE st p) p with
-  | stop => rfl
-  | bad why => rfl
-  | ok pair =>
-    obtain ⟨a,s⟩ := pair
-    simp only [Prod.fst,Prod.snd]
-    cases hright : St.right pr ρ k p a with
-    | stop => rfl
-    | bad why => rfl
-    | ok u =>
-      cases hpart : (Part.take q false).make s ρ (some (p,a)) with
-      | stop => rfl
-      | bad why => rfl
-      | ok pair =>
-        obtain ⟨v,s⟩ := pair
-        simp only [Prod.fst,Prod.snd]
-        cases hset : Base.set s ρ x v <;> rfl
+  by_cases h1 : pr.spent k p names apart = true
+  · simp only [h1,ite_true]; rfl
+  · cases apart
+    · simp only [h1,ite_false,Bool.false_eq_true]; rfl
+    · simp only [h1,ite_true]; rfl
 
-theorem niche_ready_scalar {t : Ty} {v : Val} (kind : nicheDestination t = true) : ScalarReady t v := by
-  cases t <;> simp [nicheDestination,ScalarReady,Ty.int] at *
-
-theorem event_open_single_copy_checked_core {M : Form} {pr : Prog} {rest : Rest} {n k i x : Nat}
+theorem event_open_names_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {g : Call} {w : W}
-    {p q : Place} {t source : Ty} {b : Bool}
+    {p : Place} {names : List (Nat × Part)} {apart : Bool} {t : Ty} {b : Bool}
     (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
-    (hw : e.what = .open_ p [(x,.take q false)] false)
-    (hj : ((M.cx k).f.evs.getD i default).what = .open_ p [(x,.take q false)] false)
+    (hw : e.what = .open_ p names apart)
+    (hj : ((M.cx k).f.evs.getD i default).what = .open_ p names apart)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (world : g.S.ty k x = handTy (M.cx k) x)
-    (dest : source = handTy (M.cx k) x)
-    (kind : nicheDestination source = true)
-    (plain : marky (M.cx k).D ((M.cx k).f.types.getD x .void) = false)
     (hP : FindReady (reset w i).f p) (type : ReadType (M.cx k) g ρ p t b)
     (okThere : Ok (M.cx k) (there p false (M.cx k) (reset w i)).2)
     (start : OpenStartReady pr g k ρ st p (there p false (M.cx k) (reset w i)).1 t b)
-    (known : ∀ a s, st.find ρ (knownE st p) p = .ok (a,s) →
-      OpenKnownRead g ρ s p a q (there q true (M.cx k) (there p false (M.cx k) (reset w i)).2).1 source)
-    (nonwhole : ∀ y, q ≠ ⟨.var y,[]⟩)
-    (noOwn : (M.cx k).D.own source = false)
-    (metaReady : (views (M.cx k).D source || shares (M.cx k).D source || fns (M.cx k).D source) = true)
-    (readyMeta : ∀ a s, st.find ρ (knownE st p) p = .ok (a,s) →
-      OpenCopyMetaReady (M.cx k) g ρ s p q a (there p false (M.cx k) (reset w i)).2)
-    (okNamed : Ok (M.cx k) (there q true (M.cx k) (there p false (M.cx k) (reset w i)).2).2)
-    (okPart : Ok (M.cx k) (openSinglePart (M.cx k) (reset w i) p (.take q false)).2)
-    (assign : ∀ a s v s', st.find ρ (knownE st p) p = .ok (a,s) →
-      (Part.take q false).make s ρ (some (p,a)) = .ok (v,s') →
-      AtCore (M.cx k) g ρ s' (openSinglePart (M.cx k) (reset w i) p (.take q false)).2.f → Live M.S g k ρ s' (M.dead k i) →
-      AssignAfterContracts (M.cx k) g k ρ s' (openSinglePart (M.cx k) (reset w i) p (.take q false)).2
-        x v { (openSinglePart (M.cx k) (reset w i) p (.take q false)).1 with marks := [] })
-    (check : assignSiteCheck (M.cx k).f fn e (M.dead k i)
-      (openSinglePart (M.cx k) (reset w i) p (.take q false)).2.f = true ∧
-      arenaNamesCheck (openSinglePart (M.cx k) (reset w i) p (.take q false)).2.f = true)
-    (okGets : Ok (M.cx k) (openSingleStored (M.cx k) (reset w i) p x (.take q false)))
-    (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (openSingleStored (M.cx k) (reset w i) p x (.take q false))).2)
+    (ready : OpenNamesReady M.S pr (M.cx k) g k (M.dead k i) fn e ρ st p names apart (reset w i))
+    (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (openMidJ p names apart (M.cx k) (reset w i)).2).2)
     (clean : ∀ g' s ρ', CoreCleanRule M.S (M.cx k) k rest g' ρ' s
-      (openSingleStored (M.cx k) (reset w i) p x (.take q false)) e.gone (M.dead k i))
+      (openMidJ p names apart (M.cx k) (reset w i)).2 e.gone (M.dead k i))
     (dead : DeadEdges M k e (M.dead k i))
     (guard : ∀ ρ', CoreGuardRule (M.cx k) ρ' e (judgeAfter (M.cx k) i w).f)
     (selected : ∀ ρ', CoreSelectedRule (M.cx k) i w ρ' e)
     (edge : ∀ ρ', CoreEdgeRule M rest k i w g ρ') :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
-  rw [open_single_copy_machine hf he hw]
+  rw [open_names_machine hf he hw]
   refine Safe.bind (open_start_core_live (w := reset w i) h live hP type okThere start)
     fun (a,s) hp ⟨ha,hl,_,right⟩ => ?_
-  change Safe (do St.right pr ρ k p a; let (v,s') ← (Part.take q false).make s ρ (some (p,a)); let (s'',r) ← Base.set s' ρ x v; doneE rest k e s'' r) _
+  have ask : AskT g.S g.T k (some (p,a)) := by
+    intro p' a' eq q hq
+    cases eq
+    exact find_adr live.fine.mem live.fine.env live.fine.glob (knownE_ask live.fine) hq hp
+  dsimp only
   rw [right]
-  change Safe (((Part.take q false).make s ρ (some (p,a))).bind fun (v,s') =>
-    (Base.set s' ρ x v).bind fun (s'',r) => doneE rest k e s'' r) _
-  have hpart := open_named_copy_core ha hl (known a s hp) nonwhole noOwn metaReady
-    (readyMeta a s hp) okNamed okPart
-  refine Safe.bind hpart fun (v,s') hmk ⟨ha',hl',said,fit,full⟩ => ?_
-  let G : Judge.Got := { (openSinglePart (M.cx k) (reset w i) p (.take q false)).1 with marks := [] }
-  have ready : ScalarReady (g.S.ty k x) v := by
-    rw [world, ← dest]
-    exact niche_ready_scalar kind
-  have hs := assign_checked_grow_core (G := G) ha' hl'
-    (by rw [world, ← dest]; exact fit) ready world
-    (by rw [← dest]; exact said) full
-    (List.mem_of_getElem? he) (by simp [writesSlot,hw]) check (assign a s v s' hp hmk ha' hl') okGets
-  refine Safe.bind hs fun (s'',ρ') _ ⟨g',hg,_,hat,hlt⟩ => ?_
-  have after := open_single_judge (w := w) (e := e) hj gone plain rfl
-  exact done_core_live_dead (w := w) (i := i) (mid := openSingleStored (M.cx k) (reset w i) p x (.take q false))
-    hg hat hlt okClean (clean g' s'' ρ')
-    (congrArg W.f after.symm) dead (guard ρ') (selected ρ') (edge ρ')
-    (by intro r hr; rw [hw] at hr; cases hr)
+  change Safe ((names.foldlM (openE p a) (s,ρ)).bind fun (s,r) =>
+    (if pr.spent k p names apart then s.spend a else if apart then apartE s a else .ok s).bind fun s => doneE rest k e s r) _
+  let H := openHeadJ p (M.cx k) (reset w i)
+  have named := open_names_core (w := H.2) (r := H.1.1) (marks := H.1.2.2.1) (List.mem_of_getElem? he) (Grown.refl g) ha hl ask (ready.rules a s hp)
+  refine Safe.bind named fun (s',ρ') hfold ⟨g',hg,ha',hl'⟩ => ?_
+  have fact := ready.same
+  have serial := openSerial_eq (M.cx k) p names apart (reset w i)
+  have okS := ready.okSerial
+  have after := congrArg W.f (open_judge_mid (w := w) hj gone).symm
+  have done : ∀ g'' s'', Grown g g'' → AtCore (M.cx k) g'' ρ' s'' (openSerialJ p names apart (M.cx k) (reset w i)).2.f →
+      Live M.S g'' k ρ' s'' (M.dead k i) → Safe (doneE rest k e s'' ρ') fun (v,s) => M.Ret k g v s := by
+    intro g'' s'' gr h1 h2
+    exact done_core_live_dead (w := w) (i := i) (mid := (openMidJ p names apart (M.cx k) (reset w i)).2)
+      gr (fact.symm ▸ h1) h2 okClean (clean g'' s'' ρ') after dead (guard ρ') (selected ρ') (edge ρ')
+      (by intro r hr; rw [hw] at hr; cases hr)
+  rw [ready.copies] at serial
+  cases apart with
+  | false =>
+    have spent : pr.spent k p names false = false := by
+      have cp : ∀ f : Nat × Part → Bool, (∀ x, f x = tookPart x.2) → names.any f = false :=
+        fun f h => by rw [funext h]; exact ready.copies
+      obtain ⟨root,way⟩ := p
+      cases root <;> cases way <;> simp only [Prog.spent,Bool.false_or]
+      rw [cp _ (by rintro ⟨x,q⟩; cases q <;> first | rfl | (rename_i mv; cases mv <;> rfl)),Bool.and_false]
+    rw [spent]
+    change Safe (doneE rest k e s' ρ') _
+    refine done g' s' hg ?_ hl'
+    rw [serial]
+    exact ha'
+  | true =>
+    obtain ⟨y,rfl,solo,hv,ne,full,give⟩ := ready.left rfl
+    have spent : pr.spent k ⟨.var y,[]⟩ names true = true := by simp [Prog.spent,solo]
+    rw [spent]
+    rw [hv] at serial
+    have moved := (tri_openRest (c := M.cx k) (r := H.1.1) (y := y) (asked := H.1.2.2.2) (names := names) (took := false) (apart := true)
+      (f := (openNamesW (M.cx k) H.1.1 H.1.2.2.1 names H.2).f) rfl).spec _ rfl (serial ▸ okS)
+    have at_ : ρ'.lookup y = some a.o ∧ a.way = [] := by
+      rw [openE_lookup hfold ne]
+      simp only [St.right,solo,ite_true,Env.obj,bind] at right
+      cases el : ρ.lookup y with
+      | none => rw [el] at right; cases right
+      | some o =>
+        rw [el] at right
+        simp only [Got.bind] at right
+        split at right
+        · rename_i hh; exact ⟨by rw [hh.1],hh.2⟩
+        · cases right
+    change Safe ((s'.spend a).bind fun s => doneE rest k e s ρ') _
+    refine Safe.bind (give_up_core (y := y) ha' hl' full at_.1 at_.2 moved.1 moved.2 (serial ▸ give a s g' s' ρ' hp hfold hg ha' hl')) fun s'' _ ⟨h1,h2,_⟩ => ?_
+    exact done g' s'' hg (serial ▸ h1) h2
 
-structure SingleNumOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
+/-! ## One name, and its part is taken out -/
+
+/-- The same of a part that is taken out, when it is found and not yet taken. -/
+def OpenTakenRule (S : World) (c : Cx) (g : Call) (k : Nat) (d : List Nat) (ρ : Env) (st : St)
+    (p : Place) (a : Base.At) (q : Place) (mv : Bool) (t : Ty) (w : W) : Prop :=
+  AtCore c g ρ st w.f → Live S g k ρ st d → Ok c (part (.take q mv) true c w).2 →
+  Safe (st.find ρ (some (p,a)) q) fun (b,s) => Same st s ∧ ∃ v, s.read b = .ok v ∧ v ≠ .none ∧
+    AtCore c g ρ s (part (.take q mv) true c w).2.f ∧ Said g ρ s v t (part (.take q mv) true c w).1.v ∧
+      Fits g.S false g.T v t ∧ ScalarReady t v ∧ (part (.take q mv) true c w).1.v.has = .full
+
+/-- Steps into a value that ask nothing. -/
+def fixedStep : Step → Bool | .part _ | .in_ .. => true | _ => false
+
+theorem at_fixed {st : St} {ρ : Env} {l : List Step} {a : Base.At} (h : l.all fixedStep = true) :
+    ∃ b, st.at_ ρ false a l = .ok (b,st) ∧ b.o = a.o ∧ b.way.length = a.way.length + l.length := by
+  induction l generalizing a with
+  | nil => exact ⟨a,rfl,rfl,by simp⟩
+  | cons s l ih =>
+    simp only [List.all_cons,Bool.and_eq_true] at h
+    cases s with
+    | part n =>
+      obtain ⟨b,h1,h2,h3⟩ := ih (a := {a with way := a.way ++ [.part n],s := .none}) h.2
+      exact ⟨b,h1,h2,by simp only [h3,List.length_append,List.length_cons,List.length_nil]; omega⟩
+    | in_ t n raw =>
+      obtain ⟨b,h1,h2,h3⟩ := ih (a := {a with way := a.way ++ [.in_ t n raw],s := .none}) h.2
+      exact ⟨b,h1,h2,by simp only [h3,List.length_append,List.length_cons,List.length_nil]; omega⟩
+    | _ => simp [fixedStep] at h
+
+theorem Alike.said {g : Call} {ρ : Env} {st s : St} {v : Val} {t : Ty} {A : VF} (a : Alike st s) (h : Said g ρ st v t A) : Said g ρ s v t A := by
+  refine ⟨⟨h.val.empty,h.val.full,h.val.loans,fun k hk => ⟨(h.val.codes k hk).1,fun nb p hp => ?_⟩,fun e r hr => ?_⟩,h.node⟩
+  · obtain ⟨l,h1,h2⟩ := (h.val.codes k hk).2 nb p hp
+    exact ⟨l,h1,a.is.mpr h2⟩
+  · obtain ⟨l,h1,h2,h3⟩ := h.val.good e r hr
+    exact ⟨l,h1,h2,fun z => a.there.mpr (h3 z)⟩
+
+theorem set_no_stop {st : St} {ρ : Env} {x : Nat} {v : Val} (h : Base.set st ρ x v = .stop) : False := by
+  have obj : ∀ (s : St) o, s.obj o ≠ .stop := by
+    intro s o h; unfold St.obj at h; split at h
+    · split at h <;> cases h
+    · cases h
+  unfold Base.set at h
+  cases hx : ρ.lookup x with
+  | none => rw [hx] at h; cases h
+  | some o =>
+    rw [hx] at h
+    simp only [St.var,Env.obj,hx,St.read,St.write,bind,Got.bind] at h
+    cases h1 : st.obj o with
+    | stop => exact obj _ _ h1
+    | bad _ => rw [h1] at h; cases h
+    | ok b =>
+      rw [h1] at h
+      simp only [Val.get] at h
+      cases h2 : (st.loses b.val).obj o with
+      | stop => exact obj _ _ h2
+      | bad _ => rw [h2] at h; cases h
+      | ok b' => rw [h2] at h; simp [Val.set] at h
+
+/-- The states of `openTakenJ`: the part is looked at; what is left is given up. -/
+def openTakenPartW (c : Cx) (y x : Nat) (q : Place) (w : W) : W :=
+  openMarksW c (openHeadJ ⟨.var y,[]⟩ c w).1.1 (openHeadJ ⟨.var y,[]⟩ c w).1.2.2.1 x (part (.take q true) true c (openHeadJ ⟨.var y,[]⟩ c w).2).2
+def openTakenLeftW (c : Cx) (y x : Nat) (q : Place) (apart : Bool) (w : W) : W :=
+  (openRestJ c (openHeadJ ⟨.var y,[]⟩ c w).1.1 (openHeadJ ⟨.var y,[]⟩ c w).1.2.1 (openHeadJ ⟨.var y,[]⟩ c w).1.2.2.2 [(x,.take q true)] true apart c
+    (openTakenPartW c y x q w)).2
+def openTakenGot (c : Cx) (y : Nat) (q : Place) (w : W) : Judge.Got := (part (.take q true) true c (openHeadJ ⟨.var y,[]⟩ c w).2).1
+
+theorem openTaken_eq (c : Cx) (y x : Nat) (q : Place) (apart : Bool) (w : W) :
+    (openTakenJ ⟨.var y,[]⟩ x (.take q true) apart c w).2 =
+      (gets x (openGot c x (openTakenGot c y q w)) c (openTakenLeftW c y x q apart w)).2 := by
+  unfold openTakenLeftW openTakenPartW
+  rw [← openMarks_eq]
+  rfl
+
+/-- What one name needs whose part is taken out of `y`. -/
+structure OpenTakenReady (S : World) (pr : Prog) (c : Cx) (g : Call) (k : Nat) (d : List Nat) (fn : Fun) (e : Ev) (ρ : Env) (st : St)
+    (y x : Nat) (q : Place) (apart : Bool) (w : W) : Prop where
+  /-- the order in which what is left is given up first comes out at the same -/
+  same : (openMidJ ⟨.var y,[]⟩ [(x,.take q true)] apart c w).2.f = (openTakenJ ⟨.var y,[]⟩ x (.take q true) apart c w).2.f
+  solo : pr.solo k y = true
+  owner : (openHeadJ ⟨.var y,[]⟩ c w).1.2.1 = some y
+  other : y ≠ x
+  root : q.root = .var y
+  way : q.way ≠ [] ∧ q.way.all fixedStep = true
+  full : ((openTakenPartW c y x q w).f.vs.getD y {}).has = .full
+  okPart : Ok c (part (.take q true) true c (openHeadJ ⟨.var y,[]⟩ c w).2).2
+  okLeft : Ok c (openTakenLeftW c y x q apart w)
+  okGets : Ok c (openTakenJ ⟨.var y,[]⟩ x (.take q true) apart c w).2
+  check : assignSiteCheck c.f fn e d (openTakenLeftW c y x q apart w).f = true ∧ arenaNamesCheck (openTakenLeftW c y x q apart w).f = true
+  world : g.S.ty k x = handTy c x
+  off : Off y (openTakenGot c y q w).v.loans
+  part : ∀ a s, st.find ρ (knownE st ⟨.var y,[]⟩) ⟨.var y,[]⟩ = .ok (a,s) →
+    OpenTakenRule S c g k d ρ s ⟨.var y,[]⟩ a q true (handTy c x) (openHeadJ ⟨.var y,[]⟩ c w).2
+  left : ∀ a s b s1, st.find ρ (knownE st ⟨.var y,[]⟩) ⟨.var y,[]⟩ = .ok (a,s) → s.find ρ (some (⟨.var y,[]⟩,a)) q = .ok (b,s1) →
+    AtCore c g ρ s1 (openTakenPartW c y x q w).f → GiveUpRule g ρ s1 (openTakenLeftW c y x q apart w).f y
+  assign : ∀ a s b s1 v t, st.find ρ (knownE st ⟨.var y,[]⟩) ⟨.var y,[]⟩ = .ok (a,s) → s.find ρ (some (⟨.var y,[]⟩,a)) q = .ok (b,s1) →
+    s1.read b = .ok v → s1.spend a = .ok t → AtCore c g ρ t (openTakenLeftW c y x q apart w).f → Live S g k ρ t d →
+      AssignAfterContracts c g k ρ t (openTakenLeftW c y x q apart w) x v (openGot c x (openTakenGot c y q w))
+
+theorem event_open_taken_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
+    {fn : Fun} {e : Ev} {ρ : Env} {st : St} {g : Call} {w : W}
+    {y x : Nat} {q : Place} {apart : Bool} {t : Ty} {b : Bool}
+    (hf : pr.funs[k]? = some fn) (he : fn.evs[i]? = some e)
+    (hw : e.what = .open_ ⟨.var y,[]⟩ [(x,.take q true)] apart)
+    (hj : ((M.cx k).f.evs.getD i default).what = .open_ ⟨.var y,[]⟩ [(x,.take q true)] apart)
+    (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
+    (h : AtCore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
+    (type : ReadType (M.cx k) g ρ ⟨.var y,[]⟩ t b)
+    (okThere : Ok (M.cx k) (there ⟨.var y,[]⟩ false (M.cx k) (reset w i)).2)
+    (start : OpenStartReady pr g k ρ st ⟨.var y,[]⟩ (there ⟨.var y,[]⟩ false (M.cx k) (reset w i)).1 t b)
+    (ready : OpenTakenReady M.S pr (M.cx k) g k (M.dead k i) fn e ρ st y x q apart (reset w i))
+    (okClean : Ok (M.cx k) (cleanJ e.gone (M.cx k) (openMidJ ⟨.var y,[]⟩ [(x,.take q true)] apart (M.cx k) (reset w i)).2).2)
+    (clean : ∀ g' s ρ', CoreCleanRule M.S (M.cx k) k rest g' ρ' s
+      (openMidJ ⟨.var y,[]⟩ [(x,.take q true)] apart (M.cx k) (reset w i)).2 e.gone (M.dead k i))
+    (dead : DeadEdges M k e (M.dead k i))
+    (guard : ∀ ρ', CoreGuardRule (M.cx k) ρ' e (judgeAfter (M.cx k) i w).f)
+    (selected : ∀ ρ', CoreSelectedRule (M.cx k) i w ρ' e)
+    (edge : ∀ ρ', CoreEdgeRule M rest k i w g ρ') :
+    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
+  rw [open_names_machine hf he hw]
+  refine Safe.bind (open_start_core_live (w := reset w i) h live (.inl (by simp)) type okThere start)
+    fun (a,s) hp ⟨ha,hl,_,right⟩ => ?_
+  dsimp only
+  rw [right]
+  have spent : pr.spent k ⟨.var y,[]⟩ [(x,.take q true)] apart = true := by simp [Prog.spent,ready.solo]
+  rw [spent]
+  have at_ : ρ.lookup y = some a.o ∧ a.way = [] := by
+    have solo := ready.solo
+    simp only [St.right,solo,ite_true,Env.obj,bind] at right
+    cases el : ρ.lookup y with
+    | none => rw [el] at right; cases right
+    | some o =>
+      rw [el] at right
+      simp only [Got.bind] at right
+      split at right
+      · rename_i hh; exact ⟨by rw [hh.1],hh.2⟩
+      · cases right
+  obtain ⟨z,fnd,zo,zw⟩ := at_fixed (st := s) (ρ := ρ) (a := a) ready.way.2
+  have fnd' : s.find ρ (some (⟨.var y,[]⟩,a)) q = .ok (z,s) := by
+    unfold St.find
+    dsimp only
+    rw [ite_eq_left ⟨ready.root.symm,by simp⟩]
+    simpa using fnd
+  have zn : z.way ≠ [] := by
+    intro e0; rw [e0] at zw
+    have := List.length_pos_iff.mpr ready.way.1
+    simp at zw; omega
+  have part := ready.part a s hp ha hl ready.okPart
+  rw [fnd'] at part
+  obtain ⟨_,v,hv,nv,ha1,hs1,hfit,hscalar,hfull⟩ := part
+  -- the judge's order
+  have ha2 : AtCore (M.cx k) g ρ s (openTakenPartW (M.cx k) y x q (reset w i)).f := openMarksW_core ha1
+  have give := ready.left a s z s hp fnd' ha2
+  have okLeft := ready.okLeft
+  unfold openTakenLeftW at okLeft
+  rw [ready.owner] at okLeft
+  have moved := (tri_openRest (c := M.cx k) (r := (openHeadJ ⟨.var y,[]⟩ (M.cx k) (reset w i)).1.1) (y := y)
+    (asked := (openHeadJ ⟨.var y,[]⟩ (M.cx k) (reset w i)).1.2.2.2) (names := [(x,.take q true)]) (took := true) (apart := apart)
+    (f := (openTakenPartW (M.cx k) y x q (reset w i)).f) rfl).spec _ rfl okLeft
+  have leftEq : openTakenLeftW (M.cx k) y x q apart (reset w i) =
+      (openRestJ (M.cx k) (openHeadJ ⟨.var y,[]⟩ (M.cx k) (reset w i)).1.1 (some y) (openHeadJ ⟨.var y,[]⟩ (M.cx k) (reset w i)).1.2.2.2
+        [(x,.take q true)] true apart (M.cx k) (openTakenPartW (M.cx k) y x q (reset w i))).2 := by
+    unfold openTakenLeftW; rw [ready.owner]
+  rw [← leftEq] at moved
+  have given := give_up_core (y := y) ha2 hl ready.full at_.1 at_.2 moved.1 moved.2 give
+  obtain ⟨c,hc,clive⟩ : ∃ c, s.objs[a.o]? = some c ∧ c.live = true := by
+    obtain ⟨o,c,h1,h2,h3⟩ := ha2.cov.there y ready.full
+    rw [at_.1] at h1; cases h1; exact ⟨c,h2,h3⟩
+  have plain := var_no_arena_core ha hl at_.1 hc
+  cases hspend : s.spend a with
+  | stop => 
+    exfalso
+    have : ∃ t, s.spend a = .ok t := by
+      rw [spend_eq at_.2]
+      have read : s.read a = .ok c.val := by simp [St.read,St.obj,hc,clive,at_.2,bind,Got.bind,Val.get]
+      rw [read]
+      have same : Same s (c.val.left.foldl St.loses s) := same_foldl (fun _ _ => same_loses) _
+      exact write_ok (by rw [same.objs]; exact hc) clive
+    rw [hspend] at this; obtain ⟨_,h⟩ := this; cases h
+  | bad why => rw [hspend] at given; exact given.elim
+  | ok t1 =>
+    rw [hspend] at given
+    obtain ⟨ht1,hl1,t0,hw0,al⟩ := given
+    have left := write_left hw0 (hand_write_lasts hw0 (give.arena _ at_.1))
+    have said1 : Said g ρ t1 v (handTy (M.cx k) x) (openTakenGot (M.cx k) y q (reset w i)).v :=
+      al.said (said_after_move hs1 left (give.lone _ at_.1) ha.tab ready.off)
+    have okGets := ready.okGets
+    rw [openTaken_eq] at okGets
+    have set := assign_checked_grow_core (G := openGot (M.cx k) x (openTakenGot (M.cx k) y q (reset w i))) ht1 hl1
+      (ready.world.symm ▸ hfit) (ready.world.symm ▸ hscalar) ready.world said1 hfull (List.mem_of_getElem? he)
+      (by simp [writesSlot,hw]) ready.check (ready.assign a s z s v t1 hp fnd' hv hspend ht1 hl1) okGets
+    cases hset : Base.set t1 ρ x v with
+    | stop => exact (set_no_stop hset).elim
+    | bad why => rw [hset] at set; exact set.elim
+    | ok sr =>
+      obtain ⟨t2,ρ'⟩ := sr
+      rw [hset] at set
+      obtain ⟨g',hg,_,hat,hlt⟩ := set
+      obtain ⟨s2,taken⟩ : ∃ s2, s.write z .none = .ok s2 := read_write_exists hv .none
+      obtain ⟨s3,s4,h3,h4,al2⟩ := spend_last at_.1 (fun o ho e => ready.other (hl.injective y x a.o at_.1 (e ▸ ho))) hc clive plain
+        taken zo zn rfl at_.2 hw0 al hset
+      have fold : ([(x,.take q true)] : List (Nat × Part)).foldlM (openE ⟨.var y,[]⟩ a) (s,ρ) = .ok (s3,ρ') := by
+        rw [List.foldlM_cons]
+        have mk : (Part.take q true).make s ρ (some (⟨.var y,[]⟩,a)) = .ok (v,s2) := by
+          simp only [Part.make,fnd',hv,bind,Got.bind]
+          cases v <;> simp_all
+        simp only [openE,mk,bind,Got.bind,h3]; rfl
+      show Safe ((([(x,.take q true)] : List (Nat × Part)).foldlM (openE ⟨.var y,[]⟩ a) (s,ρ)).bind _) _
+      rw [fold]
+      show Safe ((s3.spend a).bind fun s => doneE rest k e s ρ') _
+      rw [h4]
+      have more : (openTakenJ ⟨.var y,[]⟩ x (.take q true) apart (M.cx k) (reset w i)).2.f.more = none := by
+        rw [openTaken_eq,gets_more_fact okGets]
+        unfold getsMore
+        split
+        · exact moved.2
+        · rfl
+      have after := congrArg W.f (open_judge_mid (w := w) hj gone).symm
+      have hat' := (openTaken_eq (M.cx k) y x q apart (reset w i)).symm ▸ hat
+      exact done_core_live_dead (w := w) (i := i) (mid := (openMidJ ⟨.var y,[]⟩ [(x,.take q true)] apart (M.cx k) (reset w i)).2)
+        hg (ready.same.symm ▸ hat'.alike al2 more) (hlt.alike al2) okClean (clean g' s4 ρ') after dead (guard ρ') (selected ρ') (edge ρ')
+        (by intro r hr; rw [hw] at hr; cases hr)
+
+/-! ## The sites -/
+
+/-- Names for what lies there, for copies and for what is lent; `apart`: the rest of the variable is given up. -/
+structure NamesOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
   fn : Fun
   e : Ev
-  x : Nat
   p : Place
-  q : Place
-  lo : Int
-  hi : Int
+  names : List (Nat × Part)
+  apart : Bool
   t : Ty
-  source : Ty
   b : Bool
   fact : w.f = B.M.F k i
   pending : B.M.pending k i = none
   hf : pr.funs[k]? = some fn
   he : fn.evs[i]? = some e
-  hw : e.what = .open_ p [(x,.num (.cut lo hi (.at_ q)))] false
-  hj : ((B.M.cx k).f.evs.getD i default).what = .open_ p [(x,.num (.cut lo hi (.at_ q)))] false
+  hw : e.what = .open_ p names apart
+  hj : ((B.M.cx k).f.evs.getD i default).what = .open_ p names apart
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  world : g.S.ty k x = handTy (B.M.cx k) x
-  scalar : (g.S.ty k x).int = true ∨ g.S.ty k x = .bool
-  plain : marky (B.M.cx k).D ((B.M.cx k).f.types.getD x .void) = false
   hP : FindReady (reset w i).f p
   type : ReadType (B.M.cx k) g ρ p t b
   okThere : Ok (B.M.cx k) (there p false (B.M.cx k) (reset w i)).2
   start : OpenStartReady pr g k ρ st p (there p false (B.M.cx k) (reset w i)).1 t b
-  known : ∀ a s, st.find ρ (knownE st p) p = .ok (a,s) →
-        OpenKnownRead g ρ s p a q (there q true (B.M.cx k) (there p false (B.M.cx k) (reset w i)).2).1 source
-  numTy : source.int = true
-  okPart : Ok (B.M.cx k) (openSinglePart (B.M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2
-  assign : ∀ a s v s', st.find ρ (knownE st p) p = .ok (a,s) →
-        (Part.num (.cut lo hi (.at_ q))).make s ρ (some (p,a)) = .ok (v,s') →
-        AtCore (B.M.cx k) g ρ s' (openSinglePart (B.M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2.f → Live B.M.S g k ρ s' (B.M.dead k i) →
-        AssignAfterContracts (B.M.cx k) g k ρ s' (openSinglePart (B.M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2
-          x v {}
-  check : assignSiteCheck (B.M.cx k).f fn e (B.M.dead k i)
-        (openSinglePart (B.M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2.f = true ∧
-        arenaNamesCheck (openSinglePart (B.M.cx k) (reset w i) p (.num (.cut lo hi (.at_ q)))).2.f = true
-  okGets : Ok (B.M.cx k) (openSingleStored (B.M.cx k) (reset w i) p x (.num (.cut lo hi (.at_ q))))
-  okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (openSingleStored (B.M.cx k) (reset w i) p x (.num (.cut lo hi (.at_ q))))).2
-  clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
-        (openSingleStored (B.M.cx k) (reset w i) p x (.num (.cut lo hi (.at_ q)))) e.gone (B.M.dead k i)
+  ready : OpenNamesReady B.M.S pr (B.M.cx k) g k (B.M.dead k i) fn e ρ st p names apart (reset w i)
+  okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (openMidJ p names apart (B.M.cx k) (reset w i)).2).2
+  clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s (openMidJ p names apart (B.M.cx k) (reset w i)).2 e.gone (B.M.dead k i)
   dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
   selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
   facts : MaskEdgeFacts B.M k i w
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
-theorem singleNumOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
+theorem namesOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
     (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
-    (site : SingleNumOpenSite B pr rest k i ρ st g w) :
+    (site : NamesOpenSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
   have ha : AtCore (B.M.cx k) g ρ st w.f := by
     rw [site.fact]
@@ -1416,123 +750,43 @@ theorem singleNumOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     exact ha
   have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
     fun _ => scoped_core_edge ih ent scope site.facts site.next
-  exact event_open_single_num_checked_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.scalar site.plain site.hP site.type site.okThere site.start site.known site.numTy site.okPart site.assign site.check site.okGets site.okClean site.clean site.dead site.guard site.selected edge
+  exact event_open_names_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hP site.type site.okThere site.start site.ready site.okClean site.clean site.dead site.guard site.selected edge
 
-structure ManyNumOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
+/-- One name, to which a part of a variable goes: the rest is given up. -/
+structure TakenOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
   fn : Fun
   e : Ev
-  r : Root
-  tag : Nat
-  lo : Nat → Int
-  hi : Nat → Int
-  ls : List Loc
-  l : List (Nat × Nat)
-  t : Ty
-  b : Bool
-  fact : w.f = B.M.F k i
-  pending : B.M.pending k i = none
-  hf : pr.funs[k]? = some fn
-  he : fn.evs[i]? = some e
-  hw : e.what = .open_ ⟨r,[]⟩ (numOpenNames (variantNames r tag lo hi l)) false
-  hj : ((B.M.cx k).f.evs.getD i default).what = .open_ ⟨r,[]⟩ (numOpenNames (variantNames r tag lo hi l)) false
-  gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  hP : FindReady (reset w i).f ⟨r,[]⟩
-  type : ReadType (B.M.cx k) g ρ ⟨r,[]⟩ t b
-  okThere : Ok (B.M.cx k) (there ⟨r,[]⟩ false (B.M.cx k) (reset w i)).2
-  start : OpenStartReady pr g k ρ st ⟨r,[]⟩ (there ⟨r,[]⟩ false (B.M.cx k) (reset w i)).1 t b
-  root : RootUsable r (there ⟨r,[]⟩ false (B.M.cx k) (reset w i)).2
-  off : RootNoWriteBack r (there ⟨r,[]⟩ false (B.M.cx k) (reset w i)).2
-  asked : (there ⟨r,[]⟩ false (B.M.cx k) (reset w i)).2.f.asked = some (⟨r,[]⟩,[tag],ls)
-  held : (there ⟨r,[]⟩ false (B.M.cx k) (reset w i)).2.held = []
-  plain : ∀ p ∈ variantNames r tag lo hi l, marky (B.M.cx k).D ((B.M.cx k).f.types.getD p.1 .void) = false
-  distinct : (l.map Prod.fst).Nodup
-  empty : ∀ p ∈ l, ((there ⟨r,[]⟩ false (B.M.cx k) (reset w i)).2.f.vs.getD p.1 {}).has = .none
-  scalar : ∀ p ∈ l, (shares (B.M.cx k).D (handTy (B.M.cx k) p.1) || views (B.M.cx k).D (handTy (B.M.cx k) p.1)) = false
-  separate : ∀ p ∈ l, r ≠ .var p.1 ∧ .var p.1 ∉ ls
-  rules : ∀ a s, st.find ρ (knownE st ⟨r,[]⟩) ⟨r,[]⟩ = .ok (a,s) →
-        NumOpenCoreRules B.M.S (B.M.cx k) g k (B.M.dead k i) r tag a lo hi l (there ⟨r,[]⟩ false (B.M.cx k) (reset w i)).2
-  okSerial : Ok (B.M.cx k) (variantOpenMid (B.M.cx k) i w r tag l)
-  okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (variantOpenMid (B.M.cx k) i w r tag l)).2
-  clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s (variantOpenMid (B.M.cx k) i w r tag l) e.gone (B.M.dead k i)
-  dead : DeadEdges B.M.toForm k e (B.M.dead k i)
-  guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
-  selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
-  facts : MaskEdgeFacts B.M k i w
-  next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
-
-theorem manyNumOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
-    {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
-    (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
-    (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
-    (site : ManyNumOpenSite B pr rest k i ρ st g w) :
-    Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
-  have ha : AtCore (B.M.cx k) g ρ st w.f := by
-    rw [site.fact]
-    have ha := h.1
-    rw [site.pending] at ha
-    exact ha
-  have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih ent scope site.facts site.next
-  exact event_open_many_numeric_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hP site.type site.okThere site.start site.root site.off site.asked site.held site.plain site.distinct site.empty site.scalar site.separate site.rules site.okSerial site.okClean site.clean site.dead site.guard site.selected edge
-
-structure CopyOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
-    (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) where
-  fn : Fun
-  e : Ev
+  y : Nat
   x : Nat
-  p : Place
   q : Place
+  apart : Bool
   t : Ty
-  source : Ty
   b : Bool
   fact : w.f = B.M.F k i
   pending : B.M.pending k i = none
   hf : pr.funs[k]? = some fn
   he : fn.evs[i]? = some e
-  hw : e.what = .open_ p [(x,.take q false)] false
-  hj : ((B.M.cx k).f.evs.getD i default).what = .open_ p [(x,.take q false)] false
+  hw : e.what = .open_ ⟨.var y,[]⟩ [(x,.take q true)] apart
+  hj : ((B.M.cx k).f.evs.getD i default).what = .open_ ⟨.var y,[]⟩ [(x,.take q true)] apart
   gone : (B.M.cx k).f.gone.map (·.getD i []) = some e.gone
-  world : g.S.ty k x = handTy (B.M.cx k) x
-  dest : source = handTy (B.M.cx k) x
-  kind : nicheDestination source = true
-  plain : marky (B.M.cx k).D ((B.M.cx k).f.types.getD x .void) = false
-  hP : FindReady (reset w i).f p
-  type : ReadType (B.M.cx k) g ρ p t b
-  okThere : Ok (B.M.cx k) (there p false (B.M.cx k) (reset w i)).2
-  start : OpenStartReady pr g k ρ st p (there p false (B.M.cx k) (reset w i)).1 t b
-  known : ∀ a s, st.find ρ (knownE st p) p = .ok (a,s) →
-        OpenKnownRead g ρ s p a q (there q true (B.M.cx k) (there p false (B.M.cx k) (reset w i)).2).1 source
-  nonwhole : ∀ y, q ≠ ⟨.var y,[]⟩
-  noOwn : (B.M.cx k).D.own source = false
-  metaReady : (views (B.M.cx k).D source || shares (B.M.cx k).D source || fns (B.M.cx k).D source) = true
-  readyMeta : ∀ a s, st.find ρ (knownE st p) p = .ok (a,s) →
-        OpenCopyMetaReady (B.M.cx k) g ρ s p q a (there p false (B.M.cx k) (reset w i)).2
-  okNamed : Ok (B.M.cx k) (there q true (B.M.cx k) (there p false (B.M.cx k) (reset w i)).2).2
-  okPart : Ok (B.M.cx k) (openSinglePart (B.M.cx k) (reset w i) p (.take q false)).2
-  assign : ∀ a s v s', st.find ρ (knownE st p) p = .ok (a,s) →
-        (Part.take q false).make s ρ (some (p,a)) = .ok (v,s') →
-        AtCore (B.M.cx k) g ρ s' (openSinglePart (B.M.cx k) (reset w i) p (.take q false)).2.f → Live B.M.S g k ρ s' (B.M.dead k i) →
-        AssignAfterContracts (B.M.cx k) g k ρ s' (openSinglePart (B.M.cx k) (reset w i) p (.take q false)).2
-          x v { (openSinglePart (B.M.cx k) (reset w i) p (.take q false)).1 with marks := [] }
-  check : assignSiteCheck (B.M.cx k).f fn e (B.M.dead k i)
-        (openSinglePart (B.M.cx k) (reset w i) p (.take q false)).2.f = true ∧
-        arenaNamesCheck (openSinglePart (B.M.cx k) (reset w i) p (.take q false)).2.f = true
-  okGets : Ok (B.M.cx k) (openSingleStored (B.M.cx k) (reset w i) p x (.take q false))
-  okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (openSingleStored (B.M.cx k) (reset w i) p x (.take q false))).2
-  clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s
-        (openSingleStored (B.M.cx k) (reset w i) p x (.take q false)) e.gone (B.M.dead k i)
+  type : ReadType (B.M.cx k) g ρ ⟨.var y,[]⟩ t b
+  okThere : Ok (B.M.cx k) (there ⟨.var y,[]⟩ false (B.M.cx k) (reset w i)).2
+  start : OpenStartReady pr g k ρ st ⟨.var y,[]⟩ (there ⟨.var y,[]⟩ false (B.M.cx k) (reset w i)).1 t b
+  ready : OpenTakenReady B.M.S pr (B.M.cx k) g k (B.M.dead k i) fn e ρ st y x q apart (reset w i)
+  okClean : Ok (B.M.cx k) (cleanJ e.gone (B.M.cx k) (openMidJ ⟨.var y,[]⟩ [(x,.take q true)] apart (B.M.cx k) (reset w i)).2).2
+  clean : ∀ g' s ρ', CoreCleanRule B.M.S (B.M.cx k) k rest g' ρ' s (openMidJ ⟨.var y,[]⟩ [(x,.take q true)] apart (B.M.cx k) (reset w i)).2 e.gone (B.M.dead k i)
   dead : DeadEdges B.M.toForm k e (B.M.dead k i)
   guard : ∀ ρ', CoreGuardRule (B.M.cx k) ρ' e (judgeAfter (B.M.cx k) i w).f
   selected : ∀ ρ', CoreSelectedRule (B.M.cx k) i w ρ' e
   facts : MaskEdgeFacts B.M k i w
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
-theorem copyOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
+theorem takenOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
     (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
-    (site : CopyOpenSite B pr rest k i ρ st g w) :
+    (site : TakenOpenSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
   have ha : AtCore (B.M.cx k) g ρ st w.f := by
     rw [site.fact]
@@ -1541,23 +795,20 @@ theorem copyOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     exact ha
   have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
     fun _ => scoped_core_edge ih ent scope site.facts site.next
-  exact event_open_single_copy_checked_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.dest site.kind site.plain site.hP site.type site.okThere site.start site.known site.nonwhole site.noOwn site.metaReady site.readyMeta site.okNamed site.okPart site.assign site.check site.okGets site.okClean site.clean site.dead site.guard site.selected edge
+  exact event_open_taken_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.type site.okThere site.start site.ready site.okClean site.clean site.dead site.guard site.selected edge
 
-/-- The three implemented open families. Coverage is an I obligation;
-the constructor only holds the local premises for the chosen family. -/
+/-- That every `open_` that is reached is one of these is for I to show: `EventForms.lean` runs it. -/
 inductive OpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
     (k i : Nat) (ρ : Env) (st : St) (g : Call) (w : W) : Type
-  | singleNumOpen : SingleNumOpenSite B pr rest k i ρ st g w → OpenSite B pr rest k i ρ st g w
-  | manyNumOpen : ManyNumOpenSite B pr rest k i ρ st g w → OpenSite B pr rest k i ρ st g w
-  | copyOpen : CopyOpenSite B pr rest k i ρ st g w → OpenSite B pr rest k i ρ st g w
+  | names : NamesOpenSite B pr rest k i ρ st g w → OpenSite B pr rest k i ρ st g w
+  | taken : TakenOpenSite B pr rest k i ρ st g w → OpenSite B pr rest k i ρ st g w
 
 theorem open_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .open_ (OpenSite B pr)) : B.Keeps pr .open_ := by
   apply site_name_event steady sites
   intro rest n k i ρ st g w ih ent scope h site
   cases site with
-  | singleNumOpen site => exact singleNumOpen_induction ih ent scope h site
-  | manyNumOpen site => exact manyNumOpen_induction ih ent scope h site
-  | copyOpen site => exact copyOpen_induction ih ent scope h site
+  | names site => exact namesOpen_induction ih ent scope h site
+  | taken site => exact takenOpen_induction ih ent scope h site
 
 end Ku.Event.Revised
