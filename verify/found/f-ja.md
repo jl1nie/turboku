@@ -409,3 +409,5 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - Part.take の変数全体のコピー/所有者移動: 実際の Judge.hand と機械の読み書きを対応づけ、最後の live bits と以前から運搬中の値を E の証明で保持した。 #print axioms は標準3公理のみ。
 
 - Part.lend .one: 非extra・非ptr の通常貸出しを実際の tri_lend/lend_val と C の part_keeps で結合し、読み出しと参照の生成、厳密な Fits/Said、Cov、Live、以前の運搬値を保持した。数の条件は Lent.cov の I 条件だけ。all/cut と extra/ptr は未完。
+
+- 一般 def の Judge.does（mark/clo を除く）を `defOrdinaryRun` と厳密に同定した。defPartsJ / metadata / defTail の独立接続は別に進める。標準3公理のみ。
