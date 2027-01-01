@@ -332,3 +332,4 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 - head：Lean4.37.1 で再検証、sorry なし、標準3公理以内。AtCore/Live の事象境界へ移行済み。
 - out：Lean4.37.1 で再検証、sorry なし、標準3公理以内。AtCore/Live の事象境界へ移行済み。
 - point：Lean4.37.1 で再検証、sorry なし、標準3公理以内。AtCore/Live の事象境界へ移行済み。
+- drop（CoreCleanRule と同型の DropCoreRule を使用）：Lean4.37.1 で再検証、sorry なし、標準3公理以内。AtCore/Live の事象境界へ移行済み。
