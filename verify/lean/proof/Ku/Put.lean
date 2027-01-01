@@ -155,14 +155,14 @@ theorem put_cov (hc : Cov g ρ st f) (W : Wr c g ρ st a x st' q tw) (R : Rely c
     · rw [(h2.vs y).1, e] at h; simp at h
   · have hv := W.isVar hy
     obtain ⟨b, g1, _, _, g3⟩ := W.back hb'
-    rcases g3 with ⟨g3, _⟩ | ⟨_, _, g3⟩
+    rcases g3 with ⟨g3, _⟩ | ⟨_, hli, g3⟩
     · exact absurd rfl g3
     have hvar := h2.var q hq y hv (by rw [h1.size]; exact hc.size y _ hy)
-    refine W.val_here ((vv y).1 _ (hc.vars y _ b hy g1)) (fun r hr => mem_reft W.mem g1 hr) g3 (fun e => ?_) (fun e => .inr ((vv y).2 e)) (fun r hr => ?_) fun k hk => ?_
+    refine W.val_here ((vv y).1 _ (hc.vars y _ b hy g1 hli)) (fun r hr => mem_reft W.mem g1 hr) g3 (fun e => ?_) (fun e => .inr ((vv y).2 e)) (fun r hr => ?_) fun k hk => ?_
     · obtain ⟨v, g4, g5⟩ := was
       obtain ⟨b1, g6, _, g7⟩ := read_get g4
       rw [g1] at g6; cases g6
-      have : b.val = .none := (hc.vars y _ b hy g1).empty (by
+      have : b.val = .none := (hc.vars y _ b hy g1 hli).empty (by
         rcases (h1.vs y).1.2.2 with e' | ⟨w, e'⟩
         · rw [← e', ← (h2.vs y).1]; exact e
         · rw [(h2.vs y).1, e'] at e; simp at e)

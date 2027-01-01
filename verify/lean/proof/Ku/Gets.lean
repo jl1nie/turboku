@@ -91,7 +91,7 @@ theorem gets_cov {W1 : Ty} (hD : g.S.D = c.D) (hc : Cov g ρ st f) (hy : ρ.look
       Fre c st { o := o } { loc := .var y } (turns g.S.D W1) A.loans := by
     rw [hD]
     rcases h4 with ⟨h4, rfl⟩ | ⟨h4, h5⟩
-    · have hn : ∀ b, st.objs[o]? = some b → b.val = .none := fun b hb => (hc.vars y o b hy hb).empty h4
+    · have hn : ∀ b, st.objs[o]? = some b → b.val = .none := fun b' hb' => by rw [hb] at hb'; cases hb'; exact (hc.vars y o b hy hb hbl).empty h4
       exact ⟨fun z => ⟨LessV.refl, fun _ => .inl hn⟩, rfl, fun l u hu => ⟨u, hu, fun _ h => h, fun h => ⟨h, .inl hn⟩⟩, ⟨rfl, rfl, rfl, rfl⟩, fun _ h => h, .inr rfl, .inl hn⟩
     · refine ⟨fun z => ⟨(h4.vs z).1, fun e => .inr ((h4.vs z).2 e)⟩, h4.size, fun l u hu => ?_, ⟨h4.rest.1, h4.rest.2.1, h4.rest.2.2.1, h4.rest.2.2.2.1⟩, fun p hp => (h4.flags p hp).1, h4.asked.imp id fun h => h.1, .inr h5⟩
       obtain ⟨u', h6, h7, h8⟩ := h4.outs l u hu

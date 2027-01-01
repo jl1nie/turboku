@@ -185,7 +185,7 @@ theorem Same.cov (h : Same st st') (hc : Cov g ρ st f) : Cov g ρ st' f := by
   have hm : ∀ m a s, Mark' g ρ st m a s → Mark' g ρ st' m a s := by
     intro m a s hm
     exact ⟨by simp only [hi]; exact hm.arena, by simp only [hl, ho]; exact hm.young, by simp only [hl, hn]; exact hm.sure⟩
-  refine ⟨hc.size, by simp only [h.objs]; exact hc.there, fun x o b hx hb => hv _ _ (hc.vars x o b hx (by rw [← h.objs]; exact hb)), by simp only [hl, hr, hn]; exact hc.outs, ?_, by simp only [hl, hn]; exact hc.made, by simp only [hl, ho, hi]; exact hc.classes, ?_, by simp only [hl, hr, hn]; exact hc.stale, ?_, by simp only [hi, h.last]; exact hc.last, ?_⟩
+  refine ⟨hc.size, by simp only [h.objs]; exact hc.there, fun x o b hx hb hli => hv _ _ (hc.vars x o b hx (by rw [← h.objs]; exact hb) hli), by simp only [hl, hr, hn]; exact hc.outs, ?_, by simp only [hl, hn]; exact hc.made, by simp only [hl, ho, hi]; exact hc.classes, ?_, by simp only [hl, hr, hn]; exact hc.stale, ?_, by simp only [hi, h.last]; exact hc.last, ?_⟩
   · intro l n v k a s e hv hk
     obtain ⟨m, h1, h2, h3⟩ := hc.marks l n v k a s e ((hl _ _).mp hv) hk
     exact ⟨m, h1, h2, hm _ _ _ h3⟩

@@ -246,7 +246,7 @@ structure Cov (f : Fact) : Prop where
   size : ∀ x o, ρ.lookup x = some o → x < f.vs.size
   /-- what is said to have a value is there -/
   there : ∀ x, (f.vs.getD x {}).has = .full → ∃ o b, ρ.lookup x = some o ∧ st.objs[o]? = some b ∧ b.live = true
-  vars : ∀ x o b, ρ.lookup x = some o → st.objs[o]? = some b → Val' g ρ st b.val (f.vs.getD x {})
+  vars : ∀ x o b, ρ.lookup x = some o → st.objs[o]? = some b → b.live = true → Val' g ρ st b.val (f.vs.getD x {})
   /-- behind the references of the caller: what lay there when the function began, or what was put there since -/
   outs : ∀ x d v, g.hot (.out x d) → Lies g ρ st (.out x d) v → ∀ r ∈ refs v, ∃ a, (a = loan (.out x (min (d + 1) 3)) true ∨ ∃ u, (Loc.out x d, u) ∈ f.outs ∧ a ∈ u.loans) ∧ Tells g ρ a r ∧
     (.out x d ∉ f.stale → (f.old = true → OfNode st r → .out x d ∈ f.renew) → (∀ u w, (Loc.out x d, u) ∈ f.outs → u.has ≠ .bad w) → g.hot a.loc ∨ Firm g r → There st r)
@@ -336,8 +336,8 @@ theorem cov_has {a b : Fact} (h : a.has b = true) (hs : a.vs.size = b.vs.size) (
       simp only [Array.getElem_range, Bool.and_eq_true, beq_iff_eq] at h1
       exact hb.there x (by have := (has_join h1.1.1.1).2.1 (by simpa using hx); simpa using this)
     · rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)] at hx; simp at hx
-  · intro x o c hx ho
-    refine one _ _ ?_ _ (hb.vars x o c hx ho)
+  · intro x o c hx ho hli
+    refine one _ _ ?_ _ (hb.vars x o c hx ho hli)
     have := hb.size x o hx
     have h1 := (Array.all_eq_true (as := Array.range b.vs.size)).mp (by simpa using hvs) x (by simpa using this)
     simpa using h1
@@ -389,8 +389,8 @@ theorem cov_has {a b : Fact} (h : a.has b = true) (hs : a.vs.size = b.vs.size) (
     · -- It has no value there.
       have hv : ∀ v, st.var ρ x = .ok v → v = .none := by
         intro v hv
-        obtain ⟨o, c, h1, h2, _, rfl⟩ := var_ok _ _ hv
-        exact (hb.vars x o c h1 h2).empty hn
+        obtain ⟨o, c, h1, h2, h3, rfl⟩ := var_ok _ _ hv
+        exact (hb.vars x o c h1 h2 h3).empty hn
       cases l with
       | none => exact fun v h => .inl (hv v h)
       | some l => intro n h; cases hv _ h

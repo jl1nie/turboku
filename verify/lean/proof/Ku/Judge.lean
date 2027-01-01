@@ -718,28 +718,31 @@ def take (p : Place) (mv names : Bool) : J Got := do
 /-- Nobody follows who leads into a global variable or a node: so nobody leads there into what may be something else. -/
 def lone (a : Loan) : J Unit := do
   if (a.loc matches .glob _ | .node | .text) && !(insides a.way).isEmpty then err "R4 a reference into an enum or a list that is in no variable"
+/-- Where it leads when it is looked at so. -/
+def viewed (D : Defs) (as : View) (r : Found) : Found := match as with
+  | .some_ => let s := match r.ty with | .list _ t => if r.bare || D.numbers Defs.deep t then S.elem else .cell | _ => .elem
+              { r with at_ := r.at_.map fun l => { l with way := S.join l.way [s] } }
+  | .rest => { r with at_ := r.at_.map fun l => { l with way := match l.way.getLast? with | some .elem => l.way.dropLast | some .cell => l.way.dropLast ++ [.run] | _ => l.way } }
+  -- A slice of a list whose elements are not numbers leads into that list: when it gets another value, they are something else.
+  | .all | .cut => match r.ty with
+    | .list _ t => if r.bare || D.numbers Defs.deep t then r else { r with at_ := r.at_.map fun l => { l with way := l.way ++ [.run] } }
+    | _ => r
+  | _ => r
+def lendAt (how : Hit) (by_ : List Nat) (a : Loan) : J Unit := do
+  usableAt a.loc
+  act a how by_
+  lone a
+/-- Into what may be something else a reference leads that is made here. -/
+def insider (a : Loan) : J Unit := do
+  if !(← mine a.loc) then tell fun s => { s with inner := un s.inner ((insides a.way).map (a.loc, ·)) }
 def lend (p : Place) (w names : Bool) (as : View := .one) (still : Bool := false) : J Got := do
   let r ← find p names
-  let D := (← read).D
-  let r : Found := match as with
-    | .some_ => let s := match r.ty with | .list _ t => if r.bare || D.numbers Defs.deep t then S.elem else .cell | _ => .elem
-                { r with at_ := r.at_.map fun l => { l with way := S.join l.way [s] } }
-    | .rest => { r with at_ := r.at_.map fun l => { l with way := match l.way.getLast? with | some .elem => l.way.dropLast | some .cell => l.way.dropLast ++ [.run] | _ => l.way } }
-    -- A slice of a list whose elements are not numbers leads into that list: when it gets another value, they are something else.
-    | .all | .cut => match r.ty with
-      | .list _ t => if r.bare || D.numbers Defs.deep t then r else { r with at_ := r.at_.map fun l => { l with way := l.way ++ [.run] } }
-      | _ => r
-    | _ => r
-  for a in r.at_ do
-    if let .var x := a.loc then usable x
-    -- One that only goes on from there does what the pointer did that was there.
-    act a (if w && as != .other && !still then .value else .read) r.by_
-    lone a
+  let r := viewed (← read).D as r
+  -- One that only goes on from there does what the pointer did that was there.
+  r.at_.forM (lendAt (if w && as != .other && !still then .value else .read) r.by_)
+  r.at_.forM insider
   let ms := (← get).f.marks
   let sure := match p.root, r.hops with | .var x, 1 => if r.nodes == 1 then ms.filterMap fun m => if m.sure.contains x then some m.var else none else [] | _, _ => []
-  for a in r.at_ do if !(← mine a.loc) then
-    let es := insides a.way
-    if !es.isEmpty then tell fun s => { s with inner := un s.inner (es.map (a.loc, ·)) }
   return { v := { has := .full, loans := r.at_.map fun l => { l with w := l.w && w, by_ := r.by_ } }, young := ← ages r.via, sure, from_ := r.at_.map (·.loc) }
 def part (p : Part) (names : Bool := false) : J Got := do match p with
   | .num (.cut _ _ (.at_ p)) => discard <| there p names; return {}

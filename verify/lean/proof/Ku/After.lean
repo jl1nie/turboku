@@ -406,15 +406,15 @@ theorem Wr.var_else (W : Wr c g ρ st a x st' q tw) (ho : ∀ o, ρ.lookup y = s
 /-- **What the judge knows is so behind a write.** -/
 theorem Wr.cov (W : Wr c g ρ st a x st' q tw) (hc : Cov g ρ st f) (P : Puts c g ρ st st' a x q (turns g.S.D tw) f f') : Cov g ρ st' f' := by
   have r2 := P.old
-  refine ⟨P.size, fun y h => ?_, fun y o b' hy hb' => ?_, fun y d v' hot hl r hr => ?_, P.marks.marks, P.marks.made, P.marks.classes, fun y l h => ?_, fun l v' n h1 hl h3 h4 r hr h5 => ?_, P.nums, P.marks.last, ?_⟩
+  refine ⟨P.size, fun y h => ?_, fun y o b' hy hb' hli => ?_, fun y d v' hot hl r hr => ?_, P.marks.marks, P.marks.made, P.marks.classes, fun y l h => ?_, fun l v' n h1 hl h3 h4 r hr h5 => ?_, P.nums, P.marks.last, ?_⟩
   · obtain ⟨o, b, h1, h2, h3⟩ := P.there y h
     obtain ⟨b', h4, _, h5, _⟩ := W.lookup h2
     exact ⟨o, b', h1, h4, by rw [h5]; exact h3⟩
-  · obtain ⟨b, g1, _, _, g3⟩ := W.back hb'
+  · obtain ⟨b, g1, _, g2, g3⟩ := W.back hb'
     rcases g3 with ⟨g3, g4⟩ | ⟨rfl, _⟩
     · rw [g4]
       have := P.else_ y o hy g3
-      exact W.val_else (this.1 _ (hc.vars y o b hy g1)) (fun r hr => mem_reft W.mem g1 hr) this.2
+      exact W.val_else (this.1 _ (hc.vars y o b hy g1 (by rw [← g2]; exact hli))) (fun r hr => mem_reft W.mem g1 hr) this.2
     · exact P.here y b' hy hb'
   · rcases P.outs y d with hw | ⟨po, ps, pr⟩
     · obtain ⟨l, e1, e2, e3⟩ := hw hot v' hl r hr

@@ -200,7 +200,7 @@ theorem tri_inLoc (ht : Typ c g ρ st) (hb : Tab c g ρ st) (hc : Cov g ρ st f)
     refine tri_bind tri_usable fun _ => by_vf fun v => tri_pure fun w hw => ?_
     obtain ⟨rfl, ⟨e, _⟩, hu⟩ := hw
     rw [e] at hu ⊢
-    have := hc.vars x _ b h1.1 ho
+    have := hc.vars x _ b h1.1 ho hl
     exact ⟨rfl, fun k hk => this.good (.inl hu) k (refs_of hg k hk)⟩
   | glob n =>
     refine tri_bind (tri_touch (· = f)) fun _ => tri_bind tri_looks' fun _ => ?_
@@ -307,7 +307,7 @@ theorem tri_idx (ht : Typ c g ρ st) (hc : Cov g ρ st f) (h : okIdx c i) : Tri 
     obtain ⟨rfl, hu⟩ := hw
     obtain ⟨o, b, h1, h2, h3⟩ := hc.there x hu
     refine ⟨b.val, by simp [St.var, Env.obj, h1, St.read, St.obj, h2, h3, bind, Got.bind, Val.get], ?_⟩
-    have hv := (hc.vars x o b h1 h2).full hu
+    have hv := (hc.vars x o b h1 h2 h3).full hu
     rcases ht.typed.fits o b h2 with e | e
     · exact absurd e hv
     · rw [(ht.vars x o h1).1] at e
@@ -639,7 +639,7 @@ theorem tri_find (hb : Tab c g ρ st) (ht : Typ c g ρ st) (hc : Cov g ρ st f) 
   cases root with
   | var x =>
     obtain ⟨o, b0, h1, h2, h3⟩ := hc.there x (hu x rfl)
-    exact main o (by simp [St.place, Env.obj, h1, bind, Got.bind]) h1 ⟨b0, h2, h3, (hc.vars x o b0 h1 h2).full (hu x rfl)⟩ (ht.vars x o h1).1 (ht.vars x o h1).2
+    exact main o (by simp [St.place, Env.obj, h1, bind, Got.bind]) h1 ⟨b0, h2, h3, (hc.vars x o b0 h1 h2 h3).full (hu x rfl)⟩ (ht.vars x o h1).1 (ht.vars x o h1).2
   | glob n =>
     obtain ⟨b0, h2, h3, h4⟩ := ht.full n hr
     exact main n rfl ⟨rfl, hr⟩ ⟨b0, h2, h3, h4⟩ (ht.globTy n hr) (ht.globs n hr)
