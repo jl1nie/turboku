@@ -21,7 +21,7 @@
      if !on() { return }
      let Item::Global { init, .. } = it else { return };
      out(&format!("G {} {}\n", name.replace(' ', "_"), init.as_ref().map_or_else(|| zero(cx, t, 4), |e| first(cx, e, t))))
-@@ -217,80 +219,67 @@
+@@ -217,80 +219,82 @@
          Part::Uses(..) => num(to),
      }
  }
@@ -98,14 +98,15 @@
 +        dead[0] = Some(BTreeSet::new());
 +        let mut queued = vec![false;len]; queued[0]=true;
 +        let mut bad = BTreeSet::new();
-+        let mut steps=0usize;
-+        while let Some(i) = todo.pop_front() {
-+            queued[i]=false; steps+=1;
-+            let e = &t.evs[i];
-+            let mut d = dead[i].clone().unwrap();
++        // The proof loader's mine table (Load.lean): temporary names beyond
++        // the original variable table are local; source names belong to
++        // precisely their closure level. Check even unreachable events.
++        let mine = |v: V| v >= f.vars.len() || f.vars[v].level == n;
++        for (i,e) in t.evs.iter().enumerate() {
 +            let dest: Vec<V> = match &e.what {
-+                Do::Def(v,_) | Do::Call(v,_,_) | Do::Swap(v,_,_) => vec![*v],
++                Do::Begin(v) | Do::Def(v,_) | Do::Call(v,_,_) | Do::Swap(v,_,_) => vec![*v],
 +                Do::Open(_,l,_) => l.iter().map(|(v,_)| *v).collect(),
++                Do::End(vs) | Do::Turn(vs) | Do::Fail(vs) => vs.clone(),
 +                _ => vec![]
              };
 -            let gone: Vec<String> = plan.bodies.get(n).map_or(&[][..], |b| &b[i].0).iter().map(|v| format!(" {} {}", plan.flying.get(&(n, i, *v)).unwrap_or(v), plan.maybe.contains(&(n, i, *v)) as u8)).collect();
@@ -120,6 +121,20 @@
 -                    format!("tag {}{}", l.len(), l.iter().map(|(t, _)| format!(" {}{}", t.len(), t.iter().map(|t| format!(" {t}")).collect::<String>())).collect::<String>())
 -                }
 -                _ => "any".into(),
++            for v in dest {
++                if !mine(v) { bad.insert((i,v,"mine")); }
++            }
++        }
++        let mut steps=0usize;
++        while let Some(i) = todo.pop_front() {
++            queued[i]=false; steps+=1;
++            let e = &t.evs[i];
++            let mut d = dead[i].clone().unwrap();
++            let dest: Vec<V> = match &e.what {
++                Do::Def(v,_) | Do::Call(v,_,_) | Do::Swap(v,_,_) => vec![*v],
++                Do::Open(_,l,_) => l.iter().map(|(v,_)| *v).collect(),
++                _ => vec![]
++            };
 +            for v in dest {
 +                if d.contains(&v) { bad.insert((i,v,"set")); }
 +            }

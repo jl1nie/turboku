@@ -421,3 +421,7 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - `defMetadata_merge` はポインタ型でない宛先の場合、実際の metadata の find は Fact を保ち、結合した Got をそのまま返すことを証明。`defPrepare_merge` と `def_ordinary_after` で実際の Judge.does の前半から後半まで接続し、same 以外の `defTail_at` は Cov/Typ/Tab を保つ。ポインタへの raw metadata と same の counts は別の義務。標準公理のみ。
 
 - `event_def_aggregate_live`: 通常の非same・非raw 宛先の def を実際の makes / defPartsJ、MakeReady と make_ready（tup/array/alt/own/empty/wrap）、metadata、assign_dead、defTail_at、cleanup、実際の辺に接続した。静的形・個別Partの条件・受理と cleanup/edge は名前付き義務で、既存代入先の live 自体は仮定しない。一般same/mark/clo、pending new/fill、残りの Part は別。標準公理のみ。
+
+### mine の全例検査
+
+追加の mine 検査は第1・第2巡の全172,558例、234,238,499出来事を不一致0件で完走。更新した dead-check.patch と [mine-check-ja.md](mine-check-ja.md) に再現・件数。I の実行可能な `mineCheck`、別の入口 `mineEntryCheck`、受理からの `mineCheck_dest` / `mineCheck_no_overlap` を Lean で証明。指摘された捕捉変数の end/turn/fail/def を拒絶する例も通る。G の CallFrameRule の帰納は未完。
