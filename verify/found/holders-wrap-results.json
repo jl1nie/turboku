@@ -1,0 +1,46 @@
+{
+  "run": 53156782009,
+  "job": 164608063893,
+  "judge": "5c7bbf0",
+  "compared_to": "f20c3a2",
+  "seeds": 12,
+  "groups": {
+    "c2_wrap.txt": {
+      "programs": 37876,
+      "compiler_accepted": 18994,
+      "no_tree": 306,
+      "old_accepted": 14468,
+      "new_accepted": 14438,
+      "old_rejected": 23102,
+      "new_rejected": 23132,
+      "old_accept_new_reject": 30,
+      "old_reject_new_accept": 0,
+      "reject_bad12": 0,
+      "reject_no_bad12": 30,
+      "reject_bad96": 0,
+      "reject_no_bad96": 30,
+      "accept_bad": 0,
+      "accept_lost": 0,
+      "accepted_zero_ok": 758
+    }
+  },
+  "total": {
+    "programs": 37876,
+    "compiler_accepted": 18994,
+    "no_tree": 306,
+    "old_accepted": 14468,
+    "new_accepted": 14438,
+    "old_rejected": 23102,
+    "new_rejected": 23132,
+    "old_accept_new_reject": 30,
+    "old_reject_new_accept": 0,
+    "reject_bad12": 0,
+    "reject_no_bad12": 30,
+    "reject_bad96": 0,
+    "reject_no_bad96": 30,
+    "accept_bad": 0,
+    "accept_lost": 0,
+    "accepted_zero_ok": 758
+  },
+  "provisional": "old Mean, affected types require replacement by new Mean"
+}
