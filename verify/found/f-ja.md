@@ -401,3 +401,5 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 `var_no_arena` は Typ.vars と Mem.node から変数スロットに arena が無いことを証明。`Live.write` / `Live.arena_back` は実際の root 書込み・印の後始末で変数スロットが死なないことを示した。G の CallRule は空で生きている呼出元の変数の生存を直接保証しないので、実際の選ばれた `.call` の `CallFrameRule` / `KeepsCallerSlots` を名前付き条件として用意し、`Live.call_frame` で Grown/Fine と合わせた。G がその条件を出す必要がある。
 
 修正後の既存＋移行済み Event 90ファイルを全再コンパイル、標準3公理のみ。join/either/head/out/point/look/aim/end も再確認済み。新規の代入・書込み・呼出境界の定理も標準公理のみ。
+
+- begin: `new_fine_push` は C の new_keeps から実際の再束縛（fresh 不要）の型テーブルを構成。new_env の単射・生存と NoVarOuts を使い `event_begin_live` を証明。D から当該名を除いた後に cleanup し、その D の包含で辺を取る。標準3公理のみ。
