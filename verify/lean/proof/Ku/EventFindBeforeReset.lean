@@ -67,8 +67,8 @@ theorem tri_find_before_reset (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hc 
     obtain ⟨o, b0, h1, h2, h3⟩ := hc.there x (hu x rfl)
     exact main o (by simp [St.place, Env.obj, h1, bind, Got.bind]) h1 ⟨b0, h2, h3, (hc.vars x o b0 h1 h2 h3).full (hu x rfl)⟩ (ht.vars x o h1).1 (ht.vars x o h1).2
   | glob n =>
-    obtain ⟨b0, h2, h3, h4⟩ := ht.full n hr
-    exact main n rfl ⟨rfl, hr⟩ ⟨b0, h2, h3, h4⟩ (ht.globTy n hr) (ht.globs n hr)
+    obtain ⟨b0, h2, h3, h4⟩ := ht.full n hr.2
+    exact main n rfl ⟨rfl, hr.2⟩ ⟨b0, h2, h3, h4⟩ (ht.globTy n hr.1 hr.2) (ht.globs n hr.2)
 theorem tri_there_before_reset (hb : Tab c g ρ st) (ht : TypCore c g ρ st) (hr : Rooted g ρ p.root) (hs : wayTy g.S.D (rootTy c p.root, false) p.way = some (t, b))
     (hi : ∀ i, .elem i ∈ p.way → okIdx c i) :
     Tri c (fun w => Cov g ρ st w.f ∧ w.f.old = false) (there p) fun r w => Cov g ρ st w.f ∧ Finds g ρ st p r t b := by

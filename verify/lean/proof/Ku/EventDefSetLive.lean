@@ -85,7 +85,7 @@ theorem existing_set_at_live {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env
   have size : U.n = g.T.n := by
     rw [← keep.mem.size,(write_objs wr.ok).1,same.objs,live.fine.mem.size]
   have ul : Objs.le U g.T := ⟨Nat.le_of_eq size,fun o ho => (le.2 o (by rwa [← size])).symm⟩
-  have live' := live.grown_same_env (Grown.refl _) (fine_le_same_size keep ul size) (set_asked_same he) (set_small he) (Settled.set_existing live.settled hl he (by rw [(live.fine.env x o hl).2.1]; exact ready))
+  have live' := live.grown_same_env (Grown.refl _) (fine_le_same_size keep ul size) (set_asked_same he) (set_small he) (Settled.set_existing live.settled hl he (by rw [(live.fine.env x o hl).2.1]; exact ready)) (live.arenas.set hl he)
   rw [he]
   exact ⟨rfl,hvar,live',⟨cov,typ,tab⟩⟩
 

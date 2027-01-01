@@ -75,7 +75,7 @@ def ScopedCallCoreRule (xs : List Nat) (S : World) (c : Cx) (g : Call) (k : Nat)
     Safe (rest (.call j vs vars) s) fun (v,s') =>
       ∃ g', Grown g g' ∧ Called c g' ρ s' w f args r v ∧
         TypCore c g' ρ s' ∧ Tab c g' ρ s' ∧ Fine g'.S g'.T k ρ s' ∧
-        s'.asked = s.asked ∧ s'.small = s.small ∧ Settled g' ρ s' ∧ More g' ρ s' (callW c w f args).f
+        s'.asked = s.asked ∧ s'.small = s.small ∧ Settled g' ρ s' ∧ ArenasOk g'.S g'.T s' ∧ More g' ρ s' (callW c w f args).f
 
 
 /-- Existing F call preservation can use a continuation only for the
@@ -143,8 +143,8 @@ theorem event_call_scoped_core {pr : Prog} {rest : Rest} {fuel k i r : Nat}
   refine Safe.bind (who_safe_core ha whoType) fun (j,vars) hwho hsel => ?_
   have hcall := call_core_rule_scoped scopeCheck callRule vs s j vars ps hargs' ha hl hps hvs (by simpa using hgs)
     (by simpa using hts) hwho hsel
-  refine Safe.bind hcall fun (v,s') hrun ⟨g',hg,hcalled,ht',hb',fine,asked,small,settled,hmore⟩ => ?_
-  have hl' := hl.call_frame hg fine asked small settled (frame vs s j vars hargs' hwho v s' hrun)
+  refine Safe.bind hcall fun (v,s') hrun ⟨g',hg,hcalled,ht',hb',fine,asked,small,settled,arenas,hmore⟩ => ?_
+  have hl' := hl.call_frame hg fine asked small settled (frame vs s j vars hargs' hwho v s' hrun) arenas
   have world' : g'.S.ty k r = handTy (M.cx k) r := by
     obtain ⟨U,rfl,_⟩ := hg; exact world
   have at' : AtCore (M.cx k) g' ρ s' (callCleared (M.cx k) (reset w i) f args).f :=

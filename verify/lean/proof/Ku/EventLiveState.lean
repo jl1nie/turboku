@@ -39,10 +39,11 @@ theorem LiveBase.assignment_disjoint {S : World} {c : Cx} {g : Call} {k : Nat} {
 
 theorem LiveBase.grown_same_env {S : World} {g g' : Call} {k : Nat} {ρ : Env} {st s : St}
     (h : LiveBase S g k ρ st) (grow : Grown g g') (fine : Fine g'.S g'.T k ρ s)
-    (asked : s.asked = st.asked) (small : s.small = st.small) (settled : Settled g' ρ s) : LiveBase S g' k ρ s := by
+    (asked : s.asked = st.asked) (small : s.small = st.small) (settled : Settled g' ρ s)
+    (arenas : ArenasOk g'.S g'.T s) : LiveBase S g' k ρ s := by
   obtain ⟨U,rfl,le⟩ := grow
-  exact ⟨fine,Nat.le_trans h.base_le le.1,h.globals_le,h.outs_before,h.locals,
-    fun p a hp => h.asked_shape p a (by rwa [asked] at hp), small.trans h.real,settled,h.world⟩
+  exact ⟨fine,Nat.le_trans h.base_le le.1,h.globals_le,h.globals_pos,h.outs_before,h.locals,
+    fun p a hp => h.asked_shape p a (by rwa [asked] at hp), small.trans h.real,settled,h.world,arenas⟩
 
 theorem LiveBase.grown_new_env {S : World} {g g' : Call} {k x : Nat} {ρ : Env} {st : St} {v : Val}
     (h : LiveBase S g k ρ st) (grow : Grown g g')
@@ -54,8 +55,8 @@ theorem LiveBase.grown_new_env {S : World} {g g' : Call} {k x : Nat} {ρ : Env} 
     rw [(fine.env x _ (new_lookup_self ρ st x)).2.1]
     exact ready
   obtain ⟨U,rfl,le⟩ := grow
-  refine ⟨fine,Nat.le_trans h.base_le le.1,h.globals_le,h.outs_before,?_,
-    h.asked_shape,h.real,hs,h.world⟩
+  refine ⟨fine,Nat.le_trans h.base_le le.1,h.globals_le,h.globals_pos,h.outs_before,?_,
+    h.asked_shape,h.real,hs,h.world,h.arenas.push le _ (.inl rfl)⟩
   intro y o ho
   by_cases e : y = x
   · subst y

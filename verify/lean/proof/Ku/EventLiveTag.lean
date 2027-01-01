@@ -27,7 +27,7 @@ theorem Live.tag {S : World} {g : Call} {k : Nat} {ρ : Env} {st s : St}
       simp only [Option.some.injEq,Prod.mk.injEq] at he
       obtain ⟨rfl,rfl⟩ := he
       rw [shape] at hq'; cases hq'; exact adr⟩
-  refine ⟨{h0.toLiveBase with fine := fine,asked_shape := ?_},h0.inj,h0.alive⟩
+  refine ⟨{h0.toLiveBase with fine := fine,asked_shape := ?_,arenas := ⟨h0.arenas.nodes,h0.arenas.last⟩},h0.injective,h0.alive⟩
   intro p' a' he
   simp only [Option.some.injEq,Prod.mk.injEq] at he
   obtain ⟨rfl,rfl⟩ := he

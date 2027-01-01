@@ -78,9 +78,19 @@ theorem aside_newVar_of_cov {g : Call} {ρ : Env} {st : St} {f : Fact} {k x : Na
 structure AssignAfterContracts (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St)
     (w : W) (x : Nat) (v : Val) (G : Judge.Got) : Prop where
   entry : ApartEntry c g
-  arena : ∀ o, ρ.lookup x = some o → NoLiveArenaAt st o
+  /-- what a value with no arena in it lies in is the arena of no node (`Live.no_arena`); for the others H has to say so -/
+  arena : arenaTy c.D (handTy c x) = false ∨ ∀ o, ρ.lookup x = some o → NoLiveArenaAt st o
   newAside : ρ.lookup x = none → Aside (newVarG g k x) (newEnv ρ st x) (newSt st v) (gets x G c w).2.f
   existingAside : ∀ s, Base.set st ρ x v = .ok (s,ρ) → Aside g ρ s (gets x G c w).2.f
+
+theorem AssignAfterContracts.noLive {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
+    {w : W} {x : Nat} {v : Val} {G : Judge.Got} {d : List Nat} (h : AssignAfterContracts c g k ρ st w x v G)
+    (ht : TypCore c g ρ st) (live : Live S g k ρ st d) : ∀ o, ρ.lookup x = some o → NoLiveArenaAt st o := by
+  rcases h.arena with h | h
+  · intro o ho i b hb e
+    have hn := live.no_arena ho (by rw [ht.D,(ht.vars x o ho).1]; exact h) i b hb
+    rw [hn] at e; cases e
+  · exact h
 
 theorem assign_checked_grow_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St}
     {w : W} {x : Nat} {v : Val} {G : Judge.Got} {d : List Nat}
@@ -97,7 +107,7 @@ theorem assign_checked_grow_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ :
       ∃ g', Grown g g' ∧ s.var r x = .ok v ∧
         AtCore c g' r s (gets x G c w).2.f ∧ Live S g' k r s d :=
   assign_checked_core h live fit ready world said full he hx check.1
-    ⟨contract.entry,contract.arena,fun _ => aside_newVar_of_cov live.fine.mem h.cov check.2,
+    ⟨contract.entry,contract.noLive h.typ live,fun _ => aside_newVar_of_cov live.fine.mem h.cov check.2,
       contract.newAside,contract.existingAside⟩ ok
 
 #print axioms assign_checked_grow_core

@@ -1,3 +1,8 @@
+import Ku.EventFInductionChecks
+import Ku.EventFInductionDef
+import Ku.EventFInductionFill
+import Ku.EventFInductionRead
+import Ku.EventFInductionOpen
 import Ku.EventFInductionWrite
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
@@ -7,6 +12,7 @@ set_option autoImplicit true
 whole-event results. This is conditional on complete branch coverage
 and the named I/G/H contracts, not a closed proof for the compiler. -/
 structure FLocalContracts (B : ScopedBoundary) (pr : Prog) : Prop where
+  steady : Steady B pr
   sites : ControlSites B pr
   begin_ : EventSites B pr .begin_ (BeginSite B pr)
   def_ : EventSites B pr .def_ (DefSite B pr)
@@ -28,31 +34,40 @@ structure FLocalContracts (B : ScopedBoundary) (pr : Prog) : Prop where
   callStep : Theorems.call pr B.inv
   cleanStep : Theorems.clean pr B.inv
 
-theorem FLocalContracts.toPrevious {B : ScopedBoundary} {pr : Prog} (h : FLocalContracts B pr) : FRequirementsRead B pr where
-  sites := h.sites
-  begin_ := h.begin_
-  def_ := h.def_
-  put := put_name_event h.put
-  swap := swap_name_event h.swap
-  fill := h.fill
-  look := h.look
-  aim := h.aim
-  tag := h.tag
-  change := h.change
-  check := h.check
-  size := h.size
-  open_ := open_name_event h.open_
-  call := h.call
-  drop := h.drop
-  ends := h.ends
-  ret := h.ret
-  there := h.there
-  callStep := h.callStep
-  cleanStep := h.cleanStep
+theorem FLocalContracts.parts {B : ScopedBoundary} {pr : Prog} (h : FLocalContracts B pr) : Theorems.Parts pr B.inv := by
+  refine ⟨?_,h.there,h.callStep,h.cleanStep⟩
+  have c := h.steady
+  intro m
+  exact match m with
+  | .join => control_name_event c (m := .join) h.sites rfl
+  | .either => control_name_event c (m := .either) h.sites rfl
+  | .head => control_name_event c (m := .head) h.sites rfl
+  | .out => control_name_event c (m := .out) h.sites rfl
+  | .point => control_name_event c (m := .point) h.sites rfl
+  | .begin_ => begin_name_event c h.begin_
+  | .def_ => def_name_event c h.def_
+  | .put => put_name_event c h.put
+  | .swap => swap_name_event c h.swap
+  | .fill => fill_name_event c h.fill
+  | .look => look_name_event c h.look
+  | .aim => aim_name_event c h.aim
+  | .tag => tag_name_event c h.tag
+  | .change => change_name_event c h.change
+  | .check => check_name_event c h.check
+  | .size => size_name_event c h.size
+  | .open_ => open_name_event c h.open_
+  | .call => call_name_event c h.call
+  | .drop => drop_name_event c h.drop
+  | .end_ => end_name_event c (m := .end_) h.ends rfl
+  | .turn => end_name_event c (m := .turn) h.ends rfl
+  | .fail => end_name_event c (m := .fail) h.ends rfl
+  | .ret => ret_name_event c h.ret
 
+/-- Fuel induction is the existing machine induction; the invariant here
+is the reached-function, mask-aware F interface, not a replacement machine. -/
 theorem f_scoped_run_all {B : ScopedBoundary} {pr : Prog} (h : FLocalContracts B pr) (fuel : Nat) :
     B.inv.does (Base.run pr fuel) :=
-  f_scoped_run_read h.toPrevious fuel
+  Theorems.run_does h.parts fuel
 
 theorem f_scoped_right {B : ScopedBoundary} {pr : Prog} {k : Nat}
     (h : FLocalContracts B pr)
@@ -63,7 +78,7 @@ theorem f_scoped_right {B : ScopedBoundary} {pr : Prog} {k : Nat}
   simp only [Prog.go] at bad
   simp [bad] at safe
 
-#print axioms FLocalContracts.toPrevious
+#print axioms FLocalContracts.parts
 #print axioms f_scoped_run_all
 #print axioms f_scoped_right
 end Ku.Event.Revised

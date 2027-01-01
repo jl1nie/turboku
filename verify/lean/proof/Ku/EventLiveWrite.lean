@@ -8,9 +8,10 @@ set_option autoImplicit true
 live slot. Fine.env and Mem supply the actual object in the new memory. -/
 theorem Live.grown_same_env {S : World} {g g' : Call} {k : Nat} {ρ : Env} {st s : St} {d : List Nat}
     (h : Live S g k ρ st d) (grow : Grown g g') (fine : Fine g'.S g'.T k ρ s)
-    (asked : s.asked = st.asked) (small : s.small = st.small) (settled : Settled g' ρ s) (lasts : Lasts st s) : Live S g' k ρ s d := by
+    (asked : s.asked = st.asked) (small : s.small = st.small) (settled : Settled g' ρ s) (lasts : Lasts st s)
+    (arenas : ArenasOk g'.S g'.T s) : Live S g' k ρ s d := by
   obtain ⟨U,rfl,le⟩ := grow
-  refine ⟨h.toLiveBase.grown_same_env ⟨U,rfl,le⟩ fine asked small settled,h.inj,?_⟩
+  refine ⟨h.toLiveBase.grown_same_env ⟨U,rfl,le⟩ fine asked small settled arenas,h.injective,?_⟩
   intro x o mine hx ho
   obtain ⟨b,hb,hl⟩ := h.alive x o mine hx ho
   have bound : o < s.objs.length := by rw [fine.mem.size]; exact (fine.env x o ho).1
@@ -25,7 +26,7 @@ theorem Live.new_env {S : World} {g g' : Call} {k x : Nat} {ρ : Env} {st : St} 
     (mine : g.mine x = true) (ready : ScalarReady (g'.S.ty k x) v) : Live S g' k (newEnv ρ st x) (newSt st v) (d.filter (· != x)) := by
   obtain ⟨U,rfl,le⟩ := grow
   refine ⟨h.toLiveBase.grown_new_env ⟨U,rfl,le⟩ fine mine ready,?_,?_⟩
-  · intro a b o ma mb ha hb
+  · intro a b o ha hb
     by_cases ea : a = x
     · subst a
       rw [new_lookup_self] at ha; cases ha
@@ -41,7 +42,7 @@ theorem Live.new_env {S : World} {g g' : Call} {k x : Nat} {ρ : Env} {st : St} 
         have bound := h.toLiveBase.var_bound ha
         omega
       · rw [new_lookup_other eb] at hb
-        exact h.inj a b o ma mb ha hb
+        exact h.injective a b o ha hb
   · intro y o my hy ho
     by_cases eq : y = x
     · subst y

@@ -33,7 +33,11 @@ theorem swapGhost_live {S : World} {g : Call} {k : Nat} {ρ : Env} {st : St}
     · subst i; rw [swapGhost_slot hb] at hz; cases hz; exact scalar_ready_none _
     · rw [swapGhost_other e] at hz
       exact settled_iff_objects.mp h.settled x i z ho hz hl
-  refine ⟨h.toLiveBase.grown_same_env (Grown.refl _) fine rfl rfl settled,h.inj,?_⟩
+  have arenas : ArenasOk g.S g.T (swapGhost st o b) := h.arenas.frame Objs.le_refl (fun i z a hz ha => by
+    by_cases e : i = o
+    · subst i; rw [swapGhost_slot hb] at hz; cases hz; exact .inr ⟨o,b,hb,ha⟩
+    · rw [swapGhost_other e] at hz; exact .inr ⟨i,z,hz,ha⟩) rfl
+  refine ⟨h.toLiveBase.grown_same_env (Grown.refl _) fine rfl rfl settled arenas,h.injective,?_⟩
   intro x i hm hd ho
   obtain ⟨z,hz,hl⟩ := h.alive x i hm hd ho
   obtain ⟨z',hz',_,_,_⟩ := (swapGhost_left hb).objs i z hz

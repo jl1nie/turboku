@@ -38,7 +38,7 @@ structure Typ (c : Cx) (g : Call) (ρ : Env) (st : St) : Prop where
   full : ∀ n, n < g.globs → ∃ b, st.objs[n]? = some b ∧ b.live = true ∧ b.val ≠ .none
   /-- the first one is there for what leads nowhere -/
   first : ∃ b, st.objs[0]? = some b ∧ b.live = true
-  globTy : ∀ n, n < g.globs → (g.T n).ty = (c.D.globals.getD (n - 1) default).ty
+  globTy : ∀ n, 0 < n → n < g.globs → (g.T n).ty = (c.D.globals.getD (n - 1) default).ty
   text : ∀ o, (g.T o).text = true → (g.T o).node = false
   globs : ∀ n, n < g.globs → (g.T n).node = false
   /-- behind what is of a type that leads to no node there is none -/
@@ -590,7 +590,7 @@ theorem steps_on (hb : Tab c g ρ st) (ht : Typ c g ρ st) (hc : Cov g ρ st f) 
       · exact .inr (.inl e2)
       · exact .inr (.inr ⟨a2, st2, hst.trans h4, h5, h6⟩)
 /-- The place is there: its root is one of the variables, or a global one. -/
-def Rooted (g : Call) (ρ : Env) : Root → Prop | .var x => ∃ o, ρ.lookup x = some o | .glob n => n < g.globs
+def Rooted (g : Call) (ρ : Env) : Root → Prop | .var x => ∃ o, ρ.lookup x = some o | .glob n => 0 < n ∧ n < g.globs
 /-- **The judge finds a place where the machine finds it**, and there is something of its type; or the program stops. -/
 def Finds (g : Call) (ρ : Env) (st : St) (p : Place) (r : Found) (t : Ty) (b : Bool) : Prop :=
   st.place ρ p = .stop ∨ ∃ a st', Same st st' ∧ st.place ρ p = .ok (a, st') ∧ FoundZ g ρ st' a r t b
@@ -628,6 +628,6 @@ theorem tri_find (hb : Tab c g ρ st) (ht : Typ c g ρ st) (hc : Cov g ρ st f) 
     obtain ⟨o, b0, h1, h2, h3⟩ := hc.there x (hu x rfl)
     exact main o (by simp [St.place, Env.obj, h1, bind, Got.bind]) h1 ⟨b0, h2, h3, (hc.vars x o b0 h1 h2 h3).full (hu x rfl)⟩ (ht.vars x o h1).1 (ht.vars x o h1).2
   | glob n =>
-    obtain ⟨b0, h2, h3, h4⟩ := ht.full n hr
-    exact main n rfl ⟨rfl, hr⟩ ⟨b0, h2, h3, h4⟩ (ht.globTy n hr) (ht.globs n hr)
+    obtain ⟨b0, h2, h3, h4⟩ := ht.full n hr.2
+    exact main n rfl ⟨rfl, hr.2⟩ ⟨b0, h2, h3, h4⟩ (ht.globTy n hr.1 hr.2) (ht.globs n hr.2)
 end Ku.Cover

@@ -136,7 +136,7 @@ theorem existing_set_other_live {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : 
   have size : U.n = g.T.n := by
     rw [← keep.mem.size,(write_objs wr.ok).1,same.objs,live.fine.mem.size]
   have ul : Objs.le U g.T := ⟨Nat.le_of_eq size,fun o ho => (le.2 o (by rwa [← size])).symm⟩
-  have live' := live.grown_same_env (Grown.refl _) (fine_le_same_size keep ul size) (set_asked_same he) (set_small he) (Settled.set_existing live.settled hl he (by rw [(live.fine.env x o hl).2.1]; exact ready))
+  have live' := live.grown_same_env (Grown.refl _) (fine_le_same_size keep ul size) (set_asked_same he) (set_small he) (Settled.set_existing live.settled hl he (by rw [(live.fine.env x o hl).2.1]; exact ready)) (live.arenas.set hl he)
   obtain ⟨d,b0,born,handle,hb0,hl0,hv0,ha0⟩ := h.pending.node
   obtain ⟨d0,bb,hd,hbb,hbl,hv⟩ := var_ok ρ st handle
   have hdne : d0 ≠ o := by

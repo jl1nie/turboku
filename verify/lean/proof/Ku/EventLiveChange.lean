@@ -94,7 +94,7 @@ theorem Live.count_write {S : World} {g : Call} {k : Nat} {ρ : Env} {st s : St}
     (arena : a.way = [] → NoArenaAt st a.o) : Live S g k ρ s d := by
   have fine := live.fine.write ty (fits_relax fit) hw
   exact live.grown_same_env (Grown.refl _) fine (write_asked hw) (write_small hw)
-    (Settled.write live.settled hw (fun _ _ _ _ eq => by cases eq)) (count_write_lasts hw arena)
+    (Settled.write live.settled hw (fun _ _ _ _ eq => by cases eq)) (count_write_lasts hw arena) (live.arenas.write hw)
 
 #print axioms count_write_lasts
 #print axioms count_write_frame

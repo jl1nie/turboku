@@ -1,4 +1,4 @@
-import Ku.EventFInductionDef
+import Ku.EventFInduction
 import Ku.EventPastFillNested
 import Ku.EventPastFillRoot
 namespace Ku.Event.Revised
@@ -39,7 +39,7 @@ structure NestedFillSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
 
 theorem nestedFill_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
-    (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : NestedFillSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
@@ -48,7 +48,7 @@ theorem nestedFill_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     have ha := h.1
     rw [site.pending] at ha
     exact ha
-  have edge := scoped_core_edge ih scope site.facts site.next (g := g) (ρ := ρ)
+  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
   exact event_fill_nested_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.agree site.move site.okHand site.ty site.okFind site.okStores site.side site.okClean site.clean site.dead site.guard site.selected edge
 
 structure PendingFillSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
@@ -95,7 +95,7 @@ structure PendingFillSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
 
 theorem pendingFill_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
-    (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : PendingFillSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
@@ -104,7 +104,7 @@ theorem pendingFill_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     have ha := h.1
     rw [site.pending] at ha
     exact ha
-  have edge := scoped_mask_edge ih scope site.facts (g := g) (ρ := ρ)
+  have edge := scoped_mask_edge ih ent scope site.facts (g := g) (ρ := ρ)
   have fresh := h.2.2 site.y site.pending
   exact event_fill_node_core site.hf site.he site.hw site.hj site.gone ha h.2.1 fresh site.ne site.sourceFull site.targetTy site.sourceTy site.agree site.move site.okHand site.okFind site.okStore site.pendingFull site.loan_mem site.asked site.rely site.apart site.noArena site.aside site.okClean site.clean site.dead site.hb site.hjb site.ht site.ends site.plan edge
 
@@ -113,13 +113,13 @@ inductive FillSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   | nested : NestedFillSite B pr rest k i ρ st g w → FillSite B pr rest k i ρ st g w
   | pending : PendingFillSite B pr rest k i ρ st g w → FillSite B pr rest k i ρ st g w
 
-theorem fill_name_event {B : ScopedBoundary} {pr : Prog}
+theorem fill_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .fill (FillSite B pr)) : Theorems.event pr B.inv .fill := by
-  apply site_name_event sites
-  intro rest n k i ρ st g w ih scope h site
+  apply site_name_event steady sites
+  intro rest n k i ρ st g w ih ent scope h site
   cases site with
-  | nested site => exact nestedFill_induction ih scope h site
-  | pending site => exact pendingFill_induction ih scope h site
+  | nested site => exact nestedFill_induction ih ent scope h site
+  | pending site => exact pendingFill_induction ih ent scope h site
 
 #print axioms nestedFill_induction
 #print axioms pendingFill_induction

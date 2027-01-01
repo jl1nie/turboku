@@ -1,4 +1,4 @@
-import Ku.EventFInductionReadFull
+import Ku.EventFInduction
 import Ku.EventAssignSites
 import Ku.EventPastOpenManyEvent
 import Ku.EventNicheOpenEvent
@@ -59,7 +59,7 @@ structure SingleNumOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
 
 theorem singleNumOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
-    (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : SingleNumOpenSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
@@ -69,7 +69,7 @@ theorem singleNumOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     rw [site.pending] at ha
     exact ha
   have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih scope site.facts site.next
+    fun _ => scoped_core_edge ih ent scope site.facts site.next
   exact event_open_single_num_checked_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.scalar site.plain site.hT site.hP site.type site.okThere site.start site.known site.numTy site.okPart site.assign site.check site.okGets site.okClean site.clean site.dead site.guard site.selected edge
 
 structure ManyNumOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
@@ -119,7 +119,7 @@ structure ManyNumOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
 
 theorem manyNumOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
-    (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : ManyNumOpenSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
@@ -129,7 +129,7 @@ theorem manyNumOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     rw [site.pending] at ha
     exact ha
   have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih scope site.facts site.next
+    fun _ => scoped_core_edge ih ent scope site.facts site.next
   exact event_open_many_numeric_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hT site.hP site.type site.okThere site.start site.root site.off site.asked site.held site.plain site.distinct site.empty site.scalar site.separate site.rules site.okSerial site.okClean site.clean site.dead site.guard site.selected edge
 
 structure CopyOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
@@ -188,7 +188,7 @@ structure CopyOpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
 
 theorem copyOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
-    (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : CopyOpenSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
@@ -198,7 +198,7 @@ theorem copyOpen_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     rw [site.pending] at ha
     exact ha
   have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih scope site.facts site.next
+    fun _ => scoped_core_edge ih ent scope site.facts site.next
   exact event_open_single_copy_checked_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.dest site.kind site.plain site.hT site.hP site.type site.okThere site.start site.known site.nonwhole site.noOwn site.metaReady site.readyMeta site.okNamed site.okPart site.assign site.check site.okGets site.okClean site.clean site.dead site.guard site.selected edge
 
 /-- The three implemented open families. Coverage is an I obligation;
@@ -209,14 +209,14 @@ inductive OpenSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   | manyNumOpen : ManyNumOpenSite B pr rest k i ρ st g w → OpenSite B pr rest k i ρ st g w
   | copyOpen : CopyOpenSite B pr rest k i ρ st g w → OpenSite B pr rest k i ρ st g w
 
-theorem open_name_event {B : ScopedBoundary} {pr : Prog}
+theorem open_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .open_ (OpenSite B pr)) : Theorems.event pr B.inv .open_ := by
-  apply site_name_event sites
-  intro rest n k i ρ st g w ih scope h site
+  apply site_name_event steady sites
+  intro rest n k i ρ st g w ih ent scope h site
   cases site with
-  | singleNumOpen site => exact singleNumOpen_induction ih scope h site
-  | manyNumOpen site => exact manyNumOpen_induction ih scope h site
-  | copyOpen site => exact copyOpen_induction ih scope h site
+  | singleNumOpen site => exact singleNumOpen_induction ih ent scope h site
+  | manyNumOpen site => exact manyNumOpen_induction ih ent scope h site
+  | copyOpen site => exact copyOpen_induction ih ent scope h site
 
 #print axioms singleNumOpen_induction
 #print axioms manyNumOpen_induction

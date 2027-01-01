@@ -59,7 +59,7 @@ structure OrdinaryDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
 
 theorem ordinaryDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
-    (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : OrdinaryDefSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
@@ -69,7 +69,7 @@ theorem ordinaryDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     rw [site.pending] at ha
     exact ha
   have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih scope site.facts site.next
+    fun _ => scoped_core_edge ih ent scope site.facts site.next
   exact event_def_ordinary_checked_core site.hf site.he site.hw site.hj site.gone site.ordinary ha h.2.1 site.world site.metaReady site.shape site.rules site.okParts site.prepare site.scalarSource site.assign site.check site.okGets site.numbers site.okClean site.clean site.dead site.guard site.selected edge
 
 structure ClosureDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
@@ -108,7 +108,7 @@ structure ClosureDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
 
 theorem closureDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
-    (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : ClosureDefSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
@@ -118,7 +118,7 @@ theorem closureDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     rw [site.pending] at ha
     exact ha
   have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih scope site.facts site.next
+    fun _ => scoped_core_edge ih ent scope site.facts site.next
   exact event_def_closure_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.dest site.params site.ret site.types site.okPrep site.assign site.okGets site.okClean site.clean site.dead site.guard site.selected edge
 
 structure MarkDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
@@ -164,7 +164,7 @@ structure MarkDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
 
 theorem markDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
-    (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : MarkDefSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
@@ -174,7 +174,7 @@ theorem markDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     rw [site.pending] at ha
     exact ha
   have edge : ∀ ρ', CoreEdgeRule B.M.toForm rest k i w g ρ' :=
-    fun _ => scoped_core_edge ih scope site.facts site.next
+    fun _ => scoped_core_edge ih ent scope site.facts site.next
   exact event_def_mark_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.world site.dest site.markTy site.rules site.okParts site.assign site.okGets site.okClean site.clean site.dead site.guard site.selected edge
 
 structure FreshNodeDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
@@ -216,7 +216,7 @@ structure FreshNodeDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
 
 theorem freshNodeDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
-    (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : FreshNodeDefSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
@@ -225,7 +225,7 @@ theorem freshNodeDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     have ha := h.1
     rw [site.pending] at ha
     exact ha
-  have edge := scoped_mask_edge ih scope site.facts (g := g) (ρ := newEnv ρ (pendingSt st) site.x)
+  have edge := scoped_mask_edge ih ent scope site.facts (g := g) (ρ := newEnv ρ (pendingSt st) site.x)
   exact event_new_fresh_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.ty site.world site.fresh site.mine site.hx site.aside0 site.aside1 site.aside2 site.aside3 site.okGets site.okClean site.clean site.dead site.hb site.hjb site.ht site.ends site.plan edge
 
 structure ExistingNodeDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
@@ -263,7 +263,7 @@ structure ExistingNodeDefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
 
 theorem existingNodeDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     {n k i : Nat} {ρ : Env} {st : St} {g : Call} {w : W}
-    (ih : B.inv.does rest) (scope : k ∈ B.scope)
+    (ih : (B.near ρ).does rest) (ent : B.entry k g ρ) (scope : k ∈ B.scope)
     (h : LiveMaskedCore B.M.S (B.M.cx k) g k ρ st (B.M.F k i) (B.M.pending k i) (B.M.dead k i))
     (site : ExistingNodeDefSite B pr rest k i ρ st g w) :
     Safe (step pr rest n (.ev k i ρ) st) fun (v,s) => B.M.Ret k g v s := by
@@ -272,7 +272,7 @@ theorem existingNodeDef_induction {B : ScopedBoundary} {pr : Prog} {rest : Rest}
     have ha := h.1
     rw [site.pending] at ha
     exact ha
-  have edge := scoped_mask_edge ih scope site.facts (g := g) (ρ := ρ)
+  have edge := scoped_mask_edge ih ent scope site.facts (g := g) (ρ := ρ)
   exact event_new_existing_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.ty site.world site.aside0 site.aside1 site.dest site.mine site.asideSet site.okGets site.okClean site.clean site.dead site.hb site.hjb site.ht site.ends site.plan edge
 
 /-- The five implemented def families. Coverage is an I obligation;
@@ -285,16 +285,16 @@ inductive DefSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   | freshNodeDef : FreshNodeDefSite B pr rest k i ρ st g w → DefSite B pr rest k i ρ st g w
   | existingNodeDef : ExistingNodeDefSite B pr rest k i ρ st g w → DefSite B pr rest k i ρ st g w
 
-theorem def_name_event {B : ScopedBoundary} {pr : Prog}
+theorem def_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .def_ (DefSite B pr)) : Theorems.event pr B.inv .def_ := by
-  apply site_name_event sites
-  intro rest n k i ρ st g w ih scope h site
+  apply site_name_event steady sites
+  intro rest n k i ρ st g w ih ent scope h site
   cases site with
-  | ordinaryDef site => exact ordinaryDef_induction ih scope h site
-  | closureDef site => exact closureDef_induction ih scope h site
-  | markDef site => exact markDef_induction ih scope h site
-  | freshNodeDef site => exact freshNodeDef_induction ih scope h site
-  | existingNodeDef site => exact existingNodeDef_induction ih scope h site
+  | ordinaryDef site => exact ordinaryDef_induction ih ent scope h site
+  | closureDef site => exact closureDef_induction ih ent scope h site
+  | markDef site => exact markDef_induction ih ent scope h site
+  | freshNodeDef site => exact freshNodeDef_induction ih ent scope h site
+  | existingNodeDef site => exact existingNodeDef_induction ih ent scope h site
 
 #print axioms ordinaryDef_induction
 #print axioms closureDef_induction

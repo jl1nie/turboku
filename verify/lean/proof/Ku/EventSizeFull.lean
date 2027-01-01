@@ -256,7 +256,7 @@ theorem event_size {pr : Prog} {rest : Rest} {fuel k i x : Nat}
       simp only [Env.obj,ha]
       refine Safe.bind hwrite fun s' hw' hat => ?_
       have fine' := (live.same hs).fine.write (by rfl) (fits_relax fitShort) hw'
-      have live' := (live.same hs).grown_same_env (Grown.refl _) fine' (write_asked hw') (write_small hw') (Settled.write (live.same hs).settled hw' (fun _ _ _ => scalar_ready_ref _)) (whole_write_lasts hw' harena)
+      have live' := (live.same hs).grown_same_env (Grown.refl _) fine' (write_asked hw') (write_small hw') (Settled.write (live.same hs).settled hw' (fun _ _ _ => scalar_ready_ref _)) (whole_write_lasts hw' harena) ((live.same hs).arenas.write hw')
       exact done_live_dead (w := w) (i := i) (Grown.refl _) (hfact.symm ▸ hat) live' okClean (clean s')
         (congrArg W.f (size_after hj gone).symm) dead guard selected edge
         (by intro p hp; rw [hw] at hp; cases hp)

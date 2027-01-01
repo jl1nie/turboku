@@ -126,10 +126,10 @@ theorem grown_typ {c : Cx} {g : Call} {U : Objs} {ρ : Env} {st : St}
     rw [mem.size] at hb
     change (U o).ty = _ ∧ (U o).node = false
     rw [le.2 o hb]; exact h.vars x o ho
-  · intro n hn
+  · intro n h0 hn
     have hb : n < g.T.n := by rw [← mem.size]; exact Nat.lt_of_lt_of_le hn bound.globs
     change (U n).ty = _
-    rw [le.2 n hb]; exact h.globTy n hn
+    rw [le.2 n hb]; exact h.globTy n h0 hn
   · intro n hn
     have hb : n < g.T.n := by rw [← mem.size]; exact Nat.lt_of_lt_of_le hn bound.globs
     change (U n).node = false

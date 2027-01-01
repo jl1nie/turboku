@@ -177,7 +177,7 @@ theorem hand_live_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st 
     have ⟨typ,tab⟩ := move_typ_tab_core h.typ h.tab live.fine.mem hl (live.toLiveBase.local_bound hl) hw last
     have fine := live.fine.write (live.fine.var_ty hl) (.none rfl) hw
     have live' := live.grown_same_env (Grown.refl _) fine (write_asked hw) (write_small hw)
-      (Settled.write live.settled hw (fun _ _ _ => scalar_ready_none _)) last
+      (Settled.write live.settled hw (fun _ _ _ => scalar_ready_none _)) last (live.arenas.write hw)
     have e : (hand x c w).2.f.more = none := by rw [← agree] at hm; exact hm
     exact ⟨⟨safe.1,typ,tab,More.none e⟩,live',safe.2.1,safe.2.2.1,safe.2.2.2,hne⟩
 

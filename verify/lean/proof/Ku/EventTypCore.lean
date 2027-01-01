@@ -17,7 +17,7 @@ structure TypCore (c : Cx) (g : Call) (ρ : Env) (st : St) : Prop where
   vars : ∀ x o, ρ.lookup x = some o → (g.T o).ty = c.f.types.getD x .void ∧ (g.T o).node = false
   full : ∀ n, n < g.globs → ∃ b, st.objs[n]? = some b ∧ b.live = true ∧ b.val ≠ .none
   first : ∃ b, st.objs[0]? = some b ∧ b.live = true
-  globTy : ∀ n, n < g.globs → (g.T n).ty = (c.D.globals.getD (n - 1) default).ty
+  globTy : ∀ n, 0 < n → n < g.globs → (g.T n).ty = (c.D.globals.getD (n - 1) default).ty
   text : ∀ o, (g.T o).text = true → (g.T o).node = false
   globs : ∀ n, n < g.globs → (g.T n).node = false
   entry : EntryPast c g
@@ -134,9 +134,9 @@ theorem TypCore.grow {c : Cx} {g : Call} {U : Objs} {ρ : Env} {st : St}
   · intro x o ho
     change (U o).ty = _ ∧ (U o).node = false
     rw [le.2 o (varsBound x o ho)]; exact h.vars x o ho
-  · intro n hn
+  · intro n h0 hn
     change (U n).ty = _
-    rw [le.2 n (Nat.lt_of_lt_of_le hn globBound)]; exact h.globTy n hn
+    rw [le.2 n (Nat.lt_of_lt_of_le hn globBound)]; exact h.globTy n h0 hn
   · intro n hn
     change (U n).node = false
     rw [le.2 n (Nat.lt_of_lt_of_le hn globBound)]; exact h.globs n hn

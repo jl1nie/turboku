@@ -57,7 +57,7 @@ theorem text_part_core {S : World} {c : Cx} {g : Call} {k : Nat}
     intro o b b' hb hb'
     unfold textSt at hb'
     rw [new_obj_forward hb] at hb'; cases hb'; rfl
-  have live' := live.grown_same_env grow fine rfl rfl settled lasts
+  have live' := live.grown_same_env grow fine rfl rfl settled lasts (live.arenas.push le _ (.inl rfl))
   have fit := text_ref_fits (n := n) live.fine.mem
   have said := text_said (ρ := ρ) (n := n) live.fine.mem
   have hc := carried_append (append_carried_grown (u := .tup (List.replicate n .junk)) le carry) fit said rfl

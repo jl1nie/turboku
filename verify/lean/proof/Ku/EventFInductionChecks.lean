@@ -1,4 +1,4 @@
-import Ku.EventFInductionFull
+import Ku.EventFInduction
 import Ku.EventPastCheck
 import Ku.EventPastSize
 import Ku.EventPastChange
@@ -37,16 +37,16 @@ structure CheckSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   facts : MaskEdgeFacts B.M k i w
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
-theorem check_name_event {B : ScopedBoundary} {pr : Prog}
+theorem check_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .check (CheckSite B pr)) : Theorems.event pr B.inv .check := by
-  apply site_name_event sites
-  intro rest fuel k i ρ st g w ih scope h site
+  apply site_name_event steady sites
+  intro rest fuel k i ρ st g w ih ent scope h site
   have ha : AtCore (B.M.cx k) g ρ st w.f := by
     rw [site.fact]
     have ha := h.1
     rw [site.pending] at ha
     exact ha
-  have edge := scoped_core_edge ih scope site.facts site.next (g := g) (ρ := ρ)
+  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
   exact event_check_core_of (w := w) (w0 := reset w i) site.hf site.he site.hw ha h.2.1 rfl rfl site.hjNode site.gone site.thereCore site.pa site.pn site.num site.okClean site.clean site.dead site.guard site.selected edge
 
 structure SizeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
@@ -74,16 +74,16 @@ structure SizeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   facts : MaskEdgeFacts B.M k i w
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
-theorem size_name_event {B : ScopedBoundary} {pr : Prog}
+theorem size_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .size (SizeSite B pr)) : Theorems.event pr B.inv .size := by
-  apply site_name_event sites
-  intro rest fuel k i ρ st g w ih scope h site
+  apply site_name_event steady sites
+  intro rest fuel k i ρ st g w ih ent scope h site
   have ha : AtCore (B.M.cx k) g ρ st w.f := by
     rw [site.fact]
     have ha := h.1
     rw [site.pending] at ha
     exact ha
-  have edge := scoped_core_edge ih scope site.facts site.next (g := g) (ρ := ρ)
+  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
   exact event_size_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hT site.hP site.rules site.okClean site.clean site.dead site.guard site.selected edge
 
 structure ChangeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
@@ -126,16 +126,16 @@ structure ChangeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   facts : MaskEdgeFacts B.M k i w
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
-theorem change_name_event {B : ScopedBoundary} {pr : Prog}
+theorem change_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .change (ChangeSite B pr)) : Theorems.event pr B.inv .change := by
-  apply site_name_event sites
-  intro rest fuel k i ρ st g w ih scope h site
+  apply site_name_event steady sites
+  intro rest fuel k i ρ st g w ih ent scope h site
   have ha : AtCore (B.M.cx k) g ρ st w.f := by
     rw [site.fact]
     have ha := h.1
     rw [site.pending] at ha
     exact ha
-  have edge := scoped_core_edge ih scope site.facts site.next (g := g) (ρ := ρ)
+  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
   exact change_event_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hT site.hp site.hn site.ty site.numTy site.okFind site.okNum site.okWrites site.shapeSub site.arena site.aside site.okClean site.clean site.dead site.guard site.selected edge
 
 structure TagSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
@@ -168,16 +168,16 @@ structure TagSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   facts : MaskEdgeFacts B.M k i w
   next : ∀ t f, (t,f) ∈ (goes (B.M.cx k) i w).2 → B.M.pending k t = none
 
-theorem tag_name_event {B : ScopedBoundary} {pr : Prog}
+theorem tag_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr)
     (sites : EventSites B pr .tag (TagSite B pr)) : Theorems.event pr B.inv .tag := by
-  apply site_name_event sites
-  intro rest fuel k i ρ st g w ih scope h site
+  apply site_name_event steady sites
+  intro rest fuel k i ρ st g w ih ent scope h site
   have ha : AtCore (B.M.cx k) g ρ st w.f := by
     rw [site.fact]
     have ha := h.1
     rw [site.pending] at ha
     exact ha
-  have edge := scoped_core_edge ih scope site.facts site.next (g := g) (ρ := ρ)
+  have edge := scoped_core_edge ih ent scope site.facts site.next (g := g) (ρ := ρ)
   exact event_tag_core_of (w := w) (w0 := reset w i) site.hf site.he site.hw site.hb rfl rfl site.hjNode site.gone ha h.2.1 site.hT site.hp site.ty site.shape site.ok site.empty site.restEmpty site.dead site.selected edge
 
 #print axioms check_name_event

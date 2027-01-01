@@ -22,7 +22,7 @@ def CallLiveRule (S : World) (c : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St) 
     Safe (rest (.call j vs vars) s) fun (v,s') =>
       ∃ g', Grown g g' ∧ Called c g' ρ s' w f args r v ∧
         Typ c g' ρ s' ∧ Tab c g' ρ s' ∧ Fine g'.S g'.T k ρ s' ∧
-        s'.asked = s.asked ∧ s'.small = s.small ∧ Settled g' ρ s'
+        s'.asked = s.asked ∧ s'.small = s.small ∧ Settled g' ρ s' ∧ ArenasOk g'.S g'.T s'
 
 theorem event_call_live {pr : Prog} {rest : Rest} {fuel k i r : Nat}
     {fn : Fun} {e : Ev} {ρ : Env} {st : St} {f : Who} {args : List Nat}
@@ -61,8 +61,8 @@ theorem event_call_live {pr : Prog} {rest : Rest} {fuel k i r : Nat}
   refine Safe.bind (who_safe ⟨ha.cov,ha.typ,ha.tab⟩ whoType) fun (j,vars) hwho hsel => ?_
   have hcall := callRule vs s j vars ps hargs' ha hl hps hvs (by simpa using hgs)
     (by simpa using hts) hwho hsel
-  refine Safe.bind hcall fun (v,s') hrun ⟨g',hg,hcalled,ht',hb',fine,asked,small,settled⟩ => ?_
-  have hl' := hl.call_frame hg fine asked small settled (frame vs s j vars hargs' hwho v s' hrun)
+  refine Safe.bind hcall fun (v,s') hrun ⟨g',hg,hcalled,ht',hb',fine,asked,small,settled,arenas⟩ => ?_
+  have hl' := hl.call_frame hg fine asked small settled (frame vs s j vars hargs' hwho v s' hrun) arenas
   have world' : g'.S.ty k r = handTy (M.cx k) r := by
     obtain ⟨U,rfl,_⟩ := hg; exact world
   have at' : At (M.cx k) g' ρ s' (callCleared (M.cx k) (reset w i) f args).f :=

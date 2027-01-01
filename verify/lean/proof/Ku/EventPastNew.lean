@@ -155,7 +155,7 @@ theorem event_new_fresh_core {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k i 
   have lasts : Lasts st (pendingSt st) := by
     intro o b b' hb hb'
     rw [pending_obj_forward hb] at hb'; cases hb'; rfl
-  have live1 := live.grown_same_env grow1 fine1 rfl rfl (Settled.grown_same_vars live.settled grow1 (fun y o ho => (live.fine.env y o ho).1) (fun x => pending_var_eq live.boundary x)) lasts
+  have live1 := live.grown_same_env grow1 fine1 rfl rfl (Settled.grown_same_vars live.settled grow1 (fun y o ho => (live.fine.env y o ho).1) (fun x => pending_var_eq live.boundary x)) lasts (live.arenas.push Objs.le_push _ (.inr rfl))
   obtain ⟨grow2,fine2,at2⟩ := fresh_set_pending_core (G := newPartGot (M.cx k) i w) at1 live1
     (ty.symm ▸ fit1) world fresh hx1 hp okGets aside2 aside3
   have live2 := (live1.new_env grow2 fine2 mine (scalar_ready_ref _)).weaken (fun _ hx => (List.mem_filter.mp hx).1)
@@ -273,7 +273,7 @@ theorem event_new_existing_core {M : MaskForm} {pr : Prog} {rest : Rest} {fuel k
   have lasts : Lasts st (pendingSt st) := by
     intro o b b' hb hb'
     rw [pending_obj_forward hb] at hb'; cases hb'; rfl
-  have live1 := live.grown_same_env grow1 fine1 rfl rfl (Settled.grown_same_vars live.settled grow1 (fun y o ho => (live.fine.env y o ho).1) (fun x => pending_var_eq live.boundary x)) lasts
+  have live1 := live.grown_same_env grow1 fine1 rfl rfl (Settled.grown_same_vars live.settled grow1 (fun y o ho => (live.fine.env y o ho).1) (fun x => pending_var_eq live.boundary x)) lasts (live.arenas.push Objs.le_push _ (.inr rfl))
   have mine' : (newG g t).mine x = true := mine
   have slot := dest.base live1 mine'
 

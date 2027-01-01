@@ -155,12 +155,84 @@ theorem Grown.trans (h : Grown g h') (j : Grown h' g') : Grown g g' := by
   obtain ⟨U,rfl,hu⟩ := j
   exact ⟨U,rfl,Objs.le_trans ht hu⟩
 
+/-- Object `o` may be what the number of an arena (`arena o t`) stands for: an object with an arena in it, or object 0, which
+stands for the only arena there is (`St.last` begins so, and `.mark`/`.room` without an arena among the arguments give it). -/
+def ArenaAt (S : World) (T : Objs) (o : Nat) : Prop := o = 0 ∨ o < T.n ∧ arenaTy S.D (T o).ty = true
+
+/-- **Every node is of an arena that is one by its type**, dead nodes included, and so is the arena that gives memory next.
+Without this a state is let through in which a plain variable is the arena of a live node, and writing it kills that node. -/
+structure ArenasOk (S : World) (T : Objs) (st : St) : Prop where
+  nodes : ∀ (i : Nat) (b : Obj) (a : Nat), st.objs[i]? = some b → b.arena = some a → ArenaAt S T (a / 256)
+  last : ArenaAt S T (st.last / 256)
+
+theorem ArenaAt.grow {S : World} {T U : Objs} (h : ArenaAt S T o) (le : Objs.le T U) : ArenaAt S U o :=
+  h.imp id fun ⟨h1,h2⟩ => ⟨Nat.lt_of_lt_of_le h1 le.1,by rw [le.2 o h1]; exact h2⟩
+
+/-- Each object of the new memory that is a node was one of that arena before, or is of the arena that gives memory. -/
+theorem ArenasOk.frame {S : World} {T U : Objs} {st s : St} (h : ArenasOk S T st) (le : Objs.le T U)
+    (nodes : ∀ (i : Nat) (b : Obj) (a : Nat), s.objs[i]? = some b → b.arena = some a →
+      a = st.last ∨ ∃ (j : Nat) (b0 : Obj), st.objs[j]? = some b0 ∧ b0.arena = some a)
+    (last : s.last = st.last) : ArenasOk S U s := by
+  refine ⟨fun i b a hb ha => ?_,last ▸ h.last.grow le⟩
+  rcases nodes i b a hb ha with rfl | ⟨j,b0,h1,h2⟩
+  · exact h.last.grow le
+  · exact (h.nodes j b0 a h1 h2).grow le
+
+theorem ArenasOk.same {S : World} {T : Objs} {st s : St} (h : ArenasOk S T st) (hs : Same st s) : ArenasOk S T s :=
+  h.frame Objs.le_refl (fun i b a hb ha => .inr ⟨i,b,hs.objs ▸ hb,ha⟩) hs.last
+
+theorem ArenasOk.kill {S : World} {T : Objs} {st : St} (h : ArenasOk S T st) (p : Nat → Obj → Bool) :
+    ArenasOk S T (st.kill p) := by
+  refine h.frame Objs.le_refl (fun i b a hb ha => ?_) rfl
+  simp only [St.kill,List.getElem?_mapIdx,Option.map_eq_some_iff] at hb
+  obtain ⟨b0,hb0,rfl⟩ := hb
+  refine .inr ⟨i,b0,hb0,?_⟩
+  split at ha <;> exact ha
+
+theorem ArenasOk.write {S : World} {T : Objs} {st s : St} {a : Base.At} {v : Val} (h : ArenasOk S T st)
+    (hw : st.write a v = .ok s) : ArenasOk S T s := by
+  refine h.frame Objs.le_refl (fun i b n hb ha => ?_) ?_
+  · obtain ⟨len,keep⟩ := write_objs hw
+    have bound : i < st.objs.length := by rw [← len]; exact (List.getElem?_eq_some_iff.mp hb).1
+    obtain ⟨b',h1,h2,_⟩ := keep i _ (List.getElem?_eq_some_iff.mpr ⟨bound,rfl⟩)
+    rw [hb] at h1; cases h1
+    exact .inr ⟨i,_,List.getElem?_eq_some_iff.mpr ⟨bound,rfl⟩,h2 ▸ ha⟩
+  · simp only [St.write,bind] at hw
+    obtain ⟨_,_,hw⟩ := Got.bind_ok hw
+    obtain ⟨_,_,hw⟩ := Got.bind_ok hw
+    cases hw; rfl
+
+/-- One more object: no node, or one of the arena that gives memory. -/
+theorem ArenasOk.push {S : World} {T U : Objs} {st : St} (h : ArenasOk S T st) (le : Objs.le T U) (b : Obj)
+    (hb : b.arena = none ∨ b.arena = some st.last) : ArenasOk S U {st with objs := st.objs ++ [b]} := by
+  refine h.frame le (fun i b' a hi ha => ?_) rfl
+  rw [List.getElem?_append] at hi
+  split at hi
+  · exact .inr ⟨i,b',hi,ha⟩
+  · have e : b = b' := by
+      cases e : i - st.objs.length with
+      | zero => rw [e] at hi; exact Option.some.inj hi
+      | succ n => rw [e] at hi; simp at hi
+    subst e
+    rcases hb with e | e <;> rw [e] at ha <;> cases ha
+    exact .inl rfl
+
+theorem ArenasOk.set {S : World} {T : Objs} {st s : St} {ρ r : Env} {x o : Nat} {v : Val} (h : ArenasOk S T st)
+    (ho : ρ.lookup x = some o) (hw : Base.set st ρ x v = .ok (s,r)) : ArenasOk S T s := by
+  simp only [Base.set,ho,bind] at hw
+  obtain ⟨_,_,hw⟩ := Got.bind_ok hw
+  obtain ⟨_,hw',e⟩ := Got.bind_ok hw
+  cases e
+  exact (h.same same_loses).write hw'
+
 /-- C and G/I memory/name invariants. The call's base is g.start.
 Captured variables can be below base, but never global slots. -/
 structure LiveBase (S : World) (g : Call) (k : Nat) (ρ : Env) (st : St) : Prop where
   fine : Fine g.S g.T k ρ st
   base_le : g.start ≤ g.T.n
   globals_le : g.globs ≤ g.start
+  /-- object 0 is the raw memory in front of the globals: no variable lies there -/
+  globals_pos : 0 < g.globs
   outs_before : ∀ x d r, g.outs x d r → r.o < g.start
   locals : ∀ x o, ρ.lookup x = some o →
     if g.mine x then g.start ≤ o else g.globs ≤ o ∧ o < g.start
@@ -168,6 +240,7 @@ structure LiveBase (S : World) (g : Call) (k : Nat) (ρ : Env) (st : St) : Prop 
   real : st.small = false
   settled : Settled g ρ st
   world : g.S = S
+  arenas : ArenasOk g.S g.T st
 
 theorem LiveBase.var_bound {S : World} (h : LiveBase S g k ρ st) (hx : ρ.lookup x = some o) : o < st.objs.length := by
   rw [h.fine.mem.size]; exact (h.fine.env x o hx).1
@@ -192,7 +265,7 @@ theorem LiveBase.mine_after {S : World} (h : LiveBase S g k ρ st) (hx : ρ.look
   simpa [mine] using h.locals x o hx
 
 theorem LiveBase.same {S : World} (h : LiveBase S g k ρ st) (hs : Same st s) : LiveBase S g k ρ s :=
-  {h with fine := h.fine.same hs,asked_shape := fun p a hp => h.asked_shape p a (hs.asked ▸ hp), real := hs.small.trans h.real, settled := h.settled.same hs}
+  {h with fine := h.fine.same hs,asked_shape := fun p a hp => h.asked_shape p a (hs.asked ▸ hp), real := hs.small.trans h.real, settled := h.settled.same hs, arenas := h.arenas.same hs}
 
 structure Form where
   S : World
@@ -470,14 +543,35 @@ set_option autoImplicit true
 owned names outside that set must live. Captured names are checked by G. The previous memory invariant is a field,
 not a replacement. A missing binding is allowed (Base.set then allocates). -/
 structure Live (S : World) (g : Call) (k : Nat) (ρ : Env) (st : St) (dead : List Nat) : Prop extends LiveBase S g k ρ st where
-  inj : ∀ x y o, g.mine x = true → g.mine y = true → ρ.lookup x = some o → ρ.lookup y = some o → x = y
+  /-- no two names have one slot, those from outside of a closure included -/
+  injective : ∀ x y o, ρ.lookup x = some o → ρ.lookup y = some o → x = y
   alive : ∀ x o, g.mine x = true → x ∉ dead → ρ.lookup x = some o → ∃ b, st.objs[o]? = some b ∧ b.live = true
 
+theorem Live.inj {S : World} (h : Live S g k ρ st d) (x y o : Nat) (_ : g.mine x = true) (_ : g.mine y = true)
+    (hx : ρ.lookup x = some o) (hy : ρ.lookup y = some o) : x = y := h.injective x y o hx hy
+
+/-- **A slot whose type has no arena in it is the arena of no node**, dead or alive. -/
+theorem LiveBase.no_arena {S : World} (h : LiveBase S g k ρ st) (hx : ρ.lookup x = some o)
+    (ht : arenaTy g.S.D (g.T o).ty = false) :
+    ∀ (i : Nat) (b : Obj), st.objs[i]? = some b → b.arena.any (· / 256 == o) = false := by
+  intro i b hb
+  cases ha : b.arena with
+  | none => rfl
+  | some a =>
+    rw [Option.any_some]
+    apply Bool.eq_false_iff.mpr
+    intro e
+    have e : a / 256 = o := by simpa using e
+    rcases h.arenas.nodes i b a hb ha with h0 | ⟨_,h1⟩
+    · have := Nat.lt_of_lt_of_le h.globals_pos (h.local_bound hx)
+      omega
+    · rw [e,ht] at h1; cases h1
+
 theorem Live.same {S : World} (h : Live S g k ρ st d) (hs : Same st s) : Live S g k ρ s d :=
-  ⟨h.toLiveBase.same hs,h.inj,fun x o mine hx ho => by rw [hs.objs]; exact h.alive x o mine hx ho⟩
+  ⟨h.toLiveBase.same hs,h.injective,fun x o mine hx ho => by rw [hs.objs]; exact h.alive x o mine hx ho⟩
 
 theorem Live.weaken {S : World} (h : Live S g k ρ st d) (sub : ∀ x ∈ d, x ∈ d') : Live S g k ρ st d' :=
-  ⟨h.toLiveBase,h.inj,fun x o mine hx ho => h.alive x o mine (fun hm => hx (sub x hm)) ho⟩
+  ⟨h.toLiveBase,h.injective,fun x o mine hx ho => h.alive x o mine (fun hm => hx (sub x hm)) ho⟩
 
 /-- The fact table carries the same static dead plan for every run. -/
 def Form.pre (M : Form) (k i : Nat) (ρ : Env) (st : St) : Prop :=

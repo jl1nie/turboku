@@ -10,7 +10,7 @@ theorem Live.resetArena_core {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env
     Live S g k ρ (Ku.Event.Revised.resetArena st o) d := by
   have fine : Fine g.S g.T k ρ (Ku.Event.Revised.resetArena st o) :=
     ⟨kill_mem h.fine.mem,h.fine.env,h.fine.glob,h.fine.ask⟩
-  refine ⟨h.toLiveBase.grown_same_env (Grown.refl _) fine rfl rfl (Settled.kill h.settled _),h.inj,?_⟩
+  refine ⟨h.toLiveBase.grown_same_env (Grown.refl _) fine rfl rfl (Settled.kill h.settled _) (h.arenas.kill _),h.injective,?_⟩
   intro x j mx hd ho
   obtain ⟨b,hb,hl⟩ := h.alive x j mx hd ho
   refine ⟨b,?_,hl⟩
