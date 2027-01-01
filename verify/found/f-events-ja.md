@@ -12,7 +12,7 @@
 | begin | ○ | ○ | I: mine、初期化する型の zeroReady、NoVarOuts、H/I: Aside（Fits・ScalarReady・参照/コードなしは zero から導出） |
 | def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
 | put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elem put は非空実番地に加えて root/global まで全事象接続済み。終端elem一般も全事象接続済み。裸の mine 変数への非arena put は AtMore/Live 入口と出口まで証明済み（more が残る場合も含む）。裸の捕捉変数も非arenaで全事象接続済み。arena 全体は残り |
-| swap | △ | △ | 非whole/非arena の swap_other_event_live は actual Base.step/Judge.does から AtMore/Live を次の辺へ返す。root/nested と H の mark 局所契約を含む。whole mine 分岐・arena reset が残り。G: 旧 closure codes, move/掃除、H/I: Aside/OutSafe/ScalarReady、I: Shape/型/Ok/辺 |
+| swap | △ | △ | 非arena は whole/非whole の両方を actual Base.step/Judge.does から AtMore/Live の次の辺まで接続済み。root/nested と H の mark 局所契約を含む。arena reset の接続が残り。G: 旧 closure codes, move/掃除、H/I: Aside/OutSafe/ScalarReady、I: Shape/型/Ok/辺 |
 | fill | △ | △ | root node の形は LiveBase、nested fill と full Live 化 |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
 | aim | ○ | ○ | I: 型と辺、G/H: 掃除 |
@@ -181,3 +181,5 @@ EventSwapWholeReady.hand_read_value / hand_scalar_ready: actual St.hand が返�
 swap_whole_more_none と swap_whole_gets_more_none: whole の実際の moveOut が more を消し、続く gets でも空のままとなることを段階の補題として分離した。標準公理のみ。
 
 EventSwapWholeAfterRead.swap_whole_after_read: whole の旧値の実際の読出し後、ghost take→mark rename→実 write→old への Base.set を1本の Safe/Grown/AtMore/Live に接続。新・旧値の ScalarReady はこの部品の呼び出し元で Live.Settled から供給できる（旧値はこの定理の内部で導出）。標準3公理のみ。残るは actual hand/there と doneE の接続。
+
+EventSwapWholeLive.swap_whole_event_live: whole mine の非arena swap も actual Base.step/Judge.does の全事象として、hand→there/read→ghost take→実 write→old の束縛→掃除→辺を接続した。ghost の余分な write/log が実機に混入しない等式を使用し、旧・新の ScalarReady は Live から出す。標準3公理のみ。非whole と whole の両方が全事象の出口まで通り、arena reset だけを H の局所契約との接続として残す。
