@@ -55,3 +55,5 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 - either: EventEither.event_either と either_judge 通過。機械は doneE、判定は cleanJ に厳密に一致。共通仮定下の本体は 3/23。
 
 - head: EventHead.event_head と head_judge 通過。機械は doneE、判定は cleanJ に厳密に一致。共通仮定下の本体は 4/23。
+
+- out: EventOut.event_out と out_judge 通過。機械は doneE、判定は cleanJ に厳密に一致。共通仮定下の本体は 5/23。
