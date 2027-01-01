@@ -1,0 +1,4 @@
+### walk-copy
+fn main() { var a: [3]u8
+ for q in a { print("{q}") }
+}

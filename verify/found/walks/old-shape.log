@@ -1,0 +1,10 @@
+events 1519
+2	def (with pointers)	walk-copy / main #6: Do.def_   1   (Make.same)   [Part.lend      { root := Root.var 3, way := [Step.to, Step.elem (Idx.any)] }      true      (View.one)] types ptr (u8) ret void
+2	lib str.number	walk-copy / str.number #14: Do.def_   2   (Make.same)   [Part.lend      { root := Root.var 6, way := [Step.to, Step.elem (Idx.any)] }      true      (View.one)] types ptr (u8) ret enum 0 [u16]
+2	lib str.from	walk-copy / str.from #6: Do.look { root := Root.var 0, way := [Step.to, Step.elem (Idx.near)] } true types  ret slice (u8) false
+2	lib str.until	walk-copy / str.until #2: Do.def_   3   (Make.same)   [Part.lend { root := Root.var 0, way := [Step.to] } true (View.some_)] types ptr (u8) ret slice (u8) false
+2	lib str.find	walk-copy / str.find #2: Do.def_   3   (Make.same)   [Part.lend { root := Root.var 0, way := [Step.to] } true (View.some_)] types ptr (u8) ret enum 0 [u16]
+8	lib str.eq	walk-copy / str.eq #24: Do.def_   4   (Make.same)   [Part.lend { root := Root.var 0, way := [Step.to] } true (View.some_)] types ptr (u8) ret bool
+2	lib fmt.add	walk-copy / fmt.add #7: Do.def_   4   (Make.same)   [Part.lend      { root := Root.var 6, way := [Step.to, Step.elem (Idx.any)] }      true      (View.one)] types ptr (u8) ret u16
+8	lib os.execv	walk-copy / os.execv #12: Do.def_   3   (Make.same)   [Part.lend      { root := Root.var 2, way := [Step.elem (Idx.lit 0 false)] }      true      (View.one)] types ptr (u16) ret enum 1 [u16, u8]
+2	lib os.memory	walk-copy / os.memory #26: Do.def_ 16 (Make.same) [Part.take { root := Root.var 3, way := [] } false] types slice (u8) true ret slice (u8) true

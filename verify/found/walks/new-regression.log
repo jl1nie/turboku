@@ -1,0 +1,6 @@
+walk-copy: accepted true, walk-copy	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+main types #[Ku.Ty.arr 3 (Ku.Ty.u8), Ku.Ty.lent (Ku.Ty.u8) false, Ku.Ty.u8, Ku.Ty.slice (Ku.Ty.u8) false, Ku.Ty.u8, Ku.Ty.void,
+walk-read: accepted true, walk-read	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+main types #[Ku.Ty.arr 3 (Ku.Ty.u8), Ku.Ty.lent (Ku.Ty.u8) false, Ku.Ty.slice (Ku.Ty.u8) false, Ku.Ty.u8, Ku.Ty.void, Ku.Ty.void]
+walk-write: accepted true, walk-write	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+main types #[Ku.Ty.arr 90 (Ku.Ty.u8), Ku.Ty.lent (Ku.Ty.u8) true, Ku.Ty.u8, Ku.Ty.slice (Ku.Ty.u8) true, Ku.Ty.u8, Ku.Ty.u8,

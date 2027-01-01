@@ -738,7 +738,11 @@ def eventsT (c : Cfg) (n : Nat) : Array Node × Array Ty :=
   let b := if n = 0 then c.F.body else (c.F.clos.getD (n - 1) default).body
   let c := { c with taken := (takenB c.F.body ++ c.F.clos.toList.flatMap fun k => takenB k.body).eraseDups }
   let go : M Unit := do does .join; Mean.block b; does (.ret none)
-  let s := ((go.run c).run { types := c.F.vars.map (·.ty) }).2
+  let types := c.F.vars.map fun v =>
+    if c.asIs then v.ty else match v.kind, v.ty with
+    | .walks, .ptr t => .lent t false
+    | _, _ => v.ty
+  let s := ((go.run c).run { types }).2
   (s.picks.foldl (fun e (n, p) => e.modify n fun x => match p x.to with | some (to, by_) => { x with to, by_ } | none => x) s.evs, s.types)
 def events (c : Cfg) (n : Nat) : Array Node := (eventsT c n).1
 /-- The judge describes an empty list without its unused storage.

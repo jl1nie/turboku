@@ -1,0 +1,32 @@
+c1_tab-0 表chain-block view of local: accepted false, c1_tab-0 表chain-block view of local	=	ok 2 stop 0 changed 0 lost 0 bad [gone] 10
+c1_tab-1 表chain-block ref of local: accepted false, c1_tab-1 表chain-block ref of local	=	ok 2 stop 0 changed 0 lost 0 bad [gone] 10
+c1_tab-2 表chain-block node behind mark: accepted false, c1_tab-2 表chain-block node behind mark	=	ok 2 stop 0 changed 0 lost 0 bad [gone] 10
+c1_tab-3 表chain-block node behind mark some: accepted false, c1_tab-3 表chain-block node behind mark some	=	ok 2 stop 0 changed 0 lost 0 bad [gone] 10
+c1_tab-4 表chain-block fold node behind mark: accepted false, c1_tab-4 表chain-block fold node behind mark	=	ok 1 stop 0 changed 0 lost 0 bad [gone] 11
+c1_tab-5 表chain-block mark out: accepted true, c1_tab-5 表chain-block mark out	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+c1_tab-6 表chain-block mark out plain: accepted true, c1_tab-6 表chain-block mark out plain	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+c1_tab-7 表chain-block find behind mark: accepted false, c1_tab-7 表chain-block find behind mark	=	ok 2 stop 0 changed 0 lost 0 bad [gone] 10
+c1_ways-0 shape|next|0: accepted false, c1_ways-0 shape|next|0	! 29: 'm' changes, but 's' from line 28 is used later, by which it is looked at	ok 11 stop 1 changed 11 lost 0 bad [] 0
+c1_ways-1 shape|next|1: accepted false, c1_ways-1 shape|next|1	! 29: 'm' changes, but 's' from line 28 is used later, by which it is looked at	ok 12 stop 0 changed 8 lost 0 bad [] 0
+c1_ways-2 shape|nextin|0: accepted false, c1_ways-2 shape|nextin|0	! 29: 'm' changes, but 's' from line 28 is used later, by which it is looked at	ok 11 stop 1 changed 11 lost 0 bad [] 0
+c1_ways-3 shape|nextin|1: accepted false, c1_ways-3 shape|nextin|1	! 29: 'm' changes, but 's' from line 28 is used later, by which it is looked at	ok 12 stop 0 changed 8 lost 0 bad [] 0
+c1_ways-4 shape|nextfn|0: accepted false, c1_ways-4 shape|nextfn|0	! 30: 'm' changes, but 's' from line 29 is used later, by which it is looked at	ok 11 stop 1 changed 11 lost 0 bad [] 0
+c1_ways-5 shape|nextfn|1: accepted false, c1_ways-5 shape|nextfn|1	! 30: 'm' changes, but 's' from line 29 is used later, by which it is looked at	ok 12 stop 0 changed 8 lost 0 bad [] 0
+c1_ways-6 shape|chain|0: accepted false, c1_ways-6 shape|chain|0	! 24: 'm' changes, but 's' from line 23 is used later, by which it is looked at	ok 12 stop 0 changed 3 lost 0 bad [] 0
+c1_ways-7 shape|chain|1: accepted false, c1_ways-7 shape|chain|1	! 24: 'm' changes, but 's' from line 23 is used later, by which it is looked at	ok 12 stop 0 changed 2 lost 0 bad [] 0
+c1_fm-0 甲 元=持ち主 見る物=先に作った持ち主 間の事=片付く 道の形=ループの回: accepted false, c1_fm-0 甲 元=持ち主 見る物=先に作った持ち主 間の事=片付く 道の形=ループの回	! 20: 'o' is gone where 'p' is still used	ok 11 stop 0 changed 0 lost 0 bad [empty] 1
+c1_fm-1 乙 元=持ち主 見る物=先に作った持ち主 間の事=片付く 道の形=ループの回: accepted true, c1_fm-1 乙 元=持ち主 見る物=先に作った持ち主 間の事=片付く 道の形=ループの回	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+c1_fm-2 甲 しまう所=参照の先の要素 段=チェーン 中身=Option<&u8> 間の事=ブロックが終わる: accepted false, c1_fm-2 甲 しまう所=参照の先の要素 段=チェーン 中身=Option<&u8> 間の事=ブロックが終わる	! 19: 'y' is gone where 'a' is still used	ok 4 stop 0 changed 0 lost 0 bad [gone] 8
+c1_fm-3 乙 しまう所=参照の先の要素 段=チェーン 中身=Option<&u8> 間の事=ブロックが終わる: accepted true, c1_fm-3 乙 しまう所=参照の先の要素 段=チェーン 中身=Option<&u8> 間の事=ブロックが終わる	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+c1_fm-4 甲 しまう所=参照の先の要素 段=for 中身=Option<&u8> 間の事=ブロックが終わる: accepted false, c1_fm-4 甲 しまう所=参照の先の要素 段=for 中身=Option<&u8> 間の事=ブロックが終わる	! 19: 'y' is gone where 'a' is still used	ok 4 stop 0 changed 0 lost 0 bad [gone] 8
+c1_fm-5 乙 しまう所=参照の先の要素 段=for 中身=Option<&u8> 間の事=ブロックが終わる: accepted true, c1_fm-5 乙 しまう所=参照の先の要素 段=for 中身=Option<&u8> 間の事=ブロックが終わる	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+c1_fm-6 甲 元=[]mut u8の先 見方=s 間の事=回して書く 鎖=なし (&mut s): accepted false, c1_fm-6 甲 元=[]mut u8の先 見方=s 間の事=回して書く 鎖=なし (&mut s)	! 17: what 's' leads to changes, but 'r' from line 16 is used later, by which it is looked at	ok 12 stop 0 changed 8 lost 0 bad [] 0
+c1_fm-7 乙 元=[]mut u8の先 見方=s 間の事=回して書く 鎖=なし (&mut s): accepted true, c1_fm-7 乙 元=[]mut u8の先 見方=s 間の事=回して書く 鎖=なし (&mut s)	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+c1_pp-0 甲 見方=[a..b] 出る道=if letで受ける 中身=配列: accepted false, c1_pp-0 甲 見方=[a..b] 出る道=if letで受ける 中身=配列	! 38: 'x' changes, but 'h1' from line 37 is used later, by which it is looked at	ok 12 stop 0 changed 0 lost 0 bad [] 0
+c1_pp-1 乙 見方=[a..b] 出る道=if letで受ける 中身=配列: accepted true, c1_pp-1 乙 見方=[a..b] 出る道=if letで受ける 中身=配列	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+c1_pp-2 甲 出る道=fromに無い物を返す 使い方=all 中身=配列 見方=[a..b]: accepted false, c1_pp-2 甲 出る道=fromに無い物を返す 使い方=all 中身=配列 見方=[a..b]	! 35: this leads into 'p', which 'from' does not name	ok 12 stop 0 changed 0 lost 0 bad [] 0
+c1_pp-3 乙 出る道=fromに無い物を返す 使い方=all 中身=配列 見方=[a..b]: accepted true, c1_pp-3 乙 出る道=fromに無い物を返す 使い方=all 中身=配列 見方=[a..b]	! 35: this leads into 'p', which 'from' does not name	ok 12 stop 0 changed 0 lost 0 bad [] 0
+c1_pp-4 甲 元=名前の先 使い方=形を見る 中身=値のあるenum: accepted false, c1_pp-4 甲 元=名前の先 使い方=形を見る 中身=値のあるenum	! 39: what 'x' leads to changes, but 'w' from line 38 is used later, by which it is looked at	ok 12 stop 0 changed 0 lost 0 bad [] 0
+c1_pp-5 乙 元=名前の先 使い方=形を見る 中身=値のあるenum: accepted true, c1_pp-5 乙 元=名前の先 使い方=形を見る 中身=値のあるenum	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+c1_pp-6 甲 出る道=if letで受ける 使い方=any 中身=配列 見方=[a..b]: accepted false, c1_pp-6 甲 出る道=if letで受ける 使い方=any 中身=配列 見方=[a..b]	! 38: 'x' changes, but 'h1' from line 37 is used later, by which it is looked at	ok 12 stop 0 changed 0 lost 0 bad [] 0
+c1_pp-7 乙 出る道=if letで受ける 使い方=any 中身=配列 見方=[a..b]: accepted true, c1_pp-7 乙 出る道=if letで受ける 使い方=any 中身=配列 見方=[a..b]	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
