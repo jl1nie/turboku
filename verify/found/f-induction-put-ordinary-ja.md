@@ -1,0 +1,1 @@
+通常の入れ子 put（最後が elem でない）を EventPastPutOrdinary / EventPastPutOrdinaryEvent により AtCore/Live に移行し、WriteOutSafeなしで実 step を証明。OrdinaryPutSite を PutSite に追加、EventFInductionAll を再コンパイルし標準3公理のみ。残りの put: elem 非last、実 root の一般形、arena の全体置換ほか。局所 FindReady/Rely/Apart/Aside 等は未解消。
