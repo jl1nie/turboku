@@ -314,6 +314,7 @@ def ofD (g : Defs → α) : J α := return g (← read).D
 def deref : Ty → Option (Ty × Bool) | .ptr t => some (t, true) | .slice t _ => some (t, true) | .lent t _ | .ref t => some (t, false) | _ => none
 /-- A reference in it that is no `Shared`. -/
 def views (D : Defs) (t : Ty) : Bool := D.some_ (fun | .slice .. | .lent .. | .ptr _ | .clo .. => true | _ => false) Defs.deep t
+def onwards (D : Defs) (t : Ty) : Bool := D.some_ (fun | .slice u _ | .lent u _ | .ptr u => views D u || D.some_ (fun | .ref _ => true | _ => false) Defs.deep u | .clo .. => true | _ => false) Defs.deep t
 def shares (D : Defs) (t : Ty) : Bool := D.some_ (fun | .ref _ => true | _ => false) Defs.deep t
 def fns (D : Defs) (t : Ty) : Bool := D.some_ (fun | .fn .. | .clo .. => true | _ => false) Defs.deep t
 /-- All references in it write. -/
@@ -1297,7 +1298,10 @@ def does (e : Mean.Node) (gone : Option (List (Nat × Bool))) : J Unit := do
   | .look p d =>
     let r ← there p
     if d then for a in r.at_ do
-      if ← ofD fun D => views D r.ty then let (l, _) ← inLoc a.loc; discard <| deep l
+      if ← ofD fun D => views D r.ty then
+        let (l, _) ← inLoc a.loc
+        for l in ← deep l do match l with | .var _ => pure () | _ => touch l; looks l
+        if ← ofD fun D => onwards D r.ty then discard <| aheadAll (← places) l
     cleanUp no
   | .aim p =>
     -- Only where it is: nothing in it is read.
