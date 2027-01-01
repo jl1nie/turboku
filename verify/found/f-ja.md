@@ -391,3 +391,5 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - look: shallow と deep の両方で実際の readP の Same と saw/sees の Same から Live を保持した。DeepRule は従来通り。 #print axioms は標準3公理のみ。
 
 - aim: 実際の readP の Same と Judge.aimJ の後の At から Live を保持した。 #print axioms は標準3公理のみ。
+
+- end: E の EndRules.present の Lone.vars から別の変数が kill されないことを出した。Fine.ends と Live.ends で値・型・asked と生存を保持し、dead に終了名を追加。event_end_live を証明した（標準3公理のみ）。join/either/head/out/point/look/aim/end の8件の強化完了。
