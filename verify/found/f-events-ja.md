@@ -75,3 +75,5 @@ EventNestedTyped: set_strict と nested_write_typed は任意の非空 way の�
 EventPutMoreNone: 実際の Judge.store が more を保存（intoVar/Glob/Node/Out、aged）、非空の writes が more を消すこと、last でない putMoreJ が何もしないことを証明。普通の put の AtMore 出口に共有できる。標準公理のみ。
 
 EventPutGeneralStores: 実際の store の strong は loan が1個かつ way が空という条件。任意の r.at_ で同じ putStrong を使えること、true の時は [q] かつ q.way=[]、実際の全 store から Sto/Kept を出すことを証明した。普通の put の次の注意: Base.place の more=true は、終端の list の添字を count より1つ広げる（.last だけではない）。従って通常の find（more=false）と無条件に同一視しない。終端添字の実際の番地と Fits は prefix から組み立てる必要がある。判定・機械は変更していない。
+
+EventPutNestedSuffix.put_nested_suffix は任意の非空実番地への普通の put の write 部分を接続した。実際の read（旧値 none 可）、E の Acts/Free/Sto/Kept、Said と strict Fits から、書込の成功、AtMore（more=none）、Live を返す。強い store と弱い store の両方を扱う。実際の place と Judge の対応は別の部品で接続する。
