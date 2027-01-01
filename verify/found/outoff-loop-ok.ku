@@ -1,0 +1,15 @@
+fn t_outoff(out: &mut &u8, safe: &u8, n: u8) {
+    var i: u8 = 0
+    while i < n {
+        var x: u8 = 7
+        out.* = safe
+        i += 1
+    }
+    out.* = safe
+}
+fn main() {
+    let safe: u8 = 9
+    var view = &safe
+    t_outoff(&mut view, &safe, 2)
+    print("{view.*}\n")
+}

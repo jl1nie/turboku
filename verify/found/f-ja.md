@@ -2,6 +2,18 @@
 
 基準版: `ca2abb3ccf1872f0e91510a20efdd57b75f73b00` (verify-lean)。作業枝: verify-codex-proof。
 
+## OutOff の実際の判定による確認（2027-01-01）
+
+結論: **判定は最初の store で拒否する。OutOff を維持する設計は妥当。Cov.outs を弱める必要は今回の例からは認められない。** ループの後で上書きすることによっても、拒否は解消しない。
+
+- 例: [outoff-loop.ku](outoff-loop.ku)。比較: [outoff-loop-ok.ku](outoff-loop-ok.ku)（ループ内で局所 x ではなく引数 safe の参照を置く）。
+- verify/run の既存 setup と同じ dumper.patch を作業コピーへ適用し、Rust の dump を実行。その出力を既存 verify/run/judge の JudgeRun.lean（Lean 4.37.1、mode=1, R5=0, seeds=0、判定のみ）に入れた。元の判定/機械/コンパイラは編集していない。
+- 実際の出来事列（t_outoff）: #7 begin 4 none、#8 def 4 lit 7、#10 def 5 lend var 4、#11 put out 0.to 5、#17 end 4、#19 turn 4 → #4 head。ループ後 #23 def 7 take var 1、#24 put out 0.to 7、#28 ret。指定された、次周で x が begin され、外の場所を最後に上書きする形を含む。
+- 判定結果: outoff_loop = refused, rounds 1、エラー **R6 what the caller has would keep a view of 'x'4 #11**。比較例 outoff_loop_ok = taken, rounds 1。なお旧Rustコンパイラは両方を拒否したが、今回の根拠はLeanの判定の区別。機械は実行していない。
+- 直接組んだ同形の Mean.Node も Judge.solve で R6 拒否（#3 put）。その拒否した実行の w.f.outs には var 2 の loan が残り、次の turn で bad になる。つまり **エラーを含む中間状態**では OutOff は成立しない。受理された判定の状態に限定することが重要。
+- 根拠: Judge.intoOut は外への格納のたびに v.loans の .var を一律 R6 で拒否し、後で置き換えるか否かを見ない。Fact.outs の初期値は空。Judge.lean の outs を書く部分は intoOut、Fact.join、Cx.actOn（leftOut）の3種。前者は受理された入力に var がなく、後二者は既存の loan 集合の和または has の弱化だけで、新たな .var を作らない。したがって NoVarOuts を受理判定の各状態で保持する不変条件とすれば任意の x の OutOff が出る。
+- 新規 EventOutOff.lean: out_check、intoOut_noVar、noVar_joinKey、join_outs_noVar、actOn_outs_noVar、noVar_off を証明。Lean 4.37.1 でコンパイル、標準公理のみ、sorryAx なし。flow 全体を受理条件からこの不変条件へ結ぶ帰納法は I/G の統合で残る。Cover.lean は変更していない。
+
 ## def の fresh 制限を外した代入部（2027-01-01）
 
 EventDefForm.lean: def_assign_at は Base.set の既存変数と fresh 割当て両分岐を E の set_cov に結合する（fresh を一律要求しない）。Typed/Tab の代入後条件は state として I/G に明示。さらに数リテラル def x .same [.num (.lit n)] の実際の Judge.does / gets / says / counts / cleanup と Base.step を結び、event_def_literal を通した。数の新評価と範囲は I、Base.set 後の対象変数の値も別の局所条件とし、At 自体を仮定してはいない。その他の Make/Part の合わせ方と new/fill はまだ未完なので def 全体を済みには数えない。Lean 4.37.1、エラー・警告・sorryAx 0。
