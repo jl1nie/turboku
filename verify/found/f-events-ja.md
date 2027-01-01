@@ -395,3 +395,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 23:04: 深いlook修正版の全例再比較 7429例のチェックポイント（新受理2641、拒否4562、木なし226、受理bad/lost=0/0、判定差0、受理ok0=27）。比較継続。
 
 23:06: EventLendCore と EventPastDefLend に .lend .one の実 find・lendAt・insider・機械Part.make を新AtCoreで証明（no-to又は reset前）、Moreは実 read で保持／valueで消去する補題を一般Viewについて証明。Partの帰納列DeadCorePartRuleへ接続、標準3公理のみ。all/cut/rest/some_/otherとold=trueの一般.toは残件。
+
+23:07: .lend .all/.cut を EventPastDefLendSlice で新AtCoreに移行。Fits から実 count を得て .bad にならず、実Part.make→新 lend_val_core と strict Fits→More/Live→DeadCorePartRule。標準3公理のみ。一般.to（reset後）、other/rest/some_は残件。
