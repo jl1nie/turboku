@@ -247,3 +247,7 @@ EventOpenSingle.open_single_judge: 名前1つ、印を持たず、move も apart
 EventOpenNum.tri_open_there / open_named_num: names=true の本物の there が Cov と more を保つことを E の read から証明。open の数値 field/variant を受ける .num (.cut ... (.at_ q)) は通常の Part.num と異なり、機械の既知番地を使用する。実際の cached find が FoundZ になる対応だけ OpenKnownRead として分離し、型付き読み取りから int（junk の時も St.num が int を選ぶ）、AtMore/Live/Said/Fits を導出した。OpenKnownRead 自体の一般導出は残る。標準3公理のみ。
 
 EventOpenSingleLive.event_open_single_num_live: 実際の .open_ p [(x,.num (.cut ... (.at_ q)))] false を、開始の read、Right、cached Part、Base.set と gets、掃除、次の辺まで接続。More が残る場合も scalar assignment で保持する。OpenStartReady（開始番地）と OpenKnownRead（cached からの field/variant 番地）は狭い対応条件として残す。uncached 開始は E から導出済み。複数名と owner/mark の場合はまだ局所接続していない。標準3公理のみ。
+
+### 20:34 全証明再構築監査
+
+walker修正後、空の出力先から開始した再構築を20:27までの監査ログで確認し、環境の停止後に同じ永続出力を依存順・更新時刻で再開した。追加の EventOpenParts / Single / Num / SingleLive も含む全254モジュール（Event 221）完了。sorryAx / sorry 警告なし、#print axioms 854件は標準3公理の部分集合のみ。f-proof-audit-walks.log に最終結果を保存。局所接続の残条件は前記のとおり。
