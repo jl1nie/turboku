@@ -2,6 +2,21 @@
 
 基準版: `ca2abb3ccf1872f0e91510a20efdd57b75f73b00` (verify-lean)。作業枝: verify-codex-proof。
 
+## レビュー反映の到達点（最新・2027-01-01）
+
+**旧形で局所本体が通った15件すべてを新しい共通形へ移行した（15/15）。** 対象は join / either / head / out / point / aim / look（浅い・深い）/ drop / tag / check / end / turn / fail / call / ret。新しい文は `Ku.Event.Revised`。旧形はまだ未移行の8件の部品・過去の比較のために保存しており、完成数の根拠にはしない。
+
+- `At` の3条件を直接渡し、cleanup は `Grown` を返す。 `Form.pre/post` はそれぞれ存在・全称。結果は関数の Ret に固定し、入れ子の呼出し、終了でも Grown を合成または Ret を元の Call に戻す。
+- 数のガードは実際に At がある状態だけ。 `edge_of` は実際の `Judge.goes` の辺の Fact と I の合流条件、帰納仮定から EdgeRule を作る。イベントに与える EdgeRule の根拠を共通の定理にした。
+- **辺の更新も実証:** EventBranches / EventFlagEdges / EventTagEdges。無条件枝 selected_any、数式のみ selected_when_empty、一般の when selected_when、tag selected_tag。whenでは実際の flag の値から neverFlags=false、haveFlags の各変数が非空を出し、maybe→full や Num.learn_right を使って辺Factを構成。tagでは判別値から除去されない辺を示し free と asked を更新する。これらは At/選ばれた辺の成立そのものを仮定していない。
+- **辺の根拠として I に残るもの:** 実際のノードの what/by_/to/gone と機械との一致、選択時 ends=false、数式の型・評価・fine・Counts・Settled、flags の型（flag_typed_of）、tag の判別値 < judgeAfter.many、合流の EdgeFacts。PickNumber は n=any（pick_number_any）、all=false で実際に評価する式（pick_number_eval）について証明済み。all=true で n≠any の場合はコンパイラが与える意味の確認が残る。
+- **G/H/I の残る境界:** CarryCleanRule は Held/記憶した判別値を保存する汎用cleanup契約。G が CallRule / Ret に対応させる。call の setState/引数の whoState、ret の手渡し後 Typ/Tab は I/G の局所条件であり未証明。DeepRule、EndLocal/EndRules、CheckNumbers など以前からの型・表・数・別名・印の根拠も残る。
+- **全体の `Theorems.event` / Parts の完成は0/23。** 今回は接続可能な共通形への変更と、実際の辺の事実・局所本体の証明。全ての受理プログラムで I の条件が導けること、G/H/I と最終統合を示したのではない。
+- Lean 4.37.1、Mathlibなし。基準の41ファイルを依存順に通し、新規側49ファイル（計6,391行、286件の #print axioms の出力）を検証、さらに全49ファイルを一括 import して通過。新規側の警告・エラー・sorryAx・追加 axiom は0。標準公理のみ。
+- **変更禁止対象に触れていない。** verify-lean の基準側の判定・機械・既存証明、Cover.lean、verify/run/ は未変更。レビューの val-bad.patch は適用していない。再束縛/new/fill は verify-lean への反映通知を待つ。
+
+以下、レビュー反映の各段階の記録。
+
 ## レビュー反映 第1段階（2027-01-01）
 
 レビュー `2fbe978` を取り込み、`Cover.lean` および `val-bad.patch` は変更・適用していない。
