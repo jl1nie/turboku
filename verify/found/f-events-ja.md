@@ -71,3 +71,5 @@ EventPutAfterClean.put_last_after_clean は掃除後からの実際の機械ス�
 EventPutLastLive.put_last_event_live は last の非arena形について、実際の Base.step を hand→kept→掃除→place→loses→write→onE と展開し、実際の Judge.does の fact から AtMore/Live を辺に渡す。PutCarryClean は実際の事前掃除の契約、PutLastSide は型・Rely・Apart・node・OutSafe・Aside の局所条件であり、書込後の At/Live を仮定しない。last_kept は非空 way から自明。標準3公理のみで成功。put 全体としてはまだ部分証明。
 
 EventNestedTyped: set_strict と nested_write_typed は任意の非空 way の実際の write で strict Fits と Typed を保存する。以前の last 専用から一般化し、空き slot の none の置換と raw inactive enum の spoilt も扱う。spoilt_strict を証明。3定理とも標準公理のみ。swap と nested fill にも使える。
+
+EventPutMoreNone: 実際の Judge.store が more を保存（intoVar/Glob/Node/Out、aged）、非空の writes が more を消すこと、last でない putMoreJ が何もしないことを証明。普通の put の AtMore 出口に共有できる。標準公理のみ。
