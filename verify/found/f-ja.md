@@ -385,3 +385,5 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - head: head_after と同じ後続包含で Live を保持した。 #print axioms は標準3公理のみ。
 
 - out: out_after を使いループ出口で Live を渡した。 #print axioms は標準3公理のみ。
+
+- point: point_after と cleanup で Live を保持した。 #print axioms は標準3公理のみ。
