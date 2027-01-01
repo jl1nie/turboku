@@ -237,13 +237,8 @@ theorem tri_leaves {H : List VF} : Tri c (fun w => w.f = f ∧ w.held = H) (do u
   refine tri_bind ((tri_told' (F := fun w => w.f = _ ∧ w.held = H) fun _ _ h => h).post fun _ _ h => h.1) fun _ => by_seq (tri_passed_frame fun _ _ h => h) fun _ => by_read (by_get fun w0 => ?_)
   refine tri_bind (Q := fun _ w => Went y f w.f ∧ w.held = H) (tri_upd fun w hw => ⟨by rw [hw.2.1]; exact went _ _, hw.2.2⟩) fun _ => ?_
   simp only [Option.all_none, ite_true]
-  unfold holders
-  refine by_read (by_get fun w1 => ?_)
-  refine (tri_forM (Z := fun v => Off y v.loans) fun v _ => ?_).post fun _ w h => ⟨h.1.2.1, h.1.2.2, by have h2 := h.2; rw [← h.1.1, h.1.2.2] at h2; exact h2⟩
-  refine (tri_forM (Z := fun l => l.loc ≠ .var y) fun l _ => ?_).post fun _ _ h => ⟨h.1, fun l hl => h.2 l hl⟩
-  split
-  · exact tri_err
-  · rename_i e; exact tri_pure fun _ h => ⟨h, gone_hit e⟩
+  exact tri_holders_checked.post fun _ w h => ⟨h.1.1,h.1.2,fun v hv l hl =>
+    gone_hit ((h.2 v (by rw [h.1.2]; exact hv)).1 l hl)⟩
 /-! ## The machine does so -/
 theorem write_left (ok : st.write { o := o } .none = .ok st') (hl : Lasts st st') : Left o st st' := by
   obtain ⟨h1, h2⟩ := write_objs ok

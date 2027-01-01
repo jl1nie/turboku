@@ -97,13 +97,8 @@ theorem tri_write {by_ : List Nat} {H : List VF} : Tri c (fun w => w.f = f ∧ w
   refine tri_bind (tri_told' (F := fun w => w.f = f ∧ w.held = H) fun _ _ h => h) fun _ => by_seq (tri_passed_frame fun _ _ h => h) fun _ => by_read (by_get fun w0 => ?_)
   refine tri_bind (Q := fun _ w => Acted c q es f w.f ∧ w.held = H ∧ Told c q (.of es)) (tri_upd fun w hw => ⟨by rw [hw.2.1.1]; exact acted _ _, hw.2.1.2, hw.2.2⟩) fun _ => ?_
   simp only [Option.all_none, ite_true]
-  unfold holders
-  refine by_read (by_get fun w1 => ?_)
-  refine (tri_forM (Z := fun v => Free c q es v.loans) fun v _ => ?_).post fun _ w h => ⟨h.1.2.1, h.1.2.2.1, h.1.2.2.2, by have h2 := h.2; rw [← h.1.1, h.1.2.2.1] at h2; exact h2⟩
-  refine (tri_forM (Z := fun l => c.hits q (.of es) false l = none) fun l _ => ?_).post fun _ _ h => ⟨h.1, free_hits fun l hl _ => h.2 l hl⟩
-  split
-  · exact tri_err
-  · rename_i e; exact tri_pure fun _ h => ⟨h, e⟩
+  exact tri_holders_checked.post fun _ w h => ⟨h.1.1,h.1.2.1,h.1.2.2,fun v hv =>
+    free_hits fun l hl _ => (h.2 v (by rw [h.1.2.1]; exact hv)).1 l hl⟩
 theorem tri_bringing {l : List VF} {m : J Unit} {P : W → Prop} {Q : W → Prop} (hP : ∀ w H, P w → P { w with held := H }) (hQ : ∀ w H, Q w → Q { w with held := H })
     (h : ∀ H, Tri c (fun w => P w ∧ w.held = H ++ l) m fun _ w => Q w) : Tri c P (bringing l m) fun _ w => Q w := by
   unfold bringing
