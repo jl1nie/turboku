@@ -141,3 +141,5 @@ EventSwapWas.swapWas_other_actual は非whole の旧値生成の実際の inLoc 
 設計上の判断（1/1 18:59–19:09 の議論）: 言語仕様を狭める必要が生じても、捕捉変数の所有物の移動・再束縛、部分初期化中の値の外部への流出を制限するなら実用上の影響は小さい見込み。arena は Ku の主要なメモリ管理手段なので一般的な利用を狭めるのではなく、生きた参照を無効化する再初期化・mark による巻き戻しだけを必要に応じて制限する。これは設計方針であり、現時点で仕様変更を決めたものではない。まず生成IRの条件・抽象機械との対応・G/H/I の契約で解けるかを確認する。
 
 EventSwapWrites.swap_writes_relation は非whole swap の実際の bringing [G.v,was.v] と write の列から Acts、Told、新値（fit後）の Free、旧値の Free の両方を導出。swap_old_after_write は実際の E の Wr とこれらから、旧値の Said が機械の書込をまたいで保たれることを示す。標準3公理のみ。次は weak store と old への Base.set/gets の接続。
+
+EventSwapNested.swap_nested_write: 非空の実番地への actual swap write/store を証明。store は putStoresJ r G {} と同一で、strong の条件も実際の単一loan/空wayから導出。AtMore/Live/Said（旧値）を同時に返す。more=none は actual write/store から出す。残るのは H の mark 変更と old の Base.set/gets、続く掃除、辺の接続。標準3公理のみ。
