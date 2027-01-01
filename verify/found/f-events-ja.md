@@ -474,3 +474,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 00:46: ユーザーのowned-begin.patchをMean全3コピーへ正確に反映、同一SHA-256 9d38a8cb9eeb0b5591edc79593d31f826e6223eaa5d7096f52e0b9a88056b15f、Lean4.37.1で3コピー成功。beginValueを実hasArray && !unmadeに合わせ、begin_value_owned_noneを証明、begin_value_fits/refs/codes/scalarを更新。EventLiveBeginとEventPastBeginのzeroCheckも実zeroが必要な時だけに弱め、両イベントの証明再構築成功、標準3公理のみ。Judgeは5c7bbf0のまま、Val'.emptyも維持。旧全比較CIは旧Mean固定で継続、更新後の対象型だけを別比較する。17回帰はユーザー提供。
 
 00:48: Shape境界の補足。Kind.walksの隠れた.ptrを.lentへ置換するMean.eventsT修正は既に20:13に入っている（walks-ja.md参照、asIs=false限定、値コピー・read/write回帰は済）。今回のShape.false補題が示す残件はiterator viewの.some_/.other/.restのShapeへの追加と、明示的な実.ptrの範囲、およびwalker変換の正当化であって、隠れwalkerの置換を再実装する必要はない。
+
+00:49: EventOwnedBeginSelect。hasArray && unmade=falseの型について旧begin値と新begin値が等しい、差があれば必ず選別条件true、選別型では新値noneという3定理を証明（標準2公理）。新旧差分のI選別は実Loadの変数型全体にこの条件を掛ける。プログラム全体の型列不変は別のMean対応義務。外部CI旧総当たりは継続。
