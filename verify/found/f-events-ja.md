@@ -11,7 +11,7 @@
 | point | ○ | ○ | 同上 |
 | begin | ○ | ○ | I: mine、初期化する型の zeroReady、NoVarOuts、H/I: Aside（Fits・ScalarReady・参照/コードなしは zero から導出） |
 | def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
-| put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。arena 全体・普通の nested/whole put は残り |
+| put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elemかつ非空実番地の put も全事象接続済み。arena 全体・終端elem一般・実番地root/whole put は残り |
 | swap | — | — | EventSwap.swap_old は旧値の読み出しのみ。At・Live、old/new の ScalarReady は未接続 |
 | fill | △ | △ | root node の形は LiveBase、nested fill と full Live 化 |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
@@ -79,3 +79,5 @@ EventPutGeneralStores: 実際の store の strong は loan が1個かつ way が
 EventPutNestedSuffix.put_nested_suffix は任意の非空実番地への普通の put の write 部分を接続した。実際の read（旧値 none 可）、E の Acts/Free/Sto/Kept、Said と strict Fits から、書込の成功、AtMore（more=none）、Live を返す。強い store と弱い store の両方を扱う。実際の place と Judge の対応は別の部品で接続する。
 
 EventPutPlace: 終端が .elem でない道なら、途中の any/near/var に関係なく Base.place true と false が等しいことを Lean で証明。EventPutOrdinary.ordinary_put_after_clean は実際の find とこの対応から非空の実番地へ書き、Judge の strong/weak store・more 消去と接続して AtMore/Live を返す（arenaTy=false）。終端 elem の一般形は prefix から扱う必要があり、実番地が空の時は root 更新の別証明が必要。4定理とも標準公理のみ。
+
+EventPutOrdinaryLive.put_ordinary_event_live は終端が .elem でない非空の道かつ実番地が非空の put を、hand から事前掃除、find/write、onE/MoreEdgeRule まで接続。put の more=true/false 同一性は実際の機械から証明済み。PutOrdinarySide は局所条件（実際の道が非空の分岐に限定）であり post-At/Live を置かない。標準3公理のみ。
