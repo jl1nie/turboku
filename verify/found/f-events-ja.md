@@ -97,3 +97,5 @@ EventPutElemJudge: names=false の stepOn は p の root だけに依存する�
 EventPutElemFind.put_elem_find は実際の prefix の find、tri_idx の IdxOk、more=true の末尾要素と、実際の Judge find の loan/型を対応させる。実番地は非空、読める旧値を返し（none も可）、空 slice は実際に stop。last_found_elem_way は配列/list/bare slice の Way を E から作る。終端 elem の一般形の機械/判定対応が通った。標準公理のみ。
 
 EventPutElemAfterClean / EventPutElemLive.put_elem_event_live: 普通の終端 elem（array/list/slice、any/lit/var）の put も、Base.step から actual hand/掃除、実際の more=true の選択、write、Judge fact、AtMore/Live と次の辺まで通した。IdxReady は実際の掃除後 Fact の full と sure=false、I/H の局所条件として残す。末尾 .last は別の定理、.near は Shape で不可能。arenaTy=false。標準3公理のみ。
+
+EventPutWholeFacts: countsAs は実際の Fact.nums だけを更新する（NumOnly）、says は実際の flags だけを更新する。says_at は新しい flag が some z のとき当該変数が本当に整数 z を持つことから、At を保存。countsAs_only / says_fact / says_at は標準公理のみ。
