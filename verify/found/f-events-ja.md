@@ -293,3 +293,7 @@ EventOpenReadOk.actual_variant_early_ok: actual there (root variant、singleton 
 ### 21:14 レビュー対応（past 判定変更の前の確認）
 
 SelectedRule と TagSelectedRule の入口に Settled を追加し、Live/LiveBase の実際の .settled から供給。selected_when の FlagTyped 条件にも Settled を渡し、selected_when_of_types は flag_typed_of を使って変数型の事実から導出する。At だけの過去の局所定理は SelectedAtRule/TagSelectedAtRule と改名し、F の Live 経路と区別する。実際の Live 呼出しと旧局所定理を含む変更25ファイルを、新 Base・past追加前の Judge で再コンパイル済み（標準3公理以内）。Typ.outs を使う追加の接続は保留。
+
+### 21:21 past 修正について
+
+ユーザーのレビューに従い Judge に past を追加した。旧 Typ.outs と toNode に依存する新規証明の追加は停止。Eの tri_stales/tri_looks/inLoc、Finds.Clean と Typ.outs、Fの VarOutDisjoint/NodeOutDisjoint/WriteOutSafe/Live の out 条件を新しい G の契約に合わせて再検討する。past は Summary の契約であり、初回の場所がノードではないことと、その内容の参照を次に使用する時には次の場所も past として伝わることを区別する。現行の lies'/Firm の過大な範囲と renew の d=2 例外も検証し、証明できないことを新たな全事象仮定にはしない。past前の機械修正と F の前提修正に対する再構築は並行途中、past追加後の再構築・証明はこれから。

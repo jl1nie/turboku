@@ -126,3 +126,7 @@ c1_pp index 5315（5,316例目）。コンパイラ・判定とも新旧で拒�
 near index36532（36533例目）、コンパイラ・判定とも新旧拒否。通常96 seedの旧 empty63、新 outside59。新all-small 768 seedでも outside466、empty0。計測用 Base（修正版と同じ意味、.other n=0 にだけ dbg_trace を入れたもの）で、通常96 seedのoutside59回が全て OTHER_ZERO_LEND 59回と一致する。したがって旧のempty理由が消えたのは新しい .other のゼロ分岐が先に異常を捕捉したためと考えられる。受理例の挙動ではないが、全例0という想定はこの拒否例によって否定された。比較は停止条件に従い一旦停止、ユーザーへ連絡済み。受理例での到達が0かの検査は続ける。例 fullroom-other36532.ku/log、checkpoint fullroom-resume9-checkpoint.json。
 
 .other の実行分岐検査は official Base と同じ意味のローカルコピー（.other の n=0 の .bad .outside の直前だけ dbg_trace "OTHER_ZERO_LEND"）で行う。単独の人工状態で marker と outside を確認した。other-zero-audit.py は marker が出た batch のみ1例ずつ再実行し、受理/拒否別に数える。拒否は記録、受理の marker または bad/lost は停止。36532 の12 seed 回帰で拒否6回、受理0を確認。これは正式な比較ではなく、F で前提にできる「受理された時の count>0」の実測点検である。全例の結果待ち。
+
+### 21:21 ユーザー指示：past による判定の修正と総当たりのやり直し
+
+Judge 全3コピーに Sum.past、join、passed、stales/act/stays/toldIn/ret、calls の anew 直前の検査・伝搬を追加。非proofコピーでは既存の stays/toldIn のインライン相当位置に挿入した。3コピーとも Lean 4.37.1 でコンパイル済み。Base の .some_/.other 修正も含む最新の Mean（Kind.walks → lent）と同一の最新 dump を共通入力にして、past 前後の判定と新版機械を比較する。旧機械比較は終了、全コーパスを0からやり直す。past-full-check.py は新判定受理の bad/lost で停止、旧受理→新拒否を別集計し、通常12 seedで bad が出なければ96 seedまで延長しても出ない例を断りすぎ候補とする（12と96の数を分ける）。新判定の14回帰 past-regressions/probe.txt はすべて現在のコンパイラが受理した。Lean判定の旧新回帰は現在実行中。

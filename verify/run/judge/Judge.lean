@@ -116,6 +116,7 @@ structure Sum where
   /-- what is changed; whether something in it may be of another shape then -/
   writes : List (Loc × List S × List Nat) := []
   touch : List Loc := []
+  past : List Loc := []
   /-- where it has a reference to something in an enum, or in a list that is no list of numbers -/
   inner : List (Loc × Nat) := []
   stores : List (Loc × Loan) := []
@@ -190,7 +191,7 @@ def Fact.has (a b : Fact) : Bool :=
     && b.stale.all a.stale.contains && (a.old || !b.old) && a.renew.all b.renew.contains && a.fresh.all b.fresh.contains && a.nums.has b.nums && (a.asked.isNone || a.asked == b.asked) && (a.more.isNone || a.more == b.more) && (a.last.isEmpty || !b.last.isEmpty && b.last.all a.last.contains)
     && a.flags.all fun (x, l) => match b.flag x, l with | none, _ => false | some none, _ => true | some (some _), none => false | some (some m), some l => l.all m.contains
 def Sum.join (a b : Sum) : Sum :=
-  { writes := un a.writes b.writes, touch := un a.touch b.touch, inner := un a.inner b.inner, stores := un a.stores b.stores, funs := un a.funs b.funs, res := { a.res.join b.res with has := .full }, from_ := un a.from_ b.from_, made := un a.made b.made, olds := un a.olds b.olds, rooms := un a.rooms b.rooms, anew := a.anew || b.anew,
+  { writes := un a.writes b.writes, touch := un a.touch b.touch, past := un a.past b.past, inner := un a.inner b.inner, stores := un a.stores b.stores, funs := un a.funs b.funs, res := { a.res.join b.res with has := .full }, from_ := un a.from_ b.from_, made := un a.made b.made, olds := un a.olds b.olds, rooms := un a.rooms b.rooms, anew := a.anew || b.anew,
     older := a.older || b.older, calls := un a.calls b.calls, backs := un a.backs b.backs, keeps := un a.keeps b.keeps, swaps := un a.swaps b.swaps, puts := un a.puts b.puts, last := un a.last b.last, idle := a.idle || b.idle, comes := a.comes || b.comes,
     needs := un a.needs b.needs, leaves := un a.leaves b.leaves, sets := if !a.comes then b.sets else if !b.comes then a.sets else a.sets.filter b.sets.contains,
     mark := match a.mark, b.mark with | some x, some y => some (oneOf x y) | x, none => x | none, y => y }
@@ -354,7 +355,13 @@ def Cx.isNode (c : Cx) : Loc → Bool
   | .out z 1 => let t := c.f.types.getD z .void; shares c.D t && !views c.D t
   | _ => false
 def Cx.among (c : Cx) (l : List Loc) (a : Loc) : Bool := l.contains a || a == .node && l.any c.isNode
+def passed (l : Loc) : J Unit := do
+  let f := (← get).f
+  if f.old then match l with
+    | .out y d => if !(d == 2 && f.renew.contains (.out y 1)) then tell fun s => { s with past := un s.past [l] }
+    | _ => pure ()
 def stales (l : Loc) : J Unit := do
+  passed l
   if (← read).among (← get).f.stale l then match l with
     | .glob g => err s!"R5 global {g} is looked at, and may lead to a node that went with a mark"
     | .node => err "R5 what an older node leads to may have gone with a mark"
@@ -449,6 +456,7 @@ def act (a : Loan) (how : Hit) (by_ : List Nat := []) (busy : Option (List Loc) 
   if how != .read && !(← mine a.loc) && !(← ofClo a.loc) then
     let way := if ← exact a.loc then a.way else []
     tell fun s => { s with writes := un s.writes [(a.loc, way, match how with | .turn es => es | _ => [])] }
+  passed a.loc
   if how != .read then if let .var x := a.loc then
     loses x
     -- It may be a variant with an owner now.
@@ -757,6 +765,7 @@ def store (l : Loan) (g : Got) (t : Ty) (sure strong : Bool) (base : Base := {})
       if (← read).o.tell && l.loc == .node && base.loc == .node then err "note: something that may be old goes into a node that may be old"
       tell fun s => { s with olds := un s.olds [if l.loc == .node then base.loc else l.loc] }
   let stays (what : String) : J (List Loan) := do
+    g.v.loans.forM fun m => passed m.loc
     let mut out := []
     for m in g.v.loans do match m.loc with
       | .var x => err s!"R6 {what} would keep a view of {x}"
@@ -767,6 +776,7 @@ def store (l : Loan) (g : Got) (t : Ty) (sure strong : Bool) (base : Base := {})
   | .var x =>
     let v ← vf x
     if !(← mine l.loc) then
+      g.v.loans.forM fun m => passed m.loc
       tell fun s => { s with stores := un s.stores (g.v.loans.map fun m => (l.loc, m)), funs := un s.funs (g.v.codes.map fun k => (l.loc, k)) }
       for m in g.v.loans do if let .var y := m.loc then if ← mine m.loc then err s!"R6 a variable outside would keep a view of {y}"
     setV x { v with loans := un v.loans g.v.loans, codes := un v.codes g.v.codes }
@@ -782,6 +792,7 @@ def store (l : Loan) (g : Got) (t : Ty) (sure strong : Bool) (base : Base := {})
     if refs && !sure then agedIn base g.young
   | .out .. =>
     for m in g.v.loans do if let .var x := m.loc then err s!"R6 what the caller has would keep a view of {x}"
+    g.v.loans.forM fun m => passed m.loc
     tell fun s => { s with stores := un s.stores (g.v.loans.map fun m => (l.loc, m)), funs := un s.funs (g.v.codes.map fun k => (l.loc, k)) }
     let only := strong && l.way.isEmpty && (← exact l.loc)
     if only then upd fun f => { f with stale := f.stale.filter (· != l.loc), renew := un f.renew [l.loc] }
@@ -922,6 +933,9 @@ def calls (k : Nat) (args : List (Nat × Got)) (known : Bool) (via : List Loan) 
         let t ← match nodeOf l with | some a => do pure (← baseOf a).loc | none => pure a.loc
         if c.o.tell && t == .node then err s!"note: {g.name} puts something that may be old into a node that may be old"
         tell fun s => { s with olds := un s.olds [t] }
+  for l in s.past do if !skip l then for a in ← as_ { loc := l } do
+    if a.loc == .node then err s!"R5 {g.name} lets an arena begin again, and then uses a node that it gets" else
+    if !(← mine a.loc) then tell fun u => { u with past := un u.past [a.loc] }
   if s.anew then anew
   if !s.last.isEmpty then
     let mut ar : List Arena := []
@@ -1354,6 +1368,7 @@ def does (e : Mean.Node) (gone : Option (List (Nat × Bool))) : J Unit := do
         if m.of.isEmpty then tell fun s => { s with mark := some (match s.mark with | none => m.arenas | some l => oneOf l m.arenas) }
       let ms := (← get).f.marks
       let new := if nodes then ms.filterMap fun m => if isClass m.var && g.young.any (fun (n, y) => n == m.var && y) then some (none, m.arenas) else none else []
+      g.v.loans.forM fun m => passed m.loc
       tell fun s => { s with res := { (s.res.join g.v) with has := .full }, from_ := un s.from_ from_, older := s.older || nodes && !g.sure.contains START, made := un s.made new }
 where D_own (D : Defs) (t : Ty) : Bool := D.own t
 /-! ## Until nothing is new -/

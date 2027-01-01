@@ -1,0 +1,242 @@
+### reject-read
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(p: &u16) { restart()
+ print("{p.*}") }
+fn main() { restart()
+ let n = new N(1)
+ f(&n.v)
+}
+### reject-write
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(p: &mut u16) { restart()
+ p.* = 2 }
+fn main() { restart()
+ var n = new N(1)
+ f(&mut n.v)
+}
+### reject-return
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(p: &u16) -> &u16 { restart()
+ return p }
+fn main() { restart()
+ let n = new N(1)
+ let p = f(&n.v)
+ see(p)
+}
+### reject-pass
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(p: &u16) { restart()
+ see(p) }
+fn main() { restart()
+ let n = new N(1)
+ f(&n.v)
+}
+### reject-value-H
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(h: H) { restart()
+ see(h.p) }
+fn main() { restart()
+ let n = new N(1)
+ f(H(&n.v, &cnt))
+}
+### reject-ref-H
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(h: &H) { restart()
+ see(h.p) }
+fn main() { restart()
+ let n = new N(1)
+ let h = H(&n.v, &cnt)
+ f(&h)
+}
+### reject-closure
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(p: &u16) { run(|| { restart()
+ see(p) }) }
+fn main() { restart()
+ let n = new N(1)
+ f(&n.v)
+}
+### reject-loop
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(p: &u16) { for i in 0..2 { see(p)
+ restart() } }
+fn main() { restart()
+ let n = new N(1)
+ f(&n.v)
+}
+### reject-partial
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(h: &mut H) { restart()
+ h.p = &cnt
+ see(h.q) }
+fn main() { restart()
+ let n = new N(1)
+ var h = H(&n.v, &n.v)
+ f(&mut h)
+}
+### accept-text
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(p: []u8) { restart()
+ print("{p}") }
+fn main() { restart()
+ f("ab")
+}
+### accept-local
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(p: &u16) { restart()
+ see(p) }
+fn main() { restart()
+ let n: u16 = 1
+ f(&n)
+}
+### accept-global
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(p: &u16) { restart()
+ see(p) }
+fn main() { restart()
+ f(&cnt)
+}
+### accept-before
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(p: &u16) { print("{p.*}")
+ restart() }
+fn main() { restart()
+ let n = new N(1)
+ f(&n.v)
+}
+### accept-rebind-whole
+use arena
+struct N { v: u16 } new unsafe tree
+struct H { p: &u16, q: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn restart() { unsafe { trees = arena.new(&mut room) } }
+fn see(p: &u16) { print("{p.*}") }
+fn run(f: &fn()) { f() }
+fn f(h: &mut H) { restart()
+ h.* = H(&cnt, &cnt)
+ see(h.q) }
+fn main() { restart()
+ let n = new N(1)
+ var h = H(&n.v, &n.v)
+ f(&mut h)
+}
