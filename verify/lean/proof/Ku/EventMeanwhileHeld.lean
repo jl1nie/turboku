@@ -7,11 +7,11 @@ set_option maxHeartbeats 1000000
 /-- The actual argument list checked while the named closure runs.
 Its own value is excluded, and the pre-existing held values stay held. -/
 def meanwhileEnter (args : List Judge.Got) (j : Nat) (w : W) : W :=
-  { w with gives := w.gives ++ [(j, [])], held := w.held ++ (args.filter fun b => !b.v.codes.contains j).map (·.v) }
+  { w with gives := w.gives ++ [(j, [])], held := w.held ++ (args.filter fun b => !b.v.codes.contains j).map (·.v), running := some j }
 
 def meanwhileRun (c : Cx) (args : List Judge.Got) (to : List Loan) (j : Nat) (w : W) : W :=
   let ran := (calls j [] false to c (meanwhileEnter args j w)).2
-  let restored : W := { ran with held := w.held }
+  let restored : W := { ran with held := w.held, running := .none }
   if (c.t.sums.getD j {}).mark.isSome then
     { restored with f := { restored.f with marks := restored.f.marks.eraseP (·.var == 1000000) } }
   else restored

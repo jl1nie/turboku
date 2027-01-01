@@ -1,4 +1,4 @@
-import Ku.EventHeldRunning
+import Ku.EventReached
 import Ku.EventPastCall
 namespace Ku.Cover
 open Ku.Base Ku.Judge Ku.Event
@@ -43,11 +43,11 @@ theorem concrete_closure_covered {g : Call} {ρ : Env} {st : St}
 The reverse implication, from an abstract code set alone, is not used. -/
 theorem running_cut_actual_slot {w : W} {isClo : Nat → Bool}
     {st : St} {ρ : Env} {j x : Nat} {vars : List (Nat × Nat)} {a : Loan}
-    (loc : a.loc = .var x)
+    (run : w.running = some j) (loc : a.loc = .var x)
     (actual : whoE st ρ (.val x) = .ok (j,vars))
-    (cut : runningCut w isClo (some j) a = true) :
+    (cut : runningCut w isClo a = true) :
     st.var ρ x = .ok (.code j vars) ∧ isClo x = true ∧ j ∈ (w.f.vs.getD x {}).codes := by
-  obtain ⟨y,hy,hclo,hj⟩ := runningCut_slot cut
+  obtain ⟨y,hy,hclo,hj⟩ := runningCut_slot run cut
   have eq : x = y := by simpa [loc] using hy
   subst y
   exact ⟨who_value_inv actual,hclo,hj⟩

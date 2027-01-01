@@ -13,8 +13,8 @@ def n (k : Int) : Part := .num (.lit k)
 -- 2 `var l: [..4]u8 = []  let p = &mut l  p.push(7)  p[0]`
 #guard (go [f1 [] [.def_ 0 (.empty 4) [], .def_ 1 .same [.lend (v 0) true .one], .def_ 2 .same [n 7], .put (v 1 [.to, .elem .any]) 2]]) = "ok changed=false"
 -- 2b push before, lend, then two more; element 2 by p
-#guard (go [f1 [] [.def_ 0 (.empty 4) [], .def_ 2 .same [n 7], .put (v 0 [.elem .any]) 2, .change (v 0), .def_ 1 .same [.lend (v 0) true .one],
-  .put (v 0 [.elem .any]) 2, .change (v 0), .def_ 3 .same [n 1], .look (v 1 [.to, .elem (.var 3 true)]) true]] [] [0, 1, 1, 2, 0]) = "ok changed=false"
+#guard (go [f1 [] [.def_ 0 (.empty 4) [], .def_ 2 .same [n 7], .put (v 0 [.elem .any]) 2, .change (v 0) .any, .def_ 1 .same [.lend (v 0) true .one],
+  .put (v 0 [.elem .any]) 2, .change (v 0) .any, .def_ 3 .same [n 1], .look (v 1 [.to, .elem (.var 3 true)]) true]] [] [0, 2, 1, 4, 0]) = "ok changed=false"
 -- 3 `var x = 1  var q = &mut x  let p = &q  *q = 2 (through q)  read p.*.*`
 #guard (go [f1 [] [.def_ 0 .same [n 1], .def_ 1 .same [.lend (v 0) true .one], .def_ 2 .same [.lend (v 1) false .one], .def_ 3 .same [n 2], .put (v 1 [.to]) 3, .look (v 2 [.to, .to]) true]]) = "ok changed=true"
 -- 3b the same with `&&T` in between
@@ -26,7 +26,7 @@ def n (k : Int) : Part := .num (.lit k)
 -- 6 global list of integers: `let s = gl[..]  gl = []  s[1]`
 #guard (go [f1 [] [.def_ 0 .same [.lend (gl 0) false .all], .def_ 1 (.empty 4) [], .put (gl 0) 1, .def_ 2 .same [n 1], .look (v 0 [.to, .elem (.var 2 false)]) true]] [.list [.int 1, .int 2] 2] [0, 2]) = "ok changed=true"
 -- 7 the same with a list of slices of one's own: the last one was popped, then read by an old view
-#guard (go [f1 [] [.def_ 0 .same [.lend (gl 0) false .all], .change (gl 0), .def_ 2 .same [n 1], .look (v 0 [.to, .elem (.var 2 false)]) true]] [.list [.alt 0 [], .alt 1 []] 2] [0, 2, 0]) = "ok changed=true"
+#guard (go [f1 [] [.def_ 0 .same [.lend (gl 0) false .all], .change (gl 0) .any, .def_ 2 .same [n 1], .look (v 0 [.to, .elem (.var 2 false)]) true]] [.list [.alt 0 [], .alt 1 []] 2] [0, 2, 0]) = "ok changed=true"
 -- 8 a division by 0
 #guard (go [f1 [] [.def_ 0 .tup [n 1, n 2], .def_ 1 .same [.num (.bin 3 (.lit 9) (.lit 0))], .look (v 0 [.elem (.var 1 true)]) true]] [] [7]) = "BAD Ku.Base.Why.outside"
 -- 9 a bool that is 7
