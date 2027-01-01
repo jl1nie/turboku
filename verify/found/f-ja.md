@@ -2,6 +2,10 @@
 
 基準版: `ca2abb3ccf1872f0e91510a20efdd57b75f73b00` (verify-lean)。作業枝: verify-codex-proof。
 
+## def の fresh 制限を外した代入部（2027-01-01）
+
+EventDefForm.lean: def_assign_at は Base.set の既存変数と fresh 割当て両分岐を E の set_cov に結合する（fresh を一律要求しない）。Typed/Tab の代入後条件は state として I/G に明示。さらに数リテラル def x .same [.num (.lit n)] の実際の Judge.does / gets / says / counts / cleanup と Base.step を結び、event_def_literal を通した。数の新評価と範囲は I、Base.set 後の対象変数の値も別の局所条件とし、At 自体を仮定してはいない。その他の Make/Part の合わせ方と new/fill はまだ未完なので def 全体を済みには数えない。Lean 4.37.1、エラー・警告・sorryAx 0。
+
 ## 再束縛 begin の証明（2027-01-01）
 
 EventRebind.lean: 新しい Val' を利用し Went の full/maybe に対する Off から new_val_off を証明。none 値は参照/コードを持たず bad 値は構造的な Tells/捕捉変数の証拠が不要。new_begin_rebind と Revised.event_begin は fresh を要求しない。実際の beginJ/cleanup と機械 new の対応、Typ・Tab の輸送、Grown を含む Ret への接続を示した。
