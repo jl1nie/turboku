@@ -235,3 +235,5 @@ EventCallLive.event_call_live: 実引数列と whoE の選択、再帰 .call の
 EventOpenHead.open_prefix_uncached: cached discriminant が無い時は実 St.find が St.place に一致する。E の tri_there から FoundZ、AtMore、Live を返し、St.right の所有変数検査も実 St.place の裸変数番地から導く。cached の位置との対応は別に必要。open の本番の列と spent/apart まではまだ証明していない。標準公理のみ。
 
 20:07 独立再構築監査。19:50 のスナップショットから空の出力先へ依存順に全234モジュール（Event*.lean 201）を再構築し、さらに変更がないことを diff で確認して追加14モジュールを同じ出力先へ追加構築。Event*.lean 215、依存込み248、エラー・sorryAx・sorry警告0。836件の #print axioms は標準3公理の部分集合のみ。f-proof-audit-1950.log と f-proof-audit-extension-2007.log に結果を保存。未完成の open の試行ファイルは監査・push に含めていない。
+
+EventOpenJudge.open_judge: Judge.does の open を、there と取得した asked/marks、実際の Part 列 openPartsJ、全結果を後で登録する openBindJ、moveOut/marks/clean の openFinishJ に分けた。同値は実際の Judge.does を展開して証明済み。機械の openE は各 Part の直後に set するのに対し、Judge は parts 全ての後で gets するため、先行名前の実値が後続の読取りと干渉しない枠の証明が必要。標準3公理のみ。
