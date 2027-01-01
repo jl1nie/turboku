@@ -1,6 +1,8 @@
+import Ku.EventLendCoreExact
 import Ku.EventPastAim
 import Ku.EventPastArena
 import Ku.EventPastAround
+import Ku.EventPastAroundRest
 import Ku.EventPastBegin
 import Ku.EventPastCall
 import Ku.EventPastChange
@@ -17,6 +19,7 @@ import Ku.EventPastDefLendSlice
 import Ku.EventPastDefLendSome
 import Ku.EventPastDefLiteral
 import Ku.EventPastDefMark
+import Ku.EventPastDefTakeMeta
 import Ku.EventPastDefTakePlain
 import Ku.EventPastDefText
 import Ku.EventPastDrop
@@ -53,5 +56,7 @@ import Ku.EventPastSwapWholeEvent
 import Ku.EventPastTag
 import Ku.EventPastUse
 import Ku.EventPastWrites
+import Ku.EventReachedGone
+import Ku.EventReachedWrite
 
 /-! Imports of the revised F components. This file is not the final theorem. -/
