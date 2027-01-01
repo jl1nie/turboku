@@ -227,8 +227,10 @@ def siteBind (h : accepts p C = true) (l : Left p C G) {k i : Nat} (r : Reached 
 
 /-! ## Steps that are shown -/
 
-theorem steady (h : accepts p C = true) (l : Left p C G) : Steady (B p C G) (pr p C) where
-  env := l.env
+theorem steady (h : accepts p C = true)
+    (env : ∀ {k f g ρ ρ'}, (pr p C).funs[k]? = some f → (∀ x, x ∉ f.mine → ρ'.lookup x = ρ.lookup x) → G.entry k g ρ → G.entry k g ρ') (quiet : Quiet (B p C G))
+    (same : ∀ {r r' : Rest}, (∀ t s, (∀ k i ρ, t ≠ .ev k i ρ) → r t s = r' t s) → G.also r → G.also r') : Steady (B p C G) (pr p C) where
+  env := env
   bound := by
     intro k i f e t x hk hf he ht hx
     rw [pr_fn (fun_ok h hk).1] at hf; cases hf
@@ -239,8 +241,8 @@ theorem steady (h : accepts p C = true) (l : Left p C G) : Steady (B p C G) (pr 
     rw [pr_fn (fun_ok h hk).1] at hf; cases hf
     obtain ⟨hi,rfl⟩ := ev_lt he
     exact (names_ok h hk hi ht).2.2 x n hx
-  quiet := l.quiet
-  also := l.alsoSame
+  quiet := quiet
+  also := same
 
 theorem there (h : accepts p C = true) : Theorems.there (pr p C) (B p C G).inv := by
   intro k i ρ st hp
@@ -283,7 +285,7 @@ theorem control_sites (h : accepts p C = true) (l : Left p C G) : ControlSites (
     clean := l.clean rest ih also k i ρ st g _ r ent }⟩⟩
 
 theorem contracts (h : accepts p C = true) (l : Left p C G) : FLocalContracts (B p C G) (pr p C) where
-  steady := steady h l
+  steady := steady h l.env l.quiet l.alsoSame
   runs := l.runs
   sites := control_sites h l
   there := there h
