@@ -456,3 +456,6 @@ Form.S、LiveBase.world を追加。Grown は S を保存する。PartRule/DeadP
 
 ### change の部品
 EventLiveChange: 任意の入れ子の list count の実際の書込みから LenFrame・Lasts・Typ の型保存・Live.count_write を証明した。Judge の change_judge/change_after（実際の Judge の行と同じ形）、change_acts、LenFrame.acts_cov で変数/外の事実の弱化をつなぐ。list_count_fit は長さが縮む場合と数の要素の場合に追加仮定なし。数でない要素を伸ばす場合だけ、元の count 以降の新たな有効要素が .none でない必要があり、put の f.more から出す項目。まだ全事象・出口は未完。追加 axiom/sorry なし。
+
+### 深い初期値の型
+EventZeroFit.lean: zero_fits_deep と globalSlots_fits は同じ燃料に沿った帰納法。zeroReady D Defs.deep t（hasArray のとき）と globalInputOk D Defs.deep t v を I の検査候補にする。zero が .none を返す参照などを無条件に strict Fits と言うのは偽。beginValue は実際の Mean.begin_ の値。EventLiveBegin は non-array の .none を Fits true として認め、非none の時だけ strict Fits を使い、実際の値の ScalarReady と参照/コードなしも導出。全160ファイル再構築+新 EventZeroFit/変更 EventLiveBegin の確認、合計161ファイル（Event113）、追加 axiom/sorry 0。表は f-events-ja.md。

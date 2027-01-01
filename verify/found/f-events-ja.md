@@ -9,18 +9,18 @@
 | head | ○ | ○ | 同上、I: ループ辺 |
 | out | ○ | ○ | 同上 |
 | point | ○ | ○ | 同上 |
-| begin | ○ | ○ | I: mine、型に合う初期値・ScalarReady、NoVarOuts、H/I: Aside |
+| begin | ○ | ○ | I: mine、初期化する型の zeroReady、NoVarOuts、H/I: Aside（Fits・ScalarReady・参照/コードなしは zero から導出） |
 | def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
-| put | — | — | 局所証明あり、Live で書込/hand/掃除を接続 |
-| swap | — | — | 局所証明あり、old/new の ScalarReady、Live への接続 |
+| put | — | — | EventPut.put_write_cov は実際の書込み後の Cov のみ。At 全体・Live は未接続、last の書込みと more の意味を示す |
+| swap | — | — | EventSwap.swap_old は旧値の読み出しのみ。At・Live、old/new の ScalarReady は未接続 |
 | fill | △ | △ | root node の形は LiveBase、nested fill と full Live 化 |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
 | aim | ○ | ○ | I: 型と辺、G/H: 掃除 |
 | tag | ○ | ○ | I: Shape.place、実際に読んだ enum tag と辺の対応、G/H: TagLiveClean |
 | check | ○ | ○ | I: numTy/Ok、fine/enabled、omitted 範囲、数: counts/valuation |
 | size | ○ | ○ | I: mine（unique は Live.inj から）、numTy/Ok、fine/enabled、数: counts、lenRange、H: NoArenaAt |
-| change | △ | △ | 実際のリスト長更新の Live 保存・型・フレーム、Judge の書込み列を証明。事象の最後の接続と f.more の新規有効要素の証明が残る |
-| open | — | — | 局所証明あり、名前付けの ScalarReady と Kind.walks/.lent |
+| change | △ | △ | 実際のリスト長更新の Live 保存・型・フレーム、Judge の書込み列を証明。事象の最後の接続と f.more の新規有効要素の意味を At から出す（put/消去/合流/添字検査） |
+| open | — | — | EventOpen.open_known は既知の asked の場所だけ。At・Live、名前付けの ScalarReady と Kind.walks/.lent は未接続 |
 | call | — | — | G: CallFrameRule、caller の Settled/real 保存、外の関数は Promise.run の証明から OutsideSmall |
 | drop | ○ | ○ | G/H: DropLiveRule（実際の drop の掃除）、I: 辺・dead |
 | end | ○ | ○ | I: mine、dead、H/G: 掃除、Live.inj |
@@ -41,3 +41,6 @@ Settled g ρ st は ρ.lookup x = some o で、(g.T o).ty が整数または boo
 
 ## World 固定・tag/drop
 Form.S と LiveBase.world で g.S を固定し、Grown で保存する。def の関数の署名と lend の Shape 条件はこの固定 S に対して与える。tag は実際の場所・読み出し・asked の更新から Live を保存して、選ばれた辺へ渡す。drop は名前付き掃除契約から done_live_dead を通す。159 ファイル（Event 111）、空の out から Lean 4.37.1 で全て成功。sorry/追加 axiom なし。
+
+## zero の型
+EventZeroFit: zero_fits_deep、numerical_zero_fits、globalSlots_fits。zeroReady は燃料内で初期化可能な型の実行可能検査、globalInputOk は実際のダンプ値と型の再帰的な照合。ポインタや通常の参照など zero が .none を返す型では strict Fits を無条件に主張しない。event_begin_live で実際の beginValue から Fits true、非none時の strict Fits、ScalarReady、参照/コード無しを導出。全160ファイル（Event112）を空 out で再構築した上で EventZeroFit と EventLiveBegin をコンパイル（既存 EventLiveBegin を import するファイルなし）。合計161、Event113。sorry/追加 axiom 0。

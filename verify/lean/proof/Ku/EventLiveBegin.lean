@@ -1,14 +1,15 @@
 import Ku.EventLiveAssign
 import Ku.EventLiveControl
 import Ku.EventOutOff
+import Ku.EventZeroFit
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
 theorem new_fine_push {g : Call} {k x : Nat} {ρ : Env} {st : St} {v : Val}
-    (h : Fine g.S g.T k ρ st) (fit : Fits g.S false g.T v (g.S.ty k x)) :
+    (h : Fine g.S g.T k ρ st) (fit : Fits g.S true g.T v (g.S.ty k x)) :
     Fine g.S (g.T.push ⟨g.S.ty k x,false,false⟩) k (newEnv ρ st x) (newSt st v) := by
-  obtain ⟨U,le,keep⟩ := new_keeps h (fits_relax fit) (show new st ρ x v = (newSt st v,newEnv ρ st x) from rfl)
+  obtain ⟨U,le,keep⟩ := new_keeps h fit (show new st ρ x v = (newSt st v,newEnv ρ st x) from rfl)
   let V := g.T.push ⟨g.S.ty k x,false,false⟩
   have size : U.n = V.n := by
     rw [← keep.mem.size]
@@ -40,9 +41,11 @@ theorem event_begin_live {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (hw : e.what = .begin_ x v) (hj : ((M.cx k).f.evs.getD i default).what = .begin_ x v)
     (gone : (M.cx k).f.gone.map (·.getD i []) = some e.gone)
     (h : At (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
-    (fit : Fits g.S false g.T v (g.S.ty k x)) (ready : ScalarReady (g.S.ty k x) v) (world : g.S.ty k x = handTy (M.cx k) x)
+    (init : v = beginValue g.S.D (g.S.ty k x))
+    (zeroCheck : Mean.hasArray g.S.D (g.S.ty k x) = true → zeroReady g.S.D Defs.deep (g.S.ty k x) = true)
+    (world : g.S.ty k x = handTy (M.cx k) x)
     (mine : g.mine x = true) (hx : x < w.f.vs.size)
-    (hr : refs v = []) (hcode : codesOf v = []) (outs : NoVarOuts w.f)
+    (outs : NoVarOuts w.f)
     (oldAside : Aside (newVarG g k x) ρ st w.f)
     (ok : Ok (M.cx k) ((beginJ x v (M.cx k)) (reset w i)).2)
     (aside : Aside (newVarG g k x) (newEnv ρ st x) (newSt st v) ((beginJ x v (M.cx k)) (reset w i)).2.f)
@@ -54,6 +57,13 @@ theorem event_begin_live {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     (selected : SelectedRule (M.cx k) i w (newEnv ρ st x) e)
     (edge : EdgeRule M rest k i w g (newEnv ρ st x)) :
     Safe (step pr rest fuel (.ev k i ρ) st) fun (v,s) => M.Ret k g v s := by
+  obtain ⟨fitWeak,fit⟩ := begin_value_fits (T := g.T) zeroCheck
+  rw [← init] at fitWeak fit
+  have ready : ScalarReady (g.S.ty k x) v := by
+    rw [init]
+    exact begin_value_scalar _ _
+  obtain ⟨hr,hcode⟩ := begin_value_refs_codes g.S.D (g.S.ty k x)
+  rw [← init] at hr hcode
   let U := g.T.push ⟨g.S.ty k x,false,false⟩
   have le : Objs.le g.T U := Objs.le_push
   have old := grown_at le live.fine.mem h live.toLiveBase.boundary (fun p a h => live.toLiveBase.asked_bound h)
@@ -66,9 +76,9 @@ theorem event_begin_live {pr : Prog} {rest : Rest} {fuel k i x : Nat}
     · change (U st.objs.length).ty = handTy (M.cx k) x; rw [kind,world]
     · change (U st.objs.length).node = false; rw [kind]
     · change (U st.objs.length).text = false; rw [kind]
-    · intro _; change Fits g.S false U v (U st.objs.length).ty; rw [kind]; exact fits_le le fit
+    · intro hn; change Fits g.S false U v (U st.objs.length).ty; rw [kind]; exact fits_le le (fit hn)
   have grow : Grown g (newVarG g k x) := ⟨U,rfl,le⟩
-  have hl := live.new_env grow (new_fine_push live.fine fit) mine ready
+  have hl := live.new_env grow (new_fine_push live.fine fitWeak) mine ready
   have begun := (tri_begin (c := M.cx k) (f := w.f) (H := w.held) (x := x) (v := v)).spec (reset w i) ⟨rfl,rfl⟩ ok
   rw [begin_machine hf he hw]
   exact done_live_dead (w := w) (i := i) grow
