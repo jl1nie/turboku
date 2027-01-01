@@ -177,6 +177,70 @@ theorem open_start_ready_cached_root {pr : Prog} {c : Cx} {g : Call} {k : Nat}
     cases read
     exact Or.inr ⟨a,st,same,known,fnd,open_right_place place⟩
 
+theorem tri_there_asked {c : Cx} {p : Place} {m : Option (Place × List Nat × List Loc)} :
+    Tri c (fun w => w.f.asked = m) (there p false) fun _ w => w.f.asked = m := by
+  have findKeep : Tri c (fun w => w.f.asked = m) (find p false) fun _ w => w.f.asked = m :=
+    tri_fix (F := fun f => f.asked = m) (find_f (f := default)) fun f h =>
+      find_f.post (fun _ w hw => by rwa [hw])
+  unfold there
+  refine by_seq findKeep fun r => ?_
+  refine by_seq ((tri_forM (c := c) (P := fun w => w.f.asked = m) (Z := fun _ => True) (l := r.at_)
+    (fun q _ => by_seq (usableAt_f (F := fun f => f.asked = m)) fun _ => ?_)).post fun _ _ h => h.1)
+    fun _ => tri_pure fun _ h => h
+  have h : Tri c (fun w => w.f.asked = m) (act q .read r.by_) fun _ w => w.f.asked = m := by
+    apply (tri_act (c := c) (how := .read) (a := q) (by_ := r.by_)
+      (F := fun f => f.asked = m) (G := fun f => f.asked = m))
+    intro now f hf
+    simp [Cx.actOn,hf]
+  exact h.post fun _ _ h => ⟨h,trivial⟩
+
+theorem open_named_num_part_ok {c : Cx} {w : W} {p : Place} {lo hi : Int}
+    (ok : Ok c (part (.num (.cut lo hi (.at_ p))) true c w).2) :
+    Ok c (there p true c w).2 := by
+  have eq : (part (.num (.cut lo hi (.at_ p))) true c w).2 = (there p true c w).2 := by
+    unfold part
+    simp [discard,Functor.mapConst,StateT.map,bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure]
+    cases there p true c w <;> rfl
+  rwa [eq] at ok
+
+/-- Both narrow cached-read conditions of the single numeric variant
+event now follow from the actual Asked fact and the root-cache shape.
+The remaining assignment/cleanup contracts are independent. -/
+theorem cached_variant_preconditions {M : Form} {pr : Prog} {k i : Nat}
+    {ρ : Env} {st : St} {g : Call} {w : W} {r : Root} {a : Base.At}
+    {tag field : Nat} {source : Ty} {lo hi : Int}
+    (h : AtMore (M.cx k) g ρ st w.f) (live : Live M.S g k ρ st (M.dead k i))
+    (ty : ReadType (M.cx k) g ρ ⟨r,[]⟩ (rootTy (M.cx k) r) false)
+    (fieldTy : stepTy g.S.D (rootTy (M.cx k) r,false) (.in_ tag field none) = some (source,false))
+    (fact : w.f.asked = some (⟨r,[]⟩,[tag],[rootLoc r]))
+    (cache : st.asked = some (⟨r,[]⟩,a))
+    (shape : a.way = [] ∧ a.s = none ∧ a.since = none)
+    (okThere : Ok (M.cx k) (there ⟨r,[]⟩ false (M.cx k) (reset w i)).2)
+    (okPart : Ok (M.cx k) (openSinglePart (M.cx k) (reset w i) ⟨r,[]⟩
+      (.num (.cut lo hi (.at_ ⟨r,[.in_ tag field none]⟩)))).2) :
+    OpenStartReady pr g k ρ st ⟨r,[]⟩ (there ⟨r,[]⟩ false (M.cx k) (reset w i)).1 (rootTy (M.cx k) r) false ∧
+      ∀ b s, st.find ρ (knownE st ⟨r,[]⟩) ⟨r,[]⟩ = .ok (b,s) →
+        OpenKnownRead g ρ s ⟨r,[]⟩ b ⟨r,[.in_ tag field none]⟩
+          (there ⟨r,[.in_ tag field none]⟩ true (M.cx k) (there ⟨r,[]⟩ false (M.cx k) (reset w i)).2).1 source := by
+  have h0 : At (M.cx k) g ρ st (reset w i).f := h.toAt
+  have start := open_start_ready_cached_root (pr := pr) (k := k) h0 ty okThere fact cache shape
+  refine ⟨start,?_⟩
+  intro b s read
+  have known : st.find ρ (knownE st ⟨r,[]⟩) ⟨r,[]⟩ = .ok (a,st) := by
+    simp [knownE,cache,St.find,St.at_]
+  rw [known] at read
+  cases read
+  have after := open_start_more_live (w := reset w i) h live ty okThere start
+  rw [known] at after
+  obtain ⟨ha,_,found,_⟩ := after
+  have hr : (there ⟨r,[]⟩ false (M.cx k) (reset w i)).1 = rootFound (M.cx k) r := root_there_found okThere
+  rw [hr] at found
+  rcases found with root | impossible
+  · have asked := (tri_there_asked (c := M.cx k) (p := ⟨r,[]⟩) (m := some (⟨r,[]⟩,[tag],[rootLoc r]))).spec
+        (reset w i) fact okThere
+    exact open_known_root_variant ha.toAt root fieldTy asked cache (open_named_num_part_ok (lo := lo) (hi := hi) okPart)
+  · exact False.elim (by simp at impossible)
+
 #print axioms cached_root_find
 #print axioms tri_find_cached_root_step
 #print axioms open_known_root_step
@@ -185,4 +249,7 @@ theorem open_start_ready_cached_root {pr : Prog} {c : Cx} {g : Call} {k : Nat}
 #print axioms open_known_root_variant
 #print axioms cached_root_object
 #print axioms open_start_ready_cached_root
+#print axioms tri_there_asked
+#print axioms open_named_num_part_ok
+#print axioms cached_variant_preconditions
 end Ku.Event.Revised
