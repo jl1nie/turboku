@@ -345,3 +345,4 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 診断用コピーで .other n=0 だけ元の参照を返すよう戻し、同一 dump/新 Judge の12seed：受理、ok11/stop1/bad0/lost0。正式な機械修正はまだ行っていない。ユーザーへ報告・判断依頼済。
 - EventStepToCore：.to の実際の stepOn を、新 inLoc の条件付き There と、一つの実際の source loan の局所 readiness（OutRenewReady または既に There）だけで証明。これは最終定理の新たな仮定ではなく E の残件を局所化したもの。
 - EventFindBeforeReset：f.old=false の場合はその readiness を従来の Cov から出せるので、実際の find/there の任意の道（.to を含む）が新 TypCore のみで通った。no-to は old の真偽を問わない。残りは old=true かつ .to の、呼出し側の実到達・書込み来歴・renew の接続。Lean4.37.1、標準3公理以内。
+- EventPastReads の重要な実行証明：act .read が old/renew を変えないので、read_loans_past は最後の全ローンについて開始時点の PastRecorded を返す。step_records_or_forwards は .to で実際に inLoc が全入力ローンの past を記録し、それ以外の step は同じ loc を次のローンへ渡すことを示す。steps_then_read_records は任意長の残りの道＋最後の touch/read について、最初の全ローンが必ず記録されることを帰納的に証明。先に実機の参照を読む必要があっても、後に Judge が検査する past の証拠を固定点の said から利用できる道がつながった。次はこの証拠を実際の .to の Tells/There と結合し、deep firm/書込み来歴を分ける。Lean4.37.1、標準3公理のみ。
