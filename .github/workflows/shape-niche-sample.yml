@@ -1,0 +1,52 @@
+name: Niche tag-open normalization on fixed Shape sample
+on:
+  push:
+    branches: [verify-codex-proof]
+    paths:
+      - '.github/workflows/shape-niche-sample.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Get original 800-case sample
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 53167553078
+          github-token: ${{ github.token }}
+          name: shape-scope-sample
+          path: ${{ runner.temp }}/shape-original
+      - name: Install Lean 4.37.1
+        run: |
+          curl --fail --location --retry 3 https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+      - name: Compare exact same dump, stop on new accepted bad or lost
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$GITHUB_WORKSPACE"
+          W="$RUNNER_TEMP/shape-niche"
+          mkdir -p "$W"/{out/Ku,nat,results}
+          echo 'aabbb0394afe27475b0fbe3203b05562b2760e5247880816ad065bbec44325f9  sample.dump.txt' | (cd "$RUNNER_TEMP/shape-original"; sha256sum -c -)
+          (cd "$ROOT"; echo '6bcd22c4eed7007bbec11004415f4342c12194740b6da23cd220fedd754c66a9  verify/lean/proof/Ku/Judge.lean' | sha256sum -c -)
+          (cd "$ROOT"; echo '9d38a8cb9eeb0b5591edc79593d31f826e6223eaa5d7096f52e0b9a88056b15f  verify/lean/proof/Ku/Mean.lean' | sha256sum -c -)
+          cp -r "$ROOT/verify/lean/proof/Ku" "$W/"
+          python3 "$ROOT/verify/found/shape-niche-standalone.py" "$ROOT" "$W/MachineAudit.lean"
+          (cd "$W"; LEAN_PATH=out python3 "$ROOT/verify/found/holders-native-build.py") > "$W/results/build.log" 2>&1
+          "$W/nat/MachineAudit" "$RUNNER_TEMP/shape-original/sample.dump.txt" | tee "$W/results/result.log"
+      - name: Preserve comparison results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shape-niche-result
+          path: ${{ runner.temp }}/shape-niche/results/
+          retention-days: 7
+          if-no-files-found: warn
