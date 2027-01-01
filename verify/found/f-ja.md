@@ -36,6 +36,10 @@ EventLiveState.lean: Live.boundary / Live.var_disjoint / Live.node_disjoint は�
 
 全 Event 71 ファイルを Lean 4.37.1 で個別再コンパイル、sorryAx なし、集約 import 成功。新しい証明の #print axioms は標準のみ。旧局所本体は失わず、Live への移行はまず new 2本のみ（他は Local* として未移行）。
 
+## Live 付き fill の部品
+
+EventMaskedHand.lean: Less を mask と両立させ、実際の there の read が mask Cov を保つ tri_masked_there を証明。数等の非 owner / 非参照 / 非コードの copy source の hand から PendingAt と Said / Fits を得る。EventPendingPlace.lean: 待ちハンドルの実際の Base.place (.var x [.to]) は空節点を読まず根の番地を返し、実際の Judge.find は型 t と node loan を返す（候補は node/raw のみ）。EventLiveFill.lean: node_fill_free はその候補から Free と FillFree を導き、fill_root_live は root write の成功を構成し、C の Fine.write/mem_write、E の fill_node_unmask_keeps を合わせ、通常の At と Live を返す。NodeOutDisjoint は Live の base と PendingFresh から導出。NoArenaAt は H、asked が空であることと pending の full/loan は I、Aside は H/I。fill_after は実際の Judge.does の分解、normal_done_live_any は cleanup と実際の辺に At + Live を渡す。全定理は標準公理のみ。copy source の fill イベント全体の合成は次段。
+
 ## NoVarOuts は I の表の性質
 
 EventInitOut.lean: 実際の Judge.begins を開き、数の入口の二重ループと引数・捕捉変数の初期化ループに対して forIn_id_inv を適用し、begins_noVar を証明した。TableNoVar は Form.F の全 Fact に対する性質であり At には加えない。table_outOff は各出来事で必要な OutOff を直接導く。tableFact_noVar は入口・保存する辺・Fact.join による生成の帰納法。残る I の仕事は実際の flow の表（meet を含む）と受理された goes の保存則をこの帰納法につなげること。ここも sorry / 新しい公理なし。
