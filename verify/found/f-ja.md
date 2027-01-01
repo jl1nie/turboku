@@ -2,6 +2,34 @@
 
 基準版: `ca2abb3ccf1872f0e91510a20efdd57b75f73b00` (verify-lean)。作業枝: verify-codex-proof。
 
+## 今回の到達点（最新、以下の作業経過より優先）
+
+23種類の出来事すべてについて、実際の Base.step を分解し、個別の証明または残る義務を記録した。
+
+| 局所本体の状況 | 出来事 |
+|---|---|
+| 共通 G/H/I 仮定と後続の帰納仮定下で通過（9件、どれも仮定付き） | join, either, head, out, point, aim, drop, tag（型付き Pick.tag）, check（数の検証が有効） |
+| 部分証明・分解まで（14件） | begin, def, put, swap, fill, look（浅い場合は本体が通過）, change, size, open, call, end, turn, fail, ret |
+| 採用された全プログラムについて Theorems.event / Parts まで構成 | 0件。G/H/I の接続を含めて残る。 |
+
+検証: Lean 4.37.1、Mathlibなし。元の41ファイルに続き、22個の Event*.lean（計1,427行）を import 順に再コンパイル、さらに全22個をまとめて import した。76個の #print axioms を確認し、sorryAx 0、追加 axiom 0、エラー・警告 0。許された axioms は propext、Classical.choice、Quot.sound のみ。
+
+基準版との差分は Event*.lean 22ファイルとこの報告の新規追加のみ。既存ファイル、判定、機械、verify/run/ は変更していない。判定の穴と断定できる新しい反例はこの仕事では見つけていない（証明不足を穴とは数えない）。Out の重複は判定の穴ではなく Lean の名前の衝突。
+
+### 追加された名前付き仮定（下の初期表に加える）
+
+| 名前 | 受け持つ内容 |
+|---|---|
+| DropRule (G/H/I) | 一つの destructor の実行と、Judge.clean 後の Cov。通常の cleanup と別。 |
+| TagCleanRule (G/H/I) | 枝選択前の .vars が成功するとき、記録したアドレスと enum discriminant の保持。 |
+| CheckNumbers (I) | Settled、NumTy、Counts、実際の数式判定後の Num.Holds、fine、inside の証拠、nums 有効、Ok。outA/outN/update は後の証明で解消した。 |
+| ReadType / Before (I/G) | 型付きの根・way・index、および Cov/Typ/Tab。 |
+| Lone / Went / Tab (E/G/I) | 単一の変数を終了する際の別名関係・判定による無効化の証拠・関数表。 |
+
+次に優先したい点は、変数を新設する new の Cov 輸送、hand と値を一時保持する機構、その後の複数変数の終了、および deep の全読出し。既存 E の put_cov は非空値の上書きに限定されるため、fill の空き場所にも適用できる別補題を新しい Event ファイル内に作る必要がある。NumLink/Kept の両方を最終的に使う際は名前衝突の解決が要る。
+
+以下はコミット順の作業経過（各時点の数はその時点の数）。
+
 ## 用意の確認
 
 Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Kept, OwnerRun, OwnerTable, Theorems から import を再帰的にたどった41ファイルを、依存順に `LEAN_PATH=out lean -o out/Ku/X.olean Ku/X.lean` で訳した。41/41 完了。元のファイルの `sorry` / 新規 axiom 宣言は0、コンパイルのエラー・sorry警告・sorryAx は0。既存の #print axioms は propext、Classical.choice、Quot.sound の範囲。
