@@ -99,3 +99,5 @@ EventPutElemFind.put_elem_find は実際の prefix の find、tri_idx の IdxOk�
 EventPutElemAfterClean / EventPutElemLive.put_elem_event_live: 普通の終端 elem（array/list/slice、any/lit/var）の put も、Base.step から actual hand/掃除、実際の more=true の選択、write、Judge fact、AtMore/Live と次の辺まで通した。IdxReady は実際の掃除後 Fact の full と sure=false、I/H の局所条件として残す。末尾 .last は別の定理、.near は Shape で不可能。arenaTy=false。標準3公理のみ。
 
 EventPutWholeFacts: countsAs は実際の Fact.nums だけを更新する（NumOnly）、says は実際の flags だけを更新する。says_at は新しい flag が some z のとき当該変数が本当に整数 z を持つことから、At を保存。countsAs_only / says_fact / says_at は標準公理のみ。
+
+EventPutWholeRest/Local: 裸変数への put（mine、arenaTy=false）の実際の書込は既に生きている変数の Base.set と等しい。既存の C set_keeps と E gets・実際の countsAs/says から At/Live を保存し、more=none の時 AtMore を返す。nums の妥当性・lit の値の対応・実際の掃除後の ExistingSlot/ScalarReady/Aside、more が残らないことは名前付き条件。more が残る形は別途 frame が必要。標準3公理のみ。18:20 のスナップショットの Event135個＋依存42個（計177）は空 out から全て通り、sorry/追加公理0。以降は増分で各定理を確認している。
