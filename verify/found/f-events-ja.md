@@ -163,3 +163,5 @@ EventSwapGhost: whole swap で Judge が旧値を take/moveOut してから gets
 EventSwapGhostLive.swapGhost_mem/live/typ_tab: 証明専用の空スロットは実際の C の Mem/Fine、変数の生存/inj と ScalarReady、Typ/Tab を保つ（元の local 番地が対象）。Left と Lasts を使って既存の参照を追い、仮の書込ログを追加しない。標準3公理のみ。
 
 EventSwapTake.swapTake_eval: whole の actual take p true false は通常 hand がコピーする型でも強制 moveOut する。metadata は既存 hand と同じこと（swapTake_value）、moveOut の実際の Fact（swapTake_state）、Ok なら通常 hand の metadata も Ok（swapTake_hand_ok）を証明。旧値の Said は E の hand_said_before を再利用できる。標準3公理のみ。
+
+EventSwapHeld.handMeta_held は裸変数の actual there/inLoc/metadata が held を保存することを Tri の部品（touch/act/holders/usable/looks）から証明。whole swap の新値を held に積んだ状態の moveOut から Off を導くために使う。標準3公理のみ。
