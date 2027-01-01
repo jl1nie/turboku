@@ -330,6 +330,33 @@ theorem open_taken_rule {S : World} {c : Cx} {g : Call} {k : Nat} {d : List Nat}
     exact ⟨cv',plain_take_said fit nonnull (by rw [h.typ.D]; exact need'.1.1) (by rw [h.typ.D]; exact need'.1.2) (by rw [h.typ.D]; exact need'.2),
       fit,scalar v fit,trivial⟩
 
+/-- A number among parts that are taken out. -/
+theorem open_taken_num_rule {S : World} {c : Cx} {g : Call} {k : Nat} {d : List Nat} {ρ : Env} {st : St}
+    {w : W} {p q : Place} {a : Base.At} {lo hi : Int} {t dest : Ty}
+    (known : OpenKnownRead g ρ st p a q (there q true c w).1 t)
+    (numTy : t.int = true) (destTy : dest.int = true ∨ dest = .bool) :
+    OpenTakenNum S c g k d ρ st p a q lo hi dest w := by
+  intro h live ok
+  refine ⟨destTy,?_⟩
+  have fact : (part (.num (.cut lo hi (.at_ q))) true c w).2 = (there q true c w).2 := by
+    unfold part
+    simp [discard,Functor.mapConst,StateT.map,bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure]
+    cases there q true c w <;> rfl
+  obtain ⟨hc,hm⟩ := (tri_open_there (m := w.f.more) (p := q) (c := c)).spec w ⟨h.cov,rfl⟩ (fact ▸ ok)
+  rcases known with stop | ⟨b,s,same,find,hf⟩
+  · rw [stop]; trivial
+  rw [find]
+  obtain ⟨v,hr,_,hfit⟩ := (hf.resolve_right (by simp)).here
+  have hs : b.s = none := by cases e : b.s <;> simp_all
+  rw [hs] at hfit
+  have lies : s.read b = .ok .junk ∨ ∃ n, s.read b = .ok (.int n) := by
+    rcases int_fits hfit.2 numTy with e | ⟨n,e⟩
+    · exact .inl (e ▸ hr)
+    · exact .inr ⟨n,e ▸ hr⟩
+  refine ⟨same,lies,?_⟩
+  rw [fact]
+  exact ⟨same.cov hc,h.typ.same same,same.tab h.tab,fun q hq => h.more.same same q (hm.symm.trans hq)⟩
+
 /-- A copy: what has one owner is none. -/
 theorem open_part_copy_rule {S : World} {c : Cx} {g : Call} {k : Nat} {d : List Nat} {ρ : Env} {st : St}
     {w : W} {p q : Place} {a : Base.At} {t : Ty}

@@ -151,12 +151,17 @@ def openGot (c : Cx) (x : Nat) (G : Judge.Got) : Judge.Got :=
 Here all parts are looked at, then what is left is given up, and then the names get theirs. In between, what is looked into would have a
 value with a hole in it, of which no fact is true. -/
 
-/-- A name, the place of its part, and whether that is taken out of there. Else it is a copy. -/
-abbrev Take := Nat × Place × Bool
-def takes (l : List Take) : List (Nat × Part) := l.map fun x => (x.1,.take x.2.1 x.2.2)
+/-- How a name gets its part: it is taken out of there, copied, or a number that is read there. -/
+inductive How | out | copy | num (lo hi : Int) deriving DecidableEq
+def How.part (q : Place) : How → Part | .out => .take q true | .copy => .take q false | .num lo hi => .num (.cut lo hi (.at_ q))
+def How.isOut : How → Bool | .out => true | _ => false
+/-- A name, and the place of its part. -/
+abbrev Take := Nat × Place × How
+def takes (l : List Take) : List (Nat × Part) := l.map fun x => (x.1,x.2.2.part x.2.1)
 def takesOf : List (Nat × Part) → Option (List Take)
   | [] => some []
-  | (x,.take q mv)::l => (takesOf l).map ((x,q,mv) :: ·)
+  | (x,.take q mv)::l => (takesOf l).map ((x,q,if mv then .out else .copy) :: ·)
+  | (x,.num (.cut lo hi (.at_ q)))::l => (takesOf l).map ((x,q,.num lo hi) :: ·)
   | _ => none
 
 /-- Steps into a value that ask nothing. -/
@@ -173,8 +178,8 @@ def partWays : List Sel → List Sel → Bool
 
 def takenPartsW (c : Cx) : List Take → W → List (Nat × Judge.Got) × W
   | [],w => ([],w)
-  | (x,q,mv)::l,w => ((x,(part (.take q mv) true c w).1) :: (takenPartsW c l (part (.take q mv) true c w).2).1,
-      (takenPartsW c l (part (.take q mv) true c w).2).2)
+  | (x,q,h)::l,w => ((x,(part (h.part q) true c w).1) :: (takenPartsW c l (part (h.part q) true c w).2).1,
+      (takenPartsW c l (part (h.part q) true c w).2).2)
 def takenMarksW (c : Cx) (r : Found) (marks : List Nat) : List Take → W → W
   | [],w => w
   | x::l,w => takenMarksW c r marks l (openMarksW c r marks x.1 w)
@@ -186,7 +191,7 @@ def takenGetsW (c : Cx) : List (Nat × Judge.Got) → W → W
 def openTakenPartW (c : Cx) (y : Nat) (l : List Take) (w : W) : W :=
   takenMarksW c (openHeadJ ⟨.var y,[]⟩ c w).1.1 (openHeadJ ⟨.var y,[]⟩ c w).1.2.2.1 l (takenPartsW c l (openHeadJ ⟨.var y,[]⟩ c w).2).2
 def openTakenLeftW (c : Cx) (y : Nat) (l : List Take) (apart : Bool) (w : W) : W :=
-  (openRestJ c (openHeadJ ⟨.var y,[]⟩ c w).1.1 (some y) (openHeadJ ⟨.var y,[]⟩ c w).1.2.2.2 (takes l) (l.any fun x => x.2.2) apart c
+  (openRestJ c (openHeadJ ⟨.var y,[]⟩ c w).1.1 (some y) (openHeadJ ⟨.var y,[]⟩ c w).1.2.2.2 (takes l) (l.any fun x => x.2.2.isOut) apart c
     (openTakenPartW c y l w)).2
 def openTakenW (c : Cx) (y : Nat) (l : List Take) (apart : Bool) (w : W) : W :=
   takenGetsW c (takenPartsW c l (openHeadJ ⟨.var y,[]⟩ c w).2).1 (openTakenLeftW c y l apart w)

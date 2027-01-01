@@ -4,7 +4,7 @@
 
 ## 結論
 
-- 直す前(519889a / fd06fbc)は満たせなかった。足りない条件は8つ。1〜7は Lean の反例があり、8は推論だけ。
+- 直す前(519889a / fd06fbc)は満たせなかった。足りない条件は9つ。1〜7は Lean の反例があり、8と9は推論だけ。
 - 直した後は満たせる。`EventWitness.lean` の4つのプログラムは、`Right pr 0` を仮定なしで証明した。公理は propext / Classical.choice / Quot.sound だけ。
   - `main_right`:`let mut x = 1; x = 2;`
   - `loop_right`:`while x < 3 { x = x + 1; }`(同じ変数の2回目の定義)
@@ -27,6 +27,7 @@
 | 6 | `PutWholeSide.literal`(真偽値) | `HoleLit.literal_false` | `ScopedBoundary.lit`。直前の事象が入れた定数。直前が `def_ x .same [lit n]` である事の検査だけで済む |
 | 7 | `CoreGuardRule`(条件の中の数) | `HoleJunk.guard_false` | 前提に `Settled g ρ s` を足す。入口の `Live` が持っている |
 | 8 | 呼んだ先が呼び出し元の変数を変えない事(`CallFrameRule`) | なし。`Ret k g v s` は終わりの状態しか語れない | `ScopedBoundary.also` と `FLocalContracts.runs`。実行全体で別に示した事を、呼び出しの所で使える |
+| 9 | 名前が複数の `open`(`ManyNumOpenSite` の、覚えた場所がどのメモリでも合う事) | なし。名前が1つでもあれば満たせない | 実際に着いたメモリだけで言う `OpenNamesRules`。`ManyNumOpenSite` は消した |
 
 2・5・6 は事象ごとの証明には入れず、`EventGuard.step_same` で1回だけ運ぶ。事象の続きは `to` の先へ、名前を `binds` だけ変えて呼ばれる、という機械の性質。
 
@@ -42,9 +43,16 @@
 - `EventIntProg.lean` / `EventIntRight.lean`:上をまとめた `IntProg.contracts : p.Checked → FLocalContracts p.B p.pr`。
 - `EventFInduction*` の途中段階(`RemainingF`, `FRequirements`, `FRequirementsNext`, `FRequirementsRead`)は消し、`FLocalContracts.parts` で直接つないだ。
 
+## ほかに広げた所
+
+- 参照をたどって読む道は、前は `ThereCoreFor` か「まだアリーナを作り直していない」事を求めていた。今は `FindReady`(道に参照が無いか、`Ku.G.Renewed`)。
+- 配列の要素への `put` の、添字の検査の条件は、判定に文句が無い事から出る。前提から外した。
+
+どの形に定理があるかの数は `f-forms-ja.md`、残る前提の一覧は `f-contracts-ja.md`。
+
 ## ビルド
 
-Lean 4.37.1。`EventFInductionAll` と `EventWitness` を根に366本が通る(91b71ab の機械の直しの後)。`FLocalContracts.event` / `f_scoped_run_all` / `f_scoped_right` と4つの例の公理は上の3つだけ。
+Lean 4.37.1。今の枝の326本が、空の状態から全部通る。`f_scoped_right` と4つの例の公理は上の3つだけ。
 
 ## まだ
 

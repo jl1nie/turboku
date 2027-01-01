@@ -30,21 +30,21 @@ def inTurn (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart :
   let w : W := {f}
   let a := (openMidJ p names apart c w).2
   let b := match p, takesOf names with
-    | ⟨.var y, []⟩, some l => if l.any (fun x => x.2.2) then openTakenW c y l apart w else (openSerialJ p names apart c w).2
+    | ⟨.var y, []⟩, some l => if l.any (fun x => x.2.2.isOut) then openTakenW c y l apart w else (openSerialJ p names apart c w).2
     | _, _ => (openSerialJ p names apart c w).2
   a.errs.isEmpty && b.errs.isEmpty && a.f == b.f
 
 /-- No part is taken out of where a later one lies. -/
 def partedB : List Take → Bool
   | [] => true
-  | x :: l => (!x.2.2 || l.all fun z => partWays (selsOf x.2.1.way) (selsOf z.2.1.way)) && partedB l
+  | x :: l => (!x.2.2.isOut || l.all fun z => partWays (selsOf x.2.1.way) (selsOf z.2.1.way)) && partedB l
 
 def openGaps (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart : Bool) : List String :=
   let owner := match p with | ⟨.var y, []⟩ => c.D.own (tyOf c y) | _ => false
   if !inTurn c f p names apart then ["open: another order, another fact"]
   else if names.any fun x => tookPart x.2 then match p, takesOf names with
     | ⟨.var y, []⟩, some l =>
-      if owner && l.all (fun x => x.1 != y && x.2.1.root == p.root && !x.2.1.way.isEmpty && x.2.1.way.all fixedStep && (x.2.2 || !c.D.own (tyOf c x.1))) &&
+      if owner && l.all (fun x => x.1 != y && x.2.1.root == p.root && !x.2.1.way.isEmpty && x.2.1.way.all fixedStep && (x.2.2 != .copy || !c.D.own (tyOf c x.1))) &&
         partedB l then [] else ["open: taken out of a place"]
     | _, _ => ["open: taken out, and another form of name"]
   else if apart && !owner then ["open: taken apart, and it has no owner"]

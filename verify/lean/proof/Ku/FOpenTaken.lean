@@ -72,31 +72,62 @@ theorem set_no_stop {st : St} {ρ : Env} {x : Nat} {v : Val} (h : Base.set st ρ
 
 /-! ## All parts are looked at -/
 
+/-- The same of a number that is read there. -/
+def OpenTakenNum (S : World) (c : Cx) (g : Call) (k : Nat) (d : List Nat) (ρ : Env) (st : St)
+    (p : Place) (a : Base.At) (q : Place) (lo hi : Int) (t : Ty) (w : W) : Prop :=
+  AtCore c g ρ st w.f → Live S g k ρ st d → Ok c (part (.num (.cut lo hi (.at_ q))) true c w).2 →
+  (t.int = true ∨ t = .bool) ∧ Safe (st.find ρ (some (p,a)) q) fun (b,s) => Same st s ∧
+    (s.read b = .ok .junk ∨ ∃ n, s.read b = .ok (.int n)) ∧ AtCore c g ρ s (part (.num (.cut lo hi (.at_ q))) true c w).2.f
+
+def OpenTakeRule (S : World) (c : Cx) (g : Call) (k : Nat) (d : List Nat) (ρ : Env) (st : St)
+    (p : Place) (a : Base.At) (q : Place) (h : How) (t : Ty) (w : W) : Prop :=
+  match h with
+  | .out => OpenTakenRule S c g k d ρ st p a q true t w
+  | .copy => OpenTakenRule S c g k d ρ st p a q false t w
+  | .num lo hi => OpenTakenNum S c g k d ρ st p a q lo hi t w
+
 /-- The parts, each from the fact that the ones before it left, all in the memory in which none was taken out. -/
 def OpenTakenParts (S : World) (c : Cx) (g : Call) (k : Nat) (d : List Nat) (ρ : Env) (st : St) (p : Place) (a : Base.At) : List Take → W → Prop
   | [],_ => True
-  | (x,q,mv)::l,w => Ok c (part (.take q mv) true c w).2 ∧ OpenTakenRule S c g k d ρ st p a q mv (handTy c x) w ∧
-      OpenTakenParts S c g k d ρ st p a l (part (.take q mv) true c w).2
+  | (x,q,h)::l,w => Ok c (part (h.part q) true c w).2 ∧ OpenTakeRule S c g k d ρ st p a q h (handTy c x) w ∧
+      OpenTakenParts S c g k d ρ st p a l (part (h.part q) true c w).2
 
 /-- What a name can be given: a place of its own in `y`. -/
 structure TakePlace (c : Cx) (ρ : Env) (y : Nat) (x : Take) : Prop where
   other : x.1 ≠ y
   root : x.2.1.root = .var y
   way : x.2.1.way ≠ [] ∧ x.2.1.way.all fixedStep = true
-  copy : x.2.2 = true ∨ c.D.own (handTy c x.1) = false
+  copy : x.2.2 = .copy → c.D.own (handTy c x.1) = false
+
+/-- What a name gets is known beforehand, or it is a number: of bytes that say nothing, any number may come. -/
+def Comes (o : Option Val) (v : Val) : Prop := match o with | some u => v = u | none => ∃ n, v = .int n
 
 /-- The values, on their way: what the judge says of each is so. -/
-def TakenSaid (c : Cx) (g : Call) (ρ : Env) (st : St) : List (Nat × Judge.Got) → List Val → Prop
+def TakenSaid (c : Cx) (g : Call) (ρ : Env) (st : St) : List (Nat × Judge.Got) → List (Option Val) → Prop
   | [],[] => True
-  | (x,G)::l,v::vs => (Said g ρ st v (handTy c x) G.v ∧ Fits g.S false g.T v (handTy c x) ∧ ScalarReady (handTy c x) v ∧ G.v.has = .full) ∧
+  | (x,G)::l,o::vs => (∀ v, Comes o v → Said g ρ st v (handTy c x) G.v ∧ Fits g.S false g.T v (handTy c x) ∧ ScalarReady (handTy c x) v ∧ G.v.has = .full) ∧
       TakenSaid c g ρ st l vs
   | _,_ => False
 
+/-- What is read where a part is. -/
+def Lain (h : How) (o : Option Val) (u : Val) : Prop := match h, o with
+  | .num .., none => u = .junk ∨ ∃ n, u = .int n
+  | .out, some v | .copy, some v => u = v ∧ v ≠ .none
+  | _, _ => False
+
 /-- The values lie where the parts are. -/
-def TakenThere (o : Nat) (st : St) : List Take → List Val → Prop
+def TakenThere (o : Nat) (st : St) : List Take → List (Option Val) → Prop
   | [],[] => True
-  | (_,q,_)::l,v::vs => (v ≠ .none ∧ ∀ b : Base.At, b.o = o → b.way = selsOf q.way → st.read b = .ok v) ∧ TakenThere o st l vs
+  | (_,q,h)::l,v::vs => (∀ b : Base.At, b.o = o → b.way = selsOf q.way → ∃ u, st.read b = .ok u ∧ Lain h v u) ∧ TakenThere o st l vs
   | _,_ => False
+
+theorem num_said {g : Call} {ρ : Env} {st : St} {n : Int} {t : Ty} : Said g ρ st (.int n) t ({} : Judge.Got).v :=
+  ⟨⟨by simp,by simp,by simp [refs],by simp [codesOf],by simp [refs]⟩,by simp [refs]⟩
+
+theorem part_num_got {c : Cx} {q : Place} {lo hi : Int} {w : W} : (part (.num (.cut lo hi (.at_ q))) true c w).1 = {} := by
+  unfold part
+  simp [discard,Functor.mapConst,StateT.map,bind,ReaderT.bind,StateT.bind,pure,ReaderT.pure,StateT.pure]
+  cases there q true c w <;> rfl
 
 theorem find_take {st : St} {ρ : Env} {y : Nat} {a : Base.At} {q : Place} (root : q.root = .var y) (aw : a.way = [])
     (way : q.way.all fixedStep = true) :
@@ -118,15 +149,34 @@ theorem taken_parts_core {S : World} {c : Cx} {g : Call} {k : Nat} {d : List Nat
   induction l generalizing w with
   | nil => exact ⟨[],h,trivial,trivial⟩
   | cons z l ih =>
-    obtain ⟨x,q,mv⟩ := z
+    obtain ⟨x,q,how⟩ := z
     obtain ⟨ok,rule,more⟩ := rules
     have pl := places _ (List.mem_cons_self ..)
     obtain ⟨b,find,bo,bw⟩ := find_take (st := st) (ρ := ρ) pl.root aw pl.way.2
-    have r := rule h live ok
-    rw [find] at r
-    obtain ⟨_,v,read,ne,ha,said,fit,scalar,full⟩ := r
+    have one : ∃ o, AtCore c g ρ st (part (how.part q) true c w).2.f ∧
+        (∀ v, Comes o v → Said g ρ st v (handTy c x) (part (how.part q) true c w).1.v ∧ Fits g.S false g.T v (handTy c x) ∧
+          ScalarReady (handTy c x) v ∧ (part (how.part q) true c w).1.v.has = .full) ∧ ∃ u, st.read b = .ok u ∧ Lain how o u := by
+      cases how with
+      | num lo hi =>
+        obtain ⟨ty,r⟩ := rule h live ok
+        rw [find] at r
+        obtain ⟨_,read,ha⟩ := r
+        refine ⟨none,ha,?_,?_⟩
+        · rintro v ⟨n,rfl⟩
+          show Said _ _ _ _ _ (part (.num (.cut lo hi (.at_ q))) true c w).1.v ∧ _ ∧ _ ∧ (part (.num (.cut lo hi (.at_ q))) true c w).1.v.has = .full
+          rw [part_num_got]
+          exact ⟨num_said,.int (ty.imp_right .inl),scalar_ready_int _,rfl⟩
+        · rcases read with r | ⟨n,r⟩
+          · exact ⟨_,r,.inl rfl⟩
+          · exact ⟨_,r,.inr ⟨n,rfl⟩⟩
+      | _ =>
+        have r := rule h live ok
+        rw [find] at r
+        obtain ⟨_,v,read,ne,ha,said,fit,scalar,full⟩ := r
+        exact ⟨some v,ha,fun _ e => by cases e; exact ⟨said,fit,scalar,full⟩,v,read,rfl,ne⟩
+    obtain ⟨o,ha,said,u,read,lain⟩ := one
     obtain ⟨vs,h1,h2,h3⟩ := ih ha (fun x hx => places x (List.mem_cons_of_mem _ hx)) more
-    exact ⟨v::vs,h1,⟨⟨said,fit,scalar,full⟩,h2⟩,⟨⟨ne,fun b' o w => (read_at (o.trans bo.symm) (w.trans bw.symm)).trans read⟩,h3⟩⟩
+    exact ⟨o::vs,h1,⟨said,h2⟩,⟨fun b' e w => ⟨u,(read_at (e.trans bo.symm) (w.trans bw.symm)).trans read,lain⟩,h3⟩⟩
 
 theorem takenMarks_core {c : Cx} {g : Call} {ρ : Env} {st : St} {r : Found} {marks : List Nat} {l : List Take} {w : W}
     (h : AtCore c g ρ st w.f) : AtCore c g ρ st (takenMarksW c r marks l w).f := by
@@ -134,7 +184,7 @@ theorem takenMarks_core {c : Cx} {g : Call} {ρ : Env} {st : St} {r : Found} {ma
   | nil => exact h
   | cons x l ih => exact ih (openMarksW_core h)
 
-theorem TakenSaid.map {c : Cx} {g g' : Call} {ρ ρ' : Env} {st st' : St} {l : List (Nat × Judge.Got)} {vs : List Val}
+theorem TakenSaid.map {c : Cx} {g g' : Call} {ρ ρ' : Env} {st st' : St} {l : List (Nat × Judge.Got)} {vs : List (Option Val)}
     (h : TakenSaid c g ρ st l vs) (f : ∀ z ∈ l, ∀ v, Said g ρ st v (handTy c z.1) z.2.v → Fits g.S false g.T v (handTy c z.1) →
       Said g' ρ' st' v (handTy c z.1) z.2.v ∧ Fits g'.S false g'.T v (handTy c z.1)) : TakenSaid c g' ρ' st' l vs := by
   induction l generalizing vs with
@@ -143,11 +193,13 @@ theorem TakenSaid.map {c : Cx} {g g' : Call} {ρ ρ' : Env} {st st' : St} {l : L
     cases vs with
     | nil => exact h
     | cons v vs =>
-      obtain ⟨⟨h1,h2,h3,h4⟩,h5⟩ := h
-      have r := f z (List.mem_cons_self ..) v h1 h2
-      exact ⟨⟨r.1,r.2,h3,h4⟩,ih h5 fun z hz => f z (List.mem_cons_of_mem _ hz)⟩
+      obtain ⟨h1,h5⟩ := h
+      refine ⟨fun u e => ?_,ih h5 fun z hz => f z (List.mem_cons_of_mem _ hz)⟩
+      obtain ⟨h1,h2,h3,h4⟩ := h1 u e
+      have r := f z (List.mem_cons_self ..) u h1 h2
+      exact ⟨r.1,r.2,h3,h4⟩
 
-theorem TakenThere.map {o : Nat} {st st' : St} {l : List Take} {vs : List Val} (h : TakenThere o st l vs)
+theorem TakenThere.map {o : Nat} {st st' : St} {l : List Take} {vs : List (Option Val)} (h : TakenThere o st l vs)
     (f : ∀ z ∈ l, ∀ v, ∀ b : Base.At, b.o = o → b.way = selsOf z.2.1.way → st.read b = .ok v → st'.read b = .ok v) : TakenThere o st' l vs := by
   induction l generalizing vs with
   | nil => cases vs <;> exact h
@@ -155,45 +207,61 @@ theorem TakenThere.map {o : Nat} {st st' : St} {l : List Take} {vs : List Val} (
     cases vs with
     | nil => exact h
     | cons v vs =>
-      obtain ⟨⟨h1,h2⟩,h3⟩ := h
-      exact ⟨⟨h1,fun b o w => f z (List.mem_cons_self ..) v b o w (h2 b o w)⟩,ih h3 fun z hz => f z (List.mem_cons_of_mem _ hz)⟩
+      obtain ⟨h2,h3⟩ := h
+      exact ⟨fun b o w => by obtain ⟨u,r,e⟩ := h2 b o w; exact ⟨u,f z (List.mem_cons_self ..) u b o w r,e⟩,ih h3 fun z hz => f z (List.mem_cons_of_mem _ hz)⟩
 
 /-! ## The names get theirs -/
 
 /-- What the names need, each in the memory that the ones before it left. All but the last one have to be bound already: so no name leads
 elsewhere while there are values on their way. -/
 def TakenGetsRules (S : World) (c : Cx) (g : Call) (k : Nat) (d : List Nat) (m : Fun) (e : Ev) (ρ : Env) :
-    List (Nat × Judge.Got) → List Val → W → St → Prop
-  | (x,G)::l,v::vs,w,st =>
+    List (Nat × Judge.Got) → List (Option Val) → W → St → Prop
+  | (x,G)::l,o::vs,w,st =>
     (x ∈ writesSlot e.what ∧ g.S.ty k x = handTy c x ∧ Ok c (gets x (openGot c x G) c w).2 ∧
       (assignSiteCheck c.f m e d w.f = true ∧ arenaNamesCheck w.f = true)) ∧
-    (AtCore c g ρ st w.f → Live S g k ρ st d → AssignAfterContracts c g k ρ st w x v (openGot c x G)) ∧
+    (∀ v, Comes o v → AtCore c g ρ st w.f → Live S g k ρ st d → AssignAfterContracts c g k ρ st w x v (openGot c x G)) ∧
     (l = [] ∨ (∃ o, ρ.lookup x = some o) ∧ ∀ z ∈ l, Free c {loc := .var x} (turns g.S.D (handTy c x)) z.2.v.loans) ∧
-    ∀ s, Base.set st ρ x v = .ok (s,ρ) → TakenGetsRules S c g k d m e ρ l vs (gets x (openGot c x G) c w).2 s
+    ∀ v s, Comes o v → Base.set st ρ x v = .ok (s,ρ) → TakenGetsRules S c g k d m e ρ l vs (gets x (openGot c x G) c w).2 s
   | _,_,_,_ => True
 
-theorem make_take {s : St} {ρ : Env} {y : Nat} {a b : Base.At} {q : Place} {mv : Bool} {v : Val}
-    (find : s.find ρ (some (⟨.var y,[]⟩,a)) q = .ok (b,s)) (read : s.read b = .ok v) (ne : v ≠ .none) (copy : mv = true ∨ v.owned = []) :
-    ∃ s2, (Part.take q mv).make s ρ (some (⟨.var y,[]⟩,a)) = .ok (v,s2) ∧ (mv = true ∧ s.write b .none = .ok s2 ∨ mv = false ∧ Same s s2) := by
-  cases mv with
-  | true =>
-    obtain ⟨s2,h⟩ := read_write_exists read .none
-    refine ⟨s2,?_,.inl ⟨rfl,h⟩⟩
-    simp only [Part.make,find,read,bind,Got.bind]
-    cases v <;> simp_all
-  | false =>
-    have own := copy.resolve_left (by simp)
-    refine ⟨s.saw b,?_,.inr ⟨rfl,same_saw⟩⟩
-    simp only [Part.make,find,read,bind,Got.bind]
-    cases v <;> simp_all
+theorem make_take {s : St} {ρ : Env} {y : Nat} {a b : Base.At} {q : Place} {h : How} {o : Option Val} {u : Val}
+    (find : s.find ρ (some (⟨.var y,[]⟩,a)) q = .ok (b,s)) (read : s.read b = .ok u) (lain : Lain h o u)
+    (copy : h = .copy → ∀ v, Comes o v → v.owned = []) :
+    ∃ v s2, Comes o v ∧ (h.part q).make s ρ (some (⟨.var y,[]⟩,a)) = .ok (v,s2) ∧ (h = .out ∧ s.write b .none = .ok s2 ∨ h ≠ .out ∧ Same s s2) := by
+  cases h with
+  | num lo hi =>
+    cases o with
+    | some _ => exact lain.elim
+    | none =>
+      rcases lain with rfl | ⟨n,rfl⟩
+      · exact ⟨.int (lo + (s.any.1 - lo) % (hi - lo + 1)),s.any.2.saw b,⟨_,rfl⟩,by simp only [How.part,Part.make,find,read,bind,Got.bind,St.num],.inr ⟨by simp,(same_any (st := s)).trans same_saw⟩⟩
+      · exact ⟨.int (lo + (n - lo) % (hi - lo + 1)),s.saw b,⟨_,rfl⟩,by simp only [How.part,Part.make,find,read,bind,Got.bind,St.num],.inr ⟨by simp,same_saw⟩⟩
+  | out =>
+    cases o with
+    | none => exact lain.elim
+    | some v =>
+      obtain ⟨rfl,ne⟩ := lain
+      obtain ⟨s2,hw⟩ := read_write_exists read .none
+      refine ⟨u,s2,rfl,?_,.inl ⟨rfl,hw⟩⟩
+      simp only [How.part,Part.make,find,read,bind,Got.bind]
+      cases u <;> simp_all
+  | copy =>
+    cases o with
+    | none => exact lain.elim
+    | some v =>
+      obtain ⟨rfl,ne⟩ := lain
+      have own := copy rfl u rfl
+      refine ⟨u,s.saw b,rfl,?_,.inr ⟨by simp,same_saw⟩⟩
+      simp only [How.part,Part.make,find,read,bind,Got.bind]
+      cases u <;> simp_all
 
 /-- `s`: the memory of the machine, in which the variable still has what is left. `t`: where that has been given up. -/
 theorem taken_gets_core {S : World} {c : Cx} {g : Call} {k : Nat} {d : List Nat} {m : Fun} {e : Ev} {ρ : Env} {y : Nat} {a : Base.At}
-    {l : List Take} {gs : List (Nat × Judge.Got)} {vs : List Val} {w : W} {s t : St}
+    {l : List Take} {gs : List (Nat × Judge.Got)} {vs : List (Option Val)} {w : W} {s t : St}
     (he : e ∈ m.evs) (h : AtCore c g ρ t w.f) (live : Live S g k ρ t d) (D : g.S.D = c.D) (aw : a.way = [])
     (owes : Owes a.o s t) (off : ∀ x o, x ≠ y → ρ.lookup x = some o → o ≠ a.o)
     (names : gs.map (·.1) = l.map (·.1)) (places : ∀ x ∈ l, TakePlace c ρ y x)
-    (ways : l.Pairwise fun a b => a.2.2 = true → partWays (selsOf a.2.1.way) (selsOf b.2.1.way) = true)
+    (ways : l.Pairwise fun a b => a.2.2 = .out → partWays (selsOf a.2.1.way) (selsOf b.2.1.way) = true)
     (said : TakenSaid c g ρ t gs vs) (there_ : TakenThere a.o s l vs)
     (more : w.f.more = none) (rules : TakenGetsRules S c g k d m e ρ gs vs w t) :
     Safe ((takes l).foldlM (openE ⟨.var y,[]⟩ a) (s,ρ)) fun (s',ρ') =>
@@ -204,7 +272,7 @@ theorem taken_gets_core {S : World} {c : Cx} {g : Call} {k : Nat} {d : List Nat}
     | nil => exact ⟨g,t,Grown.refl g,h,live,owes,more⟩
     | cons => simp at names
   | cons z l ih =>
-    obtain ⟨x',q,mv⟩ := z
+    obtain ⟨x',q,how⟩ := z
     cases gs with
     | nil => simp at names
     | cons z' gs =>
@@ -213,18 +281,20 @@ theorem taken_gets_core {S : World} {c : Cx} {g : Call} {k : Nat} {d : List Nat}
     obtain ⟨rfl,names⟩ := names
     cases vs with
     | nil => exact said.elim
-    | cons v vs =>
-    obtain ⟨⟨sv,fit,scalar,full⟩,said⟩ := said
-    obtain ⟨⟨ne,at_⟩,there_⟩ := there_
+    | cons o vs =>
+    obtain ⟨comes,said⟩ := said
+    obtain ⟨at_,there_⟩ := there_
     obtain ⟨⟨hx,world,ok,check⟩,assign,last,next⟩ := rules
     have pl := places _ (List.mem_cons_self ..)
     obtain ⟨b,find,bo,bw⟩ := find_take (st := s) (ρ := ρ) pl.root aw pl.way.2
-    have copy : mv = true ∨ v.owned = [] := pl.copy.imp id fun own => plain_no_owned fit (by rw [D]; exact own)
-    obtain ⟨s2,make,how⟩ := make_take find (at_ b bo bw) ne copy
+    obtain ⟨u,read,lain⟩ := at_ b bo bw
+    have copy : how = .copy → ∀ v, Comes o v → v.owned = [] := fun e v hv => plain_no_owned (comes v hv).2.1 (by rw [D]; exact pl.copy e)
+    obtain ⟨v,s2,hv,make,how_⟩ := make_take find read lain copy
+    obtain ⟨sv,fit,scalar,full⟩ := comes v hv
     obtain ⟨ways1,ways2⟩ := List.pairwise_cons.mp ways
     -- the part is out
     have step : Owes a.o s2 t ∧ TakenThere a.o s2 l vs := by
-      rcases how with ⟨rfl,hw⟩ | ⟨_,same⟩
+      rcases how_ with ⟨rfl,hw⟩ | ⟨_,same⟩
       · refine ⟨bo ▸ (Owes.take (b := b) (bo.symm ▸ owes) (by rw [bw]; exact selsOf_ne pl.way.1 pl.way.2) hw),?_⟩
         exact there_.map fun z hz v b' o w' r => read_write_apart (bo.trans o.symm) (by rw [bw,w']; exact ways1 z hz rfl) hw r
       · exact ⟨owes.same same,there_.map fun _ _ _ _ _ _ r => same.read.trans r⟩
@@ -236,14 +306,14 @@ theorem taken_gets_core {S : World} {c : Cx} {g : Call} {k : Nat} {d : List Nat}
       split
       · exact more
       · rfl
-    have eq : (takes ((x,q,mv)::l)).foldlM (openE ⟨.var y,[]⟩ a) (s,ρ) =
+    have eq : (takes ((x,q,how)::l)).foldlM (openE ⟨.var y,[]⟩ a) (s,ρ) =
         (Base.set s2 ρ x v).bind fun sr => (takes l).foldlM (openE ⟨.var y,[]⟩ a) sr := by
       unfold takes
       rw [List.map_cons,List.foldlM_cons]
       simp only [openE,bind,make,Got.bind]
     rw [eq]
-    have contract := assign h live
-    rcases last with rfl | ⟨⟨o,bound⟩,free⟩
+    have contract := assign v hv h live
+    rcases last with rfl | ⟨⟨ox,bound⟩,free⟩
     · -- the last one
       have e0 : l = [] := by cases l <;> simp_all
       subst e0
@@ -271,7 +341,7 @@ theorem taken_gets_core {S : World} {c : Cx} {g : Call} {k : Nat} {d : List Nat}
         rw [h3]
         exact ih (gs := gs) (vs := vs) (w := (gets x (openGot c x G) c w).2) hat hlt owes3 names (fun z hz => places z (List.mem_cons_of_mem _ hz)) ways2
           (said.map fun z hz v h1 h2 => ⟨keep v _ _ h2 h1 (free z hz),h2⟩)
-          (there2.map fun _ _ _ b' o _ r => read_bareAt (by rw [o]; exact bare) r) moreNext (next t2 hset)
+          (there2.map fun _ _ _ b' o _ r => read_bareAt (by rw [o]; exact bare) r) moreNext (next v t2 hv hset)
 
 theorem takenParts_names (c : Cx) (l : List Take) (w : W) : (takenPartsW c l w).1.map (·.1) = l.map (·.1) := by
   induction l generalizing w with
@@ -285,10 +355,10 @@ structure OpenTakenReady (S : World) (pr : Prog) (c : Cx) (g : Call) (k : Nat) (
     (y : Nat) (l : List Take) (apart : Bool) (w : W) : Prop where
   /-- the order in which what is left is given up first comes out at the same -/
   same : (openMidJ ⟨.var y,[]⟩ (takes l) apart c w).2.f = (openTakenW c y l apart w).f
-  goes : ((l.any fun x => x.2.2) || apart) = true
+  goes : ((l.any fun x => x.2.2.isOut) || apart) = true
   solo : pr.solo k y = true
   places : ∀ x ∈ l, TakePlace c ρ y x
-  ways : l.Pairwise fun a b => a.2.2 = true → partWays (selsOf a.2.1.way) (selsOf b.2.1.way) = true
+  ways : l.Pairwise fun a b => a.2.2 = .out → partWays (selsOf a.2.1.way) (selsOf b.2.1.way) = true
   full : ((openTakenPartW c y l w).f.vs.getD y {}).has = .full
   okLeft : Ok c (openTakenLeftW c y l apart w)
   off : ∀ z ∈ (takenPartsW c l (openHeadJ ⟨.var y,[]⟩ c w).2).1, Off y z.2.v.loans
@@ -325,11 +395,11 @@ theorem event_open_taken_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
   dsimp only
   rw [right]
   have spent : pr.spent k ⟨.var y,[]⟩ (takes l) apart = true := by
-    have e0 : ∀ f : Nat × Part → Bool, (∀ x q mv, f (x,.take q mv) = mv) → (takes l).any f = l.any fun x => x.2.2 := by
+    have e0 : ∀ f : Nat × Part → Bool, (∀ x h q, f (x,How.part q h) = h.isOut) → (takes l).any f = l.any fun x => x.2.2.isOut := by
       intro f h; unfold takes; rw [List.any_map]; congr 1; funext x; exact h ..
     have gs := ready.goes
     simp only [Prog.spent,ready.solo,Bool.true_and]
-    rw [e0 _ (fun _ _ _ => rfl),Bool.or_comm]; exact gs
+    rw [e0 _ (fun _ h _ => by cases h <;> rfl),Bool.or_comm]; exact gs
   rw [spent]
   have at_ : ρ.lookup y = some a.o ∧ a.way = [] := by
     have solo := ready.solo
@@ -347,7 +417,7 @@ theorem event_open_taken_core {M : Form} {pr : Prog} {rest : Rest} {n k i : Nat}
   have ha2 : AtCore (M.cx k) g ρ s (openTakenPartW (M.cx k) y l (reset w i)).f := takenMarks_core ha1
   have give := ready.left a s hp ha2
   have moved := (tri_openRest (c := M.cx k) (r := (openHeadJ ⟨.var y,[]⟩ (M.cx k) (reset w i)).1.1) (y := y)
-    (asked := (openHeadJ ⟨.var y,[]⟩ (M.cx k) (reset w i)).1.2.2.2) (names := takes l) (took := l.any fun x => x.2.2) (apart := apart)
+    (asked := (openHeadJ ⟨.var y,[]⟩ (M.cx k) (reset w i)).1.2.2.2) (names := takes l) (took := l.any fun x => x.2.2.isOut) (apart := apart)
     (f := (openTakenPartW (M.cx k) y l (reset w i)).f) ready.goes).spec _ rfl ready.okLeft
   have given := give_up_core (y := y) ha2 hl ready.full at_.1 at_.2 moved.1 moved.2 give
   obtain ⟨c,hc,clive⟩ : ∃ c, s.objs[a.o]? = some c ∧ c.live = true := by
