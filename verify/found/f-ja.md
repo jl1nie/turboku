@@ -2,6 +2,12 @@
 
 基準版: `ca2abb3ccf1872f0e91510a20efdd57b75f73b00` (verify-lean)。作業枝: verify-codex-proof。
 
+## 残り5件・第1段階（2027-01-01）
+
+Cover の反映を待つ begin/def/new/fill の主証明には手を付けず、size/change と put/swap/open の共通部品を進める。
+
+- EventLengthFrame.lean: Narrow・LenValue・LenFrame でスライス短縮とリスト長だけの変更を表現し、実際の root write からフレームを構成。Tells、Firm、Leads、Reach、There、Val'、Flag、Asked、Cov、Typ、Tab の保持を証明した。Cov の H/I 部分は既存の Aside、型の書換え先は Fits、root への書込みでアリーナを壊さないことは NoArenaAt が根拠。一般ネストしたリストの変更はこの段階では未証明。Lean 4.37.1 通過、sorryAx なし。size/change の出来事全体はまだ済みではない。
+
 ## レビュー反映の到達点（最新・2027-01-01）
 
 **旧形で局所本体が通った15件すべてを新しい共通形へ移行した（15/15）。** 対象は join / either / head / out / point / aim / look（浅い・深い）/ drop / tag / check / end / turn / fail / call / ret。新しい文は `Ku.Event.Revised`。旧形はまだ未移行の8件の部品・過去の比較のために保存しており、完成数の根拠にはしない。
