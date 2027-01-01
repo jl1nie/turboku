@@ -81,8 +81,8 @@ theorem hit_of {S : World} {L : List Loan} {q : Loan} (live : Live S g k ρ st d
     rw [e] at this
     obtain ⟨p,hp,e'⟩ := List.any_eq_true.mp this
     rw [← h2]; exact near.clear.hit.2 p hp x d k0 (eq_of_beq e') g1 _
-  · exact near.clear.hit.1 _ (h2 ▸ g1.1) _
-  · exact near.clear.hit.1 _ (h2 ▸ g1) _
+  · exact near.clear.hit.1 _ lt (h2 ▸ g1.1) _
+  · exact near.clear.hit.1 _ lt (h2 ▸ g1) _
 end
 
 def changeTold (p : Loaded) (C : Cert) (k i : Nat) (q : Place) : Bool := saidLoans (cx p C k) (changeFind (cx p C k) (start C k i) q).1.at_

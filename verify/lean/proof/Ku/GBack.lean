@@ -58,14 +58,14 @@ theorem Enters.begins_back (h : Enters c c' g k ρ st f d k' l vs used B) (le : 
     · refine tells_out (u := u) ?_ hs h4 (by rw [h3]; exact fun h => h)
       rw [h3]; exact .inr ⟨n.loc, ⟨n, h5, rfl, near⟩, h.own.deep _ _ _ ⟨n, h5, rfl⟩, spot, firm⟩
 /-- **What the callee tells of a reference, a loan of ours tells.** -/
-theorem Enters.names_back (h : Enters c c' g k ρ st f d k' l vs used B) (le : Objs.le (g').T U) (form : Form B P) (pas : Passed c c'.said B) {m : Loan} (cov : Covers c g ρ st (firstOf l vs) m (B m))
-    (nv : ∀ x, m.loc ≠ .var x) (ht : Tells gK ρ1 m r) : ∃ m' ∈ B m, Tells gU ρ m' r := by
+theorem Enters.names_back (h : Enters c c' g k ρ st f d k' l vs used B) (le : Objs.le (g').T U) (form : Form B P) (pas : Passed c c'.said B) {m : Loan} {b : List Loan} (sub : ∀ a ∈ B m, a ∈ b) (cov : Covers c g ρ st (firstOf l vs) m b)
+    (nv : ∀ x, m.loc ≠ .var x) (ht : Tells gK ρ1 m r) : ∃ m' ∈ b, Tells gU ρ m' r := by
   obtain ⟨⟨k0, u, r0, h1, h2, h3, h4, h5, h6⟩, i1, i2⟩ := id ht
   by_cases out : ∃ x e', m.loc = .out x e'
   · obtain ⟨x, e', e⟩ := out
     rw [e] at h1
     have sees : Sees g.S.D (U k0.o).ty k0 u := by rw [h2]; exact h5
-    have key : ∃ a, Tells gU ρ a k0 ∧ ({ a.then_ m with w := a.w && m.w } : Loan) ∈ B m ∧ ∀ n ∈ insides m.way, ¬ Still a.loc ∧ (mineOf g a.loc = false → (a.loc, n) ∈ g.inner) := by
+    have key : ∃ a, Tells gU ρ a k0 ∧ ({ a.then_ m with w := a.w && m.w } : Loan) ∈ b ∧ ∀ n ∈ insides m.way, ¬ Still a.loc ∧ (mineOf g a.loc = false → (a.loc, n) ∈ g.inner) := by
       cases hi : insides m.way with
       | nil => obtain ⟨a, ha, hm⟩ := h.begins_back le e cov h1 sees; exact ⟨a, ha, hm, fun _ h => by cases h⟩
       | cons n0 ns =>
@@ -76,7 +76,7 @@ theorem Enters.names_back (h : Enters c c' g k ρ st f d k' l vs used B) (le : O
         obtain ⟨a', ha', eq⟩ := List.mem_map.mp hm
         obtain ⟨el, ew⟩ : a'.loc = a.loc ∧ S.join a'.way [] = S.join a.way [] := by injection eq with e1 e2; exact ⟨e1, e2⟩
         rw [join_nil, join_nil] at ew
-        refine ⟨a', tells_same ha el ew, by rw [form m x e' e]; exact List.mem_map_of_mem ha', fun n hn => ?_⟩
+        refine ⟨a', tells_same ha el ew, sub _ (by rw [form m x e' e]; exact List.mem_map_of_mem ha'), fun n hn => ?_⟩
         have hz : ({ a'.then_ { loc := .out x e' } with w := a'.w && false } : Loan) ∈ B { loc := .out x e' } := by rw [form { loc := .out x e' } x e' rfl]; exact List.mem_map_of_mem ha'
         have h7 := (h.uses.inner _ (inn n (hi ▸ hn))).2 _ hz
         have h8 := pas _ (inn n (hi ▸ hn)) _ hz
@@ -102,7 +102,7 @@ theorem Enters.names_back (h : Enters c c' g k ρ st f d k' l vs used B) (le : O
       · exact ha.2.2 mine n hn
       · exact (hin n hn).2 mine
   · have h7 := from_back (ρ := ρ) nv (fun x d e => out ⟨x, d, e⟩) h1
-    have bl : B m = [m] := by
+    have bl : b = [m] := by
       unfold Covers at cov
       cases e : m.loc with
       | var x => exact absurd e (nv x)

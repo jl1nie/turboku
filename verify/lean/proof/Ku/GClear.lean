@@ -226,7 +226,7 @@ theorem Enters.clear (h : Enters c c' g k ρ st f d k' l vs used B) (cl : Clear 
         · exact absurd (i2 ▸ i) hh
       exact cl.base _ tw_ z ρ k0.o way rfl (fun e => by rw [if_pos e]) ⟨_, _, g0⟩ hh hr v e5 k2 (g1 ▸ hoty) hk2 i2 (fun h => ne ⟨h.1.trans g1.symm, h.2⟩) w1 k1 rb1 tw h1
         (by rw [h2]; exact und_cut (hk ▸ hu) (und_len hu hk)) h2 (by rw [i2]; exact htw) m h3 hes
-  refine ⟨?_, ?_, ?_, ?_, ⟨fun o ho _ => .inl ho, fun p hp x d k e ho _ => .inr ⟨p, hp, x, d, k, e, ho, rfl⟩⟩, fun r hr => ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ⟨fun o _ ho _ => .inl ho, fun p hp x d k e ho _ => .inr ⟨p, hp, x, d, k, e, ho, rfl⟩⟩, fun r hr => ?_, ?_⟩
   rotate_right 2
   · obtain ⟨h1, h2, h3, _, h5⟩ := hr
     exact ⟨h1, fun h => h2 ((hard' h1).mp h), (by unfold RefT at h3 ⊢; rw [hT h1]; exact h3), h5⟩

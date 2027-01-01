@@ -21,7 +21,7 @@ structure Clear (c : Cx) (g : Call) : Prop where
     ∀ x d k0, g.hot (.out x d) → g.outs x d k0 → k0.o = o → ¬(q.loc = .out x d ∧ c.exact q.loc = true) →
     ∀ e k1 rb tw, (e = [] ∨ k0.s.isSome = true ∧ ∃ i, e = [.idx i]) → Und way (k0.way ++ e) rb → k0.way ++ e = k1 ++ rb → tyAt g.S.D (g.T k0.o).ty k1 = some tw → ∀ m ∈ marksOf g.S.D tw rb, m ∉ p.2.2
   /-- what the caller is promised of what was there before -/
-  hit : (∀ o, Hard g o → ∀ w, g.hit o w) ∧ ∀ p ∈ c.said.writes, ∀ x d k, p.1 = .out x d → g.outs x d k → ∀ w, g.hit k.o w
+  hit : (∀ o, o < g.start → Hard g o → ∀ w, g.hit o w) ∧ ∀ p ∈ c.said.writes, ∀ x d k, p.1 = .out x d → g.outs x d k → ∀ w, g.hit k.o w
   spare : ∀ r, g.safe r → r.o < g.start ∧ ¬ Hard g r.o ∧ RefT g.S g.T r ∧ Spared c g r
   other : ∀ p ∈ c.said.writes, ∀ (q : Loan) (ρ : Env) (o : Nat) (way : List Sel), q.loc = p.1 → (c.exact q.loc = true → q.way = p.2.1) → (∃ x' d', q.loc = .out x' d') → ¬ Hard g o → Reaches g ρ q o way →
     ∀ x d k0, g.hot (.out x d) → g.outs x d k0 → k0.o = o → q.loc ≠ .out x d → ∀ w r, Und way (k0.way ++ w) r → ∀ m, (.out x d, m) ∈ g.inner → m ∉ p.2.2
@@ -108,7 +108,7 @@ theorem clear_apart {S : World} {q : Loan} {es : List Nat} (cl : Clear c g) (ht 
     rw [solo x _ h1.1, if_pos rfl] at this; omega
   refine ⟨fun a hw lt _ => ⟨?_, novar hw lt⟩, fun a tw hw et r hr => ?_, fun x a _ h l b h' e => uniq x a h l b h' e, fun x a h b h' e => uniq x a h _ b h' e, fun x a _ h l b _ h' e => uniq x a h l b h' e, cl.one, cl.noin, ?_, ?_⟩
   · rcases high hw lt with h | ⟨x, d, k0, e, h1, h2⟩
-    · exact cl.hit.1 _ h _
+    · exact cl.hit.1 _ lt h _
     · rw [← h2]; exact cl.hit.2 _ (told_writes clo (told ⟨_, _, e⟩) e) x d k0 e h1 _
   · obtain ⟨h1, h2, h3, h4⟩ := cl.spare r hr
     refine ⟨h3, fun eo e he k1 rb hu hk ht m hm => ?_⟩

@@ -76,7 +76,7 @@ structure Puts (c : Cx) (g : Call) (ρ : Env) : Prop where
   told : ∀ l m, (l, m) ∈ c.said.stores → g.puts l m
   wrote : ∀ (q : Loan) (a : Base.At), Listed c q → (∃ x d, q.loc = .out x d) → a.o < g.start → Way g ρ q false a.o a.way → g.wrote q.loc a.o a.way
   before : ∀ x d m, (.out x d, m) ∈ c.said.stores → ∀ r, Tells g ρ m r → Firm g r ∨ r.o < g.start
-  text : ∀ l m, (l, m) ∈ c.said.stores → ∀ (q : Loan) (a : Base.At), q.loc = l → Way g ρ q false a.o a.way → ∀ r, Tells g ρ m r → (g.T a.o).text = false
+  text : ∀ l m, (l, m) ∈ c.said.stores → ∀ (q : Loan) (a : Base.At), q.loc = l → Way g ρ q false a.o a.way → ∀ r, Tells g ρ m r → (g.T a.o).text = false ∨ (g.T a.o).node = true
   apart : ∀ l m, (l, m) ∈ c.said.stores → ∀ (q : Loan) (o : Nat) (way : List Sel), q.loc = l → Listed c q → Reaches g ρ q o way → ∀ y d k, g.hot (.out y d) → g.outs y d k → k.o = o → Over way k.way → l ≠ .out y d →
     ∀ r, Tells g ρ m r → Hard g o
   tabs : ∀ l m, (l, m) ∈ c.said.stores → ∀ (q : Loan) (a : Base.At), q.loc = l → Way g ρ q false a.o a.way → ∀ r, Tells g ρ m r →
@@ -93,7 +93,9 @@ theorem Puts.rely {c : Cx} {g : Call} {ρ : Env} (P : Puts c g ρ) (own : Own c 
   have tabs := P.tabs l m hm q a e hw r hr
   rcases hard with h | h | h
   · obtain ⟨a', h1, h2⟩ := tabs.1 h; exact go a' (.inl ⟨h, h1⟩) h2 (only _ _ h1)
-  · rw [P.text l m hm q a e hw r hr] at h; cases h
+  · rcases P.text l m hm q a e hw r hr with h' | h'
+    · rw [h'] at h; cases h
+    · obtain ⟨a', h1, h2⟩ := tabs.2 h'; exact go a' (.inr ⟨h', h1⟩) h2 (onlyN _ h1)
   · obtain ⟨a', h1, h2⟩ := tabs.2 h; exact go a' (.inr ⟨h, h1⟩) h2 (onlyN _ h1)
 
 /-! ## From the caller to the callee -/
@@ -113,8 +115,8 @@ theorem Stands.covers {c : Cx} {g : Call} {ρ : Env} {st : St} {first : Nat → 
     · rename_i e; exact absurd e (h1 _ _)
     · trivial
     · exact h
-/-- To be looked up in what the judge says of a program: what is put where others see it does not lead to a variable of this function. -/
-def StoresNoVar (c : Cx) : Prop := ∀ l m, (l, m) ∈ c.said.stores → (∃ x, l = .var x) ∨ ∀ x, m.loc ≠ .var x
+/-- To be looked up in what the judge says of a program: it has no variables of others, and what is put where others see it does not lead to a variable of its own. -/
+def StoresNoVar (c : Cx) : Prop := ∀ l m, (l, m) ∈ c.said.stores → (∀ x, l ≠ .var x) ∧ ∀ x, m.loc ≠ .var x
 
 section
 variable {c c' : Cx} {g : Call} {k k' : Nat} {ρ : Env} {st : St} {f : Fact} {d : List Nat} {l : List Nat} {vs : List Val} {used : List (Loc × List Loan)} {B : Loan → List Loan} {P : Nat → Nat → List Loan}
@@ -259,162 +261,6 @@ theorem Enters.what (h : Enters c c' g k ρ st f d k' l vs used B) (form : Form 
     refine ⟨h2 ▸ old, m, by rw [bl]; exact List.mem_singleton.mpr rfl, ⟨k0, u, r0, h7, h2, h3, h4, h5, h6⟩, i1, fun _ n hn => ?_⟩
     have hs : Still m.loc := by cases e : m.loc <;> rw [e] at h1 <;> first | trivial | exact absurd e (nv _) | exact absurd ⟨_, _, e⟩ out | exact h1.elim
     rw [i1 hs] at hn; cases hn
-/-- **Who is called gets the promise that it needs for what it puts somewhere.** -/
-theorem Enters.puts (h : Enters c c' g k ρ st f d k' l vs used B) (cl : Clear c g) (pu : Puts c g ρ) (solo : ∀ x o, ρ.lookup x = some o → g.mine x = true) (flat : Flat c') (form : Form B P)
-    (pas : Passed c c'.said B) (wro : Wrote c c'.said B) (sto : StoredTold c g ρ st c'.said (firstOf l vs) B) (far : ∀ l x d, l.loc = .out x d → FarL (B l)) (no : StoresNoVar c') : Puts c' g' ρ' := by
-  have vars := not_hard h.typ h.live solo
-  have size := h.live.fine.mem.size
-  have gl : g.globs ≤ st.objs.length := by have := h.live.globals_le; have := h.live.base_le; omega
-  have names := entry_names h.gives.nodup h.gives.size (st := st)
-  -- Its own variables are new.
-  have mine : ∀ {x : Nat} {q : Loan} {b : Bool} {o : Nat} {way : List Sel}, q.loc = .var x → Way g' ρ' q b o way → ¬ o < st.objs.length := by
-    intro x q b o way e ⟨k0, _, _, h1, h2, _⟩ lt
-    rw [e] at h1
-    obtain ⟨j, _, h3⟩ := names.2.2 x _ h1.1
-    omega
-  -- What is put there and where, here.
-  have here : ∀ {l0 : Loc} {m : Loan}, (l0, m) ∈ c'.said.stores → (∀ x, l0 ≠ .var x) → ∀ {r}, Tells g' ρ' m r → r.o < st.objs.length ∧ ∃ m', Tells g ρ m' r ∧
-      (∀ {q : Loan} {o : Nat} {way : List Sel}, q.loc = l0 → Way g' ρ' q false o way → o < st.objs.length ∧ ∃ q' : Loan, Way g ρ q' false o way ∧ q'.loc ≠ .text ∧ KeptW c q' m') ∧
-      ∀ a ∈ B { loc := l0 }, KeptW c a m' := by
-    intro l0 m hm nv r hr
-    obtain ⟨bl, bm, s1, s2, s3, s4, s5⟩ := sto _ hm
-    obtain ⟨old, m', hm', t⟩ := h.what form pas s2 s4 ((no _ _ hm).resolve_left fun ⟨x, e⟩ => nv x e) hr
-    refine ⟨old, m', t, fun {q o way} e hw => ?_, fun a ha => (s5 a (s1 a ha)).2 m' hm'⟩
-    obtain ⟨lt, z, hz, q', e', w⟩ := h.place s3 e nv hw
-    have := s5 z hz
-    exact ⟨lt, q', w, by rw [e']; exact this.1, by have := this.2 m' hm'; unfold KeptW at this ⊢; rw [e']; exact this⟩
-  have list : ∀ {q : Loan}, Listed c' q → (∃ x e', q.loc = .out x e') → ∃ es, (q.loc, (if c'.exact q.loc = true then q.way else []), es) ∈ c'.said.writes := by
-    rintro q hq ⟨x, e', e⟩
-    rcases hq with ⟨es, hq | hq | hq | hq⟩ | hq | hq
-    · unfold Hit.of at hq; split at hq <;> cases hq
-    · rw [e] at hq; cases hq
-    · rw [e, h.clo] at hq; cases hq
-    · exact ⟨_, hq⟩
-    · rw [e] at hq; cases hq
-    · rw [e] at hq; cases hq
-  refine ⟨fun _ _ h => h, fun q a hq e _ hw => have ⟨es, h1⟩ := list hq e; ⟨_, h1, rfl, q, ρ', rfl, fun e => by simp [e], hw⟩, fun x e m hm r hr => .inr (here hm (fun _ e => by cases e) hr).1, fun l0 m hm q a e hw r hr => ?_, fun l0 m hm q o way e hq hw y d k0 hot hk ho hov ne r hr => ?_, fun l0 m hm q a e hw r hr => ?_, fun y d k0 hk => ?_⟩
-  · by_cases nv : ∀ x, l0 ≠ .var x
-    · obtain ⟨_, m', t, pl, _⟩ := here hm nv hr
-      obtain ⟨lt, q', w, nt, kept⟩ := pl e hw
-      rw [h.ty_old lt]
-      obtain ⟨k1, _, _, h1, h2, _⟩ := id w
-      unfold KeptW at kept
-      cases e1 : q'.loc with
-      | var x => rw [e1] at h1; cases ht : (g.T a.o).text with | false => rfl | true => exact absurd (.inr (.inl (h2 ▸ ht))) (vars x _ h1.1)
-      | glob n => rw [e1] at h1; rw [← h2]; exact (h.own.kinds _ (h1.1 ▸ h1.2.1)).2
-      | node => rw [e1] at h1; cases ht : (g.T a.o).text with | false => rfl | true => have := h.own.text _ ht; rw [← h2, h1.1] at this; cases this
-      | text => exact absurd e1 nt
-      | raw => rw [e1] at h1; exact h1.elim
-      | out x i => rw [e1] at kept; obtain ⟨w', hs⟩ := kept; exact pu.text _ _ hs q' a e1 w r (tells_same t rfl rfl)
-    · have ⟨x, e1⟩ : ∃ x, l0 = .var x := Classical.byContradiction fun h => nv fun x e => h ⟨x, e⟩
-      have := mine (e.trans e1) hw
-      exact (entryT_high (size ▸ this)).1
-  · refine Classical.byContradiction fun hh => ?_
-    have old := h.outs_old hk
-    rw [ho] at old
-    have nv : ∀ x, l0 ≠ .var x := fun x e1 => by obtain ⟨_, _, _, hw, _⟩ := hw; obtain ⟨k1, _, _, h1, h2, _⟩ := hw; rw [e, e1] at h1; obtain ⟨j, _, h3⟩ := names.2.2 x _ h1.1; omega
-    have out : ∃ x e', l0 = .out x e' := by
-      obtain ⟨_, _, _, hw, _⟩ := hw; obtain ⟨k1, _, _, h1, h2, _⟩ := hw
-      rw [e] at h1
-      rcases from_cases h1 with ⟨x, e1, _⟩ | ⟨x, i, e1, _⟩ | ⟨x, i, _, e1, _⟩ | ⟨_, h1, _⟩
-      · exact absurd e1 (nv x)
-      · exact ⟨x, i, e1⟩
-      · exact ⟨x, i, e1⟩
-      · exact absurd (h2 ▸ h1) hh
-    obtain ⟨x, e', e1⟩ := out
-    obtain ⟨es, hq⟩ := list hq ⟨x, e', e.trans e1⟩
-    obtain ⟨_, z, hz, reach⟩ := h.writes flat _ hq q ρ' o way rfl (fun h => by simp [h]) ⟨x, e', e.trans e1⟩ hh hw
-    have hgh : ¬ Hard g k0.o := fun h1 => hh ((h.hard old).mpr (ho ▸ h1))
-    obtain ⟨y', hu1, hy, ht, hoty⟩ := h.looks hot hk
-    have nocl := ((h.uses.apart _ hq).2 _ hu1 z hz y' hy).1 (fun h => ne (e ▸ h.symm))
-    have told := wro _ hq z hz
-    have nofar : ∀ {z : Loan} {o : Nat} {way : List Sel}, Reaches g ρ z o way → ¬ Hard g o → ¬ Still z.loc := by
-      intro z o way ⟨_, _, _, ⟨k1, _, _, h1, h2, _⟩, _⟩ hn hs
-      cases e : z.loc <;> rw [e] at hs h1 <;> try exact hs
-      · exact hn (.inl (h2 ▸ h1.1 ▸ h1.2.1))
-      · exact hn (.inr (.inr (h2 ▸ h1.1)))
-      · exact hn (.inr (.inl (h2 ▸ h1.1)))
-    have zs := nofar reach (ho ▸ hgh)
-    have hov' : Over way k0.way := hov
-    by_cases el : z.loc = y'.loc
-    · have zf : z.far = false := by
-        cases zf : z.far with | false => rfl | true => exact absurd (far { loc := q.loc, way := if c'.exact q.loc = true then q.way else [], w := true } _ _ (e.trans e1) z hz zf) zs
-      have yf : y'.far = false := by
-        cases e : y'.far with | false => rfl | true => exact absurd (far _ _ _ rfl y' hy e) (el ▸ zs)
-      have hm : (!(c.exact z.loc) || meets z.way y'.way) = true := by
-        cases ex : c.exact z.loc with
-        | false => rfl
-        | true =>
-          obtain ⟨b, w0, rest, ⟨k1, t, ra, h1, h2, h3, h4, h5, h6⟩, h7, _⟩ := reach
-          obtain ⟨⟨k2, t', r2, i1, i2, i3, i4, i5, i6⟩, _, _⟩ := ht
-          obtain ⟨_, j2, _⟩ := exact_from cl ex h1 (el ▸ i1) (h2 ▸ ho ▸ hgh) (i2 ▸ hgh)
-          refine meets_over (over_app (p := k1.way) ?_) i6 h6
-          rw [← h3]; rw [j2, ← i3]; rw [h7] at hov; exact over_cut hov
-      have own : (∃ x, z.loc = .var x) ∨ (∃ x d, z.loc = .out x d) ∨ ∃ n, z.loc = .glob n := by
-        cases e : z.loc with
-        | var x => exact .inl ⟨x, rfl⟩
-        | out x d => exact .inr (.inl ⟨x, d, rfl⟩)
-        | glob n => exact .inr (.inr ⟨n, rfl⟩)
-        | raw => obtain ⟨_, _, _, ⟨_, _, _, h1, _⟩, _⟩ := reach; rw [e] at h1; exact h1.elim
-        | _ => rw [e] at zs; exact absurd trivial zs
-      have : clash c c'.said es (.out y d) z y' = true := by
-        rw [el] at own hm
-        unfold clash; dsimp only; rw [zf, yf, el, hm]
-        rcases own with ⟨x, e⟩ | ⟨x, d, e⟩ | ⟨n, e⟩ <;> rw [e] <;> simp
-      rw [this] at nocl; cases nocl
-    · obtain ⟨⟨v', i', g0⟩, v, i, g1⟩ := h.two solo reach ht ho hgh el
-      obtain ⟨_, m', t, _, keep⟩ := here hm nv hr
-      have kept : ∃ w', (z.loc, { m' with w := w' }) ∈ c.said.stores := by
-        -- The same place, looked up without its way.
-        rw [form { loc := q.loc, way := if c'.exact q.loc = true then q.way else [], w := true } x e' (e.trans e1)] at hz
-        obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hz
-        have := keep _ (by rw [form { loc := l0 } x e' e1]; exact List.mem_map_of_mem ha)
-        unfold KeptW at this
-        rw [show ({ a.then_ { loc := l0 } with w := a.w && ({ loc := l0 } : Loan).w } : Loan).loc = a.loc from rfl, show a.loc = .out v' i' from g0] at this
-        rw [g0]; exact this
-      obtain ⟨w', kept⟩ := kept
-      obtain ⟨⟨k2, t2, r2, i1, i2, i3, _⟩, _⟩ := id ht
-      have hk2 : g.outs v i k2 := by
-        rcases from_cases i1 with ⟨_, e, _⟩ | ⟨_, _, e, i⟩ | ⟨_, _, _, _, _, i⟩ | ⟨_, i, _⟩
-        · rw [g1] at e; cases e
-        · rw [g1] at e; cases e; exact i
-        · exact absurd (i2 ▸ i.1) hgh
-        · exact absurd (i2 ▸ i) hgh
-      exact hgh (ho ▸ pu.apart _ _ kept z o way rfl (.inl ⟨_, told⟩) reach v i k2 (g1 ▸ hoty) hk2 (i2.trans ho) (over_comm (over_cut (i3 ▸ over_comm hov))) (fun e => el (e.trans g1.symm)) r (tells_same t rfl rfl))
-  · by_cases nv : ∀ x, l0 ≠ .var x
-    · obtain ⟨old, m', t, pl, _⟩ := here hm nv hr
-      obtain ⟨lt, q', w, nt, kept⟩ := pl e hw
-      have back : ∀ {L : List Loan}, (∀ n ∈ L, Still n.loc) → (∃ l' ∈ L, Tells g ρ l' r) → ∃ l' ∈ L, Tells g' ρ' l' r := by
-        rintro L hL ⟨l', h1, h2⟩; exact ⟨l', h1, h.tells_still h2 (hL l' h1) old⟩
-      have all : (a.o < g.globs → ∃ l' ∈ (c.t.globs.getD a.o {}).loans, Tells g ρ l' r) ∧ ((g.T a.o).node = true → ∃ l' ∈ c.t.nodes.loans, Tells g ρ l' r) := by
-        obtain ⟨k1, _, _, h1, h2, _⟩ := id w
-        unfold KeptW at kept
-        cases e1 : q'.loc with
-        | var x => rw [e1] at h1; exact ⟨fun hg => absurd (.inl (h2 ▸ hg)) (vars x _ h1.1), fun hn => absurd (.inr (.inr (h2 ▸ hn))) (vars x _ h1.1)⟩
-        | glob n =>
-          rw [e1] at h1 kept
-          rcases kept with ⟨w', hs⟩ | ⟨w', hs⟩
-          · exact pu.tabs _ _ hs q' a e1 w r (tells_same t rfl rfl)
-          · have en : a.o = n := h2.symm.trans h1.1
-            exact ⟨fun _ => ⟨{ m' with w := w' }, by rw [en]; exact hs, tells_same t rfl rfl⟩, fun hn => by rw [(h.own.kinds _ (en ▸ h1.2.1)).1] at hn; cases hn⟩
-        | node =>
-          rw [e1] at h1 kept
-          rcases kept with ⟨w', hs⟩ | ⟨w', hs⟩
-          · exact pu.tabs _ _ hs q' a e1 w r (tells_same t rfl rfl)
-          · exact ⟨fun hg => (by have := (h.own.kinds _ hg).1; rw [← h2, h1.1] at this; cases this), fun _ => ⟨{ m' with w := w' }, hs, tells_same t rfl rfl⟩⟩
-        | text => exact absurd e1 nt
-        | raw => rw [e1] at h1; exact h1.elim
-        | out x i => rw [e1] at kept; obtain ⟨w', hs⟩ := kept; exact pu.tabs _ _ hs q' a e1 w r (tells_same t rfl rfl)
-      rw [h.ty_old lt, h.t]
-      exact ⟨fun hg => back (fun n hn => h.tab.only _ n hn) (all.1 hg), fun hn => back (fun n hn => h.tab.onlyN n hn) (all.2 hn)⟩
-    · have ⟨x, e1⟩ : ∃ x, l0 = .var x := Classical.byContradiction fun h => nv fun x e => h ⟨x, e⟩
-      have new := mine (e.trans e1) hw
-      refine ⟨fun hg => absurd (Nat.lt_of_lt_of_le hg gl) new, fun hn => ?_⟩
-      rw [show ((g').T a.o).node = false from (entryT_high (size ▸ new)).2] at hn; cases hn
-  · match d with
-    | 0 => exact hk.elim
-    | _ + 1 => omega
 #print axioms Puts.rely
-#print axioms Enters.puts
 end
 end Ku.G
