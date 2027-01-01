@@ -127,3 +127,5 @@ EventPutCapturedSet.existing_capture_set_more は捕捉変数にも実際の Bas
 EventPutCaptureRest: mine=false の裸変数 put の実際の Judge tail は says の後、tell writes、必要なら tell swaps、弱い store に分解される。captureStore_relation は実際の store から weak Sto と more 保存を出す。標準公理のみ。
 
 EventPutCapturedLocal.captured_put_after_clean は裸の捕捉変数の非arena put を事前掃除後から、実際の Base.set と Judge gets/countsAs/says/tell/store の末尾まで接続した。追加の store は弱い Sto から Cov を保つので、二度目の機械の書込を仮定しない。More も gets の実際の保持/消去と store の保存で出す。G の live slot、OutSafe と数・印の条件は残る。標準公理のみ。
+
+EventPutArenaSuffix.put_root_suffix_dead: reset 後の NoLiveArenaAt を使って、既存の root の E の書込証明をそのまま通した。ArenaResetRule は H に残す局所契約（実際の anew の直後の At と運搬中 Said、機械は resetArena のみ）で、事象全体の正しさは仮定しない。
