@@ -205,3 +205,5 @@ EventDefText.dead_part_text_rule: 文字列 Part の actual .text n は型付き
 I の追加検査 fill-more-scan.lean / fill-more-check.py: 実際の判定の最終巡で、fill の hand の後にも more が残る回数を数える。併せて .var + [.to] の root 候補とそれ以外の syntactic fill を分ける。受理例で fill_more が出たら例を保存して止める。native runner の先頭64例で実行を確認、全コーパスを続行中（この時点では全例0を確認したとは言わない）。
 
 EventDefTakePlain.dead_part_take_plain_rule: 所有物・参照・関数の metadata を持たない型の take p false（field/index/その他を含む）を、実際の there と Part.make の read/saw に接続。旧値が nonnone/strict Fits、loans/codes 空で full の Said、Carried/At/Live を導出。裸変数以外の plain take を扱える。段ごとの actual there の Ok は名前付きの I 条件として残し、full は仮定しない。標準3公理のみ。
+
+EventNewFreshDead.event_new_fresh_live_dead: .def x .same [.new] の fresh 変数について actual pending node allocation→表の Grown→fresh variable→mask→掃除/辺を full Live で接続。古い物の live bit は allocation で変わらず、新変数は Live.new_env で単射/生存を保つ。DeadEdges で次の集合へ弱める。標準3公理のみ。
