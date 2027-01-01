@@ -1,0 +1,162 @@
+{
+  "run": 53156782009,
+  "job": 164608063893,
+  "corpus": "c2_wrap.txt",
+  "source_count": 37876,
+  "old_accept_new_reject_no_bad_96": 30,
+  "wrapped_closure_names": 30,
+  "source_checked": true,
+  "all_compiler_accepted": true,
+  "rows": [
+    {
+      "i": 728,
+      "name": "@728 乙 元=変数 中身=[2]u8 見方=& 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=2回呼ばれる関数",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 730,
+      "name": "@730 乙 元=変数 中身=[2]u8 見方=& 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=片付けの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 738,
+      "name": "@738 乙 元=欄 中身=[2]u8 見方=& 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=2回呼ぶクロージャ",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 740,
+      "name": "@740 乙 元=欄 中身=[2]u8 見方=& 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=forの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 748,
+      "name": "@748 乙 元=要素 中身=[2]u8 見方=& 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=2回呼ぶクロージャ",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 750,
+      "name": "@750 乙 元=要素 中身=[2]u8 見方=& 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=2回呼ぶクロージャ",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 768,
+      "name": "@768 乙 元=変数 中身=S 見方=& 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=2回呼ぶクロージャ",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 770,
+      "name": "@770 乙 元=変数 中身=S 見方=& 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=2回呼ぶクロージャ",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 778,
+      "name": "@778 乙 元=欄 中身=S 見方=& 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=クロージャの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 780,
+      "name": "@780 乙 元=欄 中身=S 見方=& 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=2回呼ばれる関数",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 788,
+      "name": "@788 乙 元=要素 中身=S 見方=& 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=片付けの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 790,
+      "name": "@790 乙 元=要素 中身=S 見方=& 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=forの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 808,
+      "name": "@808 乙 元=変数 中身=E 見方=ref 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=クロージャの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 810,
+      "name": "@810 乙 元=変数 中身=E 見方=ref 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=ifの片側",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 818,
+      "name": "@818 乙 元=欄 中身=E 見方=ref 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=ifの片側",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 820,
+      "name": "@820 乙 元=欄 中身=E 見方=ref 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=ifの片側",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 828,
+      "name": "@828 乙 元=要素 中身=E 見方=ref 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=片付けの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 830,
+      "name": "@830 乙 元=要素 中身=E 見方=ref 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=2回まわる",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 848,
+      "name": "@848 乙 元=変数 中身=Q 見方=ref 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=片付けの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 850,
+      "name": "@850 乙 元=変数 中身=Q 見方=ref 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=forの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 858,
+      "name": "@858 乙 元=欄 中身=Q 見方=ref 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=片付けの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 860,
+      "name": "@860 乙 元=欄 中身=Q 見方=ref 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=2回呼ぶクロージャ",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 868,
+      "name": "@868 乙 元=要素 中身=Q 見方=ref 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=片付けの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 870,
+      "name": "@870 乙 元=要素 中身=Q 見方=ref 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=forの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 888,
+      "name": "@888 乙 元=変数 中身=Option<[2]u8> 見方=ref 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=表の関数",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 890,
+      "name": "@890 乙 元=変数 中身=Option<[2]u8> 見方=ref 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=表の関数",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 898,
+      "name": "@898 乙 元=欄 中身=Option<[2]u8> 見方=ref 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=forの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 900,
+      "name": "@900 乙 元=欄 中身=Option<[2]u8> 見方=ref 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=片付けの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 908,
+      "name": "@908 乙 元=要素 中身=Option<[2]u8> 見方=ref 間の事=丸ごと書く だれが=もらったクロージャをクロージャで包む 包み=クロージャの中",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    },
+    {
+      "i": 910,
+      "name": "@910 乙 元=要素 中身=Option<[2]u8> 見方=ref 間の事=丸ごと書く だれが=もらったクロージャを2段 包み=2回呼ばれる関数",
+      "result": "ok 96 stop 0 changed 0 lost 0 bad [] 0"
+    }
+  ]
+}
