@@ -89,3 +89,14 @@ c2_near index 35964（35,965例目）で受理、新旧とも shape 1/12。旧 o
 ### 20:58 新停止条件
 
 c1_pp index 5315（5,316例目）。コンパイラ・判定とも新旧で拒否（54行 x changes ... looked at）。12 seed 旧 ok2/stop8/bad empty2、新 ok2/stop10/bad0。96 seed 旧 ok13/stop75/bad empty8、新 ok14/stop82/bad0。旧の empty 理由が新に1度も出ないため、約束どおり比較を停止。例 fullroom-pp5315.ku、ログ fullroom-pp5315.log、進捗 fullroom-resume7-checkpoint.json。現在の段階では原因未確定。判定・機械は変更しない。Fの証明は並行して継続する。
+
+### 21:04 停止例5315の原因を特定（比較は停止維持）
+
+旧版 Load.runs はグローバル room:[600]u8 があるため small=true を全 seed に強制していた。新版は約束どおり偶数=false/奇数=true。固定した同じ旧/新 dump・同じ96 seedを両方の small 値で独立に実行した結果（fullroom-pp5315-modes.log）：
+
+| 実行設定 | 旧 ok / stop / empty | 新 ok / stop / empty |
+|---|---|---|
+| 全 seed small=true | 13 / 75 / 8 | 14 / 73 / 9 |
+| 偶数false・奇数true | 13 / 83 / 0 | 14 / 82 / 0 |
+
+旧の empty seed は 0,6,20,36,44,50,56,76（すべて偶数）。新版を small=true で走らせれば 0,6,20,32,36,44,60,86,94 で empty。この例で新版が empty を見つけられないわけではない。seed 0: 新旧とも small=true では fun39 ev20 (take v.*) が短くなった list の .none を読み empty、false では手前の size (fun39 ev7, anyから読んだ長さ) で stop（fullroom-pp5315-flow.log）。同一条件比較で理由を再現確認。旧新の正規比較では実行する small 条件が異なるため観測しなくなった。比較ランナー・判定・機械は変更せず、再開の指示を待つ。

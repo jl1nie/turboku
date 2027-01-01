@@ -1,0 +1,308 @@
+=== old small=true ===
+at 39:0 now=30 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.join)
+at 39:1 now=30 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.aim { root := Ku.Base.Root.var 0, way := [] })
+at 39:2 now=30 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.begin_ 2 (Ku.Base.Val.none))
+at 39:3 now=30 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.def_
+  2
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend
+     { root := Ku.Base.Root.var 0, way := [Ku.Base.Step.elem (Ku.Base.Idx.lit 1 false)] }
+     true
+     (Ku.Base.View.one)])
+at 39:4 now=31 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.aim { root := Ku.Base.Root.var 2, way := [Ku.Base.Step.to] })
+at 39:5 now=31 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.def_
+  5
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 2, way := [Ku.Base.Step.to] } false (Ku.Base.View.all)])
+at 39:6 now=31 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.look { root := Ku.Base.Root.var 2, way := [Ku.Base.Step.to] } false)
+at 39:7 now=31 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.size 5 (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any))))
+at 39:8 now=31 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.def_ 6 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 5, way := [] } false])
+at 39:9 now=31 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.def_ 7 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.lit 0)])
+at 39:10 now=31 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.begin_ 3 (Ku.Base.Val.none))
+at 39:11 now=31 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.def_
+  3
+  (Ku.Base.Make.tup)
+  [Ku.Base.Part.take { root := Ku.Base.Root.var 6, way := [] } false,
+   Ku.Base.Part.take { root := Ku.Base.Root.var 7, way := [] } false])
+at 39:12 now=32 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.point)
+at 39:13 now=32 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.head)
+at 39:14 now=32 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.def_
+  8
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 3, way := [] } true (Ku.Base.View.one)])
+at 39:15 now=32 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.call 9 (Ku.Base.Who.fn 38) [8])
+at 39:16 now=33 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.def_ 10 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 9, way := [] } false])
+at 39:17 now=33 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.tag { root := Ku.Base.Root.var 10, way := [] })
+at 39:18 now=33 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.begin_ 4 (Ku.Base.Val.none))
+at 39:19 now=33 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.open_
+  { root := Ku.Base.Root.var 10, way := [] }
+  [(4, Ku.Base.Part.take { root := Ku.Base.Root.var 10, way := [Ku.Base.Step.in_ 1 0 none] } false)]
+  false)
+at 39:20 now=34 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.def_
+  11
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.take { root := Ku.Base.Root.var 4, way := [Ku.Base.Step.to] } false])
+at 39:21 now=34 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.look { root := Ku.Base.Root.var 11, way := [] } true)
+at 39:22 now=34 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.def_ 12 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.cut 0 0 (Ku.Base.NumE.any))])
+at 39:23 now=34 oracle=387 next=[0, 5, 23] some (Ku.Base.Do.drop 12)
+at 39:24 now=35 oracle=387 next=[0, 5, 23] some (Ku.Base.Do.def_ 13 (Ku.Base.Make.same) [Ku.Base.Part.text 1])
+at 39:25 now=35 oracle=387 next=[0, 5, 23] some (Ku.Base.Do.size 13 (Ku.Base.NumE.lit 1))
+at 39:26 now=36 oracle=387 next=[0, 5, 23] some (Ku.Base.Do.def_ 14 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 13, way := [] } false])
+at 39:27 now=36 oracle=387 next=[0, 5, 23] some (Ku.Base.Do.look { root := Ku.Base.Root.var 14, way := [] } true)
+at 39:28 now=36 oracle=387 next=[0, 5, 23] some (Ku.Base.Do.def_ 15 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.cut 0 0 (Ku.Base.NumE.any))])
+at 39:29 now=36 oracle=386 next=[5, 23, 9] some (Ku.Base.Do.drop 15)
+at 39:30 now=37 oracle=386 next=[5, 23, 9] some (Ku.Base.Do.def_ 16 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.lit 0)])
+at 39:31 now=37 oracle=386 next=[5, 23, 9] some (Ku.Base.Do.drop 16)
+at 39:32 now=38 oracle=386 next=[5, 23, 9] some (Ku.Base.Do.call 17 (Ku.Base.Who.fn 27) [])
+at 39:33 now=39 oracle=383 next=[3, 57, 6] some (Ku.Base.Do.look { root := Ku.Base.Root.var 17, way := [] } true)
+at 39:42 now=39 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.point)
+at 39:43 now=39 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.join)
+at 39:44 now=39 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.point)
+at 39:45 now=39 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.end_ [4])
+at 39:46 now=39 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.point)
+at 39:50 now=39 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.join)
+at 39:51 now=39 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.point)
+at 39:52 now=39 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.turn [4])
+at 39:13 now=39 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.head)
+at 39:14 now=39 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.def_
+  8
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 3, way := [] } true (Ku.Base.View.one)])
+at 39:15 now=40 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.call 9 (Ku.Base.Who.fn 38) [8])
+at 39:16 now=42 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.def_ 10 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 9, way := [] } false])
+at 39:17 now=43 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.tag { root := Ku.Base.Root.var 10, way := [] })
+at 39:18 now=43 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.begin_ 4 (Ku.Base.Val.none))
+at 39:19 now=43 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.open_
+  { root := Ku.Base.Root.var 10, way := [] }
+  [(4, Ku.Base.Part.take { root := Ku.Base.Root.var 10, way := [Ku.Base.Step.in_ 1 0 none] } false)]
+  false)
+at 39:20 now=44 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.def_
+  11
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.take { root := Ku.Base.Root.var 4, way := [Ku.Base.Step.to] } false])
+at 39:21 now=45 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.look { root := Ku.Base.Root.var 11, way := [] } true)
+at 39:22 now=45 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.def_ 12 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.cut 0 0 (Ku.Base.NumE.any))])
+at 39:23 now=46 oracle=375 next=[54, 51, 5] some (Ku.Base.Do.drop 12)
+at 39:24 now=47 oracle=375 next=[54, 51, 5] some (Ku.Base.Do.def_ 13 (Ku.Base.Make.same) [Ku.Base.Part.text 1])
+at 39:25 now=48 oracle=375 next=[54, 51, 5] some (Ku.Base.Do.size 13 (Ku.Base.NumE.lit 1))
+at 39:26 now=49 oracle=375 next=[54, 51, 5] some (Ku.Base.Do.def_ 14 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 13, way := [] } false])
+at 39:27 now=50 oracle=375 next=[54, 51, 5] some (Ku.Base.Do.look { root := Ku.Base.Root.var 14, way := [] } true)
+at 39:28 now=50 oracle=375 next=[54, 51, 5] some (Ku.Base.Do.def_ 15 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.cut 0 0 (Ku.Base.NumE.any))])
+at 39:29 now=51 oracle=374 next=[51, 5, 22] some (Ku.Base.Do.drop 15)
+at 39:30 now=52 oracle=374 next=[51, 5, 22] some (Ku.Base.Do.def_ 16 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.lit 0)])
+at 39:31 now=53 oracle=374 next=[51, 5, 22] some (Ku.Base.Do.drop 16)
+at 39:32 now=54 oracle=374 next=[51, 5, 22] some (Ku.Base.Do.call 17 (Ku.Base.Who.fn 27) [])
+at 39:33 now=56 oracle=371 next=[56, 44, 5] some (Ku.Base.Do.look { root := Ku.Base.Root.var 17, way := [] } true)
+at 39:34 now=56 oracle=370 next=[44, 5, 14] some (Ku.Base.Do.point)
+at 39:35 now=56 oracle=370 next=[44, 5, 14] some (Ku.Base.Do.call 18 (Ku.Base.Who.fn 34) [])
+at 39:36 now=57 oracle=370 next=[44, 5, 14] some (Ku.Base.Do.def_ 19 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 18, way := [] } false])
+at 39:37 now=57 oracle=370 next=[44, 5, 14] some (Ku.Base.Do.put { root := Ku.Base.Root.var 0, way := [Ku.Base.Step.elem (Ku.Base.Idx.lit 1 false)] } 19)
+at 39:38 now=58 oracle=370 next=[44, 5, 14] some (Ku.Base.Do.call 20 (Ku.Base.Who.fn 28) [])
+at 39:39 now=64 oracle=363 next=[13, 21, 36] some (Ku.Base.Do.def_ 21 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 20, way := [] } false])
+at 39:40 now=64 oracle=363 next=[13, 21, 36] some (Ku.Base.Do.drop 21)
+at 39:41 now=65 oracle=363 next=[13, 21, 36] some (Ku.Base.Do.point)
+at 39:43 now=65 oracle=363 next=[13, 21, 36] some (Ku.Base.Do.join)
+at 39:44 now=65 oracle=363 next=[13, 21, 36] some (Ku.Base.Do.point)
+at 39:45 now=65 oracle=363 next=[13, 21, 36] some (Ku.Base.Do.end_ [4])
+at 39:46 now=65 oracle=363 next=[13, 21, 36] some (Ku.Base.Do.point)
+at 39:50 now=65 oracle=363 next=[13, 21, 36] some (Ku.Base.Do.join)
+at 39:51 now=65 oracle=363 next=[13, 21, 36] some (Ku.Base.Do.point)
+at 39:52 now=65 oracle=363 next=[13, 21, 36] some (Ku.Base.Do.turn [4])
+at 39:13 now=65 oracle=363 next=[13, 21, 36] some (Ku.Base.Do.head)
+at 39:14 now=65 oracle=363 next=[13, 21, 36] some (Ku.Base.Do.def_
+  8
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 3, way := [] } true (Ku.Base.View.one)])
+at 39:15 now=66 oracle=363 next=[13, 21, 36] some (Ku.Base.Do.call 9 (Ku.Base.Who.fn 38) [8])
+at 39:16 now=68 oracle=357 next=[3, 7, 26] some (Ku.Base.Do.def_ 10 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 9, way := [] } false])
+at 39:17 now=69 oracle=357 next=[3, 7, 26] some (Ku.Base.Do.tag { root := Ku.Base.Root.var 10, way := [] })
+at 39:18 now=69 oracle=357 next=[3, 7, 26] some (Ku.Base.Do.begin_ 4 (Ku.Base.Val.none))
+at 39:19 now=69 oracle=357 next=[3, 7, 26] some (Ku.Base.Do.open_
+  { root := Ku.Base.Root.var 10, way := [] }
+  [(4, Ku.Base.Part.take { root := Ku.Base.Root.var 10, way := [Ku.Base.Step.in_ 1 0 none] } false)]
+  false)
+at 39:20 now=70 oracle=357 next=[3, 7, 26] some (Ku.Base.Do.def_
+  11
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.take { root := Ku.Base.Root.var 4, way := [Ku.Base.Step.to] } false])
+Trace5315Flow.lean:7:14: warning: Variable name `ρ` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ρ
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+seed 0 small=true
+bad Ku.Base.Why.empty
+
+=== old small=false ===
+Trace5315Flow.lean:7:14: warning: Variable name `ρ` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ρ
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+seed 0 small=false
+stop
+
+=== new small=true ===
+at 39:0 now=31 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.join)
+at 39:1 now=31 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.aim { root := Ku.Base.Root.var 0, way := [] })
+at 39:2 now=31 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.begin_ 2 (Ku.Base.Val.none))
+at 39:3 now=31 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.def_
+  2
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend
+     { root := Ku.Base.Root.var 0, way := [Ku.Base.Step.elem (Ku.Base.Idx.lit 1 false)] }
+     true
+     (Ku.Base.View.one)])
+at 39:4 now=32 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.aim { root := Ku.Base.Root.var 2, way := [Ku.Base.Step.to] })
+at 39:5 now=32 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.def_
+  5
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 2, way := [Ku.Base.Step.to] } false (Ku.Base.View.all)])
+at 39:6 now=32 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.look { root := Ku.Base.Root.var 2, way := [Ku.Base.Step.to] } false)
+at 39:7 now=32 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.size 5 (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any))))
+at 39:8 now=32 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.def_ 6 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 5, way := [] } false])
+at 39:9 now=32 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.def_ 7 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.lit 0)])
+at 39:10 now=32 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.begin_ 3 (Ku.Base.Val.none))
+at 39:11 now=32 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.def_
+  3
+  (Ku.Base.Make.tup)
+  [Ku.Base.Part.take { root := Ku.Base.Root.var 6, way := [] } false,
+   Ku.Base.Part.take { root := Ku.Base.Root.var 7, way := [] } false])
+at 39:12 now=33 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.point)
+at 39:13 now=33 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.head)
+at 39:14 now=33 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.def_
+  8
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 3, way := [] } true (Ku.Base.View.one)])
+at 39:15 now=33 oracle=394 next=[30, 39, 12] some (Ku.Base.Do.call 9 (Ku.Base.Who.fn 38) [8])
+at 39:16 now=34 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.def_ 10 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 9, way := [] } false])
+at 39:17 now=34 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.tag { root := Ku.Base.Root.var 10, way := [] })
+at 39:18 now=34 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.begin_ 4 (Ku.Base.Val.none))
+at 39:19 now=34 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.open_
+  { root := Ku.Base.Root.var 10, way := [] }
+  [(4, Ku.Base.Part.take { root := Ku.Base.Root.var 10, way := [Ku.Base.Step.in_ 1 0 none] } false)]
+  false)
+at 39:20 now=35 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.def_
+  11
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.take { root := Ku.Base.Root.var 4, way := [Ku.Base.Step.to] } false])
+at 39:21 now=35 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.look { root := Ku.Base.Root.var 11, way := [] } true)
+at 39:22 now=35 oracle=388 next=[24, 0, 5] some (Ku.Base.Do.def_ 12 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.cut 0 0 (Ku.Base.NumE.any))])
+at 39:23 now=35 oracle=387 next=[0, 5, 23] some (Ku.Base.Do.drop 12)
+at 39:24 now=36 oracle=387 next=[0, 5, 23] some (Ku.Base.Do.def_ 13 (Ku.Base.Make.same) [Ku.Base.Part.text 1])
+at 39:25 now=36 oracle=387 next=[0, 5, 23] some (Ku.Base.Do.size 13 (Ku.Base.NumE.lit 1))
+at 39:26 now=37 oracle=387 next=[0, 5, 23] some (Ku.Base.Do.def_ 14 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 13, way := [] } false])
+at 39:27 now=37 oracle=387 next=[0, 5, 23] some (Ku.Base.Do.look { root := Ku.Base.Root.var 14, way := [] } true)
+at 39:28 now=37 oracle=387 next=[0, 5, 23] some (Ku.Base.Do.def_ 15 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.cut 0 0 (Ku.Base.NumE.any))])
+at 39:29 now=37 oracle=386 next=[5, 23, 9] some (Ku.Base.Do.drop 15)
+at 39:30 now=38 oracle=386 next=[5, 23, 9] some (Ku.Base.Do.def_ 16 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.lit 0)])
+at 39:31 now=38 oracle=386 next=[5, 23, 9] some (Ku.Base.Do.drop 16)
+at 39:32 now=39 oracle=386 next=[5, 23, 9] some (Ku.Base.Do.call 17 (Ku.Base.Who.fn 27) [])
+at 39:33 now=40 oracle=383 next=[3, 57, 6] some (Ku.Base.Do.look { root := Ku.Base.Root.var 17, way := [] } true)
+at 39:42 now=40 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.point)
+at 39:43 now=40 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.join)
+at 39:44 now=40 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.point)
+at 39:45 now=40 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.end_ [4])
+at 39:46 now=40 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.point)
+at 39:50 now=40 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.join)
+at 39:51 now=40 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.point)
+at 39:52 now=40 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.turn [4])
+at 39:13 now=40 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.head)
+at 39:14 now=40 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.def_
+  8
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 3, way := [] } true (Ku.Base.View.one)])
+at 39:15 now=41 oracle=382 next=[57, 6, 26] some (Ku.Base.Do.call 9 (Ku.Base.Who.fn 38) [8])
+at 39:16 now=43 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.def_ 10 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 9, way := [] } false])
+at 39:17 now=44 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.tag { root := Ku.Base.Root.var 10, way := [] })
+at 39:18 now=44 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.begin_ 4 (Ku.Base.Val.none))
+at 39:19 now=44 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.open_
+  { root := Ku.Base.Root.var 10, way := [] }
+  [(4, Ku.Base.Part.take { root := Ku.Base.Root.var 10, way := [Ku.Base.Step.in_ 1 0 none] } false)]
+  false)
+at 39:20 now=45 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.def_
+  11
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.take { root := Ku.Base.Root.var 4, way := [Ku.Base.Step.to] } false])
+at 39:21 now=46 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.look { root := Ku.Base.Root.var 11, way := [] } true)
+at 39:22 now=46 oracle=376 next=[27, 54, 51] some (Ku.Base.Do.def_ 12 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.cut 0 0 (Ku.Base.NumE.any))])
+at 39:23 now=47 oracle=375 next=[54, 51, 5] some (Ku.Base.Do.drop 12)
+at 39:24 now=48 oracle=375 next=[54, 51, 5] some (Ku.Base.Do.def_ 13 (Ku.Base.Make.same) [Ku.Base.Part.text 1])
+at 39:25 now=49 oracle=375 next=[54, 51, 5] some (Ku.Base.Do.size 13 (Ku.Base.NumE.lit 1))
+at 39:26 now=50 oracle=375 next=[54, 51, 5] some (Ku.Base.Do.def_ 14 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 13, way := [] } false])
+at 39:27 now=51 oracle=375 next=[54, 51, 5] some (Ku.Base.Do.look { root := Ku.Base.Root.var 14, way := [] } true)
+at 39:28 now=51 oracle=375 next=[54, 51, 5] some (Ku.Base.Do.def_ 15 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.cut 0 0 (Ku.Base.NumE.any))])
+at 39:29 now=52 oracle=374 next=[51, 5, 22] some (Ku.Base.Do.drop 15)
+at 39:30 now=53 oracle=374 next=[51, 5, 22] some (Ku.Base.Do.def_ 16 (Ku.Base.Make.same) [Ku.Base.Part.num (Ku.Base.NumE.lit 0)])
+at 39:31 now=54 oracle=374 next=[51, 5, 22] some (Ku.Base.Do.drop 16)
+at 39:32 now=55 oracle=374 next=[51, 5, 22] some (Ku.Base.Do.call 17 (Ku.Base.Who.fn 27) [])
+at 39:33 now=57 oracle=371 next=[56, 44, 5] some (Ku.Base.Do.look { root := Ku.Base.Root.var 17, way := [] } true)
+at 39:34 now=57 oracle=370 next=[44, 5, 14] some (Ku.Base.Do.point)
+at 39:35 now=57 oracle=370 next=[44, 5, 14] some (Ku.Base.Do.call 18 (Ku.Base.Who.fn 34) [])
+at 39:36 now=58 oracle=370 next=[44, 5, 14] some (Ku.Base.Do.def_ 19 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 18, way := [] } false])
+at 39:37 now=58 oracle=370 next=[44, 5, 14] some (Ku.Base.Do.put { root := Ku.Base.Root.var 0, way := [Ku.Base.Step.elem (Ku.Base.Idx.lit 1 false)] } 19)
+at 39:38 now=59 oracle=370 next=[44, 5, 14] some (Ku.Base.Do.call 20 (Ku.Base.Who.fn 28) [])
+at 39:39 now=62 oracle=367 next=[22, 11, 47] some (Ku.Base.Do.def_ 21 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 20, way := [] } false])
+at 39:40 now=62 oracle=367 next=[22, 11, 47] some (Ku.Base.Do.drop 21)
+at 39:41 now=63 oracle=367 next=[22, 11, 47] some (Ku.Base.Do.point)
+at 39:43 now=63 oracle=367 next=[22, 11, 47] some (Ku.Base.Do.join)
+at 39:44 now=63 oracle=367 next=[22, 11, 47] some (Ku.Base.Do.point)
+at 39:45 now=63 oracle=367 next=[22, 11, 47] some (Ku.Base.Do.end_ [4])
+at 39:46 now=63 oracle=367 next=[22, 11, 47] some (Ku.Base.Do.point)
+at 39:50 now=63 oracle=367 next=[22, 11, 47] some (Ku.Base.Do.join)
+at 39:51 now=63 oracle=367 next=[22, 11, 47] some (Ku.Base.Do.point)
+at 39:52 now=63 oracle=367 next=[22, 11, 47] some (Ku.Base.Do.turn [4])
+at 39:13 now=63 oracle=367 next=[22, 11, 47] some (Ku.Base.Do.head)
+at 39:14 now=63 oracle=367 next=[22, 11, 47] some (Ku.Base.Do.def_
+  8
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 3, way := [] } true (Ku.Base.View.one)])
+at 39:15 now=64 oracle=367 next=[22, 11, 47] some (Ku.Base.Do.call 9 (Ku.Base.Who.fn 38) [8])
+at 39:16 now=66 oracle=361 next=[36, 8, 8] some (Ku.Base.Do.def_ 10 (Ku.Base.Make.same) [Ku.Base.Part.take { root := Ku.Base.Root.var 9, way := [] } false])
+at 39:17 now=67 oracle=361 next=[36, 8, 8] some (Ku.Base.Do.tag { root := Ku.Base.Root.var 10, way := [] })
+at 39:18 now=67 oracle=361 next=[36, 8, 8] some (Ku.Base.Do.begin_ 4 (Ku.Base.Val.none))
+at 39:19 now=67 oracle=361 next=[36, 8, 8] some (Ku.Base.Do.open_
+  { root := Ku.Base.Root.var 10, way := [] }
+  [(4, Ku.Base.Part.take { root := Ku.Base.Root.var 10, way := [Ku.Base.Step.in_ 1 0 none] } false)]
+  false)
+at 39:20 now=68 oracle=361 next=[36, 8, 8] some (Ku.Base.Do.def_
+  11
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.take { root := Ku.Base.Root.var 4, way := [Ku.Base.Step.to] } false])
+Trace5315Flow.lean:7:14: warning: Variable name `ρ` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ρ
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+seed 0 small=true
+bad Ku.Base.Why.empty
+
+=== new small=false ===
+at 39:0 now=31 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.join)
+at 39:1 now=31 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.aim { root := Ku.Base.Root.var 0, way := [] })
+at 39:2 now=31 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.begin_ 2 (Ku.Base.Val.none))
+at 39:3 now=31 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.def_
+  2
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend
+     { root := Ku.Base.Root.var 0, way := [Ku.Base.Step.elem (Ku.Base.Idx.lit 1 false)] }
+     true
+     (Ku.Base.View.one)])
+at 39:4 now=32 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.aim { root := Ku.Base.Root.var 2, way := [Ku.Base.Step.to] })
+at 39:5 now=32 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.def_
+  5
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.lend { root := Ku.Base.Root.var 2, way := [Ku.Base.Step.to] } false (Ku.Base.View.all)])
+at 39:6 now=32 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.look { root := Ku.Base.Root.var 2, way := [Ku.Base.Step.to] } false)
+at 39:7 now=32 oracle=395 next=[47, 30, 39] some (Ku.Base.Do.size 5 (Ku.Base.NumE.cut 0 65535 (Ku.Base.NumE.cut 0 255 (Ku.Base.NumE.any))))
+Trace5315Flow.lean:7:14: warning: Variable name `ρ` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _ρ
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+seed 0 small=false
+stop
