@@ -177,7 +177,7 @@ theorem gone_cov (hc : Cov g ρ st f) (S : Left o st st') (N : Lone g ρ y o) (h
       exact ⟨fun _ => rfl, fun e => absurd e h.it, by simp [refs], by simp [codesOf], fun _ => by simp [refs]⟩
     · rw [S.else_ (fun h => hne (N.vars x (by rw [hx, h])))] at hb'
       have hv := (h.vs x hne).1.val (hc.vars x i b' hx hb' hli)
-      refine ⟨hv.empty, hv.full, hv.loans, fun k hk => ⟨(hv.codes k hk).1, fun p hp => by obtain ⟨l, h1, h2⟩ := (hv.codes k hk).2 p hp; exact ⟨l, h1, S.is h2⟩⟩, fun e r hr => ?_⟩
+      refine ⟨hv.empty, hv.full, hv.loans, fun k hk => ⟨(hv.codes k hk).1, fun n p hp => by obtain ⟨l, h1, h2⟩ := (hv.codes k hk).2 n p hp; exact ⟨l, h1, S.is h2⟩⟩, fun e r hr => ?_⟩
       obtain ⟨l, h1, h2, h3⟩ := hv.good e r hr
       exact ⟨l, h1, h2, S.good N hb h2 h3 ((h.vs x hne).2 e l (by rw [← (h.vs x hne).1.1]; exact h1))⟩
   · obtain ⟨k, b, h1, h2, h3, h4⟩ := hl

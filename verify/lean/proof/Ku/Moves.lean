@@ -9,7 +9,8 @@ def LessV (v v' : VF) : Prop := v'.loans = v.loans ∧ v'.codes = v.codes ∧ (v
 theorem LessV.refl : LessV v v := ⟨rfl, rfl, .inl rfl⟩
 theorem LessV.val (h : LessV v v') (hv : Val' g ρ st x v) : Val' g ρ st x v' := by
   obtain ⟨h1, h2, h3⟩ := h
-  refine ⟨fun e => ?_, fun e => ?_, by rw [h1]; exact hv.loans, by rw [h1, h2]; exact hv.codes, fun e => ?_⟩
+  have nb : (∀ w, v'.has ≠ .bad w) → ∀ w, v.has ≠ .bad w := fun n w e => h3.elim (fun q => n w (q.trans e)) fun ⟨u, q⟩ => n u q
+  refine ⟨fun e => ?_, fun e => ?_, fun n => by rw [h1]; exact hv.loans (nb n), by rw [h1, h2]; exact fun k hk => ⟨(hv.codes k hk).1, fun n => (hv.codes k hk).2 (nb n)⟩, fun e => ?_⟩
   · rcases h3 with h3 | ⟨w, h3⟩ <;> rw [h3] at e
     · exact hv.empty e
     · cases e

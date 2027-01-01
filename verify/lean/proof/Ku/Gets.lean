@@ -53,7 +53,7 @@ theorem tri_gets_f (hD : g.S.D = c.D) (hf : Fits g.S false g.T v (c.f.types.getD
     · have := hp.1; rw [hp.2.1] at this; rw [← this]; simpa using hw
   · refine tri_bind (Q := fun _ w => Got2 c g ρ st y v (c.f.types.getD y .void) f w.f) (tri_upd fun w hp => ?_) fun _ => ?_
     · obtain ⟨⟨h1, hhas⟩, h2⟩ := hp
-      refine ⟨w.f, _, ⟨rfl, rfl, ⟨rfl, rfl, rfl, rfl⟩, fun p hp => ?_, ?_⟩, rfl, ⟨⟨fun e => by simp at e, fun _ => hf.some, h1.val.loans, h1.val.codes, fun _ => h1.val.good (.inl hhas)⟩, h1.node⟩, h2⟩
+      refine ⟨w.f, _, ⟨rfl, rfl, ⟨rfl, rfl, rfl, rfl⟩, fun p hp => ?_, ?_⟩, rfl, ⟨⟨fun e => by simp at e, fun _ => hf.some, fun _ => h1.val.loans (fun w e => by rw [hhas] at e; cases e), fun k hk => ⟨(h1.val.codes k hk).1, fun _ => (h1.val.codes k hk).2 (fun w e => by rw [hhas] at e; cases e)⟩, fun _ => h1.val.good (.inl hhas)⟩, h1.node⟩, h2⟩
       · have := List.mem_filter.mp hp; exact ⟨this.1, by simpa using this.2⟩
       · dsimp only
         cases e : w.f.asked with

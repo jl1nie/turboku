@@ -303,7 +303,7 @@ theorem Wr.good (W : Wr c g ρ st a x st' q tw) (h : Good g ρ st r l) (ht : Ref
   · exact tells_safe W.apart h.1 W.way e hf
 /-- **What is in another object is as it was**, and what the judge says of it is still so. -/
 theorem Wr.val_else (W : Wr c g ρ st a x st' q tw) (h : Val' g ρ st v A) (ht : ∀ r ∈ refs v, RefT g.S g.T r) (hf : A.has = .full ∨ A.has = .maybe → Fre c st a q (turns g.S.D tw) A.loans) : Val' g ρ st' v A :=
-  ⟨h.empty, h.full, h.loans, fun k hk => ⟨(h.codes k hk).1, fun p hp => by obtain ⟨l, h1, h2⟩ := (h.codes k hk).2 p hp; exact ⟨l, h1, W.is.mpr h2⟩⟩,
+  ⟨h.empty, h.full, h.loans, fun k hk => ⟨(h.codes k hk).1, fun n p hp => by obtain ⟨l, h1, h2⟩ := (h.codes k hk).2 n p hp; exact ⟨l, h1, W.is.mpr h2⟩⟩,
     fun e r hr => by obtain ⟨l, h1, h2⟩ := h.good e r hr; exact ⟨l, h1, W.good h2 (ht r hr) ((hf e).imp id fun h => h l h1)⟩⟩
 theorem set_some {v x v' : Val} (h : v.set w x = .ok v') (hx : x ≠ .none) : v' ≠ .none := by
   cases w with
@@ -321,13 +321,13 @@ theorem Wr.val_here (W : Wr c g ρ st a x st' q tw) (h : Val' g ρ st v A) (ht :
     (hf : A.has = .full ∨ A.has = .maybe → Fre c st a q (turns g.S.D tw) A.loans) (hr : ∀ r ∈ refs x, ∃ l ∈ A.loans, Good g ρ st' r l)
     (hk : ∀ k ∈ codesOf x, k.1 ∈ A.codes ∧ ∀ p ∈ k.2, ∃ l ∈ A.loans, Is g ρ st l.loc p.2) : Val' g ρ st' v' A := by
   have h' := W.val_else h ht hf
-  refine ⟨fun e => absurd e hn, fun _ => set_some hs W.new.some, fun r h1 => ?_, fun k h1 => ?_, fun e r h1 => ?_⟩
+  refine ⟨fun e => absurd e hn, fun _ => set_some hs W.new.some, fun nb r h1 => ?_, fun k h1 => ?_, fun e r h1 => ?_⟩
   · rcases coll_refs.set hs h1 with h1 | h1
-    · exact h.loans r h1
+    · exact h.loans nb r h1
     · obtain ⟨l, h2, h3⟩ := hr r h1; exact ⟨l, h2, h3.1⟩
   · rcases coll_codes.set hs h1 with h1 | h1
     · exact h'.codes k h1
-    · exact ⟨(hk k h1).1, fun p hp => by obtain ⟨l, h2, h3⟩ := (hk k h1).2 p hp; exact ⟨l, h2, W.is.mpr h3⟩⟩
+    · exact ⟨(hk k h1).1, fun _ p hp => by obtain ⟨l, h2, h3⟩ := (hk k h1).2 p hp; exact ⟨l, h2, W.is.mpr h3⟩⟩
   · rcases coll_refs.set hs h1 with h1 | h1
     · exact h'.good e r h1
     · exact hr r h1

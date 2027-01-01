@@ -106,8 +106,8 @@ theorem fit_said {c : Cx} {g : Call} (hD : g.S.D = c.D) (hf : Fits g.S false g.T
       refine ⟨⟨r, _, [], ?_, rfl, by simp, fun h _ => h, ⟨_, by rw [h2]; rfl, by rw [h3]; rfl⟩, ?_⟩, fun _ => rfl, fun _ m hm => by simp [insides] at hm⟩
       · show From g ρ l'.loc r; rw [h6]; exact ⟨h4, hp⟩
       · rw [h3]; cases (g.T r.o).ty <;> simp [Along, endOf]
-  refine ⟨⟨h.val.empty, h.val.full, fun r hr => ?_, fun k hk => ?_, fun e r hr => ?_⟩, fun hs hv hr => ?_⟩
-  · obtain ⟨l, h1, h2⟩ := h.val.loans r hr
+  refine ⟨⟨h.val.empty, h.val.full, fun nb r hr => ?_, fun k hk => ?_, fun e r hr => ?_⟩, fun hs hv hr => ?_⟩
+  · obtain ⟨l, h1, h2⟩ := h.val.loans nb r hr
     obtain ⟨l', h3, h4, _⟩ := key r hr l h1 h2; exact ⟨l', h3, h4⟩
   · obtain ⟨u0, h1, a, r, h2⟩ := codes_typed hf hk
     have hc : fns g.S.D t = true := by
@@ -115,14 +115,14 @@ theorem fit_said {c : Cx} {g : Call} (hD : g.S.D = c.D) (hf : Fits g.S false g.T
       | true => rfl
       | false => have := h1 _ _ hs; rcases h2 with ⟨rfl, _⟩ | rfl <;> simp at this
     obtain ⟨h3, h4⟩ := h.val.codes k hk
-    refine ⟨by simp only [hc, ite_true]; exact h3, fun p hp => ?_⟩
+    refine ⟨by simp only [hc, ite_true]; exact h3, fun nb p hp => ?_⟩
     have hv : views g.S.D t = true := by
       rcases h2 with ⟨_, h2⟩ | rfl
       · rw [h2] at hp; simp at hp
       · cases hs : views g.S.D t with
         | true => rfl
         | false => have := h1 _ _ hs; simp at this
-    obtain ⟨l, h5, h6⟩ := h4 p hp
+    obtain ⟨l, h5, h6⟩ := h4 nb p hp
     exact ⟨{ l with w := l.w && writes g.S.D t }, mem (List.mem_filterMap.mpr ⟨l, h5, by simp [F, hv]⟩), h6⟩
   · obtain ⟨l, h1, h2, h5⟩ := h.val.good e r hr
     obtain ⟨l', h3, h4, h6⟩ := key r hr l h1 h2; exact ⟨l', h3, h4, fun e => h5 (h6 e)⟩
