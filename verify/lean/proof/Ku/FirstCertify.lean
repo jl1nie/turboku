@@ -100,7 +100,7 @@ def certify (p : Loaded) : Cert := Id.run do
       | [] => return none
       | i :: l => return if t != 0 && l.all (one · == one i) then one i else none
     return { facts, mixed, gone := (Array.range f.evs.size).map gone, lit := lits
-             dead := along f.evs false [] [] fun i l => un l (ended (what i))
+             dead := along f.evs false [] [] fun i l => deadAfter (what i) l
              bound := along f.evs true f.params (List.range f.types.size) fun i l => un l (Ku.Event.Revised.binds (what i)) }
   return { t := r.t, fns }
 

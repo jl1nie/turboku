@@ -76,9 +76,9 @@ theorem sites_of (a : accepts p C = true) {m : Theorems.Name} {Site : Rest → N
 
 /-- Everything that is not of the event itself. -/
 def Here.on {rest : Rest} {k i : Nat} {ρ : Env} {st : St} {g : Call} (a : accepts p C = true) (h : Here p C G rest k i ρ st g)
-    (way : wayOk p C k i = true) : SiteOn (B p C G) (pr p C) k i ρ (at_ C k i) where
+    (way : wayOk p C k i = true) (nb : noBegin (mev p C k i).what = true := by simp [*,noBegin]) : SiteOn (B p C G) (pr p C) k i ρ (at_ C k i) where
   toSiteStep := siteStep a h.r
-  dead := dead_edges' a h.r
+  dead := dead_edges' a h.r nb
   guard := way_guard way ρ
   selected := way_selected way ρ
 
@@ -200,7 +200,7 @@ theorem tag_sites (a : accepts p C = true) (q : Quiet (B p C G)) (fit : ∀ k i,
     cases t <;> first | (cases ty'; done) | skip
     exact ⟨_,⟨{ toSiteStep := siteStep a h.r, p := pl, j := _, ts := _, ls, q := z, hw, hb, hjNode := hw, hp := ready, ty, shape := hz, ok, empty := gone
                 restEmpty := fun ρ st => q.safe h.ih fun _ => rfl
-                dead := dead_edges' a h.r
+                dead := dead_edges' a h.r (by simp [*,noBegin])
                 selected := selected_tag_core hw hb rfl ends }⟩⟩
 
 end

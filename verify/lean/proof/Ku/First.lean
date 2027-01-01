@@ -95,13 +95,16 @@ def lit (k i : Nat) : Option (Nat × Int) := (fc C k).lit.getD i none
 /-- The variables that end with the event. -/
 def ended : Do → List Nat | .end_ l | .turn l | .fail l => l | _ => []
 
+/-- Whose slot may have ended behind the event, if that is so of `l` before it: a name that begins has a new one. -/
+def deadAfter (e : Do) (l : List Nat) : List Nat := (match e with | .begin_ x _ => l.filter (· != x) | _ => l) ++ ended e
+
 /-- All ways on from here lead to where no more is taken for known than is. -/
 def waysOk (k i : Nat) : Bool := (goes (cx p C k) i (at_ C k i)).2.all fun (t,f) =>
   ((fc C k).facts.getD t none).isSome && (fact C k t).vs.size == f.vs.size && (fact C k t).has f
 
 def namesOk (k i : Nat) : Bool :=
   let e := mev p C k i
-  e.to.all fun t => (dead C k i ++ ended e.what).all (dead C k t).contains &&
+  e.to.all fun t => (deadAfter e.what (dead C k i)).all (dead C k t).contains &&
     (bound C k t).all (fun x => (bound C k i).contains x || (Ku.Event.Revised.binds e.what).contains x) &&
     match lit C k t with
     | none => true

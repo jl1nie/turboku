@@ -147,7 +147,7 @@ theorem reached (h : accepts p C = true) {k i : Nat} {g : Call} {ρ : Env} {st :
     rw [f.1.1.2] at this; exact this
 
 theorem names_ok (h : accepts p C = true) {k i t : Nat} (hk : k ∈ functionScope p) (hi : i < (fn p k).evs.size) (ht : t ∈ (mev p C k i).to) :
-    (∀ x ∈ dead C k i ++ ended (mev p C k i).what, x ∈ dead C k t) ∧
+    (∀ x ∈ deadAfter (mev p C k i).what (dead C k i), x ∈ dead C k t) ∧
     (∀ x ∈ bound C k t, x ∈ bound C k i ∨ x ∈ Ku.Event.Revised.binds (mev p C k i).what) ∧
     ∀ x n, lit C k t = some (x,n) → (mev p C k i).what = .def_ x .same [.num (.lit n)] ∧ (mev p C k i).gone = [] ∧ (mev p C k i).by_ = .any := by
   have f := (fun_ok h hk).2
@@ -196,24 +196,32 @@ def siteStep (h : accepts p C = true) {k i : Nat} (r : Reached p C k i) : SiteSt
   next := fun _ _ _ => rfl
 
 theorem dead_edges (h : accepts p C = true) {k i : Nat} (r : Reached p C k i) :
-    DeadEdges (B p C G).M.toForm k (mev p C k i) (dead C k i ++ ended (mev p C k i).what) :=
+    DeadEdges (B p C G).M.toForm k (mev p C k i) (deadAfter (mev p C k i).what (dead C k i)) :=
   fun _ ht x hx => (names_ok h r.fun_ r.lt ht).1 x hx
 
-theorem dead_edges' (h : accepts p C = true) {k i : Nat} (r : Reached p C k i) :
-    DeadEdges (B p C G).M.toForm k (mev p C k i) (dead C k i) :=
-  fun t ht x hx => dead_edges (G := G) h r t ht x (List.mem_append_left _ hx)
+/-- Nothing begins there. -/
+def noBegin : Do → Bool | .begin_ .. => false | _ => true
 
-def siteOn (h : accepts p C = true) (l : Left p C G) {k i : Nat} (r : Reached p C k i) (no : ∀ q, (mev p C k i).what ≠ .tag q) (ρ : Env) :
+theorem dead_edges' (h : accepts p C = true) {k i : Nat} (r : Reached p C k i) (nb : noBegin (mev p C k i).what = true) :
+    DeadEdges (B p C G).M.toForm k (mev p C k i) (dead C k i) :=
+  fun t ht x hx => dead_edges (G := G) h r t ht x (by
+    unfold deadAfter
+    refine List.mem_append_left _ ?_
+    split
+    · rename_i e; rw [e] at nb; cases nb
+    · exact hx)
+
+def siteOn (h : accepts p C = true) (l : Left p C G) {k i : Nat} (r : Reached p C k i) (no : ∀ q, (mev p C k i).what ≠ .tag q) (nb : noBegin (mev p C k i).what = true) (ρ : Env) :
     SiteOn (B p C G) (pr p C) k i ρ (at_ C k i) where
   toSiteStep := siteStep h r
-  dead := dead_edges' h r
+  dead := dead_edges' h r nb
   guard := l.guard k i r ρ
   selected := l.selected k i r no ρ
 
-def siteBind (h : accepts p C = true) (l : Left p C G) {k i : Nat} (r : Reached p C k i) (no : ∀ q, (mev p C k i).what ≠ .tag q) :
+def siteBind (h : accepts p C = true) (l : Left p C G) {k i : Nat} (r : Reached p C k i) (no : ∀ q, (mev p C k i).what ≠ .tag q) (nb : noBegin (mev p C k i).what = true) :
     SiteBind (B p C G) (pr p C) k i (at_ C k i) where
   toSiteStep := siteStep h r
-  dead := dead_edges' h r
+  dead := dead_edges' h r nb
   guard := l.guard k i r
   selected := l.selected k i r no
 
@@ -268,7 +276,7 @@ theorem control_sites (h : accepts p C = true) (l : Left p C G) : ControlSites (
   have c : plainControl (mev p C k i).what = true := by
     subst hn; cases hw : (mev p C k i).what <;> rw [hw] at hc <;> first | rfl | cases hc
   exact ⟨_,⟨{
-    toSiteOn := siteOn h l r (fun q hq => by rw [hq] at c; cases c) ρ
+    toSiteOn := siteOn h l r (fun q hq => by rw [hq] at c; cases c) (by revert c; generalize (mev p C k i).what = e; cases e <;> intro c <;> first | rfl | cases c) ρ
     control := c
     matching := rfl
     ok := by have := after_ok h r; rwa [control_after c] at this

@@ -9,9 +9,16 @@ namespace Ku.First
 open Ku Ku.Base Ku.Judge Ku.Cover Ku.Event Ku.Event.Revised
 set_option autoImplicit false
 
-/-! ## Only numbers, copies and loans: nothing in memory changes -/
+/-! ## What the parts do to the variables: nothing, but that one may be empty then -/
 
 def still : Part → Bool | .num _ => true | .take _ false => true | .lend .. => true | _ => false
+
+/-- Whatever a variable has at the end it had before. -/
+def kept : Part → Bool | .text _ => true | .take q true => (whole q).isSome | q => still q
+
+structure Keeps (ρ : Env) (st s : St) : Prop where
+  size : st.objs.length ≤ s.objs.length
+  var : ∀ y v, s.var ρ y = .ok v → v = .none ∨ st.var ρ y = .ok v
 
 theorem make_still {st s : St} {ρ : Env} {q : Part} {v : Val} (h : still q = true) (hm : q.make st ρ .none = .ok (v,s)) : Same st s := by
   cases q with
@@ -56,16 +63,68 @@ theorem make_still {st s : St} {ρ : Env} {q : Part} {v : Val} (h : still q = tr
       all_goals cases hm; exact same_coin
   | _ => cases h
 
-theorem makes_still {st s : St} {ρ : Env} {ps : List Part} {vs : List Val} (h : ps.all still = true) (hm : makes st ρ ps = .ok (vs,s)) : Same st s := by
+theorem make_kept {st s : St} {ρ : Env} {q : Part} {v : Val} (h : kept q = true) (bound : ∀ y o, ρ.lookup y = some o → o < st.objs.length)
+    (hm : q.make st ρ .none = .ok (v,s)) : Keeps ρ st s := by
+  have old : still q = true → Keeps ρ st s := fun h => by
+    have same := make_still h hm
+    exact ⟨by rw [same.objs]; exact Nat.le_refl _,fun y v hv => .inr (by rw [same.var] at hv; exact hv)⟩
+  cases q with
+  | text n =>
+    cases hm
+    refine ⟨by simp,fun y v hv => .inr ?_⟩
+    obtain ⟨i,b,hi,hb,hli,rfl⟩ := Ku.Cover.var_ok _ _ hv
+    dsimp only at hb
+    rw [List.getElem?_append] at hb
+    split at hb
+    · exact var_of hi hb hli
+    · have := bound y i hi; omega
+  | take q mv =>
+    cases mv with
+    | false => exact old rfl
+    | true =>
+      obtain ⟨x,e⟩ := Option.isSome_iff_exists.mp h
+      have hq : q = ⟨.var x,[]⟩ := by unfold whole at e; split at e <;> cases e; rfl
+      subst hq
+      simp only [Part.make,St.find,bind,place_var] at hm
+      obtain ⟨⟨a,s1⟩,h1,hm⟩ := Got.bind_ok hm
+      obtain ⟨o,ho,h1⟩ := Got.bind_ok h1
+      cases h1
+      obtain ⟨u,hu,hm⟩ := Got.bind_ok hm
+      have hw : st.write {o := o} .none = .ok s := by
+        dsimp only at hm
+        split at hm
+        · cases hm
+        · simp only [ite_true] at hm
+          obtain ⟨_,hw,hm⟩ := Got.bind_ok hm
+          cases hm; exact hw
+      obtain ⟨len,keep⟩ := write_objs hw
+      refine ⟨by rw [len]; exact Nat.le_refl _,fun y v hv => ?_⟩
+      obtain ⟨i,b,hi,hb,hli,rfl⟩ := Ku.Cover.var_ok _ _ hv
+      have lt := bound y i hi
+      have h0 : st.objs[i]? = some (st.objs[i]'lt) := List.getElem?_eq_getElem lt
+      obtain ⟨b',e1,_,e3⟩ := keep i _ h0
+      rw [hb] at e1; cases e1
+      rcases e3 with ⟨_,e3⟩ | ⟨_,_,e3⟩
+      · exact .inr (by rw [e3]; exact var_of hi h0 (write_live_back hw h0 hb hli))
+      · exact .inl (by simpa [Val.set] using e3.symm)
+  | _ => exact old h
+
+theorem makes_kept {st s : St} {ρ : Env} {ps : List Part} {vs : List Val} (h : ps.all kept = true) (bound : ∀ y o, ρ.lookup y = some o → o < st.objs.length)
+    (hm : makes st ρ ps = .ok (vs,s)) : Keeps ρ st s := by
   induction ps generalizing st vs with
-  | nil => cases hm; exact Same.rfl_
+  | nil => cases hm; exact ⟨Nat.le_refl _,fun _ _ h => .inr h⟩
   | cons q ps ih =>
     simp only [List.all_cons,Bool.and_eq_true] at h
     simp only [makes,bind] at hm
     obtain ⟨⟨v,s1⟩,h1,hm⟩ := Got.bind_ok hm
     obtain ⟨⟨l,s2⟩,h2,hm⟩ := Got.bind_ok hm
     cases hm
-    exact (make_still h.1 h1).trans (ih h.2 h2)
+    have k1 := make_kept h.1 bound h1
+    have k2 := ih h.2 (fun y o ho => Nat.lt_of_lt_of_le (bound y o ho) k1.size) h2
+    exact ⟨Nat.le_trans k1.size k2.size,fun y v hv => (k2.var y v hv).elim .inl (k1.var y v)⟩
+
+theorem Keeps.nums {st s : St} {ρ : Env} {ν : Num.Key → Int} (h : Keeps ρ st s) (old : numOf ρ st ν) : numOf ρ s ν :=
+  ⟨fun y m hv => (h.var y _ hv).elim (fun e => by cases e) (old.1 y m),fun y o w wr i m b node hv => (h.var y _ hv).elim (fun e => by cases e) (old.2 y o w wr i m b node)⟩
 
 /-! ## The number that is stored -/
 
@@ -81,6 +140,7 @@ def source (c : Cx) (x : Nat) (how : Make) (ps : List Part) : Option NumE := mat
     | .void => none
     | _ => some (.at_ ⟨.var y,[]⟩)
   | .same, [.lend ⟨.var y,[.to]⟩ _ .all] => match c.f.types.getD y .void with | .slice .. => some (.len ⟨.var y,[]⟩) | _ => none
+  | .same, [.text n] => some (.lit n)
   | _, _ => none
 
 def spanOf (s : Num.State) (K : Num.Key) : Option (Int × Int) := (s.span.find? (·.1 == K)).map (·.2)
@@ -88,31 +148,42 @@ def spanOf (s : Num.State) (K : Num.Key) : Option (Int × Int) := (s.span.find? 
 /-- How many lie in a place of this type. -/
 def sizeTy : Ty → Option Nat | .arr n _ => some n | .list n _ => some n | _ => none
 
-def reach (c : Cx) (was : Num.State) (x : Nat) (how : Make) (ps : List Part) : Option (Int × Int) := if isVoid (c.f.types.getD x .void) then none else match how, ps with
-  | .same, [.num (.cut lo hi _)] => if lo ≤ hi then some (lo,hi) else none
-  | .same, [.num (.lit n)] => some (n,n)
+def upTo (n : Nat) : Int × Int := (0,n)
+
+/-- How many there are in a slice of what lies there, or of what a slice there leads to. -/
+def lendReach (c : Cx) (was : Num.State) (room : Place → Option Nat) (all : Bool) (q : Place) : Option (Int × Int) := match q with
+  | ⟨.var y,[.to]⟩ => match c.f.types.getD y .void with
+    | .slice .. => (spanOf was (.len y)).map fun q => (if all then q.1 else 0,q.2)
+    | _ => (room ⟨.var y,[.to]⟩).map upTo
+  | q => (room q).map upTo
+
+/-- `room`: how many there are at most where this place is. -/
+def reach (c : Cx) (was : Num.State) (room : Place → Option Nat) (x : Nat) (how : Make) (ps : List Part) : Option (Int × Int) :=
+  if isVoid (c.f.types.getD x .void) then none else match how, ps with
+  | .same, [.num e] => if Num.fine e then (match Num.span was e with | some r => some r | none => match e with | .len q => (room q).map upTo | _ => none) else none
+  | .same, [.text n] => some (n,n)
   | .same, [.take ⟨.var y,[]⟩ false] => match c.f.types.getD x .void with
     | .slice .. => spanOf was (.len y)
     | _ => spanOf was (.var y)
-  | .same, [.lend ⟨.var y,[.to]⟩ _ as] => match c.f.types.getD y .void, as with
-    | .slice .., .all => spanOf was (.len y)
-    | .slice .., .cut => (spanOf was (.len y)).map fun q => (0,q.2)
-    | _, _ => none
+  | .same, [.lend q _ as] => match as with
+    | .all => lendReach c was room true q
+    | .cut => lendReach c was room false q
+    | _ => none
   | _, _ => none
 
 def free (K : Num.Key) (s : Num.State) : Bool := s.span.all (fun p => p.1 != K) && s.gap.all fun p => p.1.1 != K && p.1.2 != K
 
-def numsFit (c : Cx) (was : Num.State) (x : Nat) (how : Make) (ps : List Part) (s : Num.State) : Bool := match keyOf c x with
+def numsFit (c : Cx) (was : Num.State) (room : Place → Option Nat) (x : Nat) (how : Make) (ps : List Part) (s : Num.State) : Bool := match keyOf c x with
   | none => s.has was
   | some K =>
-    (match reach c was x how ps with | some q => carriesKey K q.1 q.2 was s | none => free K s && carriesKey K 0 0 was s) ||
-    match source c x how ps, reach c was x how ps with
+    (match reach c was room x how ps with | some q => carriesKey K q.1 q.2 was s | none => free K s && carriesKey K 0 0 was s) ||
+    match source c x how ps, reach c was room x how ps with
     | some e, some q => Num.fine e && (match fullOf c.f.types K with | some f => decide (f.1 ≤ q.1 ∧ q.2 ≤ f.2) | none => true) && s.has (Num.give (fullOf c.f.types) was K e)
     | _, _ => false
 
 /-- What is known of `z`, the number that is stored. -/
-structure Stored (c : Cx) (ν : Num.Key → Int) (was : Num.State) (x : Nat) (how : Make) (ps : List Part) (z : Int) : Prop where
-  reach : ∀ q, reach c was x how ps = some q → q.1 ≤ z ∧ z ≤ q.2
+structure Stored (c : Cx) (ν : Num.Key → Int) (was : Num.State) (room : Place → Option Nat) (x : Nat) (how : Make) (ps : List Part) (z : Int) : Prop where
+  reach : ∀ q, reach c was room x how ps = some q → q.1 ≤ z ∧ z ≤ q.2
   source : ∀ e, source c x how ps = some e → Num.Ev ν e z
 
 theorem upd_self (ν : Num.Key → Int) (K : Num.Key) : Num.upd ν K (ν K) = ν := by
@@ -126,15 +197,15 @@ theorem carries_free {K : Num.Key} {f f' : Num.State} {ν : Num.Key → Int} (h 
   exact ⟨fun p hp => by rw [e _ (fr.1 p hp)]; exact h0.1 p hp,fun p hp => by rw [e _ (fr.2 p hp).1,e _ (fr.2 p hp).2]; exact h0.2 p hp⟩
 
 section
-variable {g g' : Call} {ρ ρ' : Env} {st s s' : St} {x : Nat} {v0 : Val} {c : Cx} {was now : Num.State} {ν : Num.Key → Int} {how : Make} {ps : List Part}
+variable {g g' : Call} {ρ ρ' : Env} {st s s' : St} {x : Nat} {v0 : Val} {c : Cx} {was now : Num.State} {ν : Num.Key → Int} {how : Make} {ps : List Part} {room : Place → Option Nat}
 
 theorem nums_set (h : ValSet g g' ρ ρ' s s' x v0) (old : numOf ρ s ν) (holds : Num.Holds was ν)
     (ready : ScalarReady (c.f.types.getD x .void) v0) {T : Objs} {S : World} (fit : Fits S false T v0 (c.f.types.getD x .void))
-    (stored : ∀ K z, Counted x v0 K z → Stored c ν was x how ps z) (check : numsFit c was x how ps now = true) :
+    (stored : ∀ K z, Counted x v0 K z → Stored c ν was room x how ps z) (check : numsFit c was room x how ps now = true) :
     ∃ ν', numOf ρ' s' ν' ∧ Num.Holds now ν' := by
   unfold numsFit at check
-  have counted : ∀ K z, Counted x v0 K z → (match reach c was x how ps with | some q => carriesKey K q.1 q.2 was now | none => free K now && carriesKey K 0 0 was now) = true ∨
-      (match source c x how ps, reach c was x how ps with
+  have counted : ∀ K z, Counted x v0 K z → (match reach c was room x how ps with | some q => carriesKey K q.1 q.2 was now | none => free K now && carriesKey K 0 0 was now) = true ∨
+      (match source c x how ps, reach c was room x how ps with
         | some e, some q => Num.fine e && (match fullOf c.f.types K with | some f => decide (f.1 ≤ q.1 ∧ q.2 ≤ f.2) | none => true) && now.has (Num.give (fullOf c.f.types) was K e)
         | _, _ => false) = true → ∃ ν', numOf ρ' s' ν' ∧ Num.Holds now ν' := by
     intro K z hc hh
@@ -183,7 +254,7 @@ theorem nums_set (h : ValSet g g' ρ ρ' s s' x v0) (old : numOf ρ s ν) (holds
       · exact h
     rw [num hn] at check
     subst v
-    have r : reach c was x how ps = none := by unfold reach; rw [ht]; rfl
+    have r : reach c was room x how ps = none := by unfold reach; rw [ht]; rfl
     simp only [r,Bool.or_eq_true,Bool.and_eq_true] at check
     have e : free (.var x) now = true ∧ carriesKey (.var x) 0 0 was now = true := by
       rcases check with h | h
@@ -255,8 +326,9 @@ theorem lend_value {y : Nat} {wr : Bool} {as : View} {v : Val} {o : Nat} {w : Li
 theorem stored_of {T T' : Objs} {S S' : World} {vs : List Val} {v : Val} {K : Num.Key} {z : Int}
     (hm : makes st ρ ps = .ok (vs,s)) (hb : built s ρ how vs = .ok v) (fit : Fits S false T v (c.f.types.getD x .void))
     (typed : ∀ y o b, ρ.lookup y = some o → st.objs[o]? = some b → b.live = true → b.val = .none ∨ Fits S' false T' b.val (c.f.types.getD y .void))
-    (old : numOf ρ st ν) (holds : Num.Holds was ν) (num : ∀ e, ps = [.num e] → how = .same → ∀ n s', e.eval st ρ = .ok (n,s') → Num.Ev ν e n)
-    (hc : Counted x v K z) : Stored c ν was x how ps z := by
+    (old : numOf ρ st ν) (holds : Num.Holds was ν) (sized : ∀ q n a s' u, room q = some n → st.place ρ q = .ok (a,s') → s'.read a = .ok u → a.s = none ∧ ∃ m, count u = .ok m ∧ m ≤ n)
+    (num : ∀ e, ps = [.num e] → how = .same → ∀ n s', e.eval st ρ = .ok (n,s') → Num.Ev ν e n)
+    (hc : Counted x v K z) : Stored c ν was room x how ps z := by
   have numE : ∀ e, ps = [.num e] → how = .same → Num.Ev ν e z := by
     rintro e rfl rfl
     have h1 := same_part hm hb
@@ -306,6 +378,66 @@ theorem stored_of {T T' : Objs} {S S' : World} {vs : List Val} {v : Val} {K : Nu
       have := old.2 y _ _ _ _ _ _ _ hv
       rcases hc with ⟨h,_⟩ | ⟨_,_,_,_,_,_,_,h,rfl,_⟩ <;> cases h
       exact ⟨by omega,by omega,fun e => by rw [this,l2 e]⟩
+  have text : ∀ n : Nat, ps = [.text n] → how = .same → z = n := by
+    rintro n rfl rfl
+    have h1 := same_part hm hb
+    cases h1
+    rcases hc with ⟨h,_⟩ | ⟨_,_,_,_,_,_,_,h,rfl,_⟩ <;> cases h; rfl
+  have len : ∀ q n, ps = [.num (.len q)] → how = .same → room q = some n → 0 ≤ z ∧ z ≤ n := by
+    rintro q n rfl rfl hr
+    have h1 := same_part hm hb
+    rw [part_num_machine] at h1
+    obtain ⟨⟨n1,s2⟩,h2,h1⟩ := Got.bind_ok h1
+    cases h1
+    simp only [NumE.eval,bind] at h2
+    obtain ⟨⟨a,s3⟩,h3,h2⟩ := Got.bind_ok h2
+    obtain ⟨u,h4,h2⟩ := Got.bind_ok h2
+    obtain ⟨_,m,h5,h6⟩ := sized q n a s3 u hr h3 h4
+    have e : n1 = (m : Int) := by
+      cases u <;> first | (cases h5; done) | (simp only [h5,Got.bind] at h2; cases h2; rfl)
+    rcases hc with ⟨h,_⟩ | ⟨_,_,_,_,_,_,_,h,_⟩ <;> cases h
+    omega
+  have part : ∀ q n wr as, ps = [.lend q wr as] → how = .same → as = .all ∨ as = .cut → room q = some n → 0 ≤ z ∧ z ≤ n := by
+    rintro q n wr as rfl rfl kind hr
+    have h1 := same_part hm hb
+    simp only [Part.make,St.find,bind] at h1
+    obtain ⟨⟨a,s1⟩,h3,h1⟩ := Got.bind_ok h1
+    obtain ⟨u,h4,h1⟩ := Got.bind_ok h1
+    obtain ⟨h7,m,h5,h6⟩ := sized q n a s1 u hr h3 h4
+    have h7 : a.s = none := h7
+    dsimp only at h1
+    rw [h7] at h1
+    rcases kind with rfl | rfl
+    · simp only [h5,Got.bind] at h1
+      cases h1
+      rcases hc with ⟨h,_⟩ | ⟨_,_,_,_,_,_,_,h,rfl,_⟩ <;> cases h
+      omega
+    · simp only [h5,Got.bind] at h1
+      cases h1
+      rcases hc with ⟨h,_⟩ | ⟨_,_,_,_,_,_,_,h,rfl,_⟩ <;> cases h
+      refine ⟨by omega,?_⟩
+      have h8 : s1.coin.2.coin.1 % (m - s1.coin.1 % (m + 1) + 1) < m - s1.coin.1 % (m + 1) + 1 := Nat.mod_lt _ (Nat.succ_pos _)
+      have h9 : m - s1.coin.1 % (m + 1) ≤ m := Nat.sub_le _ _
+      omega
+  have slices : ∀ q0 wr as (all : Bool), ps = [.lend q0 wr as] → how = .same → as = .all ∨ as = .cut → (all = true ↔ as = .all) → ∀ {q}, lendReach c was room all q0 = some q → q.1 ≤ z ∧ z ≤ q.2 := by
+    intro q0 wr as all e1 e2 kind ia q h
+    unfold lendReach at h
+    split at h
+    · split at h
+      · rename_i ht
+        have := lent _ _ _ e1 e2 kind ⟨_,_,ht⟩
+        simp only [Option.map_eq_some_iff] at h
+        obtain ⟨q,h,rfl⟩ := h
+        have r := span_use holds h
+        cases all with
+        | true => have e := this.2.2 (ia.mp rfl); simp only [ite_true]; omega
+        | false => simp only [Bool.false_eq_true,ite_false]; omega
+      · simp only [Option.map_eq_some_iff] at h
+        obtain ⟨n,hr,rfl⟩ := h
+        exact part _ n _ _ e1 e2 kind hr
+    · simp only [Option.map_eq_some_iff] at h
+      obtain ⟨n,hr,rfl⟩ := h
+      exact part _ n _ _ e1 e2 kind hr
   refine ⟨fun q h => ?_,fun e h => ?_⟩
   · unfold reach at h
     split at h
@@ -313,12 +445,17 @@ theorem stored_of {T T' : Objs} {S S' : World} {vs : List Val} {v : Val} {K : Nu
     · rename_i nv
       split at h
       · split at h
-        · rename_i hl; cases h
-          obtain ⟨y,_,rfl⟩ := numE _ rfl rfl
-          exact cut_range hl
+        · rename_i hf
+          split at h
+          · rename_i hs; cases h
+            exact Num.span_right holds hf hs (numE _ rfl rfl)
+          · split at h
+            · simp only [Option.map_eq_some_iff] at h
+              obtain ⟨n,hr,rfl⟩ := h
+              exact len _ n rfl rfl hr
+            · cases h
         · cases h
-      · cases h
-        have := numE _ rfl rfl; simp only [Num.Ev] at this; subst this; exact ⟨Int.le_refl _,Int.le_refl _⟩
+      · cases h; rw [text _ rfl rfl]; exact ⟨Int.le_refl _,Int.le_refl _⟩
       · have := copy _ rfl rfl
         split at h
         · rename_i ht; rw [ht] at this; dsimp only at this; rw [this]; exact span_use holds h
@@ -326,13 +463,8 @@ theorem stored_of {T T' : Objs} {S S' : World} {vs : List Val} {v : Val} {K : Nu
           generalize c.f.types.getD x .void = t at this hn nv
           cases t <;> first | (exact absurd rfl (hn _ _)) | (exact absurd rfl nv) | (dsimp only at this; rw [this]; exact span_use holds h)
       · split at h
-        · rename_i ht; have := lent _ _ _ rfl rfl (.inl rfl) ⟨_,_,ht⟩; rw [this.2.2 rfl]; exact span_use holds h
-        · rename_i ht
-          have := lent _ _ _ rfl rfl (.inr rfl) ⟨_,_,ht⟩
-          simp only [Option.map_eq_some_iff] at h
-          obtain ⟨q,h,rfl⟩ := h
-          have := span_use holds h
-          dsimp only; omega
+        · exact slices _ _ .all true rfl rfl (.inl rfl) ⟨fun _ => rfl,fun _ => rfl⟩ h
+        · exact slices _ _ .cut false rfl rfl (.inr rfl) ⟨fun e => (by cases e),fun e => (by cases e)⟩ h
         · cases h
       · cases h
   · unfold source at h
@@ -347,6 +479,7 @@ theorem stored_of {T T' : Objs} {S S' : World} {vs : List Val} {v : Val} {K : Nu
       · rename_i ht; cases h
         exact (lent _ _ _ rfl rfl (.inl rfl) ⟨_,_,ht⟩).2.2 rfl
       · cases h
+    · cases h; exact text _ rfl rfl
     · cases h
 
 end
@@ -403,13 +536,13 @@ def defConds : List (String × Bool) :=
   let pre := defPre p C k i x ps
   let got := defGot p C k i x ps
   [("make", ordinary how), ("address", !metadataRaw c x ps (defParts p C k i x ps).2), ("shape", makeShapeExtended (S p) k t how ps),
-   ("parts", partsFit (S p) c k (bound C k i) (defExtra p C k i) (defPtr c x) ps ts (start C k i)), ("still", ps.all still),
+   ("parts", partsFit (S p) c k (bound C k i) (defExtra p C k i) (defPtr c x) ps ts (start C k i) []), ("still", ps.all kept),
    ("complaint", partsOkB c (defExtra p C k i) (defPtr c x) ps (start C k i) && decide (Ok c pre.2) && decide (Ok c got)),
    ("scalar", scalarFit c x how ps), ("arena", !arenaTy c.D t), ("mark", !marky c.D t), ("loans", blandLoans pre.1.v),
    ("slot", assignSiteCheck c.f (mfun p C k) (mev p C k i) (dead C k i) pre.2.f && arenaNamesCheck pre.2.f),
-   ("marks", plainMarks pre.2.f && decide (got.f.marks = pre.2.f.marks) && got.f.last.isEmpty),
+   ("marks", marksFit (some x) (pureLoans pre.1.v) pre.2.f got.f),
    ("lens", lensFit c (fact C k i).nums),
-   ("numbers", numsFit c (fact C k i).nums x how ps got.f.nums), ("numbers after", numsFit c (fact C k i).nums x how ps (defEnd p C k i x how ps).f.nums),
+   ("numbers", numsFit c (fact C k i).nums (roomOf c (bound C k i) (start C k i)) x how ps got.f.nums), ("numbers after", numsFit c (fact C k i).nums (roomOf c (bound C k i) (start C k i)) x how ps (defEnd p C k i x how ps).f.nums),
    ("clean", decide (Ok c ((cleanJ (mev p C k i).gone c) (defEnd p C k i x how ps)).2))]
 
 def defFit : Bool := (defConds p C k i x how ps).all (·.2)

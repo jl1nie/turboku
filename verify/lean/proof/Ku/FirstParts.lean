@@ -1,4 +1,4 @@
-import Ku.FirstSet
+import Ku.FirstMove
 import Ku.EventDefPtr
 
 /-! # The parts that a new value is made of, in an accepted program
@@ -25,8 +25,12 @@ def simpleTy (t : Ty) : Bool := !c.D.own t && !views c.D t && !shares c.D t && !
 /-- After the part nothing else is known of numbers. -/
 def keeps (extra ptr : Bool) (w : W) (q : Part) : Bool := (defPartJ extra ptr q c w).2.f.nums.has w.f.nums
 
-def partFit (extra ptr : Bool) (w : W) (q : Part) (t : Ty) : Bool := match q with
+def partFit (extra ptr : Bool) (w : W) (prior : List Judge.Got) (q : Part) (t : Ty) : Bool := match q with
   | .num e => !w.f.old && numFit c w.f b e && numTy t
+  | .text _ => same (.slice .u8 false) t && plainMarks w.f
+  | .take q true => match whole q with
+    | some x => c.D.own (handTy c x) && same (handTy c x) t && priorOff x prior && moveFit c w x
+    | none => false
   | .take q false => match whole q with
     | some x => !c.D.own (handTy c x) && same (handTy c x) t
     | none => (match sees c b w q with | some (u,false) => same u t | _ => false) && simpleTy c t && decide (Ok c (Ku.Judge.there q false c w).2)
@@ -35,10 +39,10 @@ def partFit (extra ptr : Bool) (w : W) (q : Part) (t : Ty) : Bool := match q wit
   | .lend q wr .cut => !extra && !ptr && Shape.part S k t (.lend q wr .cut) && views S.D t && (match sees c b w q with | some (.arr ..,_) | some (.list ..,_) | some (_,true) => true | _ => false) && keeps c extra ptr w (.lend q wr .cut)
   | _ => false
 
-def partsFit (extra ptr : Bool) : List Part → List Ty → W → Bool
-  | [], [], _ => true
-  | q :: ps, t :: ts, w => partFit S c k b extra ptr w q t && partsFit extra ptr ps ts (defPartJ extra ptr q c w).2
-  | _, _, _ => false
+def partsFit (extra ptr : Bool) : List Part → List Ty → W → List Judge.Got → Bool
+  | [], [], _, _ => true
+  | q :: ps, t :: ts, w, prior => partFit S c k b extra ptr w prior q t && partsFit extra ptr ps ts (defPartJ extra ptr q c w).2 (prior ++ [(defPartJ extra ptr q c w).1])
+  | _, _, _, _ => false
 
 /-- For whoever looks for the reason. -/
 def partKind (extra ptr : Bool) : Part → String
@@ -47,10 +51,11 @@ def partKind (extra ptr : Bool) : Part → String
   | .take q false => if (whole q).isSome then "copied variable" else match tyOf c q with | some (u,_) => if simpleTy c u then "copied place" else "copied place that leads on" | none => "copied place, no type"
   | .lend _ _ as => s!"lent {if extra then "by the compiler " else ""}{if ptr then "to a pointer " else ""}{match as with | .one => "one" | .all => "all" | .cut => "cut" | .some_ => "some" | .rest => "rest" | .other => "other"}"
 
-def partsWhy (extra ptr : Bool) : List Part → List Ty → W → List String
-  | [], [], _ => []
-  | q :: ps, t :: ts, w => (if partFit S c k b extra ptr w q t then [] else [partKind c extra ptr q]) ++ partsWhy extra ptr ps ts (defPartJ extra ptr q c w).2
-  | _, _, _ => ["another number of parts"]
+def partsWhy (extra ptr : Bool) : List Part → List Ty → W → List Judge.Got → List String
+  | [], [], _, _ => []
+  | q :: ps, t :: ts, w, prior => (if partFit S c k b extra ptr w prior q t then [] else [partKind c extra ptr q]) ++
+      partsWhy extra ptr ps ts (defPartJ extra ptr q c w).2 (prior ++ [(defPartJ extra ptr q c w).1])
+  | _, _, _, _ => ["another number of parts"]
 end
 
 section
@@ -70,6 +75,74 @@ theorem sees_use {q : Place} {u : Ty × Bool} (names : ∀ x ∈ b, ∃ o, ρ.lo
     rw [h] at h1; cases h1; exact h2
   · cases h
 
+def rootFull (w : W) (q : Place) : Bool := match q.root with | .var x => (w.f.vs.getD x {}).has == .full | _ => true
+
+/-- How many there are at most where this place is, if its type says it. -/
+def roomOf (c : Cx) (b : List Nat) (w : W) (q : Place) : Option Nat :=
+  let ok := decide (Ok c (find q false c w).2) && rootFull w q
+  match sees c b w q with
+  | some (.arr n _,false) | some (.list n _,false) => if ok then some n else none
+  | _ => none
+
+theorem size_arr {S : World} {T : Objs} {v : Val} {n : Nat} {t : Ty} (h : Fits S false T v (.arr n t) ∨ Fits S false T v (.list n t)) : ∃ m, count v = .ok m ∧ m ≤ n := by
+  rcases h with h | h
+  · cases h with
+    | none h => cases h
+    | int h | junk h => rcases h with h | h | h <;> cases h
+    | arr h => exact ⟨_,rfl,Nat.le_of_eq h⟩
+    | code h => rcases h with h | h <;> cases h
+  · cases h with
+    | none h => cases h
+    | int h | junk h => rcases h with h | h | h <;> cases h
+    | list h1 h2 => exact ⟨_,rfl,h1 ▸ h2⟩
+    | code h => rcases h with h | h <;> cases h
+
+theorem room_use {g : Call} {st : St} (names : ∀ x ∈ b, ∃ o, ρ.lookup x = some o) (ha : AtCore c g ρ st w.f) {q : Place} {n : Nat} (h : roomOf c b w q = some n)
+    {a : Base.At} {s' : St} {u : Val} (hp : st.place ρ q = .ok (a,s')) (hr : s'.read a = .ok u) : a.s = none ∧ ∃ m, count u = .ok m ∧ m ≤ n := by
+  have old : w.f.old = false := by
+    cases e : sees c b w q with
+    | none => simp [roomOf,e] at h
+    | some u =>
+      unfold sees at e
+      split at e
+      · rename_i f; simp only [Bool.and_eq_true,Bool.not_eq_true'] at f; exact f.1
+      · cases e
+  have main : ∀ t, sees c b w q = some (t,false) → decide (Ok c (find q false c w).2) = true → (∀ x, q.root = .var x → (w.f.vs.getD x {}).has = .full) →
+      a.s = none ∧ Fits g.S false g.T u t := by
+    intro t e ok full
+    obtain ⟨r1,r2,r3⟩ := (sees_use names e).2 g st ha
+    have f := ((tri_find_before_reset (f := w.f) ha.tab ha.typ ha.cov r1 r2 old r3 full).spec w rfl (of_decide_eq_true ok)).2
+    rcases f with f | ⟨a',s1,_,e1,f⟩
+    · rw [hp] at f; cases f
+    · rw [hp] at e1; cases e1
+      rcases f with f | ⟨f,_⟩
+      · obtain ⟨v,e2,_,e3⟩ := f.here
+        rw [hr] at e2; cases e2
+        cases es : a.s with
+        | none => rw [es] at e3; exact ⟨rfl,e3.2⟩
+        | some _ => rw [es] at e3; exact e3.elim
+      · cases f
+  have full : rootFull w q = true → ∀ x, q.root = .var x → (w.f.vs.getD x {}).has = .full := by
+    intro h x e; unfold rootFull at h; rw [e] at h; simpa using h
+  unfold roomOf at h
+  dsimp only at h
+  split at h
+  · rename_i e
+    split at h
+    · rename_i hc; cases h
+      simp only [Bool.and_eq_true] at hc
+      have := main _ e hc.1 (full hc.2)
+      exact ⟨this.1,size_arr (.inl this.2)⟩
+    · cases h
+  · rename_i e
+    split at h
+    · rename_i hc; cases h
+      simp only [Bool.and_eq_true] at hc
+      have := main _ e hc.1 (full hc.2)
+      exact ⟨this.1,size_arr (.inr this.2)⟩
+    · cases h
+  · cases h
+
 theorem keeps_use {q : Part} (h : keeps c extra ptr w q = true) {g : Call} {st : St} (ha : AtCore c g ρ st w.f) :
     ∃ ν, numOf ρ st ν ∧ Num.Holds (defPartJ extra ptr q c w).2.f.nums ν := by
   obtain ⟨ν,h1,h2⟩ := ha.cov.nums; exact ⟨ν,h1,Num.has_right h h2⟩
@@ -79,7 +152,7 @@ theorem num_rule {e : NumE} {t : Ty} (names : ∀ x ∈ b, ∃ o, ρ.lookup x = 
   intro g st l _ h live carry ok
   exact (part_num_core h live carry (num_ready_all old e) live.settled (num_fit h names e fit).1 ty ok).map fun (v,s) ⟨ha,hl,hc⟩ => ⟨g,Grown.refl _,ha,hl,hc⟩
 
-theorem part_fit {q : Part} {t : Ty} (names : ∀ x ∈ b, ∃ o, ρ.lookup x = some o) (h : partFit S c k b extra ptr w q t = true) :
+theorem part_fit {q : Part} {t : Ty} (names : ∀ x ∈ b, ∃ o, ρ.lookup x = some o) (h : partFit S c k b extra ptr w prior q t = true) :
     DeadCorePartRule S c k extra ptr ρ q t d w prior := by
   have slice : ∀ {q : Place} {wr : Bool} {as : View}, as = .all ∨ as = .cut →
       (!extra && !ptr && Shape.part S k t (.lend q wr as) && views S.D t && (match sees c b w q with | some (.arr ..,_) | some (.list ..,_) | some (_,true) => true | _ => false) && keeps c extra ptr w (.lend q wr as)) = true →
@@ -99,6 +172,17 @@ theorem part_fit {q : Part} {t : Ty} (names : ∀ x ∈ b, ∃ o, ρ.lookup x = 
   split at h
   · simp only [Bool.and_eq_true,Bool.not_eq_true'] at h
     exact num_rule names h.1.1 h.1.2 (numTy_or h.2)
+  · simp only [Bool.and_eq_true] at h
+    rw [← same_eq _ _ h.1]
+    exact dead_core_part_text_rule fun g st ha live => text_asides ha live h.2 _
+  · rename_i q
+    split at h
+    · rename_i x e
+      have hq : q = ⟨.var x,[]⟩ := by unfold whole at e; split at e <;> cases e; rfl
+      subst hq
+      simp only [Bool.and_eq_true] at h
+      rw [← same_eq _ _ h.1.1.2]; exact dead_core_part_take_move_rule (fun g st ha live => move_rule ha live h.2) h.1.2 h.1.1.1
+    · cases h
   · rename_i q
     split at h
     · rename_i x e
@@ -129,7 +213,7 @@ theorem part_fit {q : Part} {t : Ty} (names : ∀ x ∈ b, ∃ o, ρ.lookup x = 
   · exact slice (.inr rfl) h
   · cases h
 
-theorem parts_fit {ps : List Part} {ts : List Ty} (names : ∀ x ∈ b, ∃ o, ρ.lookup x = some o) (h : partsFit S c k b extra ptr ps ts w = true) :
+theorem parts_fit {ps : List Part} {ts : List Ty} (names : ∀ x ∈ b, ∃ o, ρ.lookup x = some o) (h : partsFit S c k b extra ptr ps ts w prior = true) :
     DeadCorePartsRules S c k extra ptr ρ d ps ts w prior := by
   induction ps generalizing ts w prior with
   | nil => cases ts with | nil => exact .nil | cons => cases h
