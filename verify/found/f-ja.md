@@ -465,3 +465,6 @@ EventMore.lean に More と AtMore (At + More) を追加。実際の場所、リ
 
 ### 強い MorePlace と実際の last 書込み
 MorePlace は root の .part だけ、または root の .to の後に .part だけ。EventMorePlace の at_parts_replay, place_last_append, last_slot, put_last_address で実際の場所分解。EventMoreStore の list_slot_write_fit は実際の St.write、Typ、元の読み出しから l[n] に値があることと strict Fits、place_more_after は参照 root と list の入れ物が同じなら矛盾することから実番地不変、more_of_put_last で postplace の仮定なく More を作る。EventMoreJudge は tri_there_more / tri_num_more / tri_write_more_none と change_allowed を証明。独立コンパイルのすべてで標準3公理のみ。次は AtMore を done/Edge の入口出口に接続し、別の物の更新で More を保つ枠を示す。
+
+### AtMore 共通出口と change 全体
+EventMoreFrame: 同じ root lookup・root read・list read から More.transport。new_env と書込みの枠、数/bool 型が root/list と一致しない事から More.new_scalar/More.write_scalar。EventMoreControl: goes_more で実際の Judge の全辺の more が同じ事を示し、新しい Form.morePre/morePost, MoreEdgeRule, MoreCleanRule, done_more_live_dead で Live と AtMore を運ぶ。EventChangeMoreLive: change_allowed_cases (実際の R1) の4分岐を機械の計算と場所に接続、count_write_fit/Live.count_write から書込み後の型と Live、change_writes_none から More 消去を示し、新しい出口を使用。全新定理は Lean 4.37.1 で標準3公理のみ、sorry 0。全体の空 out 再構築中。

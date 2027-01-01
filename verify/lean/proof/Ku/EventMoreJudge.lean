@@ -60,3 +60,67 @@ theorem change_allowed {c : Cx} {p : Place} {n : NumE} {r : Found} {w : W}
 #print axioms change_read_more
 #print axioms change_allowed
 end Ku.Event.Revised
+
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
+theorem tri_writes_more_none {c : Cx} {r : Found} (nonempty : r.at_ ≠ []) :
+    Tri c (fun _ => True) (changeWrites r) fun _ w => w.f.more = none := by
+  unfold changeWrites
+  generalize h : r.at_ = L at nonempty ⊢
+  cases L with
+  | nil => contradiction
+  | cons q tail =>
+    simp only [List.forIn_cons]
+    refine tri_bind (Q := fun v w => w.f.more = none ∧ v = .yield PUnit.unit)
+      (tri_bind (tri_write_more_none (c := c) (q := q) (by_ := r.by_) (P := fun _ => True))
+        fun _ => tri_pure fun _ h => ⟨h,rfl⟩) fun v => ?_
+    cases v with
+    | done a => exact tri_pure fun _ h => h.1
+    | yield a =>
+      have t : Tri c (fun w => w.f.more = none)
+        (forIn tail a fun q _ => do act q (.of []) r.by_; pure (.yield PUnit.unit))
+        fun _ w => w.f.more = none := by
+        apply (tri_for (I := fun (_ : PUnit) w => w.f.more = none))
+        intro q _ u
+        exact tri_bind (tri_write_more_none (c := c) (q := q) (by_ := r.by_) (P := fun w => w.f.more = none)) fun _ =>
+          tri_pure fun _ h => h
+      exact t.pre fun _ h => h.1
+
+theorem change_writes_none {c : Cx} {w : W} {p : Place} {n : NumE}
+    (nonempty : (changeFind c w p).1.at_ ≠ [])
+    (ok : Ok c (changeW c w p n)) : (changeW c w p n).f.more = none :=
+  (tri_writes_more_none (c := c) nonempty).spec (changeMid c w p n) trivial ok
+
+#print axioms tri_writes_more_none
+#print axioms change_writes_none
+end Ku.Event.Revised
+
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
+theorem change_allowed_cases {c : Cx} {p : Place} {n : NumE} {r : Found} {w : W}
+    (ty : r.ty = .list room t) (ok : changeAllowed c p n r w = true) :
+    c.D.numbers Defs.deep t = true ∨ n = .lit 0 ∨
+    (∃ k : Int, 0 ≤ k ∧ n = .bin 1 (.len p) (.lit k)) ∨
+      n = .bin 0 (.len p) (.lit 1) ∧ w.f.more = some p := by
+  unfold changeAllowed at ok
+  rw [ty] at ok
+  simp only [Bool.or_eq_true] at ok
+  rcases ok with h | h
+  · exact .inl h
+  · right
+    split at h
+    · exact .inl rfl
+    · simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at h
+      obtain ⟨rfl,hk⟩ := h
+      exact .inr (.inl ⟨_,hk,rfl⟩)
+    · simp only [Bool.and_eq_true,beq_iff_eq] at h
+      obtain ⟨rfl,hm⟩ := h
+      exact .inr (.inr ⟨rfl,hm⟩)
+    · cases h
+
+#print axioms change_allowed_cases
+end Ku.Event.Revised

@@ -19,7 +19,7 @@
 | tag | ○ | ○ | I: Shape.place、実際に読んだ enum tag と辺の対応、G/H: TagLiveClean |
 | check | ○ | ○ | I: numTy/Ok、fine/enabled、omitted 範囲、数: counts/valuation |
 | size | ○ | ○ | I: mine（unique は Live.inj から）、numTy/Ok、fine/enabled、数: counts、lenRange、H: NoArenaAt |
-| change | △ | △ | 実際のリスト長更新の Live 保存・型・フレーム、Judge の書込み列を証明。AtMore を定義し、合流・has・read/非read、4分岐の値の Fits を証明。実際の last 書込みと強い MorePlace（part列またはto+part列）から More まで証明。共通 AtMore の出入口と事象全体の接続が残る |
+| change | ○ | ○ | AtMore 入口/出口。I: ReadType, NumTy, 減算の MorePlace, 各 Ok と辺; H/I: Aside, H: root NoArenaAt; G/H: 掃除 |
 | open | — | — | EventOpen.open_known は既知の asked の場所だけ。At・Live、名前付けの ScalarReady と Kind.walks/.lent は未接続 |
 | call | — | — | G: CallFrameRule、caller の Settled/real 保存、外の関数は Promise.run の証明から OutsideSmall |
 | drop | ○ | ○ | G/H: DropLiveRule（実際の drop の掃除）、I: 辺・dead |
@@ -50,3 +50,6 @@ EventMore.lean の More は実際の p の場所と count k の非none の要素
 
 ## 17:41 指示: 強い MorePlace
 MorePlace は .part だけ、または先頭 .to の後に .part だけ。EventMorePlace は実際の last の分解、n<l.length、同じ実番地への再評価、EventMoreStore は実際の write が l[n] だけを置換し count/長さを保つこと、型 Fits、書込みが参照 root を変えないことを証明。more_of_put_last は actual write、型、v≠none から More を導き、postplace を仮定しない。EventMoreJudge は read の more 保存と非read の消去、実際の R1 を Ok から取り出す。共通 done/Edge と各事象の移行はまだ残る。
+
+## AtMore の共通出口と change
+EventMoreFrame は More.transport、新変数、別の物への書込みを証明。数/bool の root とリストの物は型から別であるため More.new_scalar, More.write_scalar は disjoint を仮定に置かない。EventMoreControl の Form.morePre/morePost, MoreEdgeRule, MoreCleanRule, done_more_live_dead は事象の出入口だけ AtMore を運ぶ。goes_more は実際の全種類の辺が more を保つことを証明。古い局所 At の定理は移行の間残している。EventChangeMoreLive.change_event_more_live で実際の Judge R1 の4分岐から strict Fits を出し、実際の機械の write で Live を保存、非空の judge write の列で more=none となるので AtMore も出口に通す。条件は上の表。その他の事象は新しい出口へ順次移行する。
