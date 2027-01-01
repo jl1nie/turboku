@@ -11,7 +11,7 @@
 | point | ○ | ○ | 同上 |
 | begin | ○ | ○ | I: mine、初期化する型の zeroReady、NoVarOuts、H/I: Aside（Fits・ScalarReady・参照/コードなしは zero から導出） |
 | def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
-| put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elem put は非空実番地に加えて root/global まで全事象接続済み。終端elem一般も全事象接続済み。arena 全体・裸変数への whole put は残り |
+| put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elem put は非空実番地に加えて root/global まで全事象接続済み。終端elem一般も全事象接続済み。裸の mine 変数への非arena put は AtMore/Live 入口と出口まで証明済み（more が残る場合も含む）。arena 全体・裸の捕捉変数への代入は残り |
 | swap | — | — | EventSwap.swap_old は旧値の読み出しのみ。At・Live、old/new の ScalarReady は未接続 |
 | fill | △ | △ | root node の形は LiveBase、nested fill と full Live 化 |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
@@ -113,3 +113,5 @@ EventHandMore.hand_live_more: hand が owner を移す時、実際の moveOut �
 EventPutWholeMore.whole_put_after_clean_more は裸変数の local/非arena put の more=none 仮定を消す。実際の gets_more_fact に従い、旧 has が none なら旧値が本当に none であることを Cov から出し、More.write_empty_root で保持する。それ以外は実際の Judge が more を消す。掃除後 AtMore から AtMore/Live を返し、標準3公理のみ。
 
 EventWriteCarry.said_after_write / Carried.write: 実際の Wr、元の strict Fits、Judge.bringing が検査する Free から、運んでいる別の値の Said/Carried を書込後も保存する。swap の旧値を新値書込から old への代入まで運ぶ時に使える。標準3公理のみ。
+
+EventPutWholeLive.put_whole_mine_event_live: 裸変数の mine/非arena put を実際の Base.step と Judge.does から全事象接続。hand_live_more、PutCarryCleanMore（value と More の事前掃除契約）、whole_put_after_clean_more、MoreEdgeRule を組み合わせ、More の消去を仮定しない。数・lit・既存 slot と arena 識別子の G/H/I 条件は残る。標準3公理のみ。
