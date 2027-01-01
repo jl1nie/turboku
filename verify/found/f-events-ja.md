@@ -414,3 +414,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 新Judge下の再構築は既存依存318ファイル全部通過、追加証明込み332ファイルまで再構築成功（このclosure追加前）。
 
 23:17: EventPastSetMarks（94f7cef）で H の marks/nums 条件を最終Factにだけ置く代入補題（既存／fresh）を証明。途中で印が登録されていないCovを仮定しない。EventPastDefMark で実defPartsJ→markの実built（任意引数から実markを作る）→getsと印設定をまとめた最終Fact→Base.set→cleanup/edgeまで新AtCore/Live。H MarksOk、I numeric条件は最終状態について残る。標準3公理のみ。
+
+23:18: EventPastArena で arena reset の実killについて、live残存物は旧物・型表保持、Tabはlive物減少から、Liveはmineの非nodeから保存。Hの残りは実anewのCov/Moreと搬送値Saidのみ。0番予約物のnode=false（入口glob領域からG/Iで出す条件）を明示。既にresetした根writeについてNoLiveArenaAtからLastsを得て新AtCoreの実put suffixを証明。標準3公理のみ。
