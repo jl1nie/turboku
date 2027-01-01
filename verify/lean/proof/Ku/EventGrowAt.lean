@@ -91,11 +91,24 @@ theorem grown_way {g : Call} {ρ : Env} {U : Objs} {l : Loan} {b : Bool} {o : Na
       first | exact hf | exact hf.imp id fun ⟨l,a,b,s,d⟩ => ⟨l,grown_byOther key a,b,grown_spot key s,d⟩
   exact ⟨k,t,rest,hfrom,ho,hw,hs,by simpa only [key'] using ht,ha⟩
 
+theorem grown_since {g : Call} {U : Objs} {ρ : Env} {st : St} {O : List (Loc × VF)}
+    (le : Objs.le g.T U) (mem : Mem g.S g.T st) (h : Since g ρ st O) : Since {g with T := U} ρ st O := by
+  refine ⟨fun o b0 h0 h1 h2 => ?_,fun r hr => ?_,h.size⟩
+  · obtain ⟨b,h3,h4,h5,h6,h7,h8⟩ := h.old o b0 h0 h1 h2
+    refine ⟨b,h3,h4,h5,h6,h7,fun p r hr => ?_⟩
+    have bound := fits_refs_bounds (mem.fits o b h3) (have ⟨u,e1,_,e2⟩ := hr; refs_down e1 e2)
+    exact (h8 p r hr).imp id (.imp (grown_firm le bound).mpr (.imp (fun e => by show (U r.o).node = true; rw [le.2 _ bound]; exact e)
+      fun ⟨l,m,k1,k2,k3,k4⟩ => ⟨l,m,k1,by cases l <;> exact k2,grown_tells le bound k3,k4⟩))
+  · obtain ⟨h1,h2,h3,h4⟩ := h.safe r hr
+    obtain ⟨b,h5,_⟩ := leads_iff.mp h4
+    have bound : r.o < g.T.n := by rw [← mem.size]; exact (List.getElem?_eq_some_iff.mp h5).1
+    exact ⟨h1,h2,by show (U r.o).node = false; rw [le.2 _ bound]; exact h3,h4⟩
+
 theorem grown_cov {g : Call} {U : Objs} {ρ : Env} {st : St} {f : Fact}
     (le : Objs.le g.T U) (mem : Mem g.S g.T st) (h : Cov g ρ st f)
     (asked : ∀ p a, st.asked = some (p,a) → a.o < g.T.n)
     (aside : Aside {g with T := U} ρ st f) : Cov {g with T := U} ρ st f := by
-  refine ⟨h.size,h.there,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,h.flags,h.stale,aside.2,aside.1.last,?_⟩
+  refine ⟨h.size,h.there,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,h.flags,h.stale,aside.2,aside.1.last,?_,grown_since le mem h.since⟩
   · intro x o b hx hb hl
     exact grown_val le (mem.fits o b hb) (h.vars x o b hx hb hl)
   · intro x d v hx hv r hr

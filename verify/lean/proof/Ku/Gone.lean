@@ -120,10 +120,12 @@ theorem Left.else_ (S : Left o st st') (h : i ≠ o) : st'.objs[i]? = st.objs[i]
 theorem Left.is (S : Left o st st') : Is g ρ st l i → Is g ρ st' l i := by
   cases l <;> try exact id
   rintro ⟨b, h1, h2⟩; obtain ⟨b', h3, h4, _⟩ := S.objs i b h1; exact ⟨b', h3, by rw [h4]; exact h2⟩
-theorem Left.ofNode (S : Left o st st') : OfNode st r → OfNode st' r := S.is (l := .node) (g := ⟨0, 0, fun _ _ _ => False, fun _ _ _ => False, fun _ => false, fun _ => False, fun _ => False, [], ⟨default, fun _ _ => .void, fun _ => [], fun _ => .void, 0, fun _ => .void⟩, ⟨0, fun _ => ⟨.void, false, false⟩⟩⟩) (ρ := [])
+theorem Left.ofNode (S : Left o st st') : OfNode st r → OfNode st' r := S.is (l := .node) (g := { start := 0, globs := 0, outs := fun _ _ _ => False, near := fun _ _ _ => False, mine := fun _ => false, hot := fun _ => False, asks := fun _ => False, inner := [], S := ⟨default, fun _ _ => .void, fun _ => [], fun _ => .void, 0, fun _ => .void⟩, T := ⟨0, fun _ => ⟨.void, false, false⟩⟩ }) (ρ := [])
 /-- What this variable is, it is by no other name. -/
 structure Lone (g : Call) (ρ : Env) (y o : Nat) : Prop where
   at_ : ρ.lookup y = some o
+  /-- it is of this call, or a variable that a closure has -/
+  late : o < g.start → ¬ g.kept o
   vars : ∀ z, ρ.lookup z = some o → z = y
   hot : ∀ l k, g.hot l ∨ Still l → From g ρ l k → k.o = o → l = .var y
   firm : ∀ r, Firm g r → r.o ≠ o
@@ -163,7 +165,20 @@ theorem Left.var (S : Left o st st') (N : Lone g ρ y o) (hx : x ≠ y) : st'.va
 /-- **What the judge knows is so when a variable has no value any more.** -/
 theorem gone_cov (hc : Cov g ρ st f) (S : Left o st st') (N : Lone g ρ y o) (hb : Tab c g ρ st) (h : Went y f f') (ha : Aside g ρ st' f') : Cov g ρ st' f' := by
   obtain ⟨r1, r2, r3, r4⟩ := h.rest
-  refine ⟨fun x o h1 => by rw [h.size]; exact hc.size x o h1, fun x e => ?_, fun x i b' hx hb' hli => ?_, fun x d v hot hl r hr => ?_, ha.1.marks, ha.1.made, ha.1.classes, fun x l e => ?_, fun l v n h1 hl h3 h4 r hr h5 => ?_, ha.2, ha.1.last, ?_⟩
+  refine ⟨fun x o h1 => by rw [h.size]; exact hc.size x o h1, fun x e => ?_, fun x i b' hx hb' hli => ?_, fun x d v hot hl r hr => ?_, ha.1.marks, ha.1.made, ha.1.classes, fun x l e => ?_, fun l v n h1 hl h3 h4 r hr h5 => ?_, ha.2, ha.1.last, ?_, ?_⟩
+  rotate_right
+  · refine hc.since.keep (fun i b h1 h2 h3 h4 => ⟨b, by rw [S.else_ (fun e => N.late (e ▸ h1) (e ▸ h2))]; exact h4, h3, rfl, rfl⟩) (fun l u hu => ?_) fun r h1 h2 h3 ⟨v, h4, h5⟩ => ?_
+    · obtain ⟨u', h1, h2, _⟩ := h.outs l u hu
+      exact ⟨u', h1, by rw [h2.1]; exact fun _ h => h, fun w hw => h2.2.2.elim (fun e => ⟨w, e.trans hw⟩) id⟩
+    · have hne : r.o ≠ o := by
+        intro e
+        rcases h3 with h3 | ⟨l, m, h3, h6, ⟨u, h7, h8⟩, h9⟩
+        · exact N.late (e ▸ h1) (e ▸ h3)
+        · obtain ⟨u', h10, _, h11⟩ := h.outs l u h7
+          obtain ⟨⟨k, _, _, e1, e2, _⟩, _⟩ := h3
+          exact h11 (fun w => h9 u' w h10) m h8 (N.hot m.loc k (.inl h6) e1 (e2.trans e))
+      refine ⟨v, ?_, h5⟩
+      simp only [St.read, St.obj] at h4 ⊢; rw [S.else_ hne]; exact h4
   · have hne : x ≠ y := by rintro rfl; exact h.it e
     obtain ⟨i, b, h1, h2, h3⟩ := hc.there x (by rw [← has_of_less (h.vs x hne).1 (.inl e)]; exact e)
     exact ⟨i, b, h1, by rw [S.else_ (fun h => hne (N.vars x (by rw [h1, h])))]; exact h2, h3⟩

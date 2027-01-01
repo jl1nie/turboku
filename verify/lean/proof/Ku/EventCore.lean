@@ -212,7 +212,7 @@ structure LiveBase (S : World) (g : Call) (k : Nat) (ρ : Env) (st : St) : Prop 
   globals_pos : 0 < g.globs
   outs_before : ∀ x d r, g.outs x d r → r.o < g.start
   locals : ∀ x o, ρ.lookup x = some o →
-    if g.mine x then g.start ≤ o else g.globs ≤ o ∧ o < g.start
+    if g.mine x then g.start ≤ o else g.globs ≤ o ∧ o < g.start ∧ ¬ g.kept o
   asked_shape : ∀ p a, st.asked = some (p,a) → ∃ q, Shape.place g.S k p = some q
   real : st.small = false
   settled : Settled g ρ st

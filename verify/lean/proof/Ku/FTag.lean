@@ -89,7 +89,8 @@ theorem tag_record {g : Call} {ρ : Env} {st : St} {f : Fact}
     by simp only [hl, hr]; exact hc.outs, ?_,
     by simp only [hl]; exact hc.made, by simp only [hl, hi]; exact hc.classes,
     hc.flags, by simp only [hl, hr]; exact hc.stale, hc.nums,
-    by simp only [hi]; exact hc.last, ⟨a, rfl, h, by simp⟩⟩
+    by simp only [hi]; exact hc.last, ⟨a, rfl, h, by simp⟩,
+    hc.since.keep (fun o b _ _ h1 h2 => ⟨b, h2, h1, rfl, rfl⟩) (fun _ u hu => ⟨u, hu, fun _ h => h, fun w hw => ⟨w, hw⟩⟩) fun _ _ _ _ h => h⟩
   intro l n v k a t e hl' hk
   obtain ⟨m, h1, h2, h3⟩ := hc.marks l n v k a t e ((hl _ _).mp hl') hk
   exact ⟨m, h1, h2, hm _ _ _ h3⟩

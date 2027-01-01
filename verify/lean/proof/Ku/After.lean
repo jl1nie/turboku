@@ -365,6 +365,177 @@ theorem free_leftOut {c : Cx} {v : VF} {es : List Nat} (h : ∀ w, (c.leftOut no
       refine free_hits fun l hl hn => ?_
       have := List.findSome?_eq_none_iff.mp e l hl
       rwa [ite_eq_right (by simpa using hn)] at this
+/-! ## What the caller is promised -/
+theorem refs_kid {v u : Val} (h : u ∈ parts v) (hr : r ∈ refs u) : r ∈ refs v := by
+  cases v <;> simp only [parts] at h <;> first | (simp only [refs]; exact refsL_mem.mpr ⟨u, h, hr⟩) | cases h
+theorem refs_down {v u : Val} (h : down v p = some u) (hr : r ∈ refs u) : r ∈ refs v := by
+  induction p generalizing v with
+  | nil => cases h; exact hr
+  | cons n p ih =>
+    obtain ⟨c, n⟩ := n
+    by_cases e0 : c = tagOf v
+    · simp only [down, ite_eq_left e0] at h
+      split at h
+      · rename_i w e; exact refs_kid (List.mem_of_getElem? e) (ih h)
+      · cases h
+    · simp [down, e0] at h
+mutual
+theorem down_spoilt : ∀ (v : Val) {p u}, down v.spoilt p = some u → ∃ y, down v p = some y ∧ refs u = refs y ∧ (parts u = [] → parts y = [])
+  | .tup l, p, u, h => by
+    cases p with
+    | nil => cases h; exact ⟨_, rfl, refs_spoilt (.tup l), by simp only [Val.spoilt, parts]; cases l <;> simp [spoiltL]⟩
+    | cons n p =>
+      obtain ⟨c, n⟩ := n
+      by_cases e0 : c = 0
+      · subst e0; simp only [down, Val.spoilt, parts, tagOf, ite_true] at h ⊢
+        cases e : (spoiltL l)[n]? with
+        | none => rw [e] at h; cases h
+        | some w =>
+          rw [e] at h
+          obtain ⟨z, h1, rfl⟩ := spoiltL_get e
+          rw [h1]; exact downL_spoilt l z (List.mem_of_getElem? h1) h
+      · simp [down, Val.spoilt, tagOf, e0] at h
+  | .int _, p, u, h => by
+    cases p with
+    | nil => cases h; exact ⟨_, rfl, rfl, fun _ => rfl⟩
+    | cons n p => simp [down, Val.spoilt, parts] at h
+  | .none, _, u, h | .junk, _, u, h | .ref .., _, u, h | .code .., _, u, h | .mark .., _, u, h | .alt .., _, u, h | .own .., _, u, h | .list .., _, u, h => ⟨u, h, rfl, id⟩
+termination_by structural v => v
+theorem downL_spoilt : ∀ l : List Val, ∀ v ∈ l, ∀ {p u}, down v.spoilt p = some u → ∃ y, down v p = some y ∧ refs u = refs y ∧ (parts u = [] → parts y = [])
+  | [], v, h => by cases h
+  | x :: l, v, h => by
+    intro h'
+    by_cases e : v = x
+    · rw [e] at h' ⊢; exact down_spoilt x h'
+    · exact downL_spoilt l v ((List.mem_cons.mp h).resolve_left e) h'
+termination_by structural l => l
+end
+/-- A step of a write changes one part, or it is to another variant. -/
+theorem set_parts {v x v' : Val} {s : Sel} (h : v.set (s :: w) x = .ok v') : tagOf v' = tagOf v ∧ ((∃ n u y, (parts v)[n]? = some u ∧ u.set w x = .ok y ∧ parts v' = (parts v).set n y ∧ sits s (tagOf v, n)) ∨
+    parts v' = spoiltL (parts v) ∧ refs v' = refsL (parts v') ∧ ∀ n, ¬ sits s (tagOf v, n)) := by
+  have one : ∀ {l : List Val} {n : Nat} {z : Base.Why} {f : List Val → Val}, (nth l n z).bind (fun u => (u.set w x).bind fun y => .ok (f (l.set n y))) = .ok v' → ∃ u y, l[n]? = some u ∧ u.set w x = .ok y ∧ v' = f (l.set n y) := by
+    intro l n z f h
+    obtain ⟨u, h1, h⟩ := Got.bind_ok h; obtain ⟨y, h2, h⟩ := Got.bind_ok h
+    unfold nth at h1; split at h1
+    · rename_i e; cases h1; cases h; exact ⟨u, y, e, h2, rfl⟩
+    · cases h1
+  cases v <;> cases s <;> simp only [Val.set, Val.sel, bind] at h <;> try (first | (cases h; done) | (simp at h; done))
+  case alt.in_ t l i n raw =>
+    by_cases e : t = i
+    · simp only [e, ite_true] at h
+      obtain ⟨u, y, h1, h2, rfl⟩ := one (f := fun l => .alt i l) h; exact ⟨by simp [tagOf, e], .inl ⟨n, u, y, h1, h2, rfl, by simp [sits, tagOf, e]⟩⟩
+    · simp only [e, ite_false] at h
+      split at h
+      · cases h; exact ⟨rfl, .inr ⟨rfl, rfl, fun n => by simp [sits, tagOf, e]⟩⟩
+      · cases h
+  case tup.part l n => obtain ⟨u, y, h1, h2, rfl⟩ := one (f := .tup) h; exact ⟨rfl, .inl ⟨_, u, y, h1, h2, rfl, rfl⟩⟩
+  case tup.idx l n => obtain ⟨u, y, h1, h2, rfl⟩ := one (f := .tup) h; exact ⟨rfl, .inl ⟨_, u, y, h1, h2, rfl, rfl⟩⟩
+  case list.idx l m n => obtain ⟨u, y, h1, h2, rfl⟩ := one (f := fun l => .list l m) h; exact ⟨rfl, .inl ⟨_, u, y, h1, h2, rfl, rfl⟩⟩
+  case alt.part t l n => obtain ⟨u, y, h1, h2, rfl⟩ := one (f := fun l => .alt t l) h; exact ⟨rfl, .inl ⟨_, u, y, h1, h2, rfl, rfl⟩⟩
+  case own.part t l n => obtain ⟨u, y, h1, h2, rfl⟩ := one (f := fun l => .own t l) h; exact ⟨rfl, .inl ⟨_, u, y, h1, h2, rfl, rfl⟩⟩
+/-- What lies somewhere in a value behind a write lay there before, or is in the new one. -/
+theorem refAt_set {v x v' : Val} (h : v.set w x = .ok v') (hr : RefAt v' p r) : (RefAt v p r ∧ ¬ Covers w p) ∨ (Covers w p ∧ r ∈ refs x) := by
+  induction w generalizing v v' p with
+  | nil => cases h; exact .inr ⟨by cases p <;> trivial, have ⟨u, h1, _, h2⟩ := hr; refs_down h1 h2⟩
+  | cons s w ih =>
+    obtain ⟨u, h1, h2, h3⟩ := hr
+    obtain ⟨ht, hk⟩ := set_parts h
+    cases p with
+    | nil =>
+      cases h1
+      rcases hk with ⟨n, u, y, h4, h5, h6, _⟩ | ⟨_, h7, _⟩
+      · rw [h2] at h6
+        have l1 := (List.getElem?_eq_some_iff.mp h4).1
+        have l2 := congrArg List.length h6
+        simp at l2; omega
+      · rw [h7, h2] at h3; cases h3
+    | cons q p =>
+      obtain ⟨c, n⟩ := q
+      by_cases hc : c = tagOf v'
+      rotate_left
+      · simp [down, hc] at h1
+      simp only [down, ite_eq_left hc] at h1
+      rcases hk with ⟨n', z, y, h4, h5, h6, h7⟩ | ⟨h6, _, h7⟩
+      · rw [h6] at h1
+        by_cases e : n' = n
+        · subst e
+          rw [List.getElem?_set_self (List.getElem?_eq_some_iff.mp h4).1] at h1
+          rcases ih h5 ⟨u, h1, h2, h3⟩ with ⟨⟨u', g1, g2⟩, h8⟩ | h8
+          · exact .inl ⟨⟨u', by simp only [down]; rw [ite_eq_left (hc.trans ht), h4]; exact g1, g2⟩, fun h => h8 h.2⟩
+          · exact .inr ⟨⟨by rw [hc, ht]; exact h7, h8.1⟩, h8.2⟩
+        · rw [List.getElem?_set_ne e] at h1
+          refine .inl ⟨⟨u, by simp only [down]; rw [ite_eq_left (hc.trans ht)]; exact h1, h2, h3⟩, fun h => e ?_⟩
+          have := h.1
+          cases s <;> simp only [sits, Prod.mk.injEq] at h7 this
+          · exact h7.trans this.symm
+          · exact h7.trans this.symm
+          · exact h7.2.trans this.2.symm
+      · rw [h6] at h1
+        cases e : (spoiltL (parts v))[n]? with
+        | none => rw [e] at h1; cases h1
+        | some y =>
+          rw [e] at h1
+          obtain ⟨z, g1, rfl⟩ := spoiltL_get e
+          obtain ⟨y, g2, g3, g4⟩ := down_spoilt z h1
+          exact .inl ⟨⟨y, by simp only [down]; rw [ite_eq_left (hc.trans ht), g1]; exact g2, g4 h2, by rw [← g3]; exact h3⟩, fun h => h7 n (by rw [← ht, ← hc]; exact h.1)⟩
+theorem Wr.lookup (W : Wr c g ρ st a x st' q tw) (h : st.objs[o]? = some b) : ∃ b' : Obj, st'.objs[o]? = some b' ∧ b'.arena = b.arena ∧ b'.live = b.live ∧
+    (o ≠ a.o ∧ b'.val = b.val ∨ o = a.o ∧ b.live = true ∧ b.val.set a.way x = .ok b'.val) := by
+  obtain ⟨b', h1, h2, h3⟩ := (write_objs W.ok).2 _ _ h
+  exact ⟨b', h1, h2, W.lasts _ _ _ h h1, h3⟩
+/-- Nothing leads to where nothing is. -/
+theorem safe_none {S : World} {T : Objs} (h : Leads st r) (hf : ∀ b, st.objs[a.o]? = some b → b.val = .none) : Safe S T tw a r := by
+  intro eo
+  obtain ⟨b, h1, _, ⟨y, h2, h3⟩, _⟩ := leads_iff.mp h
+  rw [eo] at h1; rw [hf b h1] at h2
+  cases hw : r.way with
+  | nil => rw [hw] at h2; cases h2; exact absurd rfl h3
+  | cons s w => rw [hw] at h2; cases s <;> simp [Val.get, Val.sel, Got.bind] at h2
+/-- **A write keeps what the caller is promised**, if what it puts there is told. -/
+theorem Wr.since (W : Wr c g ρ st a x st' q tw) (hc : Since g ρ st O)
+    (ho : ∀ l u, (l, u) ∈ O → (∃ u', (l, u') ∈ O' ∧ (∀ m ∈ u.loans, m ∈ u'.loans) ∧ ((∀ w, u'.has ≠ .bad w) → (∀ w, u.has ≠ .bad w) ∧ Fre c st a q (turns g.S.D tw) u.loans)) ∨
+      ∀ o p, PutAt g l o p → o = a.o ∧ Covers a.way p)
+    (hn : a.o < g.start → g.kept a.o → (g.T a.o).node = false → ∀ r ∈ refs x, ∀ p, Covers a.way p → PutIn g ρ st' O' a.o p r) : Since g ρ st' O' := by
+  have lead : ∀ {r}, Leads st r → RefT g.S g.T r → Safe g.S g.T tw a r → Leads st' r := fun h1 h2 h3 => leads_write W.mem W.ok W.lasts W.ty W.new h1 h2 h3
+  refine ⟨fun o b0 h0 h1 h2 => ?_, fun r hr => ?_, hc.size⟩
+  rotate_left
+  · obtain ⟨h1, h2, h3, h4⟩ := hc.safe r hr
+    obtain ⟨h5, h6⟩ := W.apart.safe a tw W.way rfl r hr
+    exact ⟨h1, h2, h3, lead h4 h5 h6⟩
+  obtain ⟨b, h3, h4, h5, h6, h7, h8⟩ := hc.old o b0 h0 h1 h2
+  have lt : o < g.start := Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp h0).1 hc.size
+  obtain ⟨b', k1, k2, k3, k4⟩ := W.lookup h3
+  have nn : (g.T o).node = false := by
+    cases e : (g.T o).node
+    · rfl
+    · have := (W.mem.node _ _ h3).mp e; rw [h4] at this; cases this
+  have old : ∀ p r, RefAt b.val p r → (o = a.o → ¬ Covers a.way p) → RefAt b0.val p r ∨ PutIn g ρ st' O' o p r := by
+    intro p r hr hp
+    have hrt : RefT g.S g.T r := mem_reft W.mem h3 (have ⟨u, e1, _, e2⟩ := hr; refs_down e1 e2)
+    refine (h8 p r hr).imp id (.imp id (.imp id fun ⟨l, m, e1, e2, e3, e4, ⟨u, e5, e6⟩, e7⟩ => ?_))
+    rcases ho l u e5 with ⟨u', g1, g2, g3⟩ | h
+    · refine ⟨l, m, e1, e2, e3, e4, ⟨u', g1, g2 m e6⟩, fun fine hot => ?_⟩
+      have g4 := g3 fun w => fine u' w g1
+      have base := e7 (fun v w hv hw => ?_) hot
+      · refine lead base hrt ?_
+        rcases g4.2 with g4 | g4
+        · exact safe_none base g4
+        · exact tells_safe W.apart e3 W.way (.inl hot) (g4 m e6)
+      · rcases ho l v hv with ⟨v', i1, _, i3⟩ | h
+        · exact (i3 fun w => fine v' w i1).1 w hw
+        · have := h o p e2; exact hp this.1 this.2
+    · have := h o p e2; exact absurd this.2 (hp this.1)
+  refine ⟨b', k1, k2.trans h4, k3.trans h5, fun e => ?_, fun nh => ?_, fun p r hr => ?_⟩
+  · rcases k4 with ⟨_, k4⟩ | ⟨_, _, k4⟩
+    · rw [k4]; exact h6 e
+    · exact set_some k4 W.new.some
+  · rcases k4 with ⟨_, k4⟩ | ⟨rfl, _, _⟩
+    · rw [k4]; exact h7 nh
+    · exact absurd (W.apart.hits a W.way lt h1).1 (nh _)
+  · rcases k4 with ⟨k5, k4⟩ | ⟨rfl, _, k4⟩
+    · exact old p r (k4 ▸ hr) fun e => absurd e k5
+    · rcases refAt_set k4 hr with ⟨h9, h10⟩ | ⟨h9, h10⟩
+      · exact old p r h9 fun _ => h10
+      · exact .inr (hn lt h1 nn r h10 p h9)
 /-! ## All of it -/
 /-- What is known of marks and arenas, which has a proof of its own. -/
 structure MarksOk (g : Call) (ρ : Env) (st : St) (f : Fact) : Prop where
@@ -392,10 +563,7 @@ structure Puts (c : Cx) (g : Call) (ρ : Env) (st st' : St) (a : Base.At) (x : V
   asked : f'.asked = none ∨ f'.asked = f.asked ∧ (f.asked ≠ none → ∀ p b, st.asked = some (p, b) → b.o ≠ a.o)
   nums : ∃ ν, numOf ρ st' ν ∧ Num.Holds f'.nums ν
   marks : MarksOk g ρ st' f'
-theorem Wr.lookup (W : Wr c g ρ st a x st' q tw) (h : st.objs[o]? = some b) : ∃ b' : Obj, st'.objs[o]? = some b' ∧ b'.arena = b.arena ∧ b'.live = b.live ∧
-    (o ≠ a.o ∧ b'.val = b.val ∨ o = a.o ∧ b.live = true ∧ b.val.set a.way x = .ok b'.val) := by
-  obtain ⟨b', h1, h2, h3⟩ := (write_objs W.ok).2 _ _ h
-  exact ⟨b', h1, h2, W.lasts _ _ _ h h1, h3⟩
+  since : Since g ρ st' f'.outs
 theorem Wr.var_else (W : Wr c g ρ st a x st' q tw) (ho : ∀ o, ρ.lookup y = some o → o ≠ a.o) : st'.var ρ y = .ok v → st.var ρ y = .ok v := by
   intro h
   obtain ⟨o, b', h1, h2, h3, rfl⟩ := var_ok _ _ h
@@ -406,7 +574,7 @@ theorem Wr.var_else (W : Wr c g ρ st a x st' q tw) (ho : ∀ o, ρ.lookup y = s
 /-- **What the judge knows is so behind a write.** -/
 theorem Wr.cov (W : Wr c g ρ st a x st' q tw) (hc : Cov g ρ st f) (P : Puts c g ρ st st' a x q (turns g.S.D tw) f f') : Cov g ρ st' f' := by
   have r2 := P.old
-  refine ⟨P.size, fun y h => ?_, fun y o b' hy hb' hli => ?_, fun y d v' hot hl r hr => ?_, P.marks.marks, P.marks.made, P.marks.classes, fun y l h => ?_, fun l v' n h1 hl h3 h4 r hr h5 => ?_, P.nums, P.marks.last, ?_⟩
+  refine ⟨P.size, fun y h => ?_, fun y o b' hy hb' hli => ?_, fun y d v' hot hl r hr => ?_, P.marks.marks, P.marks.made, P.marks.classes, fun y l h => ?_, fun l v' n h1 hl h3 h4 r hr h5 => ?_, P.nums, P.marks.last, ?_, P.since⟩
   · obtain ⟨o, b, h1, h2, h3⟩ := P.there y h
     obtain ⟨b', h4, _, h5, _⟩ := W.lookup h2
     exact ⟨o, b', h1, h4, by rw [h5]; exact h3⟩

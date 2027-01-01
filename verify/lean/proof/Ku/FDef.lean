@@ -125,7 +125,8 @@ theorem pending_ofNode_old {st : St} {r : Ref} (h : OfNode st r) :
 theorem pending_alloc_cov_marks {g : Call} {ρ : Env} {st : St} {f : Fact}
     (h : Cov g ρ st f) (bound : NewBoundary g ρ st)
     (aside : Aside g ρ (pendingSt st) {f with marks := m}) : Cov g ρ (pendingSt st) {f with marks := m} := by
-  refine ⟨h.size,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_⟩
+  refine ⟨h.size,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_,
+    h.since.keep (fun o b _ _ h1 h2 => ⟨b,pending_obj_forward h2,h1,rfl,rfl⟩) (fun _ u hu => ⟨u,hu,fun _ h => h,fun w hw => ⟨w,hw⟩⟩) fun _ _ _ _ ⟨u,hu,hn,hs⟩ => ⟨u,pending_read_old hu,hn,hs⟩⟩
   · intro x hx
     obtain ⟨o,b,ho,hb,hl⟩ := h.there x hx
     exact ⟨o,b,ho,pending_obj_forward hb,hl⟩
@@ -263,7 +264,8 @@ theorem fresh_gets_cov_mask {c : Cx} {g : Call} {ρ : Env} {st : St}
   have other : ∀ y, y ≠ x → f'.vs.getD y {} = mid.vs.getD y {} := by
     intro y hy
     rw [got1.vs,getD_set,ite_eq_right (fun h => hy h.1.symm)]
-  refine ⟨?_,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_⟩
+  refine ⟨?_,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_,
+    (new_since hc.since fun l u hu => by rw [got1.outs]; exact weak.outs l u hu).env fun _ _ _ _ => new_tells fresh⟩
   · intro y o hy
     rw [got1.vs,Array.size_setIfInBounds,weak.size]
     by_cases h : y = x
@@ -376,7 +378,8 @@ theorem existing_gets_cov_mask {c : Cx} {g : Call} {ρ : Env} {st st' : St} {f :
   obtain ⟨F1, F2, F3, ⟨r1, r2, r3, r4⟩, F5, F6, F7⟩ := F
   have hlt : y < f1.vs.size := by rw [F2]; exact hc.size y o hy
   have getz : ∀ z, f'.vs.getD z {} = if y = z then A else f1.vs.getD z {} := fun z => by rw [h1.vs, getD_set]; simp [hlt]
-  refine W.cov hc ⟨fun z o' hz => ?_, fun z hz => ?_, fun z o' hz ho => ?_, fun z b' hz hb' => ?_, fun z d => .inr ⟨fun u hu => ?_, ?_, ?_⟩, fun z d _ => ⟨?_, ?_⟩, fun n => .inr ⟨?_, ?_, ?_⟩, fun z d k hot hk ho => ?_, fun hg => ?_, ?_, fun p hp => ?_, ?_, ha.2, ha.1⟩
+  refine W.cov hc ⟨fun z o' hz => ?_, fun z hz => ?_, fun z o' hz ho => ?_, fun z b' hz hb' => ?_, fun z d => .inr ⟨fun u hu => ?_, ?_, ?_⟩, fun z d _ => ⟨?_, ?_⟩, fun n => .inr ⟨?_, ?_, ?_⟩, fun z d k hot hk ho => ?_, fun hg => ?_, ?_, fun p hp => ?_, ?_, ha.2, ha.1,
+    W.since hc.since (fun l u hu => .inl (by rw [h1.outs]; exact F3 l u hu)) fun lt hk _ => absurd rfl ((W.apart.hits { o := o } W.way lt hk).2 y)⟩
   · rw [h1.vs, Array.size_setIfInBounds, F2]; exact hc.size z o' hz
   · rw [getz] at hz; split at hz
     · rename_i e; subst e; exact ⟨o, b, hy, hb, hbl⟩

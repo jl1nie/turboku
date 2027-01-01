@@ -106,7 +106,8 @@ theorem Alike.cov (h : Alike st s) (hc : Cov g ρ st f) : Cov g ρ s f := by
     intro m a t hm
     exact ⟨by simp only [hi]; exact hm.arena,by simp only [hl,ho]; exact hm.young,by simp only [hl,hn]; exact hm.sure⟩
   refine ⟨hc.size,?_,?_,by simp only [hl,hr,hn]; exact hc.outs,?_,by simp only [hl,hn]; exact hc.made,by simp only [hl,ho,hi]; exact hc.classes,?_,
-    by simp only [hl,hr,hn]; exact hc.stale,?_,by simp only [hi,h.last]; exact hc.last,?_⟩
+    by simp only [hl,hr,hn]; exact hc.stale,?_,by simp only [hi,h.last]; exact hc.last,?_,
+    hc.since.keep (fun o b _ _ h1 h2 => by obtain ⟨b',e1,e2,e3,e4⟩ := h.symm.obj h2; exact ⟨b',e1,e4.trans h1,e3,e2⟩) (fun _ u hu => ⟨u,hu,fun _ h => h,fun w hw => ⟨w,hw⟩⟩) fun r _ _ _ => by simp only [Leads,h.read]; exact id⟩
   · intro x hx
     obtain ⟨o,b,h1,h2,h3⟩ := hc.there x hx
     obtain ⟨b',e1,_,e3,_⟩ := h.symm.obj h2

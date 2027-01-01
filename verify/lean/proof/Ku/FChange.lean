@@ -275,14 +275,25 @@ theorem list_count_fit {S : World} {T : Objs} {l : List Val} {old n room : Nat} 
         · exact .inr (.inr rfl)
     · exact .inr (.inr h)
 
+theorem count_write_past {st s : St} {a : Base.At} {l : List Val} {old n : Nat} {q : Loan}
+    (hr : st.read a = .ok (.list l old)) (hw : st.write a (.list l n) = .ok s) (hit : Hit g ρ q) (way : Way g ρ q false a.o a.way) : CountPast g st s := by
+  obtain ⟨b0,hb0,_,hg⟩ := read_get hr
+  intro o b b' lt hk _ hb hb'
+  obtain ⟨b1,h1,_,h2⟩ := (write_objs hw).2 o b hb
+  rw [hb'] at h1; cases h1
+  rcases h2 with ⟨_,e⟩ | ⟨rfl,_,e⟩
+  · exact .inl e
+  · rw [hb0] at hb; cases hb
+    exact .inr ⟨(list_count_set hg e).symm,_,hit a way lt hk⟩
+
 /-- Judge act does not add a value or a point-to edge. Its effect on the
 length-only write is exactly weakening variable/outer facts, flags and
 asked. Aside supplies only the mark/arena and numeric fields. -/
 theorem LenFrame.acts_cov {st s : St} {c : Cx} {L : List Loan} {es : List Nat} {f f' : Fact}
     (frame : LenFrame st s) (act : Acts c L es f f') (hc : Cov g ρ st f)
-    (aside : Aside g ρ s f') : Cov g ρ s f' := by
+    (aside : Aside g ρ s f') (past : CountPast g st s) : Cov g ρ s f' := by
   obtain ⟨r1,r2,r3,r4⟩ := act.rest
-  refine ⟨by rw [act.size]; exact hc.size,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_⟩
+  refine ⟨by rw [act.size]; exact hc.size,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_,frame.since_ hc.since past fun l u hu => have ⟨u',h1,h2,_⟩ := act.outs l u hu; ⟨u',h1,h2⟩⟩
   · intro x hx
     have hx0 := (has_of_less (act.vs x).1 (.inl hx)).symm.trans hx
     obtain ⟨o,b,ho,hb,hl⟩ := hc.there x hx0
@@ -699,6 +710,7 @@ theorem change_event_core {pr : Prog} {rest : Rest} {fuel k i room : Nat}
     (okFind : Ok (M.cx k) (changeFind (M.cx k) (reset w i) p).2)
     (okNum : Ok (M.cx k) (changeNum (M.cx k) (reset w i) p n))
     (okWrites : Ok (M.cx k) (changeW (M.cx k) (reset w i) p n))
+    (hits : ∀ q ∈ (changeFind (M.cx k) (reset w i) p).1.at_, Hit g ρ q)
     (shapeSub : ∀ k, n = .bin 1 (.len p) (.lit k) → MorePlace p)
     (arena : ∀ z s a s', n.eval st ρ = .ok (z,s) → s.place ρ p = .ok (a,s') →
       a.way = [] → NoArenaAt s' a.o)
@@ -772,6 +784,7 @@ theorem change_event_core {pr : Prog} {rest : Rest} {fuel k i room : Nat}
             have cov : Cov g ρ s'' (changeW (M.cx k) (reset w i) p n).f :=
               frame.acts_cov (change_acts okWrites) (hss.cov (hs.cov hnum))
                   (aside z s a s' l old s'' hz hplace hv hw')
+                  (by obtain ⟨q,hq,way⟩ := found.loan; exact count_write_past hv hw' (hits q hq) way)
             have typ := frame.typ_core ((h.typ.same hs).same hss) (count_write_fit_core ((h.typ.same hs).same hss) hv hw' aty newfit)
             have tab := frame.tab (hss.tab (hs.tab h.tab))
             have hlive := ((live.same hs).same hss).count_write hw' aty newfit harena
@@ -812,6 +825,8 @@ structure ChangeSite (B : ScopedBoundary) (pr : Prog) (rest : Rest)
   okFind : Ok (B.M.cx k) (changeFind (B.M.cx k) (reset w i) p).2
   okNum : Ok (B.M.cx k) (changeNum (B.M.cx k) (reset w i) p n)
   okWrites : Ok (B.M.cx k) (changeW (B.M.cx k) (reset w i) p n)
+  /-- what it changes for the caller is told -/
+  hits : ∀ q ∈ (changeFind (B.M.cx k) (reset w i) p).1.at_, Hit g ρ q
   shapeSub : ∀ k, n = .bin 1 (.len p) (.lit k) → MorePlace p
   arena : ∀ z s a s', n.eval st ρ = .ok (z,s) → s.place ρ p = .ok (a,s') →
         a.way = [] → NoArenaAt s' a.o
@@ -829,6 +844,6 @@ theorem change_name_event {B : ScopedBoundary} {pr : Prog} (steady : Steady B pr
   intro rest fuel k i ρ st g w ih ent scope h site
   have ha := site.at_ h
   have edge := site.edge ih ent scope (g := g) (ρ := ρ)
-  exact change_event_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hp site.hn site.ty site.numTy site.okFind site.okNum site.okWrites site.shapeSub site.arena site.aside site.okClean site.clean site.dead site.guard site.selected edge
+  exact change_event_core site.hf site.he site.hw site.hj site.gone ha h.2.1 site.hp site.hn site.ty site.numTy site.okFind site.okNum site.okWrites site.hits site.shapeSub site.arena site.aside site.okClean site.clean site.dead site.guard site.selected edge
 
 end Ku.Event.Revised

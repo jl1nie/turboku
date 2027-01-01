@@ -157,7 +157,19 @@ theorem call_back {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st s : S
   have numS : ∀ ν, numOf ρ st ν → numOf ρ s ν := fun ν h =>
     ⟨fun x n hv => h.1 x n (var x ▸ hv),fun x o w wr i n b node hv => h.2 x o w wr i n b node (var x ▸ hv)⟩
   refine ⟨{g with T := extend g.T s.objs.length},⟨_,rfl,le⟩,⟨?_,?_,?_,?_⟩,?_⟩
-  · refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,.inl last,by rw [asked]; trivial⟩
+  · refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,.inl last,by rw [asked]; trivial,?_⟩
+    rotate_right
+    · have h := grown_since le live.fine.mem ha.cov.since
+      have lead : ∀ {r : Ref}, r.o < g.start → Ku.Cover.Leads st r → Ku.Cover.Leads s r := fun h1 ⟨v,h2,h3⟩ => ⟨v,by
+        simp only [St.read,St.obj] at h2 ⊢; rw [low (Nat.lt_of_lt_of_le h1 live.base_le)]; exact h2,h3⟩
+      refine ⟨fun o b0 h0 h1 h2 => ?_,fun r hr => have ⟨h1,h2,h3,h4⟩ := h.safe r hr; ⟨h1,h2,h3,lead h1 h4⟩,h.size⟩
+      obtain ⟨b,h3,h4,h5,h6,h7,h8⟩ := h.old o b0 h0 h1 h2
+      have lt : o < g.start := Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp h0).1 h.size
+      refine ⟨b,(low (Nat.lt_of_lt_of_le lt live.base_le)).trans h3,h4,h5,h6,h7,fun p r hr => (h8 p r hr).imp id (.imp id (.imp id ?_))⟩
+      rintro ⟨l,m,_,e,_⟩
+      cases l with
+      | out x d => obtain ⟨k,e,_⟩ := e; exact (outs _ _ _ e).elim
+      | _ => exact e.elim
     · rw [vs]; exact ha.cov.size
     · rw [vs]; intro x h
       obtain ⟨o,b,h1,h2,h3⟩ := ha.cov.there x h

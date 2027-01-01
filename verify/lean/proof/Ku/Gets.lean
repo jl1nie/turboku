@@ -102,7 +102,8 @@ theorem gets_cov {W1 : Ty} (hD : g.S.D = c.D) (hc : Cov g ρ st f) (hy : ρ.look
   obtain ⟨F1, F2, F3, ⟨r1, r2, r3, r4⟩, F5, F6, F7⟩ := F
   have hlt : y < f1.vs.size := by rw [F2]; exact hc.size y o hy
   have getz : ∀ z, f'.vs.getD z {} = if y = z then A else f1.vs.getD z {} := fun z => by rw [h1.vs, getD_set]; simp [hlt]
-  refine W.cov hc ⟨fun z o' hz => ?_, fun z hz => ?_, fun z o' hz ho => ?_, fun z b' hz hb' => ?_, fun z d => .inr ⟨fun u hu => ?_, ?_, ?_⟩, fun z d _ => ⟨?_, ?_⟩, fun n => .inr ⟨?_, ?_, ?_⟩, fun z d k hot hk ho => ?_, fun hg => ?_, ?_, fun p hp => ?_, ?_, ha.2, ha.1⟩
+  refine W.cov hc ⟨fun z o' hz => ?_, fun z hz => ?_, fun z o' hz ho => ?_, fun z b' hz hb' => ?_, fun z d => .inr ⟨fun u hu => ?_, ?_, ?_⟩, fun z d _ => ⟨?_, ?_⟩, fun n => .inr ⟨?_, ?_, ?_⟩, fun z d k hot hk ho => ?_, fun hg => ?_, ?_, fun p hp => ?_, ?_, ha.2, ha.1,
+    W.since hc.since (fun l u hu => .inl (by rw [h1.outs]; exact F3 l u hu)) fun lt hk _ => absurd rfl ((W.apart.hits { o := o } W.way lt hk).2 y)⟩
   · rw [h1.vs, Array.size_setIfInBounds, F2]; exact hc.size z o' hz
   · rw [getz] at hz; split at hz
     · rename_i e; subst e; exact ⟨o, b, hy, hb, hbl⟩

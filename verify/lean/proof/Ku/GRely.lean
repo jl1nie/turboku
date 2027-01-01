@@ -73,6 +73,8 @@ theorem over_app : ∀ {p : List Sel}, Over (p ++ w) (p ++ k) → Over w k
 
 /-! ## The promise -/
 structure Puts (c : Cx) (g : Call) (ρ : Env) : Prop where
+  told : ∀ l m, (l, m) ∈ c.said.stores → g.puts l m
+  before : ∀ x d m, (.out x d, m) ∈ c.said.stores → ∀ r, Tells g ρ m r → Firm g r ∨ r.o < g.start
   text : ∀ l m, (l, m) ∈ c.said.stores → ∀ (q : Loan) (a : Base.At), q.loc = l → Way g ρ q false a.o a.way → ∀ r, Tells g ρ m r → (g.T a.o).text = false
   apart : ∀ l m, (l, m) ∈ c.said.stores → ∀ (q : Loan) (o : Nat) (way : List Sel), q.loc = l → Listed c q → Reaches g ρ q o way → ∀ y d k, g.hot (.out y d) → g.outs y d k → k.o = o → Over way k.way → l ≠ .out y d →
     ∀ r, Tells g ρ m r → Hard g o
@@ -83,7 +85,7 @@ structure Puts (c : Cx) (g : Call) (ρ : Env) : Prop where
 theorem Puts.rely {c : Cx} {g : Call} {ρ : Env} (P : Puts c g ρ) (own : Own c g ρ) (only : ∀ n l, l ∈ (c.t.globs.getD n {}).loans → Still l.loc) (onlyN : ∀ l, l ∈ c.t.nodes.loans → Still l.loc) : Rely c g ρ := by
   have shown : ∀ y d k, g.outs y d k → k.o < g.globs ∨ (g.T k.o).node = true → 1 ≤ d ∧ ∀ a, (k.o < g.globs ∧ InT c (.glob k.o) a) ∨ ((g.T k.o).node = true ∧ InT c .node a) → g.near y (min (d + 1) 3) a :=
     fun y d k hk _ => ⟨P.one y d k hk, fun a ha => own.shown y d k hk a ha⟩
-  refine ⟨fun l m hm q a e hq hw y d k hot hk ho hov ne r hr => ?_, P.tabs, shown, own.locals, fun o ho => (own.kinds o ho).1⟩
+  refine ⟨P.told, P.before, fun l m hm q a e hq hw y d k hot hk ho hov ne r hr => ?_, P.tabs, shown, own.locals, fun o ho => (own.kinds o ho).1⟩
   have hard := P.apart l m hm q a.o a.way e hq ⟨false, _, [], hw, by simp, fun e => by cases e⟩ y d k hot hk ho hov ne r hr
   have go : ∀ a' : Loan, Tbl c g a.o a' → Tells g ρ a' r → Still a'.loc → Firm g r ∧ 1 ≤ d ∧ ∃ l, ByOther g y (min (d + 1) 3) l r ∧ Spot g l r := fun a' h1 h2 h3 =>
     ⟨firm_of_still h2 h3, P.one y d k hk, a'.loc, byOther_of (own.shown y d k hk a' (by rw [ho]; exact h1)) h2 h3, here_of_still h2 h3⟩
@@ -280,7 +282,7 @@ theorem Enters.puts (h : Enters c c' g k ρ st f d k' l vs used B) (cl : Clear c
     obtain ⟨lt, z, hz, q', e', w⟩ := h.place s3 e nv hw
     have := s5 z hz
     exact ⟨lt, q', w, by rw [e']; exact this.1, by have := this.2 m' hm'; unfold KeptW at this ⊢; rw [e']; exact this⟩
-  refine ⟨fun l0 m hm q a e hw r hr => ?_, fun l0 m hm q o way e hq hw y d k0 hot hk ho hov ne r hr => ?_, fun l0 m hm q a e hw r hr => ?_, fun y d k0 hk => ?_⟩
+  refine ⟨fun _ _ h => h, fun x e m hm r hr => .inr (here hm (fun _ e => by cases e) hr).1, fun l0 m hm q a e hw r hr => ?_, fun l0 m hm q o way e hq hw y d k0 hot hk ho hov ne r hr => ?_, fun l0 m hm q a e hw r hr => ?_, fun y d k0 hk => ?_⟩
   · by_cases nv : ∀ x, l0 ≠ .var x
     · obtain ⟨_, m', t, pl, _⟩ := here hm nv hr
       obtain ⟨lt, q', w, nt, kept⟩ := pl e hw

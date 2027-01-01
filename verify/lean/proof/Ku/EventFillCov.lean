@@ -41,7 +41,7 @@ theorem put_cov_nested (hc : Cov g ρ st f) (W : Wr c g ρ st a x st' q tw) (R :
     rintro y d ⟨_, e, _⟩
     unfold Cx.exact at e; split at e <;> simp_all
   refine W.cov hc ⟨fun y o h => by rw [h2.size, h1.size]; exact hc.size y o h, fun y h => ?_, fun y o hy _ => ⟨(vv y).1, fun e => .inr ((vv y).2 e)⟩, fun y b' hy hb' => ?_, fun y d => ?_, fun y d hd => ?_, fun n => ?_,
-    fun y d k hot hk ho hov r hr => ?_, fun hg r hr => ?_, h2.old.trans h1.rest.2.1, fun p hp => ?_, ?_, ha.2, ha.1⟩
+    fun y d k hot hk ho hov r hr => ?_, fun hg r hr => ?_, h2.old.trans h1.rest.2.1, fun p hp => ?_, ?_, ha.2, ha.1, put_since hc.since W R hq hs h1 h2 hK good Y⟩
   · refine hc.there y ?_
     rcases (h1.vs y).1.2.2 with e | ⟨w, e⟩
     · rw [← e, ← (h2.vs y).1]; exact h

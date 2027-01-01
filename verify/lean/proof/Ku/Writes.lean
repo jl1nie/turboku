@@ -560,6 +560,8 @@ def Safe (S : World) (T : Objs) (tw : Ty) (a : Base.At) (k : Ref) : Prop := k.o 
   tyAt S.D (T k.o).ty k1 = some tw → ∀ m ∈ marksOf S.D tw r, m ∉ turns S.D tw
 /-- Nothing dies by it: it is no arena that is written as a whole. -/
 def Lasts (st st' : St) : Prop := ∀ (o : Nat) (b b' : Obj), st.objs[o]? = some b → st'.objs[o]? = some b' → b'.live = b.live
+/-- A write there is told to the caller. -/
+def Hit (g : Call) (ρ : Env) (q : Loan) : Prop := ∀ a : Base.At, Way g ρ q false a.o a.way → a.o < g.start → g.kept a.o → g.hit a.o a.way
 /-- What a write does to memory. -/
 theorem write_objs {st st' : St} {a : Base.At} {x : Val} (h : st.write a x = .ok st') : st'.objs.length = st.objs.length ∧ ∀ (o : Nat) (b : Obj), st.objs[o]? = some b → ∃ b' : Obj, st'.objs[o]? = some b' ∧ b'.arena = b.arena ∧
     (o ≠ a.o ∧ b'.val = b.val ∨ o = a.o ∧ b.live = true ∧ b.val.set a.way x = .ok b'.val) := by
@@ -736,6 +738,10 @@ theorem plain_from {r : Ref} (hw : k.way = r.way ++ r0) (hs : r.s.isSome = true 
 /-- What whoever called this function has seen to, for what is written here: `q` is where, and `es` what is something else then. Nobody
 can see that from in here, where a parameter may lead to what another one leads to. -/
 structure Apart (c : Cx) (g : Call) (ρ : Env) (q : Loan) (es : List Nat) : Prop where
+  /-- what the caller is promised (`Since`): a write into what was there before is told, by no name of a variable -/
+  hits : ∀ a : Base.At, Way g ρ q false a.o a.way → a.o < g.start → g.kept a.o → g.hit a.o a.way ∧ ∀ x, q.loc ≠ .var x
+  /-- and it breaks none of those that are not to be broken -/
+  safe : ∀ (a : Base.At) tw, Way g ρ q false a.o a.way → turns g.S.D tw = es → ∀ r, g.safe r → RefT g.S g.T r ∧ Safe g.S g.T tw a r
   /-- nobody else leads to the variables of this call -/
   own : ∀ x k, g.mine x = true → From g ρ (.var x) k → ∀ l k', From g ρ l k' → k'.o = k.o → l = .var x
   /-- what is written by another name is none of the variables that lie outside of a closure -/

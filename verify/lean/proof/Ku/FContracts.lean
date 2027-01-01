@@ -32,7 +32,9 @@ def words : List Name := [``Num.Holds, ``Cover.Cov, ``Cover.Settled, ``Cover.Und
   ``Cover.Fine, ``Cover.GlobT, ``Cover.Fits, ``Cover.Tab, ``Cover.TypCore, ``Cover.Said, ``Cover.Fit_, ``Cover.Flag, ``Cover.Mark',
   ``Cover.Asked, ``Cover.Is, ``Cover.Counts, ``Cover.Lies, ``Cover.Call.firm, ``Cover.From, ``Cover.Over, ``Cover.Way, ``Cover.Found',
   ``Cover.Here, ``Cover.Mem, ``Cover.Ok, ``Cover.Tells, ``Cover.AskT, ``Cover.Call.hot, ``Cover.Typed, ``Cover.Val', ``Cover.Of, ``Cover.Still,
-  ``Cover.Ext, ``Cover.Seen, ``Cover.Spot, ``Cover.ByOther, ``Cover.Call.near, ``Cover.InT, ``Cover.Call.asks, ``Theorems.Inv.Pre, ``Theorems.Inv.Post, ``Theorems.Inv.does]
+  ``Cover.Ext, ``Cover.Seen, ``Cover.Spot, ``Cover.ByOther, ``Cover.Call.near, ``Cover.InT, ``Cover.Call.asks,
+  ``Cover.Since, ``Cover.RefAt, ``Cover.PutIn, ``Cover.Leads, ``Cover.RefT, ``Cover.Safe, ``Cover.Call.kept, ``Cover.Call.hit, ``Cover.Call.puts, ``Cover.Call.safe,
+  ``Theorems.Inv.Pre, ``Theorems.Inv.Post, ``Theorems.Inv.does]
 
 /-- G, a call: what the one called does to the memory of its caller, what is given back, what cleaning up runs,
 and what is true of a call where it is entered. -/
@@ -40,7 +42,7 @@ def g : List Name := [``ScopedBoundary.entry, ``ScopedBoundary.also, ``Steady, `
   ``ScopedCallCoreRule, ``CallFrameRule, ``Called, ``ApartEntry, ``ArgsLiveRules,
   ``CoreCleanRule, ``PendingCoreCleanRule, ``PutCarryCleanCore, ``DropCoreRule, ``EmptyVarsRule,
   ``RetCoreCleanRule, ``RetCoreFrameRule, ``SwapOldCodes, ``SwapGatherReady,
-  ``Cover.Apart, ``Cover.Rely, ``Cover.EntryPast, ``Cover.Lone, ``Cover.There, ``Cover.Firm, ``Cover.Listed]
+  ``Cover.Apart, ``Cover.Rely, ``Cover.EntryPast, ``Cover.Lone, ``Cover.There, ``Cover.Firm, ``Cover.Listed, ``Cover.Hit]
 
 /-- H, marks and arenas: `Aside` and where no node is of the arena that is written over.
 `FindReady` is H's for a way through a reference: `Ku.G.Renewed`, which the rule of calls asks too. Without one there is nothing to show. -/

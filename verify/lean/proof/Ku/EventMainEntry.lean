@@ -40,9 +40,9 @@ theorem plain_cov {g : Call} {ρ : Env} {st : St} {f : Fact}
     (hp : PlainSt st) (hv : PlainVars ρ st f)
     (made : ∃ m ∈ f.marks, m.var = START) (flags : f.flags = []) (last : f.last = []) (asked : f.asked = none)
     (own : ∀ x d k b v, g.outs x d k → st.objs[k.o]? = some b → b.val.get k.way = .ok v → v.owned = [])
-    (nums : ∃ ν, numOf ρ st ν ∧ Num.Holds f.nums ν) : Cov g ρ st f := by
+    (nums : ∃ ν, numOf ρ st ν ∧ Num.Holds f.nums ν) (since : Since g ρ st f.outs) : Cov g ρ st f := by
   have hl : ∀ {l v}, Lies g ρ st l v → refs v = [] := fun h => hp.lies h
-  refine ⟨hv.size,hv.there,?_,?_,?_,?_,?_,?_,?_,nums,.inl last,?_⟩
+  refine ⟨hv.size,hv.there,?_,?_,?_,?_,?_,?_,?_,nums,.inl last,?_,since⟩
   · intro x o b ho hb hli
     obtain ⟨h1,h2,_⟩ := hp o b hb
     refine ⟨hv.empty x o b ho hb hli,hv.full x o b ho hb hli,?_,?_,?_⟩
@@ -121,7 +121,7 @@ theorem main_entry {S : World} {c : Cx} {f : Fact} (h : MainFact S c f) (hD : S.
     · intro o b h; obtain ⟨rfl,rfl⟩ := main_obj h; exact raw_fits _ _ _
     · intro o b _ h; cases h
   refine ⟨⟨?_,?_,?_,?_⟩,?_⟩
-  · refine plain_cov (main_plain orc) ⟨?_,?_,?_,?_⟩ made flags last asked (fun _ _ _ _ _ h => h.elim) ?_
+  · refine plain_cov (main_plain orc) ⟨?_,?_,?_,?_⟩ made flags last asked (fun _ _ _ _ _ h => h.elim) ?_ ⟨fun _ _ h => by simp [mainCall] at h,fun _ h => h.elim,Nat.zero_le _⟩
     · intro x o h; cases h
     · intro x h; rw [none_] at h; cases h
     · intro x o b h; cases h

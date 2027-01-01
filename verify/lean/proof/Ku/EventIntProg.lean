@@ -70,7 +70,7 @@ def other (p : IntProg) : Theorems.Inv where
 def B (p : IntProg) : ScopedBoundary where
   M := p.M; scope := List.range p.length; other := p.other
   entry := fun k g _ => ApartEntry (p.cx k) g ∧ ∀ x d q, ¬ g.outs x d q
-  grow := by rintro k g g' ρ ⟨T,rfl,_⟩ ⟨h,o⟩; exact ⟨⟨h.one,h.noin⟩,o⟩
+  grow := by rintro k g g' ρ ⟨T,rfl,le⟩ ⟨h,o⟩; exact ⟨h.grow le,o⟩
   bound := fun k i => ((p.fn k).bound[i]?).getD []
   lit := fun k i => ((p.fn k).lit[i]?).getD none
   also := fun rest => ∀ j vs st v s, j < p.length → vs.length = (p.fn j).params.length → (∀ u ∈ vs, Simple u) → Above st.objs.length st →
@@ -279,7 +279,7 @@ theorem callStep (h : p.Checked) : p.B.KeepsCall p.pr := by
   have pre : p.B.inv.Pre (.ev k 0 (params (p.fn k).params args {st with asked := none} []).2)
       (params (p.fn k).params args {st with asked := none} []).1 := by
     refine ⟨List.mem_range.mpr hk,⟨fun x hx => ?_,fun x n hx => by rw [lit] at hx; cases hx⟩,_,⟨h1,h2,fun _ h => by cases h⟩,
-      ⟨⟨fun _ _ _ _ _ h => h.elim,fun _ _ _ _ h => h.elim fun _ h => h.1.elim⟩,fun _ _ _ h => h⟩⟩
+      ⟨⟨fun _ h => h.elim,fun _ _ _ _ _ h => h.elim,fun _ _ _ _ h => h.elim fun _ h => h.1.elim⟩,fun _ _ _ h => h⟩⟩
     obtain ⟨j,hj⟩ := List.getElem?_of_mem (bound x hx)
     exact ⟨_,(params_look (p.fn k).params args {st with asked := none} [] nodup given.size).1 j x hj⟩
   have hh := ih _ _ pre
@@ -313,7 +313,7 @@ theorem callStep (h : p.Checked) : p.B.KeepsCall p.pr := by
   | ok out =>
     obtain ⟨v,s⟩ := out
     rw [hr] at hh
-    exact hh _ ⟨h1,h2,fun _ h => by cases h⟩ ⟨⟨fun _ _ _ _ _ h => h.elim,fun _ _ _ _ h => h.elim fun _ h => h.1.elim⟩,fun _ _ _ h => h⟩
+    exact hh _ ⟨h1,h2,fun _ h => by cases h⟩ ⟨⟨fun _ h => h.elim,fun _ _ _ _ _ h => h.elim,fun _ _ _ _ h => h.elim fun _ h => h.1.elim⟩,fun _ _ _ h => h⟩
 
 theorem cleanStep : p.B.KeepsClean p.pr := by
   intro rest n _ _ st

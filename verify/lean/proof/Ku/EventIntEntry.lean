@@ -235,7 +235,7 @@ theorem int_entry {S : World} {c : Cx} {f : Fact} {k : Nat} {l : List Nat} {vs :
       · exact good.nodes o b hb hl h2
       · rfl
   refine ⟨⟨?_,?_,?_,?_⟩,?_⟩
-  · refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,.inl last,by rw [asked]; trivial⟩
+  · refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,.inl last,by rw [asked]; trivial,⟨fun _ _ h => (by cases h),fun _ h => h.elim,Nat.zero_le _⟩⟩
     · intro x o h; obtain ⟨j,hj,_⟩ := name h; exact (inl x (List.mem_of_getElem? hj)).1
     · intro x h
       have hx : x < f.vs.size := by

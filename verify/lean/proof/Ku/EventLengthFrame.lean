@@ -150,6 +150,41 @@ structure LenFrame (st st' : St) : Prop where
 
 variable {st st' : St}
 
+theorem eraseCounts_map : ∀ l : List Val, eraseCounts l = l.map eraseCount
+  | [] => rfl
+  | v :: l => by simp only [eraseCounts,List.map_cons,eraseCounts_map l]
+
+theorem parts_erase (v : Val) : parts (eraseCount v) = (parts v).map eraseCount := by
+  cases v <;> simp only [eraseCount,parts,eraseCounts_map,List.map_nil]
+
+theorem down_erase {v : Val} {p : List (Nat × Nat)} : down (eraseCount v) p = (down v p).map eraseCount := by
+  induction p generalizing v with
+  | nil => rfl
+  | cons q p ih =>
+    obtain ⟨c,n⟩ := q
+    have ht : tagOf (eraseCount v) = tagOf v := by cases v <;> rfl
+    simp only [down,ht,parts_erase,List.getElem?_map]
+    split
+    · cases (parts v)[n]? with
+      | none => rfl
+      | some u => exact ih
+    · rfl
+
+/-- The references lie where they lay when only counts of lists are others. -/
+theorem refAt_erase {v v' : Val} {p : List (Nat × Nat)} {r : Ref} (h : eraseCount v = eraseCount v') (hr : RefAt v' p r) : RefAt v p r := by
+  obtain ⟨u,h1,h2,h3⟩ := hr
+  have h4 : down (eraseCount v) p = some (eraseCount u) := by rw [h,down_erase,h1]; rfl
+  rw [down_erase] at h4
+  obtain ⟨y,h5,h6⟩ := Option.map_eq_some_iff.mp h4
+  refine ⟨y,h5,?_,by rw [← erase_refs,h6,erase_refs]; exact h3⟩
+  have h7 := congrArg parts h6
+  rw [parts_erase,parts_erase,h2] at h7
+  exact List.map_eq_nil_iff.mp h7
+
+/-- What was there before the call is as it was but for counts of lists, and those are told. -/
+def CountPast (g : Call) (st st' : St) : Prop := ∀ (o : Nat) (b b' : Obj), o < g.start → g.kept o → b.arena = none → st.objs[o]? = some b → st'.objs[o]? = some b' →
+  b'.val = b.val ∨ (eraseCount b.val = eraseCount b'.val ∧ ∃ w, g.hit o w)
+
 theorem LenFrame.read_forward (h : LenFrame st st') (hv : st.read a = .ok v) :
     ∃ v', st'.read a = .ok v' ∧ LenValue v v' := by
   obtain ⟨b,hb,hl,hget⟩ := read_get hv
@@ -195,6 +230,29 @@ theorem LenFrame.leads (h : LenFrame st st') (hn : Narrow r r') (hl : Leads st r
   obtain ⟨u,hu,hne0⟩ := hslots i n hn0 j (Nat.lt_of_lt_of_le hj hle)
   obtain ⟨u',hu',huRel⟩ := hrel.sel_forward hu
   exact ⟨u',hu',fun he => hne0 (huRel.none.mp he)⟩
+
+theorem LenFrame.since_ (h : LenFrame st st') {O O' : List (Loc × VF)} (hc : Since g ρ st O) (past : CountPast g st st')
+    (ho : ∀ l u, (l,u) ∈ O → ∃ u', (l,u') ∈ O' ∧ LessV u u') : Since g ρ st' O' := by
+  have lead : ∀ {r}, Leads st r → Leads st' r := fun h1 => h.leads (.refl _) h1
+  refine ⟨fun o b0 h0 h1 h2 => ?_,fun r hr => have ⟨h1,h2,h3,h4⟩ := hc.safe r hr; ⟨h1,h2,h3,lead h4⟩,hc.size⟩
+  obtain ⟨b,h3,h4,h5,h6,h7,h8⟩ := hc.old o b0 h0 h1 h2
+  have lt : o < g.start := Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp h0).1 hc.size
+  obtain ⟨b',k1,k2,k3,k4⟩ := h.forward o b h3
+  have more : ∀ p r, RefAt b.val p r → RefAt b0.val p r ∨ PutIn g ρ st' O' o p r := fun p r hr =>
+    (h8 p r hr).imp id (.imp id (.imp id fun ⟨l,m,e1,e2,e3,e4,⟨u,e5,e6⟩,e7⟩ => by
+      obtain ⟨u',e8,e9⟩ := ho l u e5
+      refine ⟨l,m,e1,e2,e3,e4,⟨u',e8,by rw [e9.1]; exact e6⟩,fun fine hot => lead (e7 (fun v w hv hw => ?_) hot)⟩
+      obtain ⟨v',i1,i2⟩ := ho l v hv
+      rcases i2.2.2 with i3 | ⟨w',i3⟩
+      · exact fine v' w i1 (i3.trans hw)
+      · exact fine v' w' i1 i3))
+  refine ⟨b',k1,k3.trans h4,k2.trans h5,fun e e' => h6 e (k4.none.mp e'),fun nh => ?_,fun p r hr => ?_⟩
+  · rcases past o b b' lt h1 h4 h3 k1 with e | ⟨_,w,e⟩
+    · rw [e]; exact h7 nh
+    · exact absurd e (nh w)
+  · rcases past o b b' lt h1 h4 h3 k1 with e | ⟨e,_⟩
+    · exact more p r (e ▸ hr)
+    · exact more p r (refAt_erase e hr)
 
 theorem LenFrame.reach (h : LenFrame st st') (hn : Narrow r r')
     (hk : Reach st' r' k') : ∃ k, Reach st r k ∧ Narrow k k' := by

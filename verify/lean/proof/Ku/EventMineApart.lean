@@ -51,13 +51,26 @@ theorem mine_from_unique {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {s
 written variable or event. They belong to G, not a per-write Apart
 assumption. -/
 structure ApartEntry (c : Cx) (g : Call) : Prop where
+  safe : ∀ r, g.safe r → RefT g.S g.T r ∧ r.o < g.start ∧ r.o < g.T.n
   one : ∀ x d k k', c.exact (.out x d) = true → g.outs x d k → g.outs x d k' → k = k' ∧ d < 2
   noin : ∀ x d l m, g.firm x d l → (.out x d, m) ∉ g.inner
+
+theorem ApartEntry.grow {c : Cx} {g : Call} {U : Objs} (h : ApartEntry c g) (le : Objs.le g.T U) : ApartEntry c {g with T := U} :=
+  ⟨fun r hr => by
+    obtain ⟨h1,h2,h3⟩ := h.safe r hr
+    refine ⟨?_,h2,Nat.lt_of_lt_of_le h3 le.1⟩
+    unfold RefT at h1 ⊢
+    show ∀ e, Ext r e → ∃ t, tyAt g.S.D (U r.o).ty (r.way ++ e) = some t
+    rw [le.2 _ h3]; exact h1,h.one,h.noin⟩
 
 theorem apart_mine {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} {d : List Nat}
     {x : Nat} {es : List Nat} (ht : TypCore c g ρ st) (live : Live S g k ρ st d)
     (mine : g.mine x = true) (entry : ApartEntry c g) : Apart c g ρ {loc := .var x} es := by
-  refine ⟨?_,?_,?_,entry.one,entry.noin,?_,?_⟩
+  have high : ∀ a : Base.At, Way g ρ {loc := .var x} false a.o a.way → ¬ a.o < g.start := by
+    rintro a ⟨k, _, _, h, e, _⟩ lt
+    have := live.locals x k.o h.1
+    rw [mine, ite_eq_left rfl, e] at this; omega
+  refine ⟨fun a h lt => absurd lt (high a h),fun a _ h _ r hr => ⟨(entry.safe r hr).1, fun e => absurd (e ▸ (entry.safe r hr).2.1) (high a h)⟩,?_,?_,?_,entry.one,entry.noin,?_,?_⟩
   · intro y a my ha l b hb eq
     exact mine_from_unique ht live my ha hb eq
   · intro y a ha b hb eq

@@ -226,7 +226,8 @@ theorem absent_went_cov {g : Call} {ρ : Env} {st : St} {x : Nat}
     (hw : Went x f f') (aside : Aside g ρ st f') :
     Cov g ρ st f' := by
   obtain ⟨r1,r2,r3,r4⟩ := hw.rest
-  refine ⟨by rw [hw.size]; exact hc.size,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_⟩
+  refine ⟨by rw [hw.size]; exact hc.size,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_,
+    hc.since.same fun l u hu => have ⟨u',h1,h2,_⟩ := hw.outs l u hu; ⟨u',h1,by rw [h2.1]; exact fun _ h => h,fun w e => h2.2.2.elim (fun e' => ⟨w,e'.trans e⟩) id⟩⟩
   · intro y hy
     have hn : y ≠ x := by rintro rfl; exact hw.it hy
     exact hc.there y (by rw [← has_of_less (hw.vs y hn).1 (.inl hy)]; exact hy)

@@ -119,6 +119,16 @@ structure Call where
   S : World
   /-- the type of each object -/
   T : Objs
+  /-- **What the caller is promised** (`Since`): the objects as they were when this call began -/
+  began : List Obj := []
+  /-- of these: a variable that a closure has is written by its name -/
+  kept : Nat → Prop := fun _ => True
+  /-- the places that are written for the caller, as this function tells it (`Sum.writes`) -/
+  hit : Nat → List Sel → Prop := fun _ _ => True
+  /-- what it tells of what it puts somewhere (`Sum.stores`) -/
+  puts : Loc → Loan → Prop := fun _ _ => True
+  /-- the references that none of these writes breaks, and that lead somewhere when it begins -/
+  safe : Ref → Prop := fun _ => False
 /-- By `d` references `x` may lead to this place by somebody else's hands. -/
 def Call.firm (g : Call) (x d : Nat) (l : Loc) : Prop := ∃ a, g.near x d a ∧ a.loc = l
 variable (g : Call) (ρ : Env) (st : St)
@@ -221,6 +231,47 @@ def mineOf (g : Call) : Loc → Bool | .var x => g.mine x | _ => false
 def Tells (a : Loan) (r : Ref) : Prop := Way g ρ a r.s.isSome r.o r.way ∧ (Still a.loc → insides a.way = []) ∧ (mineOf g a.loc = false → ∀ m ∈ insides a.way, (a.loc, m) ∈ g.inner)
 /-- There is something where it leads; of a slice: each of its elements, also those of a list that do not count any more. -/
 def Leads (r : Ref) : Prop := ∃ v, st.read { o := r.o, way := r.way } = .ok v ∧ v ≠ .none ∧ ∀ i n, r.s = some (i, n) → ∀ j, j < n → ∃ y, v.sel (.idx (i + j)) = .ok y ∧ y ≠ .none
+/-- What a value is made of. -/
+def parts : Val → List Val
+  | .tup l | .alt _ l | .own _ l | .list l _ => l
+  | _ => []
+/-- Which variant it is, and one more. -/
+def tagOf : Val → Nat | .alt t _ => t + 1 | _ => 0
+/-- The part of it at this place: a place is named by the variant and the number of the part, whatever the step is called. -/
+def down : Val → List (Nat × Nat) → Option Val
+  | v, [] => some v
+  | v, (c, n) :: p => if c = tagOf v then match (parts v)[n]? with | some u => down u p | none => none else none
+/-- This step goes there. -/
+def sits : Sel → Nat × Nat → Prop | .part n, q | .idx n, q => q.2 = n | .in_ t n _, q => q = (t + 1, n)
+/-- This place is where that way leads, or in it. -/
+def Covers : List Sel → List (Nat × Nat) → Prop
+  | [], _ => True
+  | s :: w, q :: p => sits s q ∧ Covers w p
+  | _ :: _, [] => False
+theorem covers_app : ∀ {a b : List Sel} {p : List (Nat × Nat)}, Covers (a ++ b) p → Covers a p
+  | [], _, _, _ => by unfold Covers; trivial
+  | _ :: _, _, [], h => h.elim
+  | _ :: _, _, _ :: _, h => ⟨h.1, covers_app h.2⟩
+/-- The reference at this place of a value. -/
+def RefAt (v : Val) (p : List (Nat × Nat)) (r : Ref) : Prop := ∃ u, down v p = some u ∧ parts u = [] ∧ r ∈ refs u
+/-- This place is one where the caller's references lead. -/
+def PutAt (l : Loc) (o : Nat) (p : List (Nat × Nat)) : Prop := match l with
+  | .out x d => ∃ k, g.outs x d k ∧ k.o = o ∧ Covers k.way p
+  | _ => False
+/-- The judge knows of this loan that it is there. -/
+def HeldAt (f : List (Loc × VF)) (l : Loc) (m : Loan) : Prop := ∃ u, (l, u) ∈ f ∧ m ∈ u.loans
+/-- What is put there by this name is good still. -/
+def FineAt (f : List (Loc × VF)) (l : Loc) : Prop := ∀ u w, (l, u) ∈ f → u.has ≠ .bad w
+/-- It was put there since, as it is told. -/
+def PutIn (f : List (Loc × VF)) (o : Nat) (p : List (Nat × Nat)) (r : Ref) : Prop := Firm g r ∨ (g.T r.o).node = true ∨
+  ∃ l m, g.puts l m ∧ PutAt g l o p ∧ Tells g ρ m r ∧ r.o < g.start ∧ HeldAt f l m ∧ (FineAt f l → g.hot m.loc → Leads st r)
+/-- **What is so of what was there before the call**: it is there still; where no write is told it is as it was; each reference in it is an
+old one, or one that it tells to have put there; and what no told write breaks leads somewhere still. -/
+structure Since (f : List (Loc × VF)) : Prop where
+  old : ∀ (o : Nat) (b0 : Obj), g.began[o]? = some b0 → g.kept o → b0.arena = none → ∃ b : Obj, st.objs[o]? = some b ∧ b.arena = none ∧ b.live = b0.live ∧ (b0.val ≠ .none → b.val ≠ .none) ∧
+    ((∀ w, ¬ g.hit o w) → b.val = b0.val) ∧ ∀ p r, RefAt b.val p r → RefAt b0.val p r ∨ PutIn g ρ st f o p r
+  safe : ∀ r, g.safe r → r.o < g.start ∧ g.kept r.o ∧ (g.T r.o).node = false ∧ Leads st r
+  size : g.began.length ≤ g.start
 /-- By nodes alone it goes on to there. -/
 inductive Reach : Ref → Ref → Prop
   | here : Reach r r
@@ -285,6 +336,8 @@ structure Cov (f : Fact) : Prop where
   nums : ∃ ν, numOf ρ st ν ∧ Num.Holds f.nums ν
   last : f.last = [] ∨ ∃ l t o, (l, t) ∈ f.last ∧ Is g ρ st l o ∧ st.last = arena o t
   asked : Asked g ρ st f.asked
+  /-- what the caller is promised of what was there before -/
+  since : Since g ρ st f.outs
 /-- What it is that a variable has. -/
 theorem var_ok (h : st.var ρ x = .ok v) : ∃ o b, ρ.lookup x = some o ∧ st.objs[o]? = some b ∧ b.live = true ∧ v = b.val := by
   simp only [St.var, Env.obj, bind, Got.bind] at h
@@ -305,6 +358,30 @@ theorem var_ok (h : st.var ρ x = .ok v) : ∃ o b, ρ.lookup x = some o ∧ st.
       · rw [ite_eq_right hl] at h; simp at h
 /-! ## Less is known: nothing is lost where ways meet -/
 variable {g ρ st}
+theorem Since.fact (h : Since g ρ st f) (k : ∀ l, FineAt f' l → FineAt f l) (k' : ∀ l m, HeldAt f l m → HeldAt f' l m) : Since g ρ st f' :=
+  ⟨fun o b0 h0 h1 h2 => have ⟨b, h3, h4, h5, h6, h7, h8⟩ := h.old o b0 h0 h1 h2
+    ⟨b, h3, h4, h5, h6, h7, fun p r hr => (h8 p r hr).imp id (.imp id (.imp id fun ⟨l, m, k1, k2, k3, k4, k5, k6⟩ => ⟨l, m, k1, k2, k3, k4, k' l m k5, fun e => k6 (k l e)⟩))⟩, h.safe, h.size⟩
+/-- It knows of what is put behind names what it knew. -/
+theorem Since.same (h : Since g ρ st f) (k : ∀ l u, (l, u) ∈ f → ∃ u', (l, u') ∈ f' ∧ (∀ m ∈ u.loans, m ∈ u'.loans) ∧ ∀ w, u.has = .bad w → ∃ w, u'.has = .bad w) : Since g ρ st f' :=
+  h.fact (fun l e u w hu hw => have ⟨u', h1, _, h3⟩ := k l u hu; have ⟨w', h4⟩ := h3 w hw; e u' w' h1 h4)
+    fun l _ ⟨u, hu, hm⟩ => have ⟨u', h1, h2, _⟩ := k l u hu; ⟨u', h1, h2 _ hm⟩
+/-- Names may stand for something else, if what is known to be told is told still. -/
+theorem Since.env (h : Since g ρ st f) (k : ∀ l m r, HeldAt f l m → Tells g ρ m r → Tells g ρ' m r) : Since g ρ' st f :=
+  ⟨fun o b0 h0 h1 h2 => have ⟨b, h3, h4, h5, h6, h7, h8⟩ := h.old o b0 h0 h1 h2
+    ⟨b, h3, h4, h5, h6, h7, fun p r hr => (h8 p r hr).imp id (.imp id (.imp id fun ⟨l, m, k1, k2, k3, k4, k5, k6⟩ => ⟨l, m, k1, k2, k l m r k5 k3, k4, k5, k6⟩))⟩, h.safe, h.size⟩
+/-- What was there before is as it was. -/
+theorem Since.keep (h : Since g ρ st f) (k : ∀ (o : Nat) b, o < g.start → g.kept o → b.arena = none → st.objs[o]? = some b → ∃ b', st'.objs[o]? = some b' ∧ b'.arena = none ∧ b'.live = b.live ∧ b'.val = b.val)
+    (ho : ∀ l u, (l, u) ∈ f → ∃ u', (l, u') ∈ f' ∧ (∀ m ∈ u.loans, m ∈ u'.loans) ∧ ∀ w, u.has = .bad w → ∃ w, u'.has = .bad w)
+    (hl : ∀ r : Ref, r.o < g.start → (g.T r.o).node = false → g.kept r.o ∨ (∃ l m, Tells g ρ m r ∧ g.hot m.loc ∧ HeldAt f l m ∧ FineAt f' l) → Leads st r → Leads st' r) : Since g ρ st' f' := by
+  refine ⟨fun o b0 h0 h1 h2 => ?_, fun r hr => have ⟨h1, h2, h3, h4⟩ := h.safe r hr; ⟨h1, h2, h3, hl r h1 h3 (.inl h2) h4⟩, h.size⟩
+  obtain ⟨b, h3, h4, h5, h6, h7, h8⟩ := h.old o b0 h0 h1 h2
+  have lt : o < g.start := Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp h0).1 h.size
+  obtain ⟨b', k1, k2, k3, k4⟩ := k o b lt h1 h4 h3
+  refine ⟨b', k1, k2, k3.trans h5, by rw [k4]; exact h6, by rw [k4]; exact h7, fun p r hr => ?_⟩
+  by_cases hn : (g.T r.o).node = true
+  · exact .inr (.inr (.inl hn))
+  refine (h8 p r (k4 ▸ hr)).imp id (.imp id (.imp id fun ⟨l, m, k1, k2, k3, k4, k5, k6⟩ => ⟨l, m, k1, k2, k3, k4, have ⟨u, h1, h2⟩ := k5; have ⟨u', h3, h4, _⟩ := ho l u h1; ⟨u', h3, h4 m h2⟩, fun e e' =>
+    hl r k4 (by simpa using hn) (.inr ⟨l, m, k3, e', k5, e⟩) (k6 (fun u w hu hw => have ⟨u', h1, _, h3⟩ := ho l u hu; have ⟨w', h4⟩ := h3 w hw; e u' w' h1 h4) e')⟩))
 theorem has_join {a b : Has} (h : a.join b = a) : (a = .none → b = .none) ∧ (a = .full → b = .full) ∧ (a = .maybe → b = .none ∨ b = .full ∨ b = .maybe) := by
   cases a <;> cases b <;> simp_all [Has.join]
 theorem val_has {a b : VF} (h1 : a.has.join b.has = a.has) (h2 : ∀ l ∈ b.loans, l ∈ a.loans) (h3 : ∀ k ∈ b.codes, k ∈ a.codes)
@@ -353,7 +430,7 @@ theorem cov_has {a b : Fact} (h : a.has b = true) (hs : a.vs.size = b.vs.size) (
     · rcases h1.1.1.1.2 with h2 | h2
       · exact .inl h2
       · exact .inr (sub_mem h2.2)
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hs]; exact hb.size
   · intro x hx
     by_cases hn : x < b.vs.size
@@ -455,4 +532,13 @@ theorem cov_has {a b : Fact} (h : a.has b = true) (hs : a.vs.size = b.vs.size) (
     rcases hasked with e | e
     · rw [e]; trivial
     · rw [e]; exact hb.asked
+  · refine hb.since.same fun l u hu => ?_
+    have := all_mem houts _ hu
+    simp only [List.any_eq_true, Bool.and_eq_true, beq_iff_eq] at this
+    obtain ⟨⟨k, v⟩, hv, rfl, h2⟩ := this
+    refine ⟨v, hv, sub_mem h2.1.1.2, fun w hw => ?_⟩
+    have h2 := h2.1.1.1
+    rw [hw] at h2
+    cases e : v.has <;> rw [e] at h2 <;> simp [Has.join] at h2
+    exact ⟨_, rfl⟩
 end Ku.Cover

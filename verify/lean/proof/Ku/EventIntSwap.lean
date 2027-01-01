@@ -43,7 +43,7 @@ theorem int_lone {S : World} {c : Cx} {g : Call} {k : Nat} {ρ : Env} {st : St} 
     · omega
     · rw [text] at h; cases h
     · rw [node] at h; cases h
-  refine ⟨ho,fun z hz => live.injective z y o hz ho,?_,firm⟩
+  refine ⟨ho,fun lt => absurd lt (by have := live.locals y o ho; rw [mine] at this; exact Nat.not_lt.mpr this),fun z hz => live.injective z y o hz ho,?_,firm⟩
   intro l r _ hf e
   cases l with
   | var z => rw [live.injective z y o (e ▸ hf.1) ho]

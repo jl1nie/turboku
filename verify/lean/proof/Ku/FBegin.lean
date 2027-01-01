@@ -132,7 +132,8 @@ theorem new_begin_rebind {g : Call} {ρ : Env} {st : St} {x : Nat} {v : Val}
   have hx' : x < mid.vs.size := by rwa [hw.size]
   have other : ∀ y, y ≠ x → ((mid.vs.setIfInBounds x (initialVF v)).getD y {}) = mid.vs.getD y {} :=
     fun y hy => by rw [getD_set, ite_eq_right (fun h => hy h.1.symm)]
-  refine ⟨?_,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_⟩
+  refine ⟨?_,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_,
+    new_since (hc.since.env fun l m _ ⟨u,hu,hm⟩ => new_tells_other (outOff l u hu m hm)) fun l u hu => have ⟨u',h1,h2,_⟩ := hw.outs l u hu; ⟨u',h1,h2⟩⟩
   · intro y o hy
     simp only [Array.size_setIfInBounds, hw.size]
     by_cases h : y = x

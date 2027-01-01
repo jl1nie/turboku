@@ -217,7 +217,7 @@ theorem Enters.clear (h : Enters c c' g k ρ st f d k' l vs used B) (cl : Clear 
     · exact h1
     · exfalso
       obtain ⟨v', e', g0⟩ := zo
-      have tw_ := told_writes clo (wro p hp z hz) g0 hes
+      have tw_ := told_writes clo (wro p hp z hz) g0
       have hk2 : g.outs v e5 k2 := by
         rcases from_cases i1 with ⟨_, e, _⟩ | ⟨_, _, e, i⟩ | ⟨_, _, _, _, _, i⟩ | ⟨_, i, _⟩
         · rw [g1] at e; cases e
@@ -226,7 +226,11 @@ theorem Enters.clear (h : Enters c c' g k ρ st f d k' l vs used B) (cl : Clear 
         · exact absurd (i2 ▸ i) hh
       exact cl.base _ tw_ z ρ k0.o way rfl (fun e => by rw [if_pos e]) ⟨_, _, g0⟩ hh hr v e5 k2 (g1 ▸ hoty) hk2 i2 (fun h => ne ⟨h.1.trans g1.symm, h.2⟩) w1 k1 rb1 tw h1
         (by rw [h2]; exact und_cut (hk ▸ hu) (und_len hu hk)) h2 (by rw [i2]; exact htw) m h3 hes
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ⟨fun o ho _ => .inl ho, fun p hp x d k e ho _ => .inr ⟨p, hp, x, d, k, e, ho, rfl⟩⟩, fun r hr => ?_, ?_⟩
+  rotate_right 2
+  · obtain ⟨h1, h2, h3, _, h5⟩ := hr
+    exact ⟨h1, fun h => h2 ((hard' h1).mp h), (by unfold RefT at h3 ⊢; rw [hT h1]; exact h3), h5⟩
+  rotate_left 1
   · intro x e r r' he h1 h2
     match e with
     | 0 => exact h1.elim
@@ -296,7 +300,7 @@ theorem Enters.clear (h : Enters c c' g k ρ st f d k' l vs used B) (cl : Clear 
     · obtain ⟨o1, v, e5, g1⟩ := two hr' ht rfl hh el
       have h1 := up p hp hz hes hr' ht hoty hh o1 ⟨v, e5, g1⟩ (fun h => el h.1) hw hu hk htw hm
       obtain ⟨v', e', g0⟩ := o1
-      have tw_ := told_writes clo told g0 hes
+      have tw_ := told_writes clo told g0
       obtain ⟨⟨k2, t2, r2, i1, i2, i3, i4, i5, i6⟩, _, i7⟩ := ht
       have hk2 : g.outs v e5 k2 := by
         rcases from_cases i1 with ⟨_, e, _⟩ | ⟨_, _, e, i⟩ | ⟨_, _, _, _, _, i⟩ | ⟨_, i, _⟩
@@ -325,7 +329,7 @@ theorem Enters.clear (h : Enters c c' g k ρ st f d k' l vs used B) (cl : Clear 
         simp only [clash, hesT, deep] at nocl
         rw [el] at ex; simp [el, ex] at nocl
     · obtain ⟨⟨v', e', g0⟩, v, e5, g1⟩ := two hr' ht rfl hh el
-      have tw_ := told_writes clo told g0 hes
+      have tw_ := told_writes clo told g0
       -- The same place, looked up for what it has inside.
       obtain ⟨a, ha, hae⟩ : ∃ a ∈ B { loc := .out x e }, a.loc = y.loc := by
         have : (y.loc, y.way) ∈ (B { loc := .out x e, w := true }).map fun a => (a.loc, a.way) := List.mem_map_of_mem hy

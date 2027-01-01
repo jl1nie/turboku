@@ -9,9 +9,6 @@ namespace Ku.G
 open Ku.Base Ku.Judge Ku.Cover Ku.Event Ku.Event.Revised
 set_option autoImplicit true
 
-/-- Somebody else may have led to it: a global variable, a text, a node. -/
-def Hard (g : Call) (o : Nat) : Prop := o < g.globs ∨ (g.T o).text = true ∨ (g.T o).node = true
-theorem firm_hard (h : Firm g k) : Hard g k.o := h.1
 /-- This loan leads here, or to what it is in. -/
 def Reaches (g : Call) (ρ : Env) (q : Loan) (o : Nat) (way : List Sel) : Prop := ∃ b w0 rest, Way g ρ q b o w0 ∧ way = w0 ++ rest ∧ (b = true → ∃ i r, rest = .idx i :: r)
 /-- **The promise.** -/
@@ -23,6 +20,9 @@ structure Clear (c : Cx) (g : Call) : Prop where
   base : ∀ p ∈ c.said.writes, ∀ (q : Loan) (ρ : Env) (o : Nat) (way : List Sel), q.loc = p.1 → (c.exact q.loc = true → q.way = p.2.1) → (∃ x' d', q.loc = .out x' d') → ¬ Hard g o → Reaches g ρ q o way →
     ∀ x d k0, g.hot (.out x d) → g.outs x d k0 → k0.o = o → ¬(q.loc = .out x d ∧ c.exact q.loc = true) →
     ∀ e k1 rb tw, (e = [] ∨ k0.s.isSome = true ∧ ∃ i, e = [.idx i]) → Und way (k0.way ++ e) rb → k0.way ++ e = k1 ++ rb → tyAt g.S.D (g.T k0.o).ty k1 = some tw → ∀ m ∈ marksOf g.S.D tw rb, m ∉ p.2.2
+  /-- what the caller is promised of what was there before -/
+  hit : (∀ o, Hard g o → ∀ w, g.hit o w) ∧ ∀ p ∈ c.said.writes, ∀ x d k, p.1 = .out x d → g.outs x d k → ∀ w, g.hit k.o w
+  spare : ∀ r, g.safe r → r.o < g.start ∧ ¬ Hard g r.o ∧ RefT g.S g.T r ∧ Spared c g r
   other : ∀ p ∈ c.said.writes, ∀ (q : Loan) (ρ : Env) (o : Nat) (way : List Sel), q.loc = p.1 → (c.exact q.loc = true → q.way = p.2.1) → (∃ x' d', q.loc = .out x' d') → ¬ Hard g o → Reaches g ρ q o way →
     ∀ x d k0, g.hot (.out x d) → g.outs x d k0 → k0.o = o → q.loc ≠ .out x d → ∀ w r, Und way (k0.way ++ w) r → ∀ m, (.out x d, m) ∈ g.inner → m ∉ p.2.2
 
@@ -68,22 +68,53 @@ theorem not_hard {S : World} (ht : TypCore c g ρ st) (live : Live S g k ρ st d
   · cases no .text ⟨h, rfl, rfl⟩
   · cases no .node ⟨h, plain_nil rfl rfl⟩
 /-- What it says of itself when it changes this. -/
-theorem told_writes {q : Loan} {es : List Nat} (clo : ∀ x y, cloB c (.out x y) = false) (h : Ku.Cover.Told c q (.of es)) (e : q.loc = .out x y) (hm : m ∈ es) :
+theorem told_writes {q : Loan} {es : List Nat} (clo : ∀ x y, cloB c (.out x y) = false) (h : Ku.Cover.Told c q (.of es)) (e : q.loc = .out x y) :
     (q.loc, (if c.exact q.loc = true then q.way else []), es) ∈ c.said.writes := by
-  have hof : Hit.of es = .turn es := by unfold Hit.of; cases es <;> first | rfl | simp at hm
-  rw [hof] at h
-  rcases h with h | h | h | h
-  · cases h
-  · rw [e] at h; cases h
-  · rw [e, clo] at h; cases h
-  · exact h
+  cases es with
+  | nil =>
+    have hof : Hit.of [] = .value := rfl
+    rw [hof] at h
+    rcases h with h | h | h | h
+    · cases h
+    · rw [e] at h; cases h
+    · rw [e, clo] at h; cases h
+    · exact h
+  | cons m es =>
+    have hof : Hit.of (m :: es) = .turn (m :: es) := rfl
+    rw [hof] at h
+    rcases h with h | h | h | h
+    · cases h
+    · rw [e] at h; cases h
+    · rw [e, clo] at h; cases h
+    · exact h
 /-- **What a write needs.** -/
 theorem clear_apart {S : World} {q : Loan} {es : List Nat} (cl : Clear c g) (ht : TypCore c g ρ st) (live : Live S g k ρ st d)
     (solo : ∀ x o, ρ.lookup x = some o → g.mine x = true) (clo : ∀ x y, cloB c (.out x y) = false) (told : (∃ x y, q.loc = .out x y) → Ku.Cover.Told c q (.of es)) : Apart c g ρ q es := by
   have vars := not_hard ht live solo
   have uniq : ∀ x a, From g ρ (.var x) a → ∀ l b, From g ρ l b → b.o = a.o → l = .var x := fun x a h l b h' e => mine_from_unique ht live (solo x _ h.1) h h' e
   have reach : ∀ {a : Base.At}, Way g ρ q false a.o a.way → Reaches g ρ q a.o a.way := fun h => ⟨false, _, [], h, by simp, fun e => by cases e⟩
-  refine ⟨fun x a _ h l b h' e => uniq x a h l b h' e, fun x a h b h' e => uniq x a h _ b h' e, fun x a _ h l b _ h' e => uniq x a h l b h' e, cl.one, cl.noin, ?_, ?_⟩
+  have high : ∀ {a : Base.At}, Way g ρ q false a.o a.way → a.o < g.start → Hard g a.o ∨ ∃ x d k, q.loc = .out x d ∧ g.outs x d k ∧ k.o = a.o := by
+    rintro a ⟨k0, _, _, h1, h2, _⟩ lt
+    rcases from_cases h1 with ⟨x, _, g1, _⟩ | ⟨x, d, e, g1⟩ | ⟨_, _, _, _, _, g1⟩ | ⟨_, g1, _⟩
+    · have := live.locals x _ g1
+      rw [solo x _ g1, if_pos rfl] at this; omega
+    · exact .inr ⟨x, d, k0, e, g1, h2⟩
+    · exact .inl (h2 ▸ g1.1)
+    · exact .inl (h2 ▸ g1)
+  have novar : ∀ {a : Base.At}, Way g ρ q false a.o a.way → a.o < g.start → ∀ x, q.loc ≠ .var x := by
+    rintro a ⟨k0, _, _, h1, h2, _⟩ lt x e
+    rw [e] at h1
+    have := live.locals x _ h1.1
+    rw [solo x _ h1.1, if_pos rfl] at this; omega
+  refine ⟨fun a hw lt _ => ⟨?_, novar hw lt⟩, fun a tw hw et r hr => ?_, fun x a _ h l b h' e => uniq x a h l b h' e, fun x a h b h' e => uniq x a h _ b h' e, fun x a _ h l b _ h' e => uniq x a h l b h' e, cl.one, cl.noin, ?_, ?_⟩
+  · rcases high hw lt with h | ⟨x, d, k0, e, h1, h2⟩
+    · exact cl.hit.1 _ h _
+    · rw [← h2]; exact cl.hit.2 _ (told_writes clo (told ⟨_, _, e⟩) e) x d k0 e h1 _
+  · obtain ⟨h1, h2, h3, h4⟩ := cl.spare r hr
+    refine ⟨h3, fun eo e he k1 rb hu hk ht m hm => ?_⟩
+    rcases high hw (eo ▸ h1) with h | ⟨x, d, k0, e1, _⟩
+    · exact absurd (eo ▸ h) h2
+    · rw [et]; exact h4 _ (told_writes clo (told ⟨_, _, e1⟩) e1) q ρ a tw rfl (fun e => by simp [e]) hw eo e he k1 rb hu hk ht m hm
   · intro mine a hw x d k0 hot ho ho' ne e k1 rb tw he hu hk htw m hm hes
     by_cases hh : Hard g k0.o
     · have := (cl.hard x d k0 ho hh).1 hot e he
@@ -92,7 +123,7 @@ theorem clear_apart {S : World} {q : Loan} {es : List Nat} (cl : Clear c g) (ht 
     · obtain ⟨kq, t, r, h1, h2, _⟩ := id hw
       rcases from_cases h1 with ⟨x, e1, g1, _⟩ | ⟨x', d', e1, g1⟩ | ⟨_, _, _, _, _, g2⟩ | ⟨_, g1, _⟩
       · rw [e1] at mine; exact absurd (solo x _ g1) (by simpa [mineOf] using mine)
-      · have tw_ := told_writes clo (told ⟨_, _, e1⟩) e1 hes
+      · have tw_ := told_writes clo (told ⟨_, _, e1⟩) e1
         exact cl.base _ tw_ q ρ a.o a.way rfl (fun e => by simp [e]) ⟨_, _, e1⟩ (ho' ▸ hh) (reach hw) x d k0 hot ho ho' ne e k1 rb tw he hu hk htw m hm hes
       · exact hh (ho' ▸ h2 ▸ g2.1)
       · exact hh (ho' ▸ h2 ▸ g1)
@@ -106,7 +137,7 @@ theorem clear_apart {S : World} {q : Loan} {es : List Nat} (cl : Clear c g) (ht 
       · obtain ⟨kq, t', r', i1, i2, _⟩ := id hw
         rcases from_cases i1 with ⟨y, e2, g2, _⟩ | ⟨x', d', e2, g2⟩ | ⟨_, _, _, _, _, g3⟩ | ⟨_, g2, _⟩
         · rw [e2] at mine; exact absurd (solo y _ g2) (by simpa [mineOf] using mine)
-        · have tw_ := told_writes clo (told ⟨_, _, e2⟩) e2 hes
+        · have tw_ := told_writes clo (told ⟨_, _, e2⟩) e2
           exact cl.other _ tw_ q ρ a.o a.way rfl (fun e => by simp [e]) ⟨_, _, e2⟩ (hb ▸ h2 ▸ hh) (reach hw) x d k0 (e1 ▸ hot) g1 (h2.trans hb) (fun e => ne (e1.trans e.symm)) (r0 ++ e) r
             (by rw [← List.append_assoc, ← h3]; exact hu) m (e1 ▸ hin) hes
         · exact hh (by rw [h2, hb, ← i2]; exact g3.1)

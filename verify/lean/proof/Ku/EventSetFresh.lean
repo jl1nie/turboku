@@ -51,7 +51,8 @@ theorem fresh_gets_cov {c : Cx} {g : Call} {ρ : Env} {st : St}
   have other : ∀ y, y ≠ x → f'.vs.getD y {} = mid.vs.getD y {} := by
     intro y hy
     rw [got1.vs,getD_set,ite_eq_right (fun h => hy h.1.symm)]
-  refine ⟨?_,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_⟩
+  refine ⟨?_,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_,
+    (new_since hc.since fun l u hu => by rw [got1.outs]; exact weak.outs l u hu).env fun _ _ _ _ => new_tells fresh⟩
   · intro y o hy
     rw [got1.vs,Array.size_setIfInBounds,weak.size]
     by_cases h : y = x

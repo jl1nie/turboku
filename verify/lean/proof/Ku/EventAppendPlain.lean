@@ -46,7 +46,8 @@ theorem append_ofNode_old {st : St} {r : Ref} {u : Val} (h : OfNode st r) : OfNo
 theorem append_plain_cov {g : Call} {ρ : Env} {st : St} {u : Val} {f : Fact}
     (h : Cov g ρ st f) (bound : NewBoundary g ρ st)
     (aside : Aside g ρ (newSt st u) f) : Cov g ρ (newSt st u) f := by
-  refine ⟨h.size,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_⟩
+  refine ⟨h.size,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_,
+    new_since h.since fun _ u hu => ⟨u,hu,.refl⟩⟩
   · intro x hx
     obtain ⟨o,b,ho,hb,hl⟩ := h.there x hx
     exact ⟨o,b,ho,new_obj_forward hb,hl⟩

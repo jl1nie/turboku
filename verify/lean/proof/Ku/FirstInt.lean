@@ -31,7 +31,7 @@ def intCalls : Calls where
       | .vars [] _ => s = st
       | _ => True }
   entry := fun k g _ => ApartEntry (cx p C k) g ∧ ∀ x d q, ¬ g.outs x d q
-  grow := by rintro k g g' ρ ⟨T,rfl,_⟩ ⟨h,o⟩; exact ⟨⟨h.one,h.noin⟩,o⟩
+  grow := by rintro k g g' ρ ⟨T,rfl,le⟩ ⟨h,o⟩; exact ⟨h.grow le,o⟩
   also := fun rest => ∀ j vs st v s, j ∈ functionScope p → vs.length = (fn p j).params.length → (∀ u ∈ vs, Simple u) → Above st.objs.length st →
     rest (.call j vs []) st = .ok (v,s) → Calm st.objs.length st s
 
@@ -172,7 +172,7 @@ theorem int_call (h : intOk p C = true) (a : accepts p C = true) : (IB p C).Keep
   have pre : (IB p C).inv.Pre (.ev k 0 (params (fn p k).params args {st with asked := none} []).2)
       (params (fn p k).params args {st with asked := none} []).1 := by
     refine ⟨hk,⟨fun x hx => ?_,fun x n hx => by rw [show (IB p C).lit k 0 = none from lit] at hx; cases hx⟩,_,⟨h1,h2,fun _ h => by cases h⟩,
-      ⟨⟨fun _ _ _ _ _ h => h.elim,fun _ _ _ _ h => h.elim fun _ h => h.1.elim⟩,fun _ _ _ h => h⟩⟩
+      ⟨⟨fun _ h => h.elim,fun _ _ _ _ _ h => h.elim,fun _ _ _ _ h => h.elim fun _ h => h.1.elim⟩,fun _ _ _ h => h⟩⟩
     obtain ⟨j,hj⟩ := List.getElem?_of_mem (bound x hx)
     exact ⟨_,(params_look (fn p k).params args {st with asked := none} [] nodup given.size).1 j x hj⟩
   have hh := ih _ _ pre
@@ -206,7 +206,7 @@ theorem int_call (h : intOk p C = true) (a : accepts p C = true) : (IB p C).Keep
   | ok out =>
     obtain ⟨v,s⟩ := out
     rw [hr] at hh
-    exact hh _ ⟨h1,h2,fun _ h => by cases h⟩ ⟨⟨fun _ _ _ _ _ h => h.elim,fun _ _ _ _ h => h.elim fun _ h => h.1.elim⟩,fun _ _ _ h => h⟩
+    exact hh _ ⟨h1,h2,fun _ h => by cases h⟩ ⟨⟨fun _ h => h.elim,fun _ _ _ _ _ h => h.elim,fun _ _ _ _ h => h.elim fun _ h => h.1.elim⟩,fun _ _ _ h => h⟩
 
 theorem int_runs (h : intOk p C = true) (a : accepts p C = true) (n : Nat) : (intCalls p C).also (Base.run (pr p C) n) := fun _ _ _ _ _ hj hl hs ha hr =>
   ((run_keeps (int_pr h) n).call (pr_fn (fun_ok a hj).1) hl hs ha hr).1

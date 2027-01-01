@@ -11,8 +11,7 @@ set_option autoImplicit true
 def firstOf (l : List Nat) (vs : List Val) (x : Nat) (r : Ref) : Prop := ∃ (j : Nat) (v : Val), l[j]? = some x ∧ vs[j]? = some v ∧ r ∈ refs v
 /-- The names that it has. -/
 def entryEnv (st : St) (l : List Nat) (vs : List Val) : Env := (params l vs { st with asked := none } []).2
-/-- **What a call of the function is to begin with.** -/
-def entryCall (c c' : Cx) (g : Call) (st : St) (l : List Nat) (vs : List Val) : Call where
+def entryBase (c c' : Cx) (g : Call) (st : St) (l : List Nat) (vs : List Val) : Call where
   start := st.objs.length
   globs := g.globs
   outs := outsAt st (firstOf l vs)
@@ -24,6 +23,19 @@ def entryCall (c c' : Cx) (g : Call) (st : St) (l : List Nat) (vs : List Val) : 
   inner := c'.said.inner
   S := g.S
   T := entryT g.T l fun x => c'.f.types.getD x .void
+/-- Somebody else may have led to it: a global variable, a text, a node. -/
+def Hard (g : Call) (o : Nat) : Prop := o < g.globs ∨ (g.T o).text = true ∨ (g.T o).node = true
+theorem firm_hard (h : Firm g k) : Hard g k.o := h.1
+/-- None of the writes that it tells makes something else of what this reference goes through. -/
+def Spared (c' : Cx) (g : Call) (r : Ref) : Prop := ∀ p ∈ c'.said.writes, ∀ (q : Loan) (ρ0 : Env) (a : Base.At) (tw : Ty), q.loc = p.1 → (c'.exact q.loc = true → q.way = p.2.1) → Way g ρ0 q false a.o a.way → r.o = a.o →
+  ∀ e, Ext r e → ∀ k1 rb, Und a.way (r.way ++ e) rb → r.way ++ e = k1 ++ rb → tyAt g.S.D (g.T r.o).ty k1 = some tw → ∀ m ∈ marksOf g.S.D tw rb, m ∉ p.2.2
+/-- **What a call of the function is to begin with.** What the caller is promised is what the summary says: nothing that could not be so is asked for. -/
+def entryCall (c c' : Cx) (g : Call) (st : St) (l : List Nat) (vs : List Val) : Call :=
+  { entryBase c c' g st l vs with
+    began := st.objs
+    hit := fun o _ => Hard (entryBase c c' g st l vs) o ∨ ∃ p ∈ c'.said.writes, ∃ x d k, p.1 = .out x d ∧ outsAt st (firstOf l vs) x d k ∧ k.o = o
+    puts := fun l m => (l, m) ∈ c'.said.stores
+    safe := fun r => r.o < st.objs.length ∧ ¬ Hard g r.o ∧ RefT g.S g.T r ∧ Leads st r ∧ Spared c' (entryBase c c' g st l vs) r }
 /-- One who is called, seen from the call. `c'`: the judge at the callee. -/
 structure Enters (c c' : Cx) (g : Call) (k : Nat) (ρ : Env) (st : St) (f : Fact) (d : List Nat) (k' : Nat) (l : List Nat) (vs : List Val) (used : List (Loc × List Loan)) (B : Loan → List Loan) : Prop where
   typ : TypCore c g ρ st
@@ -199,7 +211,14 @@ theorem Enters.cov' (h : Enters c c' g k ρ st f d k' l vs used B)
     exact ⟨j, _, hj, List.getElem?_eq_getElem lt, rfl, entry_new (List.getElem?_eq_getElem lt)⟩
   have node_old : ∀ {l0 v r}, Lies g' ρ' st' l0 v → r ∈ refs v → ¬ st.objs.length ≤ r.o := fun hl hr => Nat.not_le.mpr (h.lies_old hl hr)
   refine ⟨fun x o ho => ?_, fun x hx => ?_, fun x o b' ho hb _ => ?_, fun x e v hot hl r hr => ?_, marks, ⟨_, b.start, rfl, fun l0 v _ _ hl r hr _ hs => absurd hs (node_old hl hr), fun l0 x v _ _ hs => (by cases hs)⟩,
-    fun l0 v a _ _ hl r hr ho => absurd ho.1 (node_old hl hr), fun x l0 hx => (by rw [r2] at hx; cases hx), fun l0 v n hl0 hl hot _ r hr _ => ?_, nums, .inl last, by rw [r8]; trivial⟩
+    fun l0 v a _ _ hl r hr ho => absurd ho.1 (node_old hl hr), fun x l0 hx => (by rw [r2] at hx; cases hx), fun l0 v n hl0 hl hot _ r hr _ => ?_, nums, .inl last, by rw [r8]; trivial,
+    ⟨fun o b0 e _ e1 => ⟨b0, (entry_old (List.getElem?_eq_some_iff.mp e).1).trans e, e1, rfl, id, fun _ => rfl, fun _ _ => .inl⟩, fun r ⟨e1, e2, _, e4, _⟩ => ⟨e1, trivial, ?_, ?_⟩, Nat.le_refl _⟩⟩
+  rotate_right 2
+  · rw [h.ty_old e1]; cases e : (g.T r.o).node
+    · rfl
+    · exact absurd (.inr (.inr e)) e2
+  · obtain ⟨v, h1, h2⟩ := e4
+    exact ⟨v, by simp only [St.read, St.obj] at h1 ⊢; rw [entry_old e1]; exact h1, h2⟩
   · obtain ⟨j, v, hj, _⟩ := slot ho
     rw [b.size]; exact h.room x (List.mem_of_getElem? hj)
   · rw [b.vs] at hx

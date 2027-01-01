@@ -50,9 +50,9 @@ variable {st st' : St}
 /-- Memory facts, loan paths, and all references reachable through nodes
 survive the length edit. The H/I fields are passed separately, as in E. -/
 theorem LenFrame.cov (h : LenFrame st st') {f : Fact} {ns : Num.State}
-    (hc : Cov g ρ st f) (aside : Aside g ρ st' {f with nums := ns}) :
+    (hc : Cov g ρ st f) (aside : Aside g ρ st' {f with nums := ns}) (past : CountPast g st st') :
     Cov g ρ st' {f with nums := ns} := by
-  refine ⟨hc.size,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_⟩
+  refine ⟨hc.size,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_,h.since_ hc.since past fun _ u hu => ⟨u,hu,.refl⟩⟩
   · intro x hx
     obtain ⟨o,b,ho,hb,hl⟩ := hc.there x hx
     obtain ⟨b',hb',hl',_,_⟩ := h.forward o b hb
@@ -484,7 +484,7 @@ theorem size_write_core {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact}
     (hv : b.val = .ref p way wr (some (i,k)) born false)
     (ty : c.f.types.getD x .void = .slice t m)
     (hf : Fits g.S false g.T b.val (g.T a).ty)
-    (arena : NoArenaAt st a) (unique : ∀ y, ρ.lookup y = some a → y = x)
+    (arena : NoArenaAt st a) (unique : ∀ y, ρ.lookup y = some a → y = x) (late : g.start ≤ a)
     (hν : numOf ρ st ν) (holds : Num.Holds f.nums ν) (hn : Num.Ev ν n z)
     (fine : Num.fine n = true) (range : z ≤ 65535) (bound : 0 ≤ z ∧ z ≤ k) :
     Safe (st.write {o := a} (.ref p way wr (some (i,z.toNat)) born false)) fun s =>
@@ -510,7 +510,10 @@ theorem size_write_core {c : Cx} {g : Call} {ρ : Env} {st : St} {f : Fact}
     simp [fullOf,ty] at h'
     subst f'
     exact ⟨bound.1,range⟩)
-  refine ⟨frame.cov h.cov ⟨frame.marks h.cov,_,nums,hholds⟩,
+  refine ⟨frame.cov h.cov ⟨frame.marks h.cov,_,nums,hholds⟩ (fun o b b' lt _ _ h1 h2 => by
+      obtain ⟨b1,h3,_,h4⟩ := (write_objs hw).2 o b h1
+      rw [h2] at h3; cases h3
+      exact .inl (h4.elim And.right fun h => absurd h.1 (by simp only; omega))),
     frame.typ_core h.typ (root_len_fit_core h.typ hw fit),frame.tab h.tab,?_⟩
   have ts : (g.T a).ty = .slice t m := (h.typ.vars x a ha).1.trans ty
   exact h.more.size_write_core ts (read.trans (congrArg Got.ok hv)) hw (whole_write_lasts hw arena) rfl
@@ -565,7 +568,7 @@ theorem event_size_core {pr : Prog} {rest : Rest} {fuel k i x : Nat}
             omega
           · rfl
         exact live.inj y x a my rules.mine hy ha
-      have hwrite := size_write_core sa ha hb hl hv ty hfit harena unique hn hholds ev rules.fine (by omega) bound
+      have hwrite := size_write_core sa ha hb hl hv ty hfit harena unique (live.mine_after ha rules.mine) hn hholds ev rules.fine (by omega) bound
       have fitShort : Fits g.S false g.T (.ref o way wr (some (j,z.toNat)) born false) (g.T a).ty := by
         rw [(sa.typ.vars x a ha).1,ty] at hfit ⊢
         rw [hv] at hfit

@@ -31,7 +31,10 @@ structure Less (f f' : Fact) : Prop where
 theorem Less.cov (h : Less f f') (hc : Cov g ρ st f) : Cov g ρ st f' := by
   obtain ⟨r1, r2, r3, r4, r5, r6⟩ := h.rest
   refine ⟨by rw [h.size]; exact hc.size, fun x e => ?_, fun x o b h1 h2 h3 => (h.vs x).val (hc.vars x o b h1 h2 h3), fun x d v hot hl r hr => ?_, by rw [h.marks]; exact hc.marks, by rw [h.marks]; exact hc.made, by rw [h.marks]; exact hc.classes,
-    fun x l e => hc.flags x l (h.flags _ e), by rw [r1, r2, r3, r4]; exact hc.stale, by rw [r5]; exact hc.nums, by rw [r6]; exact hc.last, ?_⟩
+    fun x l e => hc.flags x l (h.flags _ e), by rw [r1, r2, r3, r4]; exact hc.stale, by rw [r5]; exact hc.nums, by rw [r6]; exact hc.last, ?_, hc.since.same fun l u hu => ?_⟩
+  rotate_right
+  · obtain ⟨u', h1, h2, _, h3⟩ := h.outs l u hu
+    exact ⟨u', h1, by rw [h2]; exact fun _ h => h, fun w hw => h3.elim (fun e => ⟨w, e.trans hw⟩) id⟩
   · rcases (h.vs x).2.2 with h3 | ⟨w, h3⟩ <;> rw [h3] at e
     · exact hc.there x e
     · cases e

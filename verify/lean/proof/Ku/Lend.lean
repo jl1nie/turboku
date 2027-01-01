@@ -27,7 +27,7 @@ theorem Acted.lent (h : Acted c q es f f1) : Lent f f1 :=
 theorem Lent.cov (h : Lent f f1) (hc : Cov g ρ st f) (hn : ∃ ν, numOf ρ st ν ∧ Num.Holds f1.nums ν) : Cov g ρ st f1 :=
   have k : Less f { f1 with nums := f.nums } := ⟨h.size, h.vs, h.outs, h.marks, h.flags, ⟨h.rest.1, h.rest.2.1, h.rest.2.2.1, h.rest.2.2.2.1, rfl, h.rest.2.2.2.2⟩, h.asked⟩
   have k := k.cov hc
-  ⟨k.size, k.there, k.vars, k.outs, k.marks, k.made, k.classes, k.flags, k.stale, hn, k.last, k.asked⟩
+  ⟨k.size, k.there, k.vars, k.outs, k.marks, k.made, k.classes, k.flags, k.stale, hn, k.last, k.asked, k.since⟩
 /-! ## Where it leads -/
 theorem along_all (h : Along D false t w s) (ht : tyAt D t s = some v) : Along D true t (w ++ endOf D true v) s := by
   induction s generalizing t w with

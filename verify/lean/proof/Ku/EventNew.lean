@@ -119,6 +119,12 @@ theorem new_val {g : Call} {ρ : Env} {st : St} {v u : Val} {x : Nat} {A : VF}
 
 /-- G/I: all old environment/table addresses are in old memory. Allocation
 does not manufacture a new value behind a previously named address. -/
+theorem new_since {g : Call} {ρ : Env} {st : St} {v : Val} {O O' : List (Loc × VF)} (h : Since g ρ st O)
+    (ho : ∀ l u, (l,u) ∈ O → ∃ u', (l,u') ∈ O' ∧ LessV u u') : Since g ρ (newSt st v) O' :=
+  h.keep (fun o b _ _ h1 h2 => ⟨b,new_obj_forward h2,h1,rfl,rfl⟩)
+    (fun l u hu => have ⟨u',h1,h2⟩ := ho l u hu; ⟨u',h1,by rw [h2.1]; exact fun _ h => h,fun w e => h2.2.2.elim (fun e' => ⟨w,e'.trans e⟩) id⟩)
+    fun _ _ _ _ ⟨u,hu,hn,hs⟩ => ⟨u,new_read hu,hn,hs⟩
+
 structure NewBoundary (g : Call) (ρ : Env) (st : St) : Prop where
   vars : ∀ x o, ρ.lookup x = some o → o < st.objs.length
   outs : ∀ x d k, g.outs x d k → k.o < st.objs.length

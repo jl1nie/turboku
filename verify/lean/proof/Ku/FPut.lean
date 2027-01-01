@@ -917,8 +917,8 @@ theorem weak_store_cov {c : Cx} {g : Call} {ρ : Env} {st : St} {L : List Loan}
   have stale : ∀ l ∈ f.stale, l ∈ f'.stale := fun l hl => (sto.stale l hl).resolve_left (no l)
   have renew : ∀ l ∈ f'.renew, l ∈ f.renew := fun l hl => (sto.renew l hl).resolve_left (no l)
   have fresh : ∀ n ∈ f'.fresh, n ∈ f.fresh := fun n hn => (sto.fresh n hn).resolve_left (no (.glob n))
-  refine ⟨?_,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_
-    ⟩
+  refine ⟨?_,?_,?_,?_,aside.1.marks,aside.1.made,aside.1.classes,?_,?_,aside.2,aside.1.last,?_,
+    h.since.same fun l u hu => have ⟨u',h1,h2,h3⟩ := out l u hu; ⟨u',h1,h2,fun w hw => Classical.byContradiction fun e => h3 (fun w' hw' => e ⟨w',hw'⟩) w hw⟩⟩
   · intro x o ho
     rw [sto.size]
     exact h.size x o ho
