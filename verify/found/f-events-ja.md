@@ -265,3 +265,5 @@ EventOpenNums.open_numeric_judge: 任意個の数値名の open (apart=false、�
 EventOpenFrame.open_cached_num_frame: 実際の Base.set が別の cached source object の read を保持し、oracle を消費しないことを fresh / existing（NoArenaAt と異なる object）で証明。cached immediate field/variant の St.find は固定番地で、St.num の実際の値選択と残り oracle は先行 set の影響を受けない。よって複数の数値名を逐次 set しても後続 cached numeric Part の読取り値と oracle が変わらない（実際の clock/log は比較同一を求めない）。判定側の act/gets 交換と全逐次接続は次。標準公理のみ。
 
 EventOpenCommute.gets_empty_num_fact / plain_get_read_commute: 空の名に実 gets x {} を適用した際、共有/ビューなしの型なら、判定 Fact の更新は既定数値（full・loanなし）の上書き、flags/asked の局所更新、loses の数更新に正確に一致する。さらに Cx.actOn read とこの Fact 更新の順序交換を Array.ext で証明。既定数値にはloanがないので read がそれを bad にしない。これで複数名の判定側で遅延 gets と逐次 read を交換する単位が得られた。実際の Judge の W 全体と Ok をつなぐ帰納は残る。標準公理のみ。
+
+EventOpenReadFact.actual_variant_get_read_commute: actual there (names=true、単一 root variant field) の Found/Fact と now の保存を、touch/usable/act の実際の monadic 列から導出。空の数値宛先の actual gets は Fact だけを更新する W の等式も得た。両方の読み順が Ok なら、逐次 gets → read と read → 遅延 gets の Fact が等しいことを証明。次は early read の Ok を late から出す局所条件（root の使用可能性、Asked tag、保持中loan）と複数名の帰納。標準3公理のみ。
