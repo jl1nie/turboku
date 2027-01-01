@@ -59,3 +59,7 @@ Lean 4.37.1（6be762c）・Mathlibなし。指定の NumLink, NumRight, Lend, Ke
 - out: EventOut.event_out と out_judge 通過。機械は doneE、判定は cleanJ に厳密に一致。共通仮定下の本体は 5/23。
 
 - point: EventPoint.event_point と point_judge 通過。機械は doneE、判定は cleanJ に厳密に一致。共通仮定下の本体は 6/23。
+
+## drop / tag
+- drop: event_drop、drop_judge が通った。明示的 drop と通常 cleanup の順序を結んだ。DropRule (G/H/I: 一つの destructor の呼出し・印・数の保持) を加えた。共通仮定下の個別本体 7/23。
+- tag: tag_machine, tag_judge, tag_read が通った。実際の判定 there と機械の place/read を E で結んだ。残りは Asked の構築（hot の証拠、zero slice の除外）と cleanup 後の discriminant 読み直し、enum の型と辺の対応。未完。
