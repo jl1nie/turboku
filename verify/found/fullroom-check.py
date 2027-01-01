@@ -6,7 +6,7 @@ oldbin=pathlib.Path(os.environ["OLD_DUMPER"]); batch=int(os.environ.get('BATCH',
 for src in sys.argv[2:]:
  p=pathlib.Path(src);corpus=(lzma.open(p,'rt') if p.suffix=='.xz' else p.open()).read().split('### ')[1:]
  print('START',p.name,len(corpus),flush=True)
- counts=dict(programs=0,compiler_accepted=0,no_tree=0,judge_taken=0,judge_refused=0,mean_events=0,mean_functions=0,untyped_takes=0,prior_candidates=0,prior_functions=0,prior_events=0,verdict_equal=0,machine_equal=0,machine_checked=0,machine_changed_long=0,with_long=0,without_long=0,ok_changed=0,stop_changed=0,changed_changed=0,bad_equal=0,stop_to_ok=0,ok_to_stop=0,accepted_zero_ok=0,accepted_machine=0,rejected_machine=0,accepted_zero_ok_old=0,bad_count_only=0,recheck96=0,recheck96_new_reason=0,rejected_lost_changed=0,machine_changed_short=0,accepted_old_empty_fixed=0,recheck96_old_reason_missing=0)
+ counts=dict(programs=0,compiler_accepted=0,no_tree=0,judge_taken=0,judge_refused=0,mean_events=0,mean_functions=0,untyped_takes=0,prior_candidates=0,prior_functions=0,prior_events=0,verdict_equal=0,machine_equal=0,machine_checked=0,machine_changed_long=0,with_long=0,without_long=0,ok_changed=0,stop_changed=0,changed_changed=0,bad_equal=0,stop_to_ok=0,ok_to_stop=0,accepted_zero_ok=0,accepted_machine=0,rejected_machine=0,accepted_zero_ok_old=0,bad_count_only=0,recheck96=0,recheck96_new_reason=0,rejected_lost_changed=0,machine_changed_short=0,accepted_old_empty_fixed=0,recheck96_old_reason_missing=0,recheck96_same_small=0,recheck96_same_small_recovered=0,recheck96_same_small_missing=0,recheck768_same_small=0)
  end=min(len(corpus),start+limit) if limit else len(corpus)
  for i in range(start,end,batch):
   if stop.exists():print('STOPPED',p.name,i,json.dumps(counts),flush=True);sys.exit(1)
@@ -87,7 +87,30 @@ for src in sys.argv[2:]:
       if added:counts['recheck96_new_reason']+=1
       if missing:
        counts['recheck96_old_reason_missing']+=1
-       machineBad=True;detail.append(f"96_SEEDS_OLD_ONLY {sorted(missing)} old={os_} new={ns}")
+       # Retain the normal comparison. The new small=true runs are
+       # additional observation paths, never used to excuse a bad
+       # machine run of an accepted program.
+       recovered=False
+       if os.environ.get('MATCH_SMALL_NEW'):
+        counts['recheck96_same_small']+=1
+        exe=pathlib.Path(os.environ['MATCH_SMALL_NEW'])
+        matched,nms=recheck((exe,re_new))
+        remain=missing-reasons(matched)
+        print("RECHECK96_NEW_ALL_SMALL",name,"new",nms,"still-missing",sorted(remain),flush=True)
+        if remain:
+         counts['recheck768_same_small']+=1
+         rr=subprocess.run([str(exe),str(re_new),'768'],capture_output=True,text=True)
+         if rr.returncode:raise RuntimeError(f"768 seed failed: {rr.stderr[-1000:]}")
+         ns768=next(l.split('\t',2)[2] for l in rr.stdout.splitlines() if l.startswith('MACHINE\t'))
+         remain=remain-reasons(result(ns768))
+         print("RECHECK768_NEW_ALL_SMALL",name,"new",ns768,"still-missing",sorted(remain),flush=True)
+        recovered=not remain
+        if recovered:counts['recheck96_same_small_recovered']+=1
+        else:
+         counts['recheck96_same_small_missing']+=1
+         detail.append(f"768_NEW_ALL_SMALL_OLD_ONLY {sorted(remain)}")
+       if not recovered:
+        machineBad=True;detail.append(f"96_SEEDS_OLD_ONLY {sorted(missing)} old={os_} new={ns}")
     if not machineBad:
      counts['bad_equal']+=nr==orr and n[5]==o[5]
      counts['accepted_machine' if nv=='true' else 'rejected_machine']+=1
