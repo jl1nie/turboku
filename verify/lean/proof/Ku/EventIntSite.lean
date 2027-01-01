@@ -1,3 +1,4 @@
+import Ku.EventFactEq
 import Ku.EventBranches
 import Ku.EventPlain
 import Ku.FControl
@@ -208,8 +209,6 @@ theorem def_int_site {B : ScopedBoundary} {pr : Prog} {k i : Nat} {fn : Fun} {e 
     cases hb
     obtain ⟨g',step⟩ := set_int ha.typ live.2.1 plain hs
     exact nums_int step ha.cov.nums (.range n n) ⟨Int.le_refl _,Int.le_refl _⟩ tailNums
-
-deriving instance DecidableEq for Fact
 
 theorem numeric_val {S : World} {T : Objs} {v : Val} {t : Ty} (h : Fits S false T v t) (ht : numeric t) : v = .junk ∨ ∃ n, v = .int n := by
   cases h with

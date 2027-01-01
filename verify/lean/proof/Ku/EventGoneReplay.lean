@@ -1,12 +1,11 @@
+import Ku.EventFactEq
 import Ku.EventIntSite
 namespace Ku.Event.Revised
 open Ku.Base Ku.Judge Ku.Cover
 set_option autoImplicit true
 
--- Exact equality rather than Fact.has: the replay checker must compare
+-- The replay checker compares with exact equality (EventFactEq) rather than Fact.has:
 -- the complete result of Judge.goes, including error and cleanup lists.
-deriving instance DecidableEq for Fact
-deriving instance DecidableEq for W
 
 def withGone (c : Cx) (l : Array (List (Nat × Bool))) : Cx :=
   {c with f := {c.f with gone := some l}}

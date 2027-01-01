@@ -1,4 +1,5 @@
-import Ku.Judge
+import Ku.EventFactEq
+import Ku.EventOpenSerial
 /-! # Which forms of an event F has a theorem for
 
 `formGaps c f i` names what of event `i`, reached with fact `f`, fits no site of `FContracts.lean`, or no lemma for a part of
@@ -46,6 +47,15 @@ def openGaps (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart
   else if ks.all (· == "number") then ["open: numbers out of a place"]
   else [s!"open: {if ks.length = 1 then "one" else "several"}, {what}"]
 
+/-- Whether both orders come out at the same, and where not. -/
+def serialSays (c : Cx) (f : Fact) (p : Place) (names : List (Nat × Part)) (apart : Bool) : String :=
+  let w : W := {f}
+  let a := (openMidJ p names apart c w).2; let b := (openSerialJ p names apart c w).2
+  let d := (if a.f.vs == b.f.vs then [] else ["vs"]) ++ (if a.f.marks == b.f.marks then [] else ["marks"]) ++ (if a.f.asked == b.f.asked then [] else ["asked"])
+    ++ (if a.f.nums == b.f.nums then [] else ["nums"]) ++ (if a.f == b.f then [] else ["fact"])
+  let took := names.any fun x => tookPart x.2
+  s!" [names {if names.length ≤ 1 then "1" else "more"}, {if p.way.isEmpty then "whole" else "place"}{if took then ", took" else ""}{if a.errs.isEmpty then "" else ", err"}{if b.errs.isEmpty then "" else ", serial err"}{if d.isEmpty then "" else s!", differs {d}"}]"
+
 def formGaps (c : Cx) (f : Fact) (i : Nat) : List String :=
   let e := c.f.evs.getD i default
   match e.what with
@@ -67,7 +77,7 @@ def formGaps (c : Cx) (f : Fact) (i : Nat) : List String :=
   | .change p n => late f p ++ lateN f n
   | .check a n .. => lateN f a ++ lateN f n
   | .size _ n => lateN f n
-  | .open_ p names apart => late f p ++ openGaps c f p names apart
+  | .open_ p names apart => late f p ++ (openGaps c f p names apart).map (· ++ serialSays c f p names apart)
   | _ => []
 
 /-- The name of the event, with the form that it has where there are several. -/

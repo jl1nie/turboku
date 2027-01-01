@@ -4,7 +4,8 @@ def bump (l : List (String × Nat × Nat)) (k : String) (n m : Nat) : List (Stri
   if l.any (·.1 == k) then l.map fun (a, x, y) => if a == k then (a, x + n, y + m) else (a, x, y) else l ++ [(k, n, m)]
 
 /-- Of the programs that the judge takes: the events of functions that run, reached in the last pass, by name, and those that
-fit no site (`formGaps`), with the number of programs they are in. -/
+fit no site (`formGaps`), with the number of programs they are in. For an `open_` it is also said whether the order of the
+machine comes out at the same as that of the judge (EventOpenSerial.lean). -/
 def main (args : List String) : IO Unit := do
   let mut n := 0; let mut skipped := 0; let mut acc := 0; let mut whole := 0; let mut events := 0; let mut lacking := 0
   let mut names : List (String × Nat × Nat) := []; let mut gaps : List (String × Nat × Nat) := []; let mut alone : List (String × Nat × Nat) := []
