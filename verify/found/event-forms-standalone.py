@@ -14,6 +14,4 @@ sub("      let (w', l) := goes c k w","      if last && !forms.any (·.1 == k) t
 sub("  return (w, gone)","  return (w, gone, forms)")
 scope=(ku/"EventScope.lean").read_text()
 scope=scope[scope.index("def scopeRoots"):scope.index("def eventScope")]
-types=(ku/"ShapeRun.lean").read_text()
-types=types[types.index("namespace Ku"):types.index("/-- The events that somebody")]
-out.write_text("import Ku.Load\nimport Ku.EventForms\nnamespace Ku.Event.Revised\nopen Ku Ku.Base Ku.Judge\n"+scope+flow+"\nend Ku.Event.Revised\n"+types+"\n"+(root/"verify/found/event-forms-scan.lean").read_text())
+out.write_text("import Ku.Load\nimport Ku.Words\nimport Ku.EventForms\nnamespace Ku.Event.Revised\nopen Ku Ku.Base Ku.Judge\n"+scope+flow+"\nend Ku.Event.Revised\n"+(root/"verify/found/event-forms-scan.lean").read_text())

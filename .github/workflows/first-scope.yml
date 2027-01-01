@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/first-scope.yml'
       - 'verify/found/first-scope-scan.lean'
+      - 'verify/found/first-accept-scan.lean'
+      - 'verify/lean/proof/Ku/First.lean'
+      - 'verify/lean/proof/Ku/FirstCertify.lean'
       - 'verify/lean/proof/Ku/FirstScope.lean'
   workflow_dispatch:
 permissions:
@@ -13,6 +16,10 @@ permissions:
 jobs:
   count:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: [first-scope, first-accept]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -38,13 +45,13 @@ jobs:
           mkdir -p "$W"/{out/Ku,nat,results}
           echo 'aabbb0394afe27475b0fbe3203b05562b2760e5247880816ad065bbec44325f9  sample.dump.txt' | (cd "$RUNNER_TEMP/shape-original"; sha256sum -c -)
           cp -r "$ROOT/verify/lean/proof/Ku" "$W/"
-          cp "$ROOT/verify/found/first-scope-scan.lean" "$W/MachineAudit.lean"
+          cp "$ROOT/verify/found/${{ matrix.scan }}-scan.lean" "$W/MachineAudit.lean"
           (cd "$W"; LEAN_PATH=out python3 "$ROOT/verify/found/holders-native-build.py") > "$W/results/build.log" 2>&1 || { tail -30 "$W/results/build.log"; exit 1; }
           "$W/nat/MachineAudit" "$RUNNER_TEMP/shape-original/sample.dump.txt" | tee "$W/results/scope.log"
-          echo "::notice title=first scope::$(python3 -c 'import sys;print(open(sys.argv[1]).read().replace("%","%25").replace("\n","%0A"))' "$W/results/scope.log")"
+          echo "::notice title=${{ matrix.scan }}::$(python3 -c 'import sys;print(open(sys.argv[1]).read().replace("%","%25").replace("\n","%0A"))' "$W/results/scope.log")"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: first-scope
+          name: ${{ matrix.scan }}
           path: ${{ runner.temp }}/first-scope/results/
           retention-days: 7
