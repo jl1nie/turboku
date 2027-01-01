@@ -233,3 +233,5 @@ EventArgsLive.args_live_more: call の引数を実 argsRun と machine fold の�
 EventCallLive.event_call_live: 実引数列と whoE の選択、再帰 .call の G 契約、実 Base.set/gets、掃除と辺を接続し、AtMore/Live を次の辺へ返す。CallLiveRule は実際に選ばれた callee の返り値と caller の Fine/Settled/asked/small だけを要求し、Live は CallFrameRule と Live.call_frame から再構築する。戻り先の型/ScalarReady/AssignDeadRule と actual callStored.more=none は I/G/H の明示条件。OutsideSmall は Promise から供給する。標準3公理のみ。
 
 EventOpenHead.open_prefix_uncached: cached discriminant が無い時は実 St.find が St.place に一致する。E の tri_there から FoundZ、AtMore、Live を返し、St.right の所有変数検査も実 St.place の裸変数番地から導く。cached の位置との対応は別に必要。open の本番の列と spent/apart まではまだ証明していない。標準公理のみ。
+
+20:07 独立再構築監査。19:50 のスナップショットから空の出力先へ依存順に全234モジュール（Event*.lean 201）を再構築し、さらに変更がないことを diff で確認して追加14モジュールを同じ出力先へ追加構築。Event*.lean 215、依存込み248、エラー・sorryAx・sorry警告0。836件の #print axioms は標準3公理の部分集合のみ。f-proof-audit-1950.log と f-proof-audit-extension-2007.log に結果を保存。未完成の open の試行ファイルは監査・push に含めていない。

@@ -1,0 +1,16 @@
+TOTAL 248 EVENT 215
+OK 192 EventArgsLive.lean
+OK 199 EventNewFreshDead.lean
+OK 200 EventNewExistingDead.lean
+OK 201 EventDefScalarMore.lean
+OK 202 EventDefLiteralMore.lean
+OK 207 EventDefTailGeneral.lean
+OK 208 EventDefNumMore.lean
+OK 209 EventDefNumEvent.lean
+OK 210 EventDefOrdinaryMore.lean
+OK 211 EventCallLive.lean
+OK 214 EventDefEmptyLive.lean
+OK 222 EventEndsMoreLive.lean
+OK 239 EventOpenHead.lean
+OK 247 EventRetLive.lean
+DONE 248
