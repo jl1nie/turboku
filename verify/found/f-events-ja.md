@@ -494,3 +494,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 01:02: EventDefLiteralExactで実defLit(.same・単一.num(.lit))と実makes/built結果=int zを証明し、EventPastDefExactでordinary defのliteral完成値仮定も消去。新event_def_ordinary_exact_coreはmetadata/MakeReady/ScalarReady/literalを実入力・実処理から出す。標準3以下。AssignDeadRule/数/GHI契約とShape適用拡張が残る。
 
 01:03: 新Meanに対してactive F umbrella＋指定A–E前提（NumLink/NumRight/Lend/Kept/OwnerRun/OwnerTable/Theorems）を必要依存順に再構築。353モジュール、#print axioms約1266表示、エラー/sorry/新公理0。EventRevisedAllに最新のdef metadata/MakeShape/scalar/literal/owner選別を含めた一括import成功。verify/found/f-audit-owned-mean.jsonに実集計。全ファイル無差別ビルドで見つかった旧G実験CallLink.leanはactive Fチェーンに未import・旧G定義不整合のため今回の監査対象外（Gで要移行）。F全体の定理はまだ未証明。
+
+01:04: EventPastAssignSetup。ordinary def代入のNoArenaAtをNoLiveArenaAtへ弱め、既に死んだarena行は許す。実lookup・Live.alive・notDeadと固定boundからdestinationを導出し、AssignSetupにGのApart、H/IのAside/arena/mine/dead/境界だけを明示。existing_set_no_live_coreとassign_setup_coreは標準3公理のみ。生存nodeを消す実arena resetはH接続が別残件。
