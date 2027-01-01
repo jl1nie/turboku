@@ -125,3 +125,5 @@ EventStoreStable.weak_store_cov は機械を変更しないまま実際の弱い
 EventPutCapturedSet.existing_capture_set_more は捕捉変数にも実際の Base.set/gets を接続する。g.mine や base 未満の物との disjoint を仮定せず、G の生きた slot（BaseExistingSlot）と新規挿入参照の WriteOutSafe を使う。Typed/Tab/Cov/Live/More を書込から導出。捕捉変数の書込を一律禁止する必要はまだ見えていない。標準3公理のみ。
 
 EventPutCaptureRest: mine=false の裸変数 put の実際の Judge tail は says の後、tell writes、必要なら tell swaps、弱い store に分解される。captureStore_relation は実際の store から weak Sto と more 保存を出す。標準公理のみ。
+
+EventPutCapturedLocal.captured_put_after_clean は裸の捕捉変数の非arena put を事前掃除後から、実際の Base.set と Judge gets/countsAs/says/tell/store の末尾まで接続した。追加の store は弱い Sto から Cov を保つので、二度目の機械の書込を仮定しない。More も gets の実際の保持/消去と store の保存で出す。G の live slot、OutSafe と数・印の条件は残る。標準公理のみ。
