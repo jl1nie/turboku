@@ -329,3 +329,4 @@ Finds.Clean を PastClean にし、新 tri_stales/tri_looks/tri_looks' が使う
 ### 22:02 事象境界の新しい形
 EventPastControl.lean に AtCore（Cov, TypCore, Tab, More）を導入。Form.corePre/corePost、CoreCleanRule/CoreEdgeRule と実際の onE/doneE の接続を証明した。CoreSelectedRule は分岐後の Cov のみを求め、TypCore・Tab・More・Live は選択がメモリを変えないので補題から出る。.any の選択は selected_any_core で導出可能。join/either の実際の Base.step と Judge.does の接続も新境界で通った（2/23移行済、G/H/I の名前付き条件は残る）。旧 Typ.outs/WriteOutSafe なし。標準3公理のみ。
 EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、ret_judge を再検証。依存再構築の heartbeat 不足を解消、sorryなし。全例再検証は near 2112/wrap2432/c1_ways1344 の再開点から継続、受理 bad/lost 0。
+- head：Lean4.37.1 で再検証、sorry なし、標準3公理以内。AtCore/Live の事象境界へ移行済み。
