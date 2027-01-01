@@ -257,3 +257,5 @@ EventOpenCached: cached root から1ステップの field/variant read を実際
 EventOpenCached.cached_variant_preconditions: root enum の singleton tag/loan と cached root shape から、単一数値 variant open の OpenStartReady と OpenKnownRead の両方を導出。実際の there の read が Asked を保持する補題（tri_there_asked）も証明。先読みしたタグが実際のキャッシュと結び付いた場合の数値名に対する2つの接続条件が消えた。root cache shape はまだ保存不変式として繋いでいない。標準公理のみ。
 
 EventOpenCached.event_open_cached_variant_num_live: actual Base.step/Judge.does から数値1名の named enum root open の More/Live まで、前2つの stage assumption なしで直接接続した。singleton Asked と root cache shape、型・AssignDeadRule/掃除/辺のみ残る。任意の projected root、複数名、移動・印の open は未完。標準3公理のみ。
+
+EventOpenCacheShape: RootCacheShape（root のキャッシュの way/s/since が空）を独立の局所状態不変式として定義。actual St.place の root read、tag での記録、tag cleanup の asked 保存、Same/write/set/hand の保存を証明した。これで root cache shape は tag 生成時の事実から得られる。全事象と呼出しの不変式に組み込む接続は残る。新axiomなし。
