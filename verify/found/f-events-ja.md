@@ -121,3 +121,5 @@ EventArenaWrite: resetArena は実際の root write と同じ arena 番地で no
 EventArenaCommute.resetArena_write は実際の空 way の St.write が、root 自身が reset 対象でない時、先に同じ arena の node を resetArena で消してから root を書く結果と厳密に等しいことを示す。機械を変えずに H の reset と E の通常書込みを切り分けられる。標準3公理のみ。
 
 EventStoreStable.weak_store_cov は機械を変更しないまま実際の弱い Sto が古い Cov を保存する（追加 loan/code、stale/renew/fresh の向き、bad guard の対応から導出）。印と数の Aside だけ別部品。捕捉変数の put の gets 後に続く store に使う。標準公理のみ。
+
+EventPutCapturedSet.existing_capture_set_more は捕捉変数にも実際の Base.set/gets を接続する。g.mine や base 未満の物との disjoint を仮定せず、G の生きた slot（BaseExistingSlot）と新規挿入参照の WriteOutSafe を使う。Typed/Tab/Cov/Live/More を書込から導出。捕捉変数の書込を一律禁止する必要はまだ見えていない。標準3公理のみ。
