@@ -161,3 +161,5 @@ EventSwapOtherLive.swap_other_event_live: 非whole・非arena swap を実際の 
 EventSwapGhost: whole swap で Judge が旧値を take/moveOut してから gets するのに対し、機械は1回だけ write する。証明専用の空スロット swapGhost を置き、時刻・log を変更せず旧値だけを none にした状態に Left と Lasts を証明。実際の final write は swapGhost からでも元の状態からでも完全に同じ（log/now/arena reset を含む）ことを swapGhost_write で証明した。機械の実装は変更していない。標準公理のみ。
 
 EventSwapGhostLive.swapGhost_mem/live/typ_tab: 証明専用の空スロットは実際の C の Mem/Fine、変数の生存/inj と ScalarReady、Typ/Tab を保つ（元の local 番地が対象）。Left と Lasts を使って既存の参照を追い、仮の書込ログを追加しない。標準3公理のみ。
+
+EventSwapTake.swapTake_eval: whole の actual take p true false は通常 hand がコピーする型でも強制 moveOut する。metadata は既存 hand と同じこと（swapTake_value）、moveOut の実際の Fact（swapTake_state）、Ok なら通常 hand の metadata も Ok（swapTake_hand_ok）を証明。旧値の Said は E の hand_said_before を再利用できる。標準3公理のみ。
