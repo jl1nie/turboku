@@ -25,7 +25,7 @@
 | `Called` | FCall | 呼び出しのあとの状態と戻り値が、要約の言う通り(`ScopedCallCoreRule` の結論) | `CallSite` |  |
 | `ApartEntry` | EventMineApart | `one`:正確な外の場所の実体は1つで、深さは2未満。`noin`:firm の場所は inner に無い。firm は深さも言う | `AssignAfterContracts` |  |
 | `ArgsLiveRules` | FCall | 引数を左から1つずつ渡す間の条件。動かした引数は、もう渡した値から指されていない | `CallSite` |  |
-| `CoreCleanRule` | EventPastControl | `e.gone` の片付けが、判定の `clean` の言う通りになる。中で呼ばれるのは使う人の `.own`。アリーナの分はH | 19個の Site | `clean_none`(EventIntSite) |
+| `CoreCleanRule` | EventPastControl | `e.gone` の片付けが、判定の `clean` の言う通りになる。中で呼ばれるのは使う人の `.own`。アリーナの分はH | 18個の Site | `clean_none`(EventIntSite) |
 | `PendingCoreCleanRule` | FDef | 上と同じ。作りかけのノードを1つ持ったまま | `ExistingNodeDefSite`, `FreshNodeDefSite` |  |
 | `PutCarryCleanCore` | FPut | 上と同じ。`put` で動かしている値を1つ持ったまま | 6個の Site |  |
 | `DropCoreRule` | FDrop | 上と同じ。`drop` の1つの変数 | `DropSite` |  |
@@ -54,6 +54,7 @@
 | `NoArenaAt` | EventHand | この物をアリーナにしたノードが無い | `ChangeSite`, `PendingFillSite`, `BaseExistingSlot`, `ExistingSlot`, `GiveUpRule` |  |
 | `NoLiveArenaAt` | EventArenaWrite | この物をアリーナにした、生きたノードが無い | `AssignAfterContracts`, `PutOrdinaryRootCoreSide` | `noLive`(EventAssignGrow), `resetArena_noLive`(EventArenaWrite) |
 | `GiveUpRule` | FOpen | 分解や取り出しのあとに残りを捨てる変数:誰もそこを指さず、アリーナでもない。捨てたあとの印と数 | `OpenNamesReady`, `OpenTakenReady` |  |
+| `FindReady` | EventThereReady | 場所の道に参照をたどる段が無いか、`Ku.G.Renewed`(アリーナを作り直したあと、引数の参照の先のノードが見つかるのは、そのあと書き直した場所だけ)。まだ作り直していなければ `Renewed` は自動で成り立つ。読む・書く出来事の全部が使う | 9個の Site | `less`(EventThereReady), `same`(EventThereReady), `before_reset`(EventThereReady) |
 | `AssignDeadRule` | EventLiveAssign | 変数への代入の行き先と、前後の `Aside` | `ClosureDefSite`, `SwapOtherCoreSide`, `SwapWholeCoreSide` |  |
 | `AssignMarksRule` | FDef | 上と同じ。印を別に決める形(`.mark` の `def_`) | `MarkDefSite` |  |
 | `AssignAfterContracts` | EventAssignGrow | 上と同じ。引数を読んだり呼び出しをしたりしたあとの代入。`entry` はG | `CallSite`, `OrdinaryDefSite`, `OpenTakenReady` | `assign_int`(EventIntSite) |
@@ -70,12 +71,12 @@
 
 | 述語 | 定義 | 意味 | 使う所 | 出す補題 |
 |---|---|---|---|---|
-| `MaskEdgeFacts` | EventMask | 次の出来事の事実が、今の出来事から出る事実より弱い。到達した辺ごと | 28個の Site | `facts`(EventIntSite) |
-| `DeadEdges` | EventCore | 死んでいるかもしれない変数の一覧が、辺にそって増えるだけ | 28個の Site | `dead`(EventIntSite) |
-| `CoreGuardRule` | EventPastControl | 数で分かれる辺で、選んだ側の条件が成り立つ | 24個の Site | `guard`(EventIntSite) |
-| `CoreSelectedRule` | EventPastControl | 実際に選ばれた辺に、判定が事実を出している | 24個の Site | `selected_any_core`(EventPastControl), `selected`(EventIntSite) |
+| `MaskEdgeFacts` | EventMask | 次の出来事の事実が、今の出来事から出る事実より弱い。到達した辺ごと | 27個の Site | `facts`(EventIntSite) |
+| `DeadEdges` | EventCore | 死んでいるかもしれない変数の一覧が、辺にそって増えるだけ | 27個の Site | `dead`(EventIntSite) |
+| `CoreGuardRule` | EventPastControl | 数で分かれる辺で、選んだ側の条件が成り立つ | 23個の Site | `guard`(EventIntSite) |
+| `CoreSelectedRule` | EventPastControl | 実際に選ばれた辺に、判定が事実を出している | 23個の Site | `selected_any_core`(EventPastControl), `selected`(EventIntSite) |
 | `TagSelectedCoreRule` | FTag | 上と同じ。`tag` の、variant ごとの辺 | `TagSite` | `selected_tag_core`(FTagMore) |
-| `ReadType` | EventRead | この場所の型と、そこまでの道。型の表と場所の検査から | 11個の Site |  |
+| `ReadType` | EventRead | この場所の型と、そこまでの道。型の表と場所の検査から | 10個の Site |  |
 | `WhoReady` | FCall | 呼ぶ相手の変数が full で、関数かクロージャの型 | `CallSite` |  |
 | `ScalarReady` | EventSettled | 数の型の所に、初期化していない値を入れない | `CallSite`, `PutArenaRootCoreSide`, `PutCaptureCoreSide`, `PutOrdinaryRootCoreSide`, `PutWholeSide`, `SwapOtherCoreSide` | `swap_whole_old_ready_core`(FSwap), `scalar_ready_int`(FOpen), `make_ready_scalar`(FDef), `scalar_ready_ref`(EventSettled), `scalar_ready_from_def_source`(FDef) ほか3 |
 | `ScalarDefSource` | FDef | 数を作る `def_` の元が数の型 | `OrdinaryDefSite` |  |
@@ -87,7 +88,6 @@
 | `PartsOk` | FDef | 部品を1つずつ進めた途中でも、判定に文句が無い | `MarkDefSite`, `OrdinaryDefSite` |  |
 | `DeadCorePartsRules` | FDef | `def_` の部品を左から順に作る | `MarkDefSite`, `OrdinaryDefSite` |  |
 | `DeadCorePartRule` | FDef | `def_` の部品1つ。貸す、数、関数、読む、動かすなど、形ごとに補題がある | `DeadCorePartsRules` | `dead_core_part_lend_rest_rule`(FAllMore), `dead_core_part_lend_rest_all_rule`(EventRestZero), `dead_core_part_lend_extra_rule`(EventPastDefExtra), `dead_core_part_lend_slice_rule`(FAllMore), `dead_core_part_take_plain_rule`(FDefMore) ほか16 |
-| `FindReady` | EventThereReady | 場所の道に参照をたどる段が無いか、まだこの関数でアリーナを作り直していない(下の「形の穴」3)。読む・書く出来事の全部が使う | 8個の Site | `same`(EventThereReady) |
 | `IdxReady` | EventPutElemJudge | 添字の変数が full で、検査を省いていない | `PutElemCoreSide` |  |
 | `okIdx` | Finds | 添字の型が整数 | `PutElemCoreSide` |  |
 | `FillFree` | FFill | 埋める場所への書き込みで、別の事実が使えなくならない | `FillNestedCoreSide` | `mask_fill_free`(FFill), `node_fill_free`(FFill) |
@@ -128,6 +128,8 @@
 
 `look`・`tag`・`change`・`check`・`size`・`swap`・`open` は前に `ThereCoreFor` を求めていた。「どの事実からでも読める」と言うので、参照をたどる道では誰も出せず、アリーナを使わないプログラムでも `*p` を読む所を埋められなかった。今は `FindReady` だけを求め、残りは `there_ready`・`num_ready` が示す。
 
+参照をたどる道は、前は同じ関数でアリーナを作り直したあとには使えなかった(`old = false`)。今は `Ku.G.Renewed` があれば使える。G の呼び出しの側も同じ物を求めているので、H が示す物は増えない。
+
 ## 形の穴:F にまだ定理が無い形
 
 上の約束を全部示しても、`…Site` に入れられない形がある。コンパイラはこの形を出すので、そういうプログラムには `FLocalContracts` を渡せない。G・H・I の仕事ではなく、**F の残り**(2 は H と一緒に G の側で受け持つ)。どの形にも入らない出来事は `EventForms.lean` の `formGaps` で数えられる。数は `f-forms-ja.md`。
@@ -136,9 +138,8 @@
    - 持ち主の無い型の分解(`apart = true`)。判定は変数を「空」とするが、機械は値を残すので、次の事実が成り立たない。**判定の側で直す所**:空にするのを、持ち主のある型だけにすればよい
    - 部品を取り出す名前と、別の名前が一緒にある形。標本に1件
 2. **アリーナの型の変数を丸ごと書く・入れ替える**:`MinePutSite`, `CapturePutSite` と `swap` の2つは `arena = false`、`anew = false`。大域変数と参照の先への `put` だけは `ArenaPutSite` がある。
-3. **アリーナを作り直したあとに、参照をたどる道**(`*p`, `p.x`)。同じ関数で先にアリーナを作り直していて(`old = true`)、道に参照をたどる段がある時。どの出来事も同じ条件 `FindReady`(`EventThereReady.lean`)を求めるので、足す所は1つ。部品は `EventStepToCore`, `EventStepToLater`、Gの側の `GPlaces.Renewed`。
-4. **配列の要素への `put` で、添字の検査を省いた形**:`ElemPutSite` の `IdxReady` は `sure = false` を求める。`.near` も除く(形の拡張は `EventPutNearShape`)。
-5. **生のポインタの変数**(`*T` へ貸す `def_`)。意味の側(`Fits`)に生ポインタの形が無いので、今の F では言えない。
+3. **配列の要素への `put` で、添字の検査を省いた形**:`ElemPutSite` の `IdxReady` は `sure = false` を求める。`.near` も除く(形の拡張は `EventPutNearShape`)。
+4. **生のポインタの変数**(`*T` へ貸す `def_`)。意味の側(`Fits`)に生ポインタの形が無いので、今の F では言えない。
 
 `FPutSite.lean` で、示してあったのに最後の定理につながっていなかった `put` の3つの形(参照の先や大域変数を丸ごと、配列の要素、アリーナ)をつないだ。
 

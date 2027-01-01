@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/event-forms.yml'
       - 'verify/found/event-forms-scan.lean'
+      - 'verify/lean/proof/Ku/EventForms.lean'
   workflow_dispatch:
 permissions:
   contents: read
