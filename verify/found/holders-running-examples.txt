@@ -1,0 +1,92 @@
+### bad wrap2
+enum EA { A([4]u8), B([]u8) }
+struct HW { x: &[4]u8, k: u8 }
+var z: [4]u8
+fn run(f: &fn()) { f() }
+fn r(f: &fn(), p: &HW) { run(|| { f()
+ print("{p.x[0]}") }) }
+fn main() { var c = A(z)
+ if let A(ref w) = c { let h = HW(w, 1)
+ r(|| { c = B("xyz") }, &h) } }
+### bad two closures wrapped
+enum EA { A([4]u8), B([]u8) }
+struct HW { x: &[4]u8, k: u8 }
+var z: [4]u8
+fn run(f: &fn()) { f() }
+fn r(f: &fn(), g: &fn()) { run(|| { f()
+ g() }) }
+fn main() { var c = A(z)
+ if let A(ref w) = c { let h = HW(w, 1)
+ r(|| { c = B("xyz") }, || { print("{h.x[0]}") }) } }
+### bad swapped
+enum EA { A([4]u8), B([]u8) }
+struct HW { x: &[4]u8, k: u8 }
+var z: [4]u8
+fn run(f: &fn()) { f() }
+fn r(f: &fn(), g: &fn()) { run(|| { f()
+ g() }) }
+fn main() { var c = A(z)
+ if let A(ref w) = c { let h = HW(w, 1)
+ let a = || { c = B("xyz") }
+ let b = || { print("{h.x[0]}") }
+ r(&b, &a)
+ r(&a, &b) } }
+### bad deep wrap
+enum EA { A([4]u8), B([]u8) }
+struct HW { x: &[4]u8, k: u8 }
+var z: [4]u8
+fn run(f: &fn()) { f() }
+fn r3(f: &fn(), p: &HW) { run(|| { run(|| { f() })
+ print("{p.x[0]}") }) }
+fn r4(f: &fn(), p: &HW) { r3(|| { f() }, p) }
+fn main() { var c = A(z)
+ if let A(ref w) = c { let h = HW(w, 1)
+ r4(|| { c = B("xyz") }, &h) } }
+### bad local of param
+enum EA { A([4]u8), B([]u8) }
+struct HW { x: &[4]u8, k: u8 }
+var z: [4]u8
+fn run(f: &fn()) { f() }
+fn r(f: &fn(), p: &HW) { let q = HW(p.x, 2)
+ run(|| { f()
+ print("{q.x[0]}") }) }
+fn main() { var c = A(z)
+ if let A(ref w) = c { let h = HW(w, 1)
+ r(|| { c = B("xyz") }, &h) } }
+### good wrap other
+enum EA { A([4]u8), B([]u8) }
+struct HW { x: &[4]u8, k: u8 }
+var z: [4]u8
+fn run(f: &fn()) { f() }
+fn r(f: &fn(), p: &HW) { run(|| { f()
+ print("{p.x[0]}") }) }
+fn main() { var c = A(z)
+ var d = A(z)
+ if let A(ref w) = c { let h = HW(w, 1)
+ r(|| { d = B("xyz") }, &h) } }
+### bad swapped
+enum EA { A([4]u8), B([]u8) }
+struct HW { x: &[4]u8, k: u8 }
+var z: [4]u8
+fn run(f: &fn()) { f() }
+fn nop() { }
+fn r(f: &fn(), g: &fn()) { run(|| { f()
+ g() }) }
+fn rr(f: &fn(), g: &fn()) { r(&g, &f)
+ r(&f, &g) }
+fn main() { var c = A(z)
+ if let A(ref w) = c { let h = HW(w, 1)
+ rr(|| { c = B("xyz") }, || { print("{h.x[0]}") }) } }
+### bad merged struct
+enum EA { A([4]u8), B([]u8) }
+struct HW { x: &[4]u8, k: u8 }
+struct FH { f: &fn(), h: &HW }
+var z: [4]u8
+fn run(f: &fn()) { f() }
+fn r(q: &FH) { run(|| { q.f()
+ print("{q.h.x[0]}") }) }
+fn main() { var c = A(z)
+ if let A(ref w) = c { let h = HW(w, 1)
+ let k = || { c = B("xyz") }
+ let q = FH(&k, &h)
+ r(&q) } }

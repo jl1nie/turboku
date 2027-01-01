@@ -70,6 +70,10 @@ def main (args : List String) : IO Unit := do
       match load row 1 with
       | .error _ => missing := missing+1
       | .ok p =>
+        if !p.fs.any (fun f => f.name == "main" || f.name.startsWith "t_") ||
+            p.fs.any (fun f => (f.name == "main" || f.name.startsWith "t_") && f.evs.isEmpty) then
+          missing := missing+1
+          continue
         programs := programs+1
         let r := solve p.D p.fs p.code p.globs {atUse := true}
         if !r.errs.all List.isEmpty then continue

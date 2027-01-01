@@ -1,0 +1,59 @@
+--- ob_new/Ku/Judge.lean	2027-01-01 15:49:20.011676377 +0000
++++ tr/Ku/Judge.lean	2027-01-01 17:07:40.997980970 +0000
+@@ -274,6 +274,8 @@
+   mixed : Bool := false
+   /-- what a call has got that goes on now -/
+   held : List VF := []
++  /-- the closure whose code runs meanwhile -/
++  running : Option Nat := .none
+   deriving Inhabited
+ abbrev J := ReaderT Cx (StateM W)
+ instance [Inhabited α] : Inhabited (J α) := ⟨fun _ s => (default, s)⟩
+@@ -498,26 +500,28 @@
+   if how == .read || mine || clo then pure ()
+   else tell fun s => { s with writes := un s.writes [(a.loc, if c.exact a.loc then a.way else [], match how with | .turn es => es | _ => [])] }
+ /-- One expansion of the loans held by a call, result, or new value. -/
+-def reachedStep (w : W) (globs : Array VF) (nodes : VF) (l : List Loan) : List Loan :=
++def reachedStep (w : W) (isClo : Nat → Bool) (globs : Array VF) (nodes : VF) (l : List Loan) : List Loan :=
+   l.foldl (fun r a => un r (match a.loc with
+-    | .var x => (w.f.vs.getD x {}).loans
++    -- What the running closure itself has is not something else.
++    | .var x => if isClo x && (w.running.any (w.f.vs.getD x {}).codes.contains) then [] else (w.f.vs.getD x {}).loans
+     | .glob g => (globs.getD g {}).loans
+     | .out .. => (w.f.outs.filter (·.1 == a.loc)).flatMap (·.2.loans)
+     | .node => nodes.loans
+     | _ => [])) l
+-def reached (w : W) (globs : Array VF) (nodes : VF) : Nat → List Loan → List Loan
++def reached (w : W) (isClo : Nat → Bool) (globs : Array VF) (nodes : VF) : Nat → List Loan → List Loan
+   | 0, l => l
+   | n + 1, l =>
+-    let m := reachedStep w globs nodes l
+-    if m.all l.contains then l else reached w globs nodes n m
++    let m := reachedStep w isClo globs nodes l
++    if m.all l.contains then l else reached w isClo globs nodes n m
+ /-- What a call has got that goes on now. -/
+ def holders (a : Loan) (how : Hit) : J Unit := do
+   let c ← read
+   let w ← get
++  let isClo := fun x => match c.f.types.getD x .void with | .clo .. => true | _ => false
+   w.held.forM fun v => do
+-    let ls := if how == .read then v.loans else reached w c.t.globs c.t.nodes (w.f.vs.size + c.t.globs.size + 4) v.loans
++    let ls := if how == .read then v.loans else reached w isClo c.t.globs c.t.nodes (w.f.vs.size + c.t.globs.size + 4) v.loans
+     -- A fuel cutoff is not a proof that all the reachable loans were checked.
+-    if how != .read && !(reachedStep w c.t.globs c.t.nodes ls).all ls.contains then
++    if how != .read && !(reachedStep w isClo c.t.globs c.t.nodes ls).all ls.contains then
+       err "R8 could not complete held-loan closure"
+     ls.forM fun l => match c.hits a how false l with | some w => err s!"R8 done while a call, a result or a new value has something else: {w}" | none => pure ()
+ /-- Something is done there. `busy`: the places that somebody holds, if that was asked for before. -/
+@@ -1099,9 +1103,9 @@
+ /-- Closure `j`, which leads to `to`, is called meanwhile: what it does is done. `args`: what is on its way there besides. -/
+ def meanwhile (args : List Got) (to : List Loan) (j : Nat) : J Unit := do
+   let was := (← get).held
+-  modify fun w => { w with gives := w.gives ++ [(j, [])], held := was ++ (args.filter fun b => !b.v.codes.contains j).map (·.v) }
++  modify fun w => { w with gives := w.gives ++ [(j, [])], held := was ++ (args.filter fun b => !b.v.codes.contains j).map (·.v), running := some j }
+   discard <| calls j [] false to
+-  modify fun w => { w with held := was }
++  modify fun w => { w with held := was, running := .none }
+   -- Its result was seen already, a mark in it too.
+   if ((← read).t.sums.getD j {}).mark.isSome then upd fun f => { f with marks := f.marks.eraseP (·.var == 1000000) }
+ /-- A closure that somebody else gave is called: what it does with variables of others is told where it was given. -/

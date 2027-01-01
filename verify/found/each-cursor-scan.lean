@@ -44,7 +44,7 @@ def machineClean (line : String) : Bool :=
   lost == "0" && bad == "0"
 
 def main (args : List String) : IO Unit := do
-  let mut programs := 0; let mut selected := 0; let mut selectedSlots := 0
+  let mut programs := 0; let mut missing := 0; let mut selected := 0; let mut selectedSlots := 0
   let mut oldAccept := 0; let mut newAccept := 0
   let mut oldYesNewNo := 0; let mut oldNoNewYes := 0
   let mut oldOk := 0; let mut newOk := 0
@@ -53,6 +53,13 @@ def main (args : List String) : IO Unit := do
     for row in ((← IO.FS.readFile file).splitOn "### ").drop 1 do
       match load row 1, loadEachCandidate row 1 with
       | .ok p,.ok q =>
+        if !p.fs.any (fun f => f.name == "main" || f.name.startsWith "t_") ||
+            p.fs.any (fun f => (f.name == "main" || f.name.startsWith "t_") && f.evs.isEmpty) then
+          missing := missing+1
+          continue
+        if !q.fs.any (fun f => f.name == "main" || f.name.startsWith "t_") ||
+            q.fs.any (fun f => (f.name == "main" || f.name.startsWith "t_") && f.evs.isEmpty) then
+          throw (IO.userError "candidate entry tree differs")
         programs := programs+1
         let changed : Nat := p.fs.toList.zip q.fs.toList |>.foldl (fun n (a,b) =>
           n + (a.types.toList.zip b.types.toList |>.filter (fun (x,y) => x != y)).length +
@@ -79,6 +86,6 @@ def main (args : List String) : IO Unit := do
           if !machineClean result then
             throw (IO.userError s!"STOP new accepted bad/lost: {q.name} {result}")
         if changed > 0 then IO.println s!"CURSOR {p.name}\t{changed}\t{old}\t{new}\t{oldF}\t{newF}"
-      | .error _,.error _ => pure ()
+      | .error _,.error _ => missing := missing+1
       | _,_ => throw (IO.userError "different load status")
-  IO.println s!"SUM programs {programs} selected {selected} changedSlots {selectedSlots} oldAccept {oldAccept} newAccept {newAccept} oldAcceptNewReject {oldYesNewNo} oldRejectNewAccept {oldNoNewYes} oldShapeOk {oldOk} newShapeOk {newOk} pairedOldOk {pairedOldOk} pairedNewOk {pairedNewOk} machineRuns {machineRuns}"
+  IO.println s!"SUM programs {programs} missing {missing} selected {selected} changedSlots {selectedSlots} oldAccept {oldAccept} newAccept {newAccept} oldAcceptNewReject {oldYesNewNo} oldRejectNewAccept {oldNoNewYes} oldShapeOk {oldOk} newShapeOk {newOk} pairedOldOk {pairedOldOk} pairedNewOk {pairedNewOk} machineRuns {machineRuns}"
