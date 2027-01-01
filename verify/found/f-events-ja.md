@@ -436,3 +436,6 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 23:33: EventPastDefTakeMeta。metadataあり・非owner・部分take(copy)で、実 take の metadata gather と非whole swap の実 gather が同じ W と VF を返すことを証明。実read→strict Fits→実gather Said→Same/AtCore/More/Live→DeadCorePartRule。Gの捕捉コード来歴、EのOutRenewReady、Iの実 there Ok は対象の実prefixと読んだ番地に限定。標準3公理のみ。
 
 23:35: EventPastAroundRest。実restの二乱数の区間が必ず親リスト/配列のcount内に収まること、親のFound'とactual loan pathの対応（.restと親.cutのviewed loans）があれば返るsliceのstrict Fits/Said/Thereを導出。親が生きている事・対応loanの由来はE/Iとして残す。標準3公理のみ。
+
+23:35: ユーザーから held の参照先を辿らない holders の不足について連絡。深いlook版の比較をユーザーの要請で停止。完了41123例、受理18635、拒否20891、木なし1597、bad/lost=0/0、判定差0、受理ok0=234。別3915本のユーザー側検査終了まで一切再開しない。
+23:37: Judge全3コピーに非readでheldローン閉包をチェックする修正を反映（8708bd1）。燃料切れで暗黙受理しないため、到達部分をさらに一回展開して新ローンがあればR8エラーとする。EventReachedに実reachedの初期ローン保持、1歩展開のmembership、閉包なら任意の帰納的HeldReachを含むこと、実holdersが受理なら非readで全到達loanのhitsがnone（readは直接のみ）を証明。標準3公理のみ。旧Move/Acts/Goneの直接ローン自由性はこの強い補題から出す移行中。ユーザー報告の90拒否/8受理/320標本差なし及び5365別組でbad0は独立報告として区別し、今回の全比較結果に混ぜない。

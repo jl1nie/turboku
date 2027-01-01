@@ -1,6 +1,6 @@
 {
   "comparison": "past+fmt vs deep-look",
-  "checkpoint_jst": "2027-01-01 23:27",
+  "status": "paused at user request 2027-01-01 23:34:55 JST, await 3915 sample results; no restart",
   "groups": {
     "c1_tab.txt.xz": {
       "programs": 933,
@@ -39,13 +39,13 @@
       "accepted_zero_ok": 31
     },
     "c1_fm.txt.xz": {
-      "programs": 7456,
-      "compiler_accepted": 3964,
-      "no_tree": 218,
-      "old_accepted": 3593,
-      "new_accepted": 3593,
-      "old_rejected": 3645,
-      "new_rejected": 3645,
+      "programs": 8975,
+      "compiler_accepted": 4721,
+      "no_tree": 322,
+      "old_accepted": 4350,
+      "new_accepted": 4350,
+      "old_rejected": 4303,
+      "new_rejected": 4303,
       "old_accept_new_reject": 0,
       "old_reject_new_accept": 0,
       "reject_bad12": 0,
@@ -56,14 +56,32 @@
       "accept_lost": 0,
       "accepted_zero_ok": 96
     },
+    "c1_g0.txt.xz": {
+      "programs": 1856,
+      "compiler_accepted": 865,
+      "no_tree": 0,
+      "old_accepted": 883,
+      "new_accepted": 883,
+      "old_rejected": 973,
+      "new_rejected": 973,
+      "old_accept_new_reject": 0,
+      "old_reject_new_accept": 0,
+      "reject_bad12": 0,
+      "reject_no_bad12": 0,
+      "reject_bad96": 0,
+      "reject_no_bad96": 0,
+      "accept_bad": 0,
+      "accept_lost": 0,
+      "accepted_zero_ok": 2
+    },
     "c2_wrap.txt": {
-      "programs": 10112,
-      "compiler_accepted": 5192,
+      "programs": 13120,
+      "compiler_accepted": 6747,
       "no_tree": 246,
-      "old_accepted": 4616,
-      "new_accepted": 4616,
-      "old_rejected": 5250,
-      "new_rejected": 5250,
+      "old_accepted": 5729,
+      "new_accepted": 5729,
+      "old_rejected": 7145,
+      "new_rejected": 7145,
       "old_accept_new_reject": 0,
       "old_reject_new_accept": 0,
       "reject_bad12": 0,
@@ -75,13 +93,13 @@
       "accepted_zero_ok": 95
     },
     "c2_near.txt": {
-      "programs": 9888,
-      "compiler_accepted": 4262,
-      "no_tree": 554,
-      "old_accepted": 4638,
-      "new_accepted": 4638,
-      "old_rejected": 4696,
-      "new_rejected": 4696,
+      "programs": 13760,
+      "compiler_accepted": 5571,
+      "no_tree": 983,
+      "old_accepted": 5980,
+      "new_accepted": 5980,
+      "old_rejected": 6797,
+      "new_rejected": 6797,
       "old_accept_new_reject": 0,
       "old_reject_new_accept": 0,
       "reject_bad12": 0,
@@ -90,17 +108,17 @@
       "reject_no_bad96": 0,
       "accept_bad": 0,
       "accept_lost": 0,
-      "accepted_zero_ok": 8
+      "accepted_zero_ok": 10
     }
   },
   "total": {
-    "programs": 30868,
-    "compiler_accepted": 15529,
-    "no_tree": 1064,
-    "old_accepted": 14540,
-    "new_accepted": 14540,
-    "old_rejected": 15264,
-    "new_rejected": 15264,
+    "programs": 41123,
+    "compiler_accepted": 20015,
+    "no_tree": 1597,
+    "old_accepted": 18635,
+    "new_accepted": 18635,
+    "old_rejected": 20891,
+    "new_rejected": 20891,
     "old_accept_new_reject": 0,
     "old_reject_new_accept": 0,
     "reject_bad12": 0,
@@ -109,6 +127,6 @@
     "reject_no_bad96": 0,
     "accept_bad": 0,
     "accept_lost": 0,
-    "accepted_zero_ok": 230
+    "accepted_zero_ok": 234
   }
 }
