@@ -45,3 +45,7 @@ c2_near index8111（8112例目、値のあるenum／zip／回が終わる／リ�
 ### 18:08 比較再開
 
 c2_near 8112例目（0始まり8111）は96 seedでは旧の gone が新に出なかったが、新版384 seedで gone 2回、768で4回を確認。G の数値初期化による乱数消費の違いと切り分けた。ユーザー確認の上、この1例は追加 seed で再現した例として記録し、次の8113例目（index 8112）から再開する。他の停止条件は変更しない。並行中の fm/new/wrap も直前の checkpoint から再開した。
+
+### 18:34 比較停止（受理された例の .shape）
+
+c2_near 13,287例目（index 13286）。コンパイラも判定も受理、新旧ともに bad [shape] 1 / 12、lost 0。旧 ok 1 / stop 10、新 ok 5 / stop 6。旧版にも存在するが停止条件に該当する。全並行比較は STOP、再開は指示待ち。再現入力 fullroom-shape13286.ku、結果 fullroom-shape13286.log、再開可能位置 fullroom-resume-checkpoint.json。

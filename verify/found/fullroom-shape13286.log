@@ -1,0 +1,3 @@
+corpus=c2_near.txt index=13286 compiler== judge=taken
+ACCEPTED_BAD_OR_LOST
+MACHINE_CHANGED old=@13286 甲 中身=Shared 見方=鎖 rev 間の事=&で貸す しまう所=ループの前の変数 歩み=リストの要素 いつ=条件の中	=	ok 1 stop 10 changed 0 lost 0 bad [shape] 1 new=@13286 甲 中身=Shared 見方=鎖 rev 間の事=&で貸す しまう所=ループの前の変数 歩み=リストの要素 いつ=条件の中	=	ok 5 stop 6 changed 0 lost 0 bad [shape] 1 long=True
