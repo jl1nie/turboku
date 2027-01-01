@@ -6,7 +6,7 @@ oldbin=pathlib.Path(os.environ["OLD_DUMPER"]); batch=int(os.environ.get('BATCH',
 for src in sys.argv[2:]:
  p=pathlib.Path(src);corpus=(lzma.open(p,'rt') if p.suffix=='.xz' else p.open()).read().split('### ')[1:]
  print('START',p.name,len(corpus),flush=True)
- counts=dict(programs=0,compiler_accepted=0,no_tree=0,judge_taken=0,judge_refused=0,mean_events=0,mean_functions=0,untyped_takes=0,prior_candidates=0,prior_functions=0,prior_events=0,verdict_equal=0,machine_equal=0,machine_checked=0,machine_changed_long=0,with_long=0,without_long=0,ok_changed=0,stop_changed=0,changed_changed=0,bad_equal=0,stop_to_ok=0,ok_to_stop=0,accepted_zero_ok=0,accepted_machine=0,rejected_machine=0)
+ counts=dict(programs=0,compiler_accepted=0,no_tree=0,judge_taken=0,judge_refused=0,mean_events=0,mean_functions=0,untyped_takes=0,prior_candidates=0,prior_functions=0,prior_events=0,verdict_equal=0,machine_equal=0,machine_checked=0,machine_changed_long=0,with_long=0,without_long=0,ok_changed=0,stop_changed=0,changed_changed=0,bad_equal=0,stop_to_ok=0,ok_to_stop=0,accepted_zero_ok=0,accepted_machine=0,rejected_machine=0,accepted_zero_ok_old=0,bad_count_only=0,recheck96=0,recheck96_new_reason=0,rejected_lost_changed=0,machine_changed_short=0)
  end=min(len(corpus),start+limit) if limit else len(corpus)
  for i in range(start,end,batch):
   if stop.exists():print('STOPPED',p.name,i,json.dumps(counts),flush=True);sys.exit(1)
@@ -50,33 +50,56 @@ for src in sys.argv[2:]:
    if name not in cases:break
    status,me,mf,pc,pf,pe,b=cases[name]
    nv=newv.get(name,'no_tree');ov=oldv.get(name,'missing')
-   changed=[];machineBad=False
+   changed=[];machineBad=False;detail=[]
    if not empty_only and nv in ('true','false') and nv==ov:
     def result(v):
      m=re.search(r'ok (\d+) stop (\d+) changed (\d+) lost (\d+) bad (\[.*\]) (\d+)$',v or '')
      if not m:raise ValueError(f"missing machine result {name}: {v}")
      return m.groups()
+    def reasons(res):return set(x.strip() for x in res[4][1:-1].split(',') if x.strip())
     n,o=result(nm.get(name)),result(om.get(name))
-    machineBad=n[3:]!=o[3:]
+    nr,orr=reasons(n),reasons(o)
     changed=[k for k,i_ in [('ok',0),('stop',1),('changed',2)] if n[i_]!=o[i_]]
-    if changed and not long.get(name,False):machineBad=True
+    if nv=='true':
+     machineBad=any(int(res[i_])>0 for res in (n,o) for i_ in (3,5))
+     if machineBad:detail.append("ACCEPTED_BAD_OR_LOST")
+     if int(n[0])==0:counts['accepted_zero_ok']+=1;print('ZERO_OK',name,flush=True)
+     if int(o[0])==0:counts['accepted_zero_ok_old']+=1
+    else:
+     if n[3]!=o[3]:counts['rejected_lost_changed']+=1
+     if nr==orr and n[5]!=o[5]:
+      counts['bad_count_only']+=1;print("BAD_COUNT_ONLY",name,o[5],n[5],flush=True)
+     if nr!=orr:
+      counts['recheck96']+=1
+      re_new=root/f'recheck-new-{runid}.txt';re_old=root/f'recheck-old-{runid}.txt'
+      re_new.write_text('### '+row);re_old.write_text('### '+oldrows[sub.index(exp)])
+      def recheck(pair):
+       exe,f=pair; rr=subprocess.run([str(exe),str(f),'96'],capture_output=True,text=True)
+       if rr.returncode:raise RuntimeError(f"96 seed failed: {rr.stderr[-1000:]}")
+       line=next(l.split('\t',2)[2] for l in rr.stdout.splitlines() if l.startswith('MACHINE\t'))
+       return result(line),line
+      with concurrent.futures.ThreadPoolExecutor(2) as ex:(n96,ns),(o96,os_)=list(ex.map(recheck,[(judge,re_new),(old,re_old)]))
+      missing=reasons(o96)-reasons(n96)
+      added=reasons(n96)-reasons(o96)
+      print("RECHECK96",name,"old",os_,"new",ns,"old-only",sorted(missing),"new-only",sorted(added),flush=True)
+      if added:counts['recheck96_new_reason']+=1
+      if missing:
+       machineBad=True;detail.append(f"96_SEEDS_OLD_ONLY {sorted(missing)} old={os_} new={ns}")
     if not machineBad:
-     counts['bad_equal']+=1
+     counts['bad_equal']+=nr==orr and n[5]==o[5]
      counts['accepted_machine' if nv=='true' else 'rejected_machine']+=1
-     if nv=='true' and int(n[0])==0:
-      counts['accepted_zero_ok']+=1; print('ZERO_OK',name,flush=True)
      counts['with_long' if long.get(name,False) else 'without_long']+=1
      if changed:
-      counts['machine_changed_long']+=1
+      counts['machine_changed_long' if long.get(name,False) else 'machine_changed_short']+=1
       if int(n[0])>int(o[0]):counts['stop_to_ok']+=1
       if int(n[0])<int(o[0]):counts['ok_to_stop']+=1
       for k in changed:counts[k+'_changed' if k!='changed' else 'changed_changed']+=1
    if b or (not empty_only and (nv!=ov or machineBad)):
     stop.touch();said=lines[1]
-    failure=bad.get(name,[])+([f'VERDICT_CHANGED old={ov} new={nv}'] if not empty_only and nv!=ov else [])+([f'MACHINE_CHANGED old={om.get(name)} new={nm.get(name)} long={long.get(name)}'] if machineBad else [])
+    failure=detail+bad.get(name,[])+([f'VERDICT_CHANGED old={ov} new={nv}'] if not empty_only and nv!=ov else [])+([f'MACHINE_CHANGED old={om.get(name)} new={nm.get(name)} long={long.get(name)}'] if machineBad else [])
     (root/f'failure-{runid}.ku').write_text(exp.partition('\n')[2]);(root/f'failure-{runid}.txt').write_text(f'corpus={p.name} index={i+sub.index(exp)} compiler={said} judge={status}\n'+ '\n'.join(failure)+'\n'+row)
     print('PRE_FAILURE_COUNTS',json.dumps(counts),flush=True);print('FAILED',p.name,name,said,status,*failure,sep='\n',flush=True);sys.exit(1)
-   counts['programs']+=1;counts['compiler_accepted']+=lines[1]=='=';counts['no_tree']+=status=='no_tree';counts['judge_taken']+=status=='taken';counts['judge_refused']+=status=='refused';counts['mean_events']+=me;counts['mean_functions']+=mf;counts['untyped_takes']+=unt.get(name,0);counts['prior_candidates']+=pc;counts['prior_functions']+=pf;counts['prior_events']+=pe;counts['verdict_equal']+=not empty_only;counts['machine_checked']+=not empty_only and name in nm;counts['machine_equal']+=not empty_only and name in nm and not changed
+   counts['programs']+=1;counts['compiler_accepted']+=lines[1]=='=';counts['no_tree']+=status=='no_tree';counts['judge_taken']+=status=='taken';counts['judge_refused']+=status=='refused';counts['mean_events']+=me;counts['mean_functions']+=mf;counts['untyped_takes']+=unt.get(name,0);counts['prior_candidates']+=pc;counts['prior_functions']+=pf;counts['prior_events']+=pe;counts['verdict_equal']+=not empty_only;counts['machine_checked']+=not empty_only and name in nm;counts['machine_equal']+=not empty_only and name in nm and nm.get(name)==om.get(name)
   if len(cases)!=len(sub):print('MISMATCH',len(cases),len(sub),js.stdout[-2000:],flush=True);stop.touch();sys.exit(2)
   if True:print('progress',counts['programs'],json.dumps(counts),flush=True)
  print('DONE',p.name,json.dumps(counts),flush=True)

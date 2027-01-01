@@ -2,6 +2,7 @@ import Ku.Load
 open Ku Ku.Judge
 def main (a : List String) : IO Unit := do
   let text ← IO.FS.readFile (a.getD 0 "")
+  let seeds := (a.getD 1 "12").toNat?.getD 12
   let o : Opt := {atUse := true}
   for raw in (text.splitOn "### ").drop 1 do
     let name := (raw.splitOn "\n").headD ""
@@ -13,4 +14,4 @@ def main (a : List String) : IO Unit := do
         continue
       let r := solve p.D p.fs p.code p.globs o
       IO.println s!"VERDICT\t{name}\t{r.errs.all List.isEmpty}"
-      IO.println s!"MACHINE\t{name}\t{p.runs r 12 2500}"
+      IO.println s!"MACHINE\t{name}\t{p.runs r seeds 2500}"

@@ -5,3 +5,5 @@
 3. 新コンパイラ checkout を SCAN_ROOT/ku に置く。SCAN_ROOT、NEW_RUNNER、OLD_RUNNER、OLD_DUMPER を絶対パスで指定して fullroom-check.py runid corpus を実行。START は0始まりの再開行、LIMIT は今回の行数。BATCH=32。全グループで STOP sentinel を共有し、判定、不許可の機械結果、prior 等に不一致が出たら停止。旧の2,318件の empty-only 再検査は完了した。
 4. c1 は verify/run/c1_*.txt.xz（11ファイル）、c2 は verify/run/make2.sh で生成する verify/.work/two/c2_{unset,wrap,near}.txt。確認済の範囲は fullroom-checkpoint.json とログに保存。重複しない区間だけ再開する。near の比較は270から開始したため、0–269も最後までの比較に含めるなら別途実行する。
 5. bad と lost は集計（bad は理由集合と件数）比較。ok/stop/changed は、旧 Load の判定と同じく、読み込んだ全関数/グローバルの型に64より長い配列・リストがある場合だけ差を許容。ロードされるライブラリ型も含む。旧版のnear.logの machine_equal は実行比較した件数であり、完全一致は machine_equal - machine_changed_long。新ドライバでは machine_checked と machine_equal が別になる。
+
+最新版は fullroom-old-all.lean を旧 main にする（拒絶例も実行し、引数2にseed数を渡せる）。fullroom-check.py は16:53指示で判定受理の bad/lost を許さず、拒絶例の理由差のみ96seedで確認する。旧ポリシーの checkpoint は保存された参考値で、新ポリシーの比較には流用しない。

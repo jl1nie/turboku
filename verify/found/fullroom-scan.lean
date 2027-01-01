@@ -67,6 +67,7 @@ def potential (c : Cx) (e : Mean.Node) : Bool := match e.what with
 
 def main (a : List String) : IO Unit := do
   let text ← IO.FS.readFile (a.getD 0 "")
+  let seeds := (a.getD 1 "12").toNat?.getD 12
   let o : Opt := { atUse := true }
   let fingerprints := a.contains "fingerprint"
   let emptyOnly := a.contains "empty-only"
@@ -109,7 +110,7 @@ def main (a : List String) : IO Unit := do
       let hasLong := p.D.globals.any (fun g => long g.ty) || p.fs.any (fun f => f.types.any long)
       IO.println s!"LONG\t{name}\t{hasLong}"
       IO.println s!"VERDICT\t{name}\t{accepted}\t{untyped}"
-      IO.println s!"MACHINE\t{name}\t{p.runs r 12 2500}"
+      IO.println s!"MACHINE\t{name}\t{p.runs r seeds 2500}"
       if !staticBad.isEmpty then
         for (fn,i,kind,detail) in staticBad.reverse do
           IO.println s!"BAD\t{name}\t{fn}\t{i}\t{kind}\t{detail}\t{accepted}"
