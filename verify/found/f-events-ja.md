@@ -490,3 +490,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 01:01: EventScalarDefReady。実 .num成功はintでnaked junk無し、whole-variable copyは入力Live.Settledとその変数のscalar型からjunk無し。ScalarDefSource（数/boolの.sameは.num又はscalar変数全体take、入力状態で限定）から実makes・builtのScalarReady導出、他MakeはMakeReadyから自明。標準2公理のみ。ordinary defのreadyScalarを消す部品。
 
 01:01: EventPastDefScalarで実ordinary defのreadyScalar（完成値の仮定）を消去し、入力ScalarDefSource（実Part形式/入力scalar元型）とLive.Settledから導出。Shape.make固定型列/actual metadata/実機Base.step・Judge・AtCore/Liveまでつなげた。標準3公理のみ。なおAssignDeadRule・G/H/IとShape適用範囲の条件は残る。
+
+01:02: EventDefLiteralExactで実defLit(.same・単一.num(.lit))と実makes/built結果=int zを証明し、EventPastDefExactでordinary defのliteral完成値仮定も消去。新event_def_ordinary_exact_coreはmetadata/MakeReady/ScalarReady/literalを実入力・実処理から出す。標準3以下。AssignDeadRule/数/GHI契約とShape適用拡張が残る。
