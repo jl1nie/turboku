@@ -131,3 +131,5 @@ EventPutCapturedLocal.captured_put_after_clean は裸の捕捉変数の非arena 
 EventPutArenaSuffix.put_root_suffix_dead: reset 後の NoLiveArenaAt を使って、既存の root の E の書込証明をそのまま通した。ArenaResetRule は H に残す局所契約（実際の anew の直後の At と運搬中 Said、機械は resetArena のみ）で、事象全体の正しさは仮定しない。
 
 EventPutCapturedLive.put_whole_capture_event_live は裸の捕捉変数の非arena put を実際の Base.step と Judge.does から次の辺まで接続。capture_kept は旧値の実在を Cov と実際の keptFull 条件から導く。G の生きた slot、既存の掃除契約、OutSafe、H/I の局所条件は残す。AtMore と Live の両方を返し、標準3公理のみ。裸変数の mine/捕捉の両方が接続済み。
+
+EventSwapJudge.swap_judge は実際の does の swap 分岐を単独の J と同定。EventSwapRead.swap_read_prefix は Shape の非bare-slice の条件のもと、実際の there と Base.place/read を接続し、旧値が none でなく strict Fits、実番地に slice view が付かないこと、型一致、AtMore/Live の保持を導出した。stop は許す。標準3公理のみ。次は旧値の loans/codes を actual was から出す部分と、書込中の2つの値の保持、oldへの束縛。swap 全体はまだ未完。
