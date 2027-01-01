@@ -243,3 +243,5 @@ EventOpenBind.openBindJ_forM: 実際の all.filter/holds.any の印判定は、�
 EventOpenParts.openPartsFrom_cons / names / took: open の Part 列を実 Judge の前段と asked のリセットを固定した再帰へ展開した。得られる Got の名前列は入力と同じ順で、took は実際の Part.take true の有無に一致する。これで後の gets の入力を任意のリストでなく実際の計算結果に固定できる。標準3公理のみ。
 
 EventOpenSingle.open_single_judge: 名前1つ、印を持たず、move も apart もしない open について、actual judgeAfter が there → actual Part → gets → cleanJ になることを証明した。これは判定側の局所展開で、機械側の cached find と Part の接続は別に進める。標準3公理のみ。
+
+EventOpenNum.tri_open_there / open_named_num: names=true の本物の there が Cov と more を保つことを E の read から証明。open の数値 field/variant を受ける .num (.cut ... (.at_ q)) は通常の Part.num と異なり、機械の既知番地を使用する。実際の cached find が FoundZ になる対応だけ OpenKnownRead として分離し、型付き読み取りから int（junk の時も St.num が int を選ぶ）、AtMore/Live/Said/Fits を導出した。OpenKnownRead 自体の一般導出は残る。標準3公理のみ。
