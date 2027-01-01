@@ -510,3 +510,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 01:14: EventAssignOpenMany で cached variant の複数数値 open も同じ共通代入へ移行。実際の open の names から writesSlot の所属を証明し、各 serial Judge prefix で site/arenaNames を検査。実 foldlM を帰納し、Grown・AtCore・Live を次の名前へ渡す。旧 AssignDeadRule なし。2定理と共同import成功、標準3公理のみ。
 
 01:17: Shape 拡張の第一段 EventShapeIterator。iteratorPartShape / partShapeExtended の候補を別ファイルに定義し、既存 Shape が落とす some_/other/rest を正確な lent/slice 型・書き込み可否へ結ぶ。some_ は実 Shape.place と stepTy により要素型、other は非bareの元の型、rest は非bareかつ末尾の明示 .elem の型に限定（bare fallback をまだチェックへ広げない）。各チェックから既存の DeadCorePartRule を導く。other/rest の実親・パス対応、数、一般 .to は E/I/H の残条件。raw ptr は通さない。7本すべて標準3以下で共同import成功。まだ既存 Shape.make/ev の変更・全例検査・一般 rest は未完。
+
+01:20: EventShapeMakeExtended の parts/make/ev 拡張候補を実型列 makeTypes と MakeReady に接続。旧Shapeが受理するPart/Make/evは拡張も受理する単調性を証明。旧判定・既存Shape本体はまだ変更していない。型付きsome_/other/restを受理、raw ptr/不一致型は拒否する5つのLean rfl回帰。EventShapeDefExtended の event_def_ordinary_extended_core は実Base.step/Judge.def、拡張Make、固定実型列、共通代入を接続し、個別DeadCorePartRule/G/H/I前提でAtCore/Liveと次辺を返す。全例検査、parts ruleを拡張checkから全て構成、一般rest/親path/old=trueのE、pending、F帰納は残る。標準3以下、joint import成功。

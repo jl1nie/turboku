@@ -1,3 +1,4 @@
+import Ku.EventShapeDefExtended
 import Ku.EventShapeIterator
 import Ku.EventAssignOpenMany
 import Ku.EventAssignSites
