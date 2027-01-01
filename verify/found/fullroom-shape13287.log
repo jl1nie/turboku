@@ -1,0 +1,16 @@
+corpus=c2_near.txt index=13287 compiler== judge=taken
+ACCEPTED_BAD_OR_LOST
+MACHINE_CHANGED old=@13287 乙 中身=Shared 見方=鎖 rev 間の事=&で貸す しまう所=ループの前の変数 歩み=リストの要素 いつ=条件の中	=	ok 2 stop 9 changed 0 lost 0 bad [shape] 1 new=@13287 乙 中身=Shared 見方=鎖 rev 間の事=&で貸す しまう所=ループの前の変数 歩み=リストの要素 いつ=条件の中	=	ok 2 stop 9 changed 0 lost 0 bad [shape] 1 long=True
+bad Ku.Base.Why.shape fun=73 ev=1 small=true some (Ku.Base.Do.def_
+  1
+  (Ku.Base.Make.same)
+  [Ku.Base.Part.num
+     (Ku.Base.NumE.cut
+       0
+       65535
+       (Ku.Base.NumE.cut
+         0
+         65535
+         (Ku.Base.NumE.at_
+           { root := Ku.Base.Root.var 0, way := [Ku.Base.Step.to, Ku.Base.Step.to, Ku.Base.Step.part 0] })))])
+rho=[(0, 68)]; first=Ku.Base.Val.ref 59 [] false none 22 false; deref1=Ku.Base.Val.list [Ku.Base.Val.none, Ku.Base.Val.none] 0; deref2=Ku.Base.Why.shape

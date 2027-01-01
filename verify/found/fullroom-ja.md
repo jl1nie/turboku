@@ -53,3 +53,5 @@ c2_near 13,287例目（index 13286）。コンパイラも判定も受理、新�
 切り分け：seed 3 (small=true) で fun73 ev1 の2度目の参照解除が shape。空の list の .some_ が list 全体の参照を作り、要素として後で使われるのが直接原因。Base.Part.make の .some_ で count=0 の時 .stop にする案を記録した。まだ機械は変更していない。
 
 18:37 ユーザー確認「記録して続けて」に従い、既知の .some_ 空リストによる shape 例（index 13286）を例外として記録したまま次の index 13287 から比較再開。機械の修正は保留し、他の停止条件は維持する。g0/g1/wrap も checkpoint から再開。
+
+次の index 13287（乙）でも同じ条件で .shape 1/12（新旧 ok 2 / stop 9、lost 0）。新版の実行を追い、seed 3 の同じ fun73 ev1、同じ list [none,none] count=0 の参照であることを確認した。既知原因の再現として別に記録（fullroom-shape13287.ku/log、fullroom-resume2-checkpoint.json）。index 13288 から再開し、新しい原因なら停止。
