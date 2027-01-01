@@ -50,6 +50,8 @@ EventDefSetLive.lean: 通常の def の代入部を任意の Said/Fits の値へ
 
 EventMaskOtherSet.lean: pending と異なる変数への代入に対して mask_acted / mask_got1_other / mask_got2_other を導出した。fresh_set_other_live / existing_set_other_live / assign_other_live で一般の Said/Fits の値を actual gets / Base.set に渡し、C の set_keeps と E の Cov/Typ/Tab から PendingAt + Live + PendingFresh を保存する。I では pending が full のまま、代入先は mine であることを確認する。new と fill の間にある def が pending を保持できる代入側の証明。一般の makes/built と flags/nums/辺の合成は残る。標準3公理。
 
+EventDefParts.lean: defPartJ / defPartsJ は Judge.does の非クロージャ部分の actual mapM を分解した。def_parts_live は実際の Base.makes の list induction で各 PartRule を合成、値列と Got 列を同じ順で結び Carried（途中の値の strict Fits・Said・full）を維持する。PartsOk は実際の連続する prefix のみの Ok。各 PartRule は未証明の個別条件として残すが、part_literal_rule と part_fn_rule（数リテラルと名前付き関数）は証明済み。Grown と At/Live を全部渡す。一般 def の完成には他の Part の証明、built の strict Fits/Said、実際の gets 前 metadata と後段の接続が必要。
+
 ## NoVarOuts は I の表の性質
 
 EventInitOut.lean: 実際の Judge.begins を開き、数の入口の二重ループと引数・捕捉変数の初期化ループに対して forIn_id_inv を適用し、begins_noVar を証明した。TableNoVar は Form.F の全 Fact に対する性質であり At には加えない。table_outOff は各出来事で必要な OutOff を直接導く。tableFact_noVar は入口・保存する辺・Fact.join による生成の帰納法。残る I の仕事は実際の flow の表（meet を含む）と受理された goes の保存則をこの帰納法につなげること。ここも sorry / 新しい公理なし。
