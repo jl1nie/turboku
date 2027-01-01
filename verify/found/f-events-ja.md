@@ -343,3 +343,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 
 22:09 総当たり停止：c2_near 4402（0始まり）。旧新判定とも受理、機械とも ok 2 / outside 10。13,830本完全集計（失敗本は別）、判定差0、accept lost 0、ok 0 の受理74。数リストを rev で回す最中の logical count=0 に対し、機械の .other で親の count を読んで outside にする。seed0 の実状態で backing values [1,2,junk,junk]、count=0、既存の参照は o44.part0.idx0、St.read は ok 1。従って count=0 から既存参照が無効とは言えない。以前 .other n=0 は元の参照を返した。診断上の候補はその形に戻し、物理的に読める対象なら元の参照を維持すること。判定を変えず、機械の正式修正と比較再開は保留。失敗例と確認の短いトレースを past-stop-4402 に保存。
 診断用コピーで .other n=0 だけ元の参照を返すよう戻し、同一 dump/新 Judge の12seed：受理、ok11/stop1/bad0/lost0。正式な機械修正はまだ行っていない。ユーザーへ報告・判断依頼済。
+- EventStepToCore：.to の実際の stepOn を、新 inLoc の条件付き There と、一つの実際の source loan の局所 readiness（OutRenewReady または既に There）だけで証明。これは最終定理の新たな仮定ではなく E の残件を局所化したもの。
+- EventFindBeforeReset：f.old=false の場合はその readiness を従来の Cov から出せるので、実際の find/there の任意の道（.to を含む）が新 TypCore のみで通った。no-to は old の真偽を問わない。残りは old=true かつ .to の、呼出し側の実到達・書込み来歴・renew の接続。Lean4.37.1、標準3公理以内。
