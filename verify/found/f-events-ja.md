@@ -458,3 +458,5 @@ EventReturn.lean の retTailJ は past の記録を実際の Judge と揃え、r
 00:31: EventPastAroundOther。実 Part.make .other の親無し／count=0 fallbackと正のcountの sibling の全分岐を実findと実loanからstrict Fits/Said/AtCore/Live/Carriedに接続。親Readyは実selected sourceと親のtype/pathに限定、text条件とviewsはIに残す。元varのfullは実usableを通ることから導出しDeadCorePartRuleまで接続。全定理は標準3公理のみ。Shapeのiterator除外は依然I残件。
 
 00:32: EventRestFallback。実 .rest の親idx無しfallbackで、既存bare sliceの窓をそのまま返す場合のstrict Fits/Said/There、実Part.makeとAtCore/Live/Carried、DeadCorePartRuleを証明。実sourceの有効なbare窓とloan path一致をRestFallbackReadyとして限定。ゼロ特殊sourceと一般Shape/E対応は別残件。標準3公理のみ。
+
+00:33: EventRestReady。parent/fallbackの選択を実機のplace/read結果で1箇所に限定したRestReadyから、その状態に対応する2つの実証明を場合分けして単一のDeadCorePartRuleとして接続。実place/readの決定性を使い、全状態で一律の枝を要求しない。標準3公理のみ。
