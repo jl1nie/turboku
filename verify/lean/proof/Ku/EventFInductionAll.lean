@@ -10,7 +10,7 @@ import Ku.FEnds
 import Ku.FFill
 import Ku.FLook
 import Ku.FOpen
-import Ku.FPut
+import Ku.FPutSite
 import Ku.FRet
 import Ku.FSize
 import Ku.FSwap
