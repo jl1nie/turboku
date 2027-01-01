@@ -85,3 +85,7 @@ resume5 追加4,992例（受理2,292、拒否2,600、木なし100）、判定一
 resume6 追加3,680例（受理1,517、拒否2,099、木なし64）、判定一致3,680、96 seed見直し8、旧理由欠落0、bad回数差のみ1、受理ok=0は18。ways は全2,479例完了。累積80,275例、96 seed見直し486、旧理由欠落0（停止既知例は別勘定）。比較の固定版ランナー復元時に旧 dump の E 行を除き F のイベント数を0にした保存 dump と SHA 一致、34538の結果も再現済み。
 
 c2_near index 35964（35,965例目）で受理、新旧とも shape 1/12。旧 ok3/stop8、新 ok5/stop6。新版 seed 3 の fun79 ev7 (.some_ lend) は list [none,none] count=0 の物30に対しリスト全体の参照を返し、fun73 ev1 で構造体フィールドを読む時に shape。前に記録した4例と同じ原因を実際の状態で確認した（fullroom-shape35964.ku/log）。既知の機械側例外として記録し、機械は変更せず 35965 から続ける。その他の停止条件は維持。wrap 31072、pp 5184、same 6720、two 3232 から再開。
+
+### 20:58 新停止条件
+
+c1_pp index 5315（5,316例目）。コンパイラ・判定とも新旧で拒否（54行 x changes ... looked at）。12 seed 旧 ok2/stop8/bad empty2、新 ok2/stop10/bad0。96 seed 旧 ok13/stop75/bad empty8、新 ok14/stop82/bad0。旧の empty 理由が新に1度も出ないため、約束どおり比較を停止。例 fullroom-pp5315.ku、ログ fullroom-pp5315.log、進捗 fullroom-resume7-checkpoint.json。現在の段階では原因未確定。判定・機械は変更しない。Fの証明は並行して継続する。
