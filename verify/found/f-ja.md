@@ -411,3 +411,5 @@ EndRules (G/H/I: 各変数の Lone/Tab/Aside) を名前付き仮定とし、実�
 - Part.lend .one: 非extra・非ptr の通常貸出しを実際の tri_lend/lend_val と C の part_keeps で結合し、読み出しと参照の生成、厳密な Fits/Said、Cov、Live、以前の運搬値を保持した。数の条件は Lent.cov の I 条件だけ。all/cut と extra/ptr は未完。
 
 - 一般 def の Judge.does（mark/clo を除く）を `defOrdinaryRun` と厳密に同定した。defPartsJ / metadata / defTail の独立接続は別に進める。標準3公理のみ。
+
+- `DeadPartRule` / `DeadPartsRules` と `def_parts_dead` は実際の makes・defPartsJ のリスト帰納法に、mine/単射/dead の Live を通す。num、fn、変数全体の take のコピー・移動、普通の lend .one をその規則に接続した。各 Part の条件を渡すだけで、列全体の事後状態を仮定していない。標準3公理のみ。
