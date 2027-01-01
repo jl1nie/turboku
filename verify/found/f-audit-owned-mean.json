@@ -1,7 +1,7 @@
 {
   "mean_sha256": "9d38a8cb9eeb0b5591edc79593d31f826e6223eaa5d7096f52e0b9a88056b15f",
-  "modules": 353,
-  "axiom_prints": 1266,
+  "modules": 357,
+  "axiom_prints": 1273,
   "errors": 0,
   "sorry": 0,
   "extra_axioms": [],
@@ -121,6 +121,10 @@
       "axiom_prints": 10
     },
     "EventPastDefTakeMeta": {
+      "success": true,
+      "axiom_prints": 3
+    },
+    "EventMineApart": {
       "success": true,
       "axiom_prints": 3
     },
@@ -403,6 +407,10 @@
     "EventCLink": {
       "success": true,
       "axiom_prints": 3
+    },
+    "EventPastDefSetup": {
+      "success": true,
+      "axiom_prints": 1
     },
     "EventDefText": {
       "success": true,
@@ -916,6 +924,10 @@
       "success": true,
       "axiom_prints": 0
     },
+    "EventPastAssignSetup": {
+      "success": true,
+      "axiom_prints": 2
+    },
     "EventPastHead": {
       "success": true,
       "axiom_prints": 1
@@ -1287,6 +1299,10 @@
     "TypedRead": {
       "success": true,
       "axiom_prints": 0
+    },
+    "EventPastDefEntry": {
+      "success": true,
+      "axiom_prints": 1
     },
     "EventPut": {
       "success": true,

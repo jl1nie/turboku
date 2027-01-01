@@ -4,6 +4,7 @@ import Ku.EventIteratorShapeBoundary
 import Ku.EventLendCoreExact
 import Ku.EventMakeShapeReady
 import Ku.EventMeanwhileHeld
+import Ku.EventMineApart
 import Ku.EventOtherSelected
 import Ku.EventOwnedBeginSelect
 import Ku.EventPastAim
@@ -11,6 +12,7 @@ import Ku.EventPastArena
 import Ku.EventPastAround
 import Ku.EventPastAroundOther
 import Ku.EventPastAroundRest
+import Ku.EventPastAssignSetup
 import Ku.EventPastBegin
 import Ku.EventPastCall
 import Ku.EventPastChange
@@ -22,6 +24,7 @@ import Ku.EventPastDeepNoView
 import Ku.EventPastDef
 import Ku.EventPastDefClosure
 import Ku.EventPastDefClosureEvent
+import Ku.EventPastDefEntry
 import Ku.EventPastDefExact
 import Ku.EventPastDefExtra
 import Ku.EventPastDefLend
@@ -31,6 +34,7 @@ import Ku.EventPastDefLiteral
 import Ku.EventPastDefMark
 import Ku.EventPastDefMeta
 import Ku.EventPastDefScalar
+import Ku.EventPastDefSetup
 import Ku.EventPastDefTakeMeta
 import Ku.EventPastDefTakePlain
 import Ku.EventPastDefText
