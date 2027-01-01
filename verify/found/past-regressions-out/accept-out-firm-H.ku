@@ -1,0 +1,15 @@
+use arena
+struct ND { v: u16, s: []u8 } new unsafe tree
+struct H { r: &u16 }
+var room: [600]u8
+var trees: arena.Arena
+var cnt: u16
+fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
+fn again() { unsafe { trees = arena.new(&mut room) } }
+var keep: Option<Shared<ND>>
+fn f(h: &mut H) { keep = Some(new ND(5,"ab"))
+ print("{h.r.*} ") }
+fn main() { again()
+ var h = H(&cnt)
+ f(&mut h)
+}

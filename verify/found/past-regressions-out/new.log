@@ -1,0 +1,3 @@
+MACHINE	accept-out-direct	true	accept-out-direct	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	accept-out-firm-H	true	accept-out-firm-H	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
+MACHINE	accept-out-firm-ref	true	accept-out-firm-ref	=	ok 12 stop 0 changed 0 lost 0 bad [] 0
