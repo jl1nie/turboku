@@ -20,7 +20,7 @@
 | check | ○ | ○ | I: numTy/Ok、fine/enabled、omitted 範囲、数: counts/valuation |
 | size | ○ | ○ | I: mine（unique は Live.inj から）、numTy/Ok、fine/enabled、数: counts、lenRange、H: NoArenaAt |
 | change | ○ | ○ | AtMore 入口/出口。I: ReadType, NumTy, 減算の MorePlace, 各 Ok と辺; H/I: Aside, H: root NoArenaAt; G/H: 掃除 |
-| open | △ | △ | EventOpenHead: uncached の実 St.find/there/Right を E から AtMore/Live と FoundZ に接続済み。cached の Asked と実番地、名前の列（機械は逐次 set、判定は Part 後にまとめて gets）、spent/apart、Kind.walks/.lent は残り |
+| open | △ | △ | EventOpenSingleLive: 数値1名・印なし・apart=false は actual Base.step/Judge.does から AtMore/Live で次の辺まで接続。OpenStartReady/OpenKnownRead の cached 番地対応、複数名の逐次 set vs 遅延 gets、所有/印/参照・spent/apart が残る。Kind.walks/.lent は a1647a4 で修正 |
 | call | ○ | ○ | EventCallLive: 実 Args/Who/recursive call/assign/掃除/辺を AtMore/Live で接続。G: CallLiveRule、CallFrameRule、caller の Settled/real/asked 保存、外の関数 Promise から OutsideSmall。I: actual callStored.more=none、prior、型と dead |
 | drop | ○ | ○ | G/H: DropLiveRule（実際の drop の掃除）、I: 辺・dead |
 | end | ○ | ○ | EventEndsMoreLive 共通形、AtMore/Live。I: mine、dead、H/G: 掃除、EndRules/EndLocal |
@@ -245,3 +245,5 @@ EventOpenParts.openPartsFrom_cons / names / took: open の Part 列を実 Judge 
 EventOpenSingle.open_single_judge: 名前1つ、印を持たず、move も apart もしない open について、actual judgeAfter が there → actual Part → gets → cleanJ になることを証明した。これは判定側の局所展開で、機械側の cached find と Part の接続は別に進める。標準3公理のみ。
 
 EventOpenNum.tri_open_there / open_named_num: names=true の本物の there が Cov と more を保つことを E の read から証明。open の数値 field/variant を受ける .num (.cut ... (.at_ q)) は通常の Part.num と異なり、機械の既知番地を使用する。実際の cached find が FoundZ になる対応だけ OpenKnownRead として分離し、型付き読み取りから int（junk の時も St.num が int を選ぶ）、AtMore/Live/Said/Fits を導出した。OpenKnownRead 自体の一般導出は残る。標準3公理のみ。
+
+EventOpenSingleLive.event_open_single_num_live: 実際の .open_ p [(x,.num (.cut ... (.at_ q)))] false を、開始の read、Right、cached Part、Base.set と gets、掃除、次の辺まで接続。More が残る場合も scalar assignment で保持する。OpenStartReady（開始番地）と OpenKnownRead（cached からの field/variant 番地）は狭い対応条件として残す。uncached 開始は E から導出済み。複数名と owner/mark の場合はまだ局所接続していない。標準3公理のみ。
