@@ -13,7 +13,7 @@
 | def | △ | △ | 一般 aggregate と一部 Part は○、literal/new は LiveBase、残りの Part/Make、empty の機械列との差、I: prior/型/ScalarReady |
 | put | △ | △ | last の非arena形は実際の Base.step と Judge.does を結び、AtMore/Live を辺に渡す put_last_event_live が通った。G/H: PutCarryClean、PutLastSide の Rely/Apart/node/OutSafe/Aside。I: MorePlace、型、段ごとの Ok、辺、hand の mine。普通の終端非elem put は非空実番地に加えて root/global まで全事象接続済み。終端elem一般も全事象接続済み。裸の mine 変数への非arena put は AtMore/Live 入口と出口まで証明済み（more が残る場合も含む）。裸の捕捉変数も非arenaで全事象接続済み。arena 全体は残り |
 | swap | △ | △ | 非arena は whole/非whole の両方を actual Base.step/Judge.does から AtMore/Live の次の辺まで接続済み。root/nested と H の mark 局所契約を含む。arena reset の接続が残り。G: 旧 closure codes, move/掃除、H/I: Aside/OutSafe/ScalarReady、I: Shape/型/Ok/辺 |
-| fill | △ | △ | 普通の nested fill は event_fill_nested_live で actual Base.step/Judge.does→AtMore/Liveの次の辺まで接続済み。入る時の more=none を I で検査する。pending root node の形は LiveBase、full Live 化が残り |
+| fill | △ | △ | 普通の nested fill は event_fill_nested_live で actual Base.step/Judge.does→AtMore/Liveの次の辺まで接続済み。入る時の more=none を I で検査する。pending root node も event_fill_node_live_dead で full Live と mask の次の辺まで接続済み。pending 側の AtMore 移行と対象形の全網羅確認が残る |
 | look | ○ | ○ | I: 型と辺、E: read/deep、G/H: 掃除 |
 | aim | ○ | ○ | I: 型と辺、G/H: 掃除 |
 | tag | ○ | ○ | I: Shape.place、実際に読んだ enum tag と辺の対応、G/H: TagLiveClean |
@@ -193,3 +193,5 @@ EventFillNestedEvent.event_fill_nested_live は非pending の ordinary nested fi
 EventMaskedHandDead.masked_hand_live_dead: pending mask のままで actual hand がコピーなら同じ Live、所有物の移動なら actual write から Live を保存する。既存の PendingAt/PendingFresh と Said の証明を利用し、inj/alive を含む full Live へ移した。標準3公理のみ。
 
 EventFillRootDead.fill_root_live_dead: pending root node の fill Root は旧 LiveBase の Cov/Typ/Tab を再利用し、実 write と C の Fine から full Live（inj/alive を含む）を保存。node の番地は変数の番地でないため ScalarReady の追加条件は不要。標準3公理のみ。
+
+EventFillRootEventDead.event_fill_node_live_dead は pending root node の actual fill を full Live で hand→node write→unmask→掃除→MaskEdgeRule に接続。DeadEdges で次の集合に弱める。既存の LiveBase だけの定理から inj/alive も渡せるようにした。標準3公理のみ。pending AtMore と対象形の網羅確認は別に行う。
