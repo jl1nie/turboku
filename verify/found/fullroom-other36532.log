@@ -1,0 +1,14 @@
+RECHECK768_NEW_ALL_SMALL @36532 乙 体=片付ける関数 間の事=短いリストに替える 歩み=リストの要素 見方=鎖 zip 中身=ほかのリスト 数=いっぱい new @36532 乙 体=片付ける関数 間の事=短いリストに替える 歩み=リストの要素 見方=鎖 zip 中身=ほかのリスト 数=いっぱい	! 50: 'x' changes, but 'v' from line 48 is used later, by which it is looked at	ok 48 stop 254 changed 0 lost 0 bad [outside] 466 still-missing ['empty']
+PRE_FAILURE_COUNTS {"programs": 247, "compiler_accepted": 103, "no_tree": 29, "judge_taken": 101, "judge_refused": 117, "mean_events": 319130, "mean_functions": 11754, "untyped_takes": 323, "prior_candidates": 4, "prior_functions": 4, "prior_events": 28, "verdict_equal": 247, "machine_equal": 178, "machine_checked": 218, "machine_changed_long": 40, "with_long": 218, "without_long": 0, "ok_changed": 32, "stop_changed": 29, "changed_changed": 15, "bad_equal": 213, "stop_to_ok": 7, "ok_to_stop": 25, "accepted_zero_ok": 0, "accepted_machine": 101, "rejected_machine": 117, "accepted_zero_ok_old": 0, "bad_count_only": 1, "recheck96": 5, "recheck96_new_reason": 1, "rejected_lost_changed": 0, "machine_changed_short": 0, "accepted_old_empty_fixed": 0, "recheck96_old_reason_missing": 1, "recheck96_same_small": 1, "recheck96_same_small_recovered": 0, "recheck96_same_small_missing": 1, "recheck768_same_small": 1}
+FAILED
+c2_near.txt
+@36532 乙 体=片付ける関数 間の事=短いリストに替える 歩み=リストの要素 見方=鎖 zip 中身=ほかのリスト 数=いっぱい
+! 50: 'x' changes, but 'v' from line 48 is used later, by which it is looked at
+refused
+768_NEW_ALL_SMALL_OLD_ONLY ['empty']
+96_SEEDS_OLD_ONLY ['empty'] old=@36532 乙 体=片付ける関数 間の事=短いリストに替える 歩み=リストの要素 見方=鎖 zip 中身=ほかのリスト 数=いっぱい	! 50: 'x' changes, but 'v' from line 48 is used later, by which it is looked at	ok 4 stop 29 changed 0 lost 0 bad [empty] 63 new=@36532 乙 体=片付ける関数 間の事=短いリストに替える 歩み=リストの要素 見方=鎖 zip 中身=ほかのリスト 数=いっぱい	! 50: 'x' changes, but 'v' from line 48 is used later, by which it is looked at	ok 4 stop 33 changed 0 lost 0 bad [outside] 59
+MACHINE_CHANGED old=@36532 乙 体=片付ける関数 間の事=短いリストに替える 歩み=リストの要素 見方=鎖 zip 中身=ほかのリスト 数=いっぱい	! 50: 'x' changes, but 'v' from line 48 is used later, by which it is looked at	ok 0 stop 5 changed 0 lost 0 bad [empty] 7 new=@36532 乙 体=片付ける関数 間の事=短いリストに替える 歩み=リストの要素 見方=鎖 zip 中身=ほかのリスト 数=いっぱい	! 50: 'x' changes, but 'v' from line 48 is used later, by which it is looked at	ok 0 stop 6 changed 0 lost 0 bad [outside] 6 long=True
+
+=== marker counts ===
+MACHINE	@36532 乙 体=片付ける関数 間の事=短いリストに替える 歩み=リストの要素 見方=鎖 zip 中身=ほかのリスト 数=いっぱい	false	@36532 乙 体=片付ける関数 間の事=短いリストに替える 歩み=リストの要素 見方=鎖 zip 中身=ほかのリスト 数=いっぱい	! 50: 'x' changes, but 'v' from line 48 is used later, by which it is looked at	ok 4 stop 33 changed 0 lost 0 bad [outside] 59
+59
