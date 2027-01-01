@@ -2,7 +2,17 @@
 
 基準版: `ca2abb3ccf1872f0e91510a20efdd57b75f73b00` (verify-lean)。作業枝: verify-codex-proof。
 
-## 共通の文の形のレビュー依頼（2027-01-01）
+## レビュー反映 第1段階（2027-01-01）
+
+レビュー `2fbe978` を取り込み、`Cover.lean` および `val-bad.patch` は変更・適用していない。
+
+- EventCore.lean にレビュー済みの形を `Ku.Event.Revised` として追加。`At` は Fact に対する Cov/Typ/Tab、`Grown` は同じ Call の T のみ Objs.le で拡張、`Form.pre/post` は存在・全称を区別し Ret に帰着する。旧形は他の局所定理の移行の間だけ比較用に残す。
+- `CleanRule` は成功時 Grown と At を返す。`GuardRule` は当該 Fact の At が成り立つ状態だけに要求。
+- `EdgeRule` は実際の `Judge.goes` の出した個々の辺と Fact についてのみ。`edge_of` は I.does rest と I の flow invariant からこれを構成。`on_pick/pick_safe` は実際の onE の非 tag の選択と安全な数式評価を分解し、`on_cov` は選ばれた辺だけを渡す。無条件の枝は `selected_any` で対応を証明した。条件つき・tag の辺の事実更新は別途実証する必要がある（SelectedRule はその残りを明示した I の局所条件）。
+- join は実際の `Judge.goes` の前処理（now/ends/gone の初期化と固定 cleanup）との等式 `join_after`、および `event_join`、`join_any_of_IH` を Lean 4.37.1 で通した。無条件枝では SelectedRule と EdgeRule を仮定せず構成する。
+- end は現在移行中。旧形の15件は移行済みとは数えない。全体の Theorems.event/Parts の完成数は0のまま。新しい基準の Val' が verify-lean に入るまで再束縛と new/fill には着手しない。
+
+## 共通の文の形のレビュー依頼（過去の記録）
 
 **現在はいったん新しい出来事の証明を止め、Fの共通形を確認する。** 下記は試行した候補であり、全体の不変条件や定理の形が確定したという意味ではない。これまでの15件は名前付きの仮定の下で局所本体が通ったもの。Theorems.event / Parts への接続は0/23。
 

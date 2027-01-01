@@ -125,3 +125,243 @@ theorem done_cov {c : Cx} {rest : Rest} {k : Nat} {e : Ev} {g : Call}
 #print axioms on_cov
 #print axioms done_cov
 end Ku.Event
+
+/-! Reviewed F interface. The preceding lemmas are retained for comparison
+with the previous local proofs; new proofs use this namespace. -/
+namespace Ku.Event.Revised
+open Ku.Base Ku.Judge Ku.Cover
+set_option autoImplicit true
+
+structure At (c : Cx) (g : Call) (ρ : Env) (st : St) (f : Fact) : Prop where
+  cov : Cov g ρ st f
+  typ : Typ c g ρ st
+  tab : Ku.Cover.Tab c g ρ st
+
+theorem At.has (hh : a.has b = true) (hs : a.vs.size = b.vs.size)
+    (h : At c g ρ st b) : At c g ρ st a :=
+  ⟨cov_has hh hs h.cov, h.typ, h.tab⟩
+
+theorem At.same (h : At c g ρ st f) (hs : Same st s) : At c g ρ s f :=
+  ⟨hs.cov h.cov, hs.typ h.typ, hs.tab h.tab⟩
+
+def Grown (g g' : Call) : Prop := ∃ T, g' = { g with T } ∧ Objs.le g.T T
+
+theorem Grown.refl (g : Call) : Grown g g := ⟨g.T, rfl, Objs.le_refl⟩
+
+theorem Grown.trans (h : Grown g h') (j : Grown h' g') : Grown g g' := by
+  obtain ⟨T,rfl,ht⟩ := h
+  obtain ⟨U,rfl,hu⟩ := j
+  exact ⟨U,rfl,Objs.le_trans ht hu⟩
+
+structure Form where
+  cx : Nat → Cx
+  F : Nat → Nat → Fact
+  Ret : Nat → Call → Val → St → Prop
+  ret : Grown g g' → Ret k g' v st → Ret k g v st
+
+def Form.pre (M : Form) (k i : Nat) (ρ : Env) (st : St) : Prop :=
+  ∃ g, At (M.cx k) g ρ st (M.F k i)
+
+def Form.post (M : Form) (k i : Nat) (ρ : Env) (st : St) (v : Val) (st' : St) : Prop :=
+  ∀ g, At (M.cx k) g ρ st (M.F k i) → M.Ret k g v st'
+
+def EdgeRule (M : Form) (rest : Rest) (k i : Nat) (w : W) (g : Call) (ρ : Env) : Prop :=
+  ∀ g' s t f, Grown g g' → (t,f) ∈ (goes (M.cx k) i w).2 →
+    At (M.cx k) g' ρ s f → Safe (rest (.ev k t ρ) s) (fun (v,s') => M.Ret k g v s')
+
+/-- I's flow invariant: the fact at the target weakens each actual edge. -/
+def EdgeFacts (M : Form) (k i : Nat) (w : W) : Prop :=
+  ∀ t f, (t,f) ∈ (goes (M.cx k) i w).2 →
+    (M.F k t).vs.size = f.vs.size ∧ (M.F k t).has f = true
+
+theorem edge_of {M : Form} {rest : Rest} {I : Theorems.Inv} (hI : I.does rest)
+    (pre : ∀ k i ρ st, M.pre k i ρ st → I.Pre (.ev k i ρ) st)
+    (post : ∀ k i ρ st v st', I.Post (.ev k i ρ) st v st' → M.post k i ρ st v st')
+    (flow : EdgeFacts M k i w) : EdgeRule M rest k i w g ρ := by
+  intro g' s t f grown mem h
+  obtain ⟨hs,hh⟩ := flow t f mem
+  have a := h.has hh hs
+  have := hI (.ev k t ρ) s (pre k t ρ s ⟨g', a⟩)
+  unfold Safe
+  split at this <;> simp_all
+  exact M.ret grown (post k t ρ s _ _ this g' a)
+
+/-- G/H/I: cleanup may only grow the current call's object table. -/
+def CleanRule (c : Cx) (rest : Rest) (g : Call) (ρ : Env)
+    (st : St) (w : W) (l : List (Nat × Bool)) : Prop :=
+  At c g ρ st w.f → Ok c ((cleanJ l c) w).2 →
+  Safe (rest (.vars l ρ) st) fun (_,st') =>
+    ∃ g', Grown g g' ∧ At c g' ρ st' ((cleanJ l c) w).2.f
+
+/-- I need only prove a guard in a reachable, typed and covered state. -/
+def GuardRule (c : Cx) (ρ : Env) (e : Ev) (f : Fact) : Prop :=
+  ∀ g s, At c g ρ s f → ∀ l all n, e.by_ = .when l all n → Ku.Cover.Out ρ s n
+
+def pickAny (e : Ev) (st : St) : Base.Got (Nat × St) :=
+  if e.to.length = 0 then .stop else if e.to.length = 1 then .ok (0,st)
+  else let (n,s) := st.coin; .ok (n % e.to.length,s)
+
+/-- The actual selection of a non-tag edge, factored out of onE. -/
+def pick (e : Ev) (ρ : Env) (st : St) : Base.Got (Nat × St) := do
+  match e.by_ with
+  | .when l all n =>
+    let yes := l.all fun x => match st.var ρ x.1 with
+      | .ok (.int m) => (m != 0) == x.2
+      | .ok .none | .bad _ | .stop => false
+      | _ => x.2
+    if yes then
+      if all then .ok (0,st) else match n with
+      | .any => let (v,s) := st.coin; .ok (v % 2,s)
+      | n => do let (v,s) ← n.eval st ρ; .ok (if v = 0 then 1 else 0,s)
+    else .ok (1,st)
+  | _ => pickAny e st
+
+theorem pack_bind (r : Base.Got α) (f : α → β) (g : β → Base.Got γ) :
+    r.bind (fun a => g (f a)) = (r.bind fun a => .ok (f a)).bind g := by
+  cases r <;> rfl
+
+theorem on_pick {rest : Rest} {k : Nat} {ρ : Env} {e : Ev} {st : St}
+    (notTag : ∀ p, e.what ≠ .tag p) :
+    onE rest k e st ρ = (pick e ρ st).bind (fun (j,s) => goE rest k ρ e s j) := by
+  cases hb : e.by_ with
+  | any =>
+    simp only [onE,pick,hb,pickAny]
+    split
+    · rfl
+    · split <;> rfl
+  | tag l =>
+    cases hw : e.what <;> simp only [onE,pick,hb,hw,pickAny]
+    all_goals try (exact (notTag _ hw).elim)
+    all_goals split
+    all_goals try rfl
+    all_goals split <;> rfl
+  | when l all n =>
+    simp only [onE,pick,hb]
+    by_cases hyes : (l.all fun x => match st.var ρ x.1 with
+        | .ok (.int m) => (m != 0) == x.2
+        | .ok .none | .bad _ | .stop => false
+        | _ => x.2) = true
+    · rw [ite_eq_left hyes]
+      split <;> try contradiction
+      cases all
+      · simp only [Bool.false_eq_true,ite_false]
+        cases n <;> first | rfl | exact pack_bind _ (fun a : Int × St => ((if a.1 = 0 then 1 else 0),a.2)) (fun a : Nat × St => goE rest k ρ e a.2 a.1)
+      · rfl
+    · rw [ite_eq_right hyes]
+      split
+      · contradiction
+      · rfl
+
+theorem pickAny_safe (e : Ev) (st : St) :
+    Safe (pickAny e st) fun (_,s) => Same st s := by
+  unfold pickAny
+  split
+  · trivial
+  · split
+    · exact Same.rfl_
+    · exact same_coin
+
+theorem pick_safe {c : Cx} {g : Call} {ρ : Env} {e : Ev} {st : St} {f : Fact}
+    (h : At c g ρ st f) (guard : GuardRule c ρ e f) :
+    Safe (pick e ρ st) fun (_,s) => Same st s := by
+  unfold pick
+  split
+  · rename_i l all n hb
+    dsimp only
+    split
+    · split
+      · exact Same.rfl_
+      · split
+        · exact same_coin
+        · rcases guard g st h l all n hb with h0 | ⟨v,s,hs,he,_⟩
+          · simp [h0,bind,Got.bind,Safe]
+          · simp [he,bind,Got.bind,Safe,hs]
+    · exact Same.rfl_
+  · exact pickAny_safe e st
+
+def judgeAfter (c : Cx) (i : Nat) (w : W) : W :=
+  ((does (c.f.evs.getD i default) (c.f.gone.map (·.getD i []))).run c).run
+    {w with gone := [], ends := false, now := i} |>.2
+
+theorem goes_first (c : Cx) (i : Nat) (w : W) : (goes c i w).1 = judgeAfter c i w := by
+  unfold goes judgeAfter
+  dsimp only
+  split <;> rfl
+
+/-- Only the selected edge needs a proof. I supplies the correspondence of
+the compiled selector with the judge and its branch-specific facts. -/
+def SelectedRule (c : Cx) (i : Nat) (w : W) (ρ : Env) (e : Ev) : Prop :=
+  ∀ g st j s t, At c g ρ st (judgeAfter c i w).f →
+    pick e ρ st = .ok (j,s) → e.to[j]? = some t →
+    ∃ f, (t,f) ∈ (goes c i w).2 ∧ At c g ρ s f
+
+/-- For an unconditional selector, the exact judge edges all carry the
+unchanged fact. No selected-edge premise is needed. -/
+theorem goes_any {c : Cx} {i : Nat} {w : W}
+    (hb : (c.f.evs.getD i default).by_ = .any)
+    (he : (judgeAfter c i w).ends = false) :
+    (goes c i w).2 = (c.f.evs.getD i default).to.map (·,(judgeAfter c i w).f) := by
+  unfold goes
+  dsimp only
+  have h0 : (((does (c.f.evs.getD i default) (c.f.gone.map (·.getD i []))).run c).run
+    {w with gone := [], ends := false, now := i} |>.2).ends = false := he
+  simp only [h0,Bool.false_eq_true,ite_false,hb]
+  cases (c.f.evs.getD i default).what <;> rfl
+
+theorem selected_any {c : Cx} {i : Nat} {w : W} {ρ : Env} {e : Ev}
+    (hb : e.by_ = .any) (hj : (c.f.evs.getD i default).by_ = .any)
+    (ht : (c.f.evs.getD i default).to = e.to)
+    (he : (judgeAfter c i w).ends = false) : SelectedRule c i w ρ e := by
+  intro g st j s t h hp hm
+  have hs : Same st s := by
+    simp only [pick,hb] at hp
+    have hh := pickAny_safe e st
+    rw [hp] at hh
+    exact hh
+  refine ⟨_,?_,h.same hs⟩
+  rw [goes_any hj he,ht]
+  exact List.mem_map.mpr ⟨t,List.mem_of_getElem? hm,rfl⟩
+
+theorem on_cov {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g g' : Call}
+    {ρ : Env} {st : St} {w : W}
+    (grown : Grown g g') (h : At (M.cx k) g' ρ st (judgeAfter (M.cx k) i w).f)
+    (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
+    (selected : SelectedRule (M.cx k) i w ρ e)
+    (edge : EdgeRule M rest k i w g ρ) (notTag : ∀ p, e.what ≠ .tag p) :
+    Safe (onE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
+  rw [on_pick notTag]
+  refine Safe.bind (pick_safe h guard) fun (j,s) hp _ => ?_
+  cases ht : e.to[j]? with
+  | none => simp [goE,ht,Safe]
+  | some t =>
+    simp only [goE,ht]
+    obtain ⟨f,hm,hf⟩ := selected g' st j s t h hp ht
+    exact edge g' s t f grown hm hf
+
+theorem done_cov {M : Form} {rest : Rest} {k i : Nat} {e : Ev} {g : Call}
+    {ρ : Env} {st : St} {w w0 : W}
+    (h : At (M.cx k) g ρ st w0.f)
+    (ok : Ok (M.cx k) ((cleanJ e.gone (M.cx k)) w0).2)
+    (clean : CleanRule (M.cx k) rest g ρ st w0 e.gone)
+    (after : ((cleanJ e.gone (M.cx k)) w0).2.f = (judgeAfter (M.cx k) i w).f)
+    (guard : GuardRule (M.cx k) ρ e (judgeAfter (M.cx k) i w).f)
+    (selected : SelectedRule (M.cx k) i w ρ e)
+    (edge : EdgeRule M rest k i w g ρ)
+    (notTag : ∀ p, e.what ≠ .tag p) :
+    Safe (doneE rest k e st ρ) fun (v,s) => M.Ret k g v s := by
+  unfold doneE
+  exact Safe.bind (clean h ok) fun (_,s) _ ⟨g',hg,ha⟩ =>
+    on_cov hg (after ▸ ha) guard selected edge notTag
+
+#print axioms At.has
+#print axioms At.same
+#print axioms Grown.trans
+#print axioms edge_of
+#print axioms on_pick
+#print axioms pick_safe
+#print axioms goes_first
+#print axioms goes_any
+#print axioms selected_any
+#print axioms on_cov
+#print axioms done_cov
+end Ku.Event.Revised
