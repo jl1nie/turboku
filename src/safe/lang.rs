@@ -33,6 +33,9 @@ pub(crate) enum Ty {
     /// What can be called, with this signature: `&fn(..)` if the bool is set, a closure, in which there may be references.
     Fn(bool, usize),
 }
+/// How wide a `usize` is.
+pub(crate) const BITS: u8 = 16;
+pub(crate) const SIZE: Ty = Ty::Int(false, BITS);
 /// A variable.
 pub(crate) type X = usize;
 

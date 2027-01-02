@@ -9,7 +9,7 @@
 //! What is different from the proof: where it gives nothing, a mistake is written down here (`wrong`, with the number of
 //! the rule), and it goes on as if that were right. What a type does not allow is no mistake in a program but one of
 //! `unfold`, or of the checks before it: `odd`.
-use super::lang::{Block, Exp, Fn, Op, Place, Prog, Sig, Stmt, Ty, X};
+use super::lang::{Block, Exp, Fn, Op, Place, Prog, SIZE, Sig, Stmt, Ty, X};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -736,6 +736,7 @@ impl Judge<'_> {
                 }
                 Given::plain(t.clone())
             }
+            Exp::Ask(t) if !matches!(t, Ty::Int(..)) => self.nothing("an integer"),
             Exp::Ask(t) => Given::plain(t.clone()),
             Exp::Unit => Given::plain(Ty::Unit),
             Exp::Start(t) => {
@@ -821,7 +822,7 @@ impl Judge<'_> {
                 self.filled(a, &i.rs);
                 self.nums(a, p, &[]);
                 self.touch(a, i.x, &i.way, false, false);
-                Given::plain(Ty::Int(false, 16))
+                Given::plain(SIZE)
             }
             Exp::Push(p, x) => {
                 let g = self.take(a, *x);

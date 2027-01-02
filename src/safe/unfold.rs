@@ -12,14 +12,13 @@
 //!   whether something was given away.
 //! - A closure is a function that gets the variables from outside first.
 //! - A change of a list that is none of `push`, `pop` and `clear` is `last`, which changes all of it.
-use super::lang::{Block, Exp, Fn, Node, Op, Place, Prog, Sig, Stmt, Ty, Var, X};
+use super::lang::{BITS, SIZE, Block, Exp, Fn, Node, Op, Place, Prog, Sig, Stmt, Ty, Var, X};
 use crate::ast::{BinOp, Lend, UnOp};
 use crate::ir::V;
 use crate::sema::{FnCx, FnTy, Kind, TE, TEK, TS, Ty as T, subst};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-const SIZE: Ty = Ty::Int(false, 16);
 const WIDE: Ty = Ty::Int(true, 32);
 
 #[derive(PartialEq, Eq, Hash, Debug)]
@@ -55,6 +54,8 @@ struct Uses {
     set: HashSet<V>,
     /// It is given away as a whole.
     given: HashSet<V>,
+    /// A reference to the variable itself is made.
+    lent: HashSet<V>,
 }
 /// Where a pointer to elements leads.
 enum Base {
@@ -176,6 +177,10 @@ impl<'a> Look<'a, '_> {
             self.stmt(s)
         }
     }
+    /// A name for each element, which the compiler moves on.
+    fn walks(&self, v: V, e: &TE) -> bool {
+        matches!((self.f.res(&self.f.vars[v].ty), self.f.res(&e.ty)), (T::Lent(..), T::Ptr(_)))
+    }
     /// The same, and it is the block of these names.
     fn with(&mut self, names: &[V], b: &'a [TS]) {
         let was: Vec<usize> = names.iter().map(|v| self.all.get(v).copied().unwrap_or(0)).collect();
@@ -185,7 +190,7 @@ impl<'a> Look<'a, '_> {
         }
     }
     fn stmt(&mut self, s: &'a TS) {
-        if let TS::Init(l, e) | TS::Set(l, e) = s && let TEK::Local(v) = l.k && self.f.vars[v].kind != Kind::Named {
+        if let TS::Init(l, e) | TS::Set(l, e) = s && let TEK::Local(v) = l.k && (self.f.vars[v].kind != Kind::Named || self.walks(v, e)) {
             self.inits.entry(v).or_insert(e);
         }
         if let TS::MatchE(e, arms, o, _) = s {
@@ -318,6 +323,14 @@ fn jumps(b: &[TS]) -> bool {
         s => inside(s).1.into_iter().any(jumps),
     })
 }
+/// It is in a variable of this function.
+fn at_home(p: &Place) -> bool {
+    match p {
+        Place::Var(_) => true,
+        Place::Fld(p, _) | Place::Idx(p, ..) | Place::Ent(p, _) => at_home(p),
+        _ => false,
+    }
+}
 fn fld(mut p: Place, i: usize, of: usize) -> Place {
     for _ in 0..i {
         p = Place::Fld(Box::new(p), true)
@@ -423,6 +436,9 @@ impl<'a> Unfold<'a, '_, '_> {
             TEK::Addr(a, m) => {
                 if *m {
                     self.change(a, u)
+                }
+                if let TEK::Local(v) = a.k {
+                    u.lent.insert(v);
                 }
                 self.use_place(a, u)
             }
@@ -839,8 +855,8 @@ impl<'a> Unfold<'a, '_, '_> {
                 let x = match off {
                     None if o == Op::Add => x,
                     off => {
-                        let at = off.unwrap_or_else(|| self.lit(SIZE, 0));
-                        self.tmp(SIZE, Exp::Op(false, 16, o, at, x))
+                        let (at, x) = (off.unwrap_or_else(|| self.lit(SIZE, 0)), self.int(x, false, BITS));
+                        self.tmp(SIZE, Exp::Op(false, BITS, o, at, x))
                     }
                 };
                 (b, Some(x))
@@ -868,7 +884,10 @@ impl<'a> Unfold<'a, '_, '_> {
     /// An element from there on; `t`: its type.
     fn element(&mut self, (b, off): (Base, Option<X>), i: Option<X>, t: Ty) -> Place {
         let x = |u: &mut Self| match (off, i) {
-            (Some(o), Some(i)) => u.tmp(SIZE, Exp::Op(false, 16, Op::Add, o, i)),
+            (Some(o), Some(i)) => {
+                let (o, i) = (u.int(o, false, BITS), u.int(i, false, BITS));
+                u.tmp(SIZE, Exp::Op(false, BITS, Op::Add, o, i))
+            }
             (Some(x), None) | (None, Some(x)) => x,
             (None, None) => u.lit(SIZE, 0),
         };
@@ -889,7 +908,10 @@ impl<'a> Unfold<'a, '_, '_> {
         let ty = Ty::Slice(m, Rc::new(t));
         let lo = off.unwrap_or_else(|| self.lit(SIZE, 0));
         let hi = match (many, &b) {
-            (Some(n), _) if off.is_some() => self.tmp(SIZE, Exp::Op(false, 16, Op::Add, lo, n)),
+            (Some(n), _) if off.is_some() => {
+                let (lo, n) = (self.int(lo, false, BITS), self.int(n, false, BITS));
+                self.tmp(SIZE, Exp::Op(false, BITS, Op::Add, lo, n))
+            }
             (Some(n), _) => n,
             (None, Base::Arr(_, n)) => self.lit(SIZE, *n as i64),
             (None, Base::List(p)) => self.tmp(SIZE, Exp::Count(p.clone())),
@@ -1350,7 +1372,7 @@ impl<'a> Unfold<'a, '_, '_> {
         let p = self.place(list, true);
         let (some, none) = if t.variant(0) == Some(&Ty::Unit) { (1, 0) } else { (0, 1) };
         let (n, z) = (self.tmp(SIZE, Exp::Count(p.clone())), self.lit(SIZE, 0));
-        let c = self.tmp(Ty::Bool, Exp::Op(false, 16, Op::Ne, n, z));
+        let c = self.tmp(Ty::Bool, Exp::Op(false, BITS, Op::Ne, n, z));
         let el = self.inner(&p);
         let yes = self.block(|u| {
             let y = u.tmp(el, Exp::Last(p));
@@ -1402,8 +1424,8 @@ impl<'a> Unfold<'a, '_, '_> {
             let u = self.pty(&p);
             let changed = uses.changed.contains(&v);
             let (x, stands) = match &u {
-                Ty::Fn(..) => (self.tmp(u.clone(), Exp::Get(p)), false),
-                Ty::Ref(m, _) | Ty::Slice(m, _) if !uses.set.contains(&v) && !(*m && uses.given.contains(&v)) => (self.reborrow(p, changed && *m), false),
+                Ty::Fn(..) if !uses.set.contains(&v) => (self.tmp(u.clone(), Exp::Get(p)), false),
+                Ty::Ref(m, _) | Ty::Slice(m, _) if !uses.set.contains(&v) && !(*m && (uses.given.contains(&v) || uses.lent.contains(&v))) => (self.reborrow(p, changed && *m), false),
                 _ => (self.tmp(Ty::Ref(changed, Rc::new(u.clone())), Exp::Lend(changed, p)), true),
             };
             let name = self.f.vars[v].name.trim_end_matches("$p").to_string();
@@ -1803,10 +1825,25 @@ impl<'a> Unfold<'a, '_, '_> {
         let Some(((tags, names, b), rest)) = arms.split_first() else {
             return self.block(|u| if full { u.push(Stmt::Stop) } else { u.way(o, g) });
         };
-        if names.is_empty() && !node && !over {
+        // The core has no copy of a part of what has an owner in it, but for that no number matters.
+        let numbers = || !at_home(p) && tags.iter().any(|t| !holds(self, *t as usize).copy()) && names.iter().all(|n| {
+            let x = &self.f.vars[n.0];
+            x.lent == Lend::No && (self.f.res(&x.ty).int() || self.f.res(&x.ty) == T::Bool)
+        });
+        if !node && !over && (names.is_empty() || numbers()) {
             return self.block(|u| {
                 let c = u.any(&tags.iter().map(|t| *t as usize as i64).collect::<Vec<_>>(), |u, j| u.tmp(Ty::Bool, Exp::Is(p.clone(), j as usize)));
-                let yes = u.block(|u| u.way(b, g));
+                let yes = u.block(|u| {
+                    for (v, _) in names {
+                        let t = u.vty(*v);
+                        if !(u.later.contains(v) && u.at.contains_key(v)) {
+                            u.decl(*v, t.clone());
+                        }
+                        let (x, y) = (u.at[v].clone(), u.unknown(t));
+                        u.push(Stmt::Set(x, Exp::Get(Place::Var(y))))
+                    }
+                    u.way(b, g)
+                });
                 let no = u.arms(p, node, at, rest, o, full, g, over);
                 u.push(Stmt::Ite(c, yes, no))
             });
@@ -1843,7 +1880,7 @@ impl<'a> Unfold<'a, '_, '_> {
         let lent = names.iter().any(|n| self.f.vars[n.0].lent != Lend::No);
         let moves = names.iter().any(|n| self.f.vars[n.0].lent == Lend::No && !self.vty(n.0).copy());
         // Without a reference, what it holds would be taken out.
-        let how = (lent || !t.copy() && !moves || !moves && !over && self.pty(p).owns()).then(|| names.iter().any(|n| self.f.vars[n.0].lent == Lend::Write));
+        let how = (lent || !t.copy() && !moves || !moves && !over && self.pty(p).owns() && matches!(p, Place::Var(_))).then(|| names.iter().any(|n| self.f.vars[n.0].lent == Lend::Write));
         let y = self.var(if let Some(m) = how { Ty::Ref(m, Rc::new(t.clone())) } else { t.clone() }, None);
         let yes = self.block(|u| {
             let from = if how.is_some() { Place::Deref(Box::new(Place::Var(y))) } else { Place::Var(y) };
@@ -2008,13 +2045,13 @@ impl<'a> Unfold<'a, '_, '_> {
                 let line = over.line;
                 let b = self.block(|u| {
                     let n = u.tmp(SIZE, Exp::Len(Place::Var(all)));
-                    let c = u.tmp(Ty::Bool, Exp::Op(false, 16, Op::Lt, i, n));
+                    let c = u.tmp(Ty::Bool, Exp::Op(false, BITS, Op::Lt, i, n));
                     let yes = u.block(|u| {
                         u.line = if line > 0 { line } else { u.line };
                         let p = u.decl(*v, Ty::Ref(m, Rc::new(el)));
                         u.push(Stmt::Set(Place::Var(p), Exp::Lend(m, Place::At(Box::new(Place::Var(all)), i))));
                         let one = u.lit(SIZE, 1);
-                        u.push(Stmt::Set(Place::Var(i), Exp::Op(false, 16, Op::Add, i, one)));
+                        u.push(Stmt::Set(Place::Var(i), Exp::Op(false, BITS, Op::Add, i, one)));
                         if let Some(x) = x {
                             let t = u.vty(*x);
                             let x = u.decl(*x, t);
