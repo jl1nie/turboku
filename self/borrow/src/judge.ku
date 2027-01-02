@@ -318,7 +318,9 @@ fn sum(i: u16, to: &mut Row) {
         }
         n = more_steps(n, e, how, way)
     }
+    went = n
 }
+var went: u8                    // how many steps that were
 // What a closure has. What it gives back may be written through.
 fn inside(id: u16, to: &mut Row, at: u16, writes: bool) {
     for u in event.uses(closure(id)) { one_of(u, to, at, writes) }
@@ -655,6 +657,11 @@ fn gives(i: u16) {
             _ => {}
         }
     }
+    // A node that stays as it is: nobody has to look after it, but it goes with its memory.
+    for k in 0..went { if let Def(_, d) = ev(steps[k].at) { for s in &d.srcs {
+        if let Held(b) = s.of && b == 0 { facts.gives(nodes + u16(s.part)) }
+        if let Global(g) = s.of && g >= nodes { facts.gives(g) }
+    } } }
 }
 // change: what is there changes now.
 fn leads(i: u16, e: Shared<event.Ev>, change: bool) {
@@ -696,14 +703,39 @@ fn goes_with(i: u16, v: Shared<event.Var>, m: Shared<event.Mark>, d: Shared<even
     let far = d.mask & FAR
     let by = goes_to(ev(i), v, m, far)
     if by == 0xffff { return false }
-    let from = types.from_of(v.ty, far != 0)
     // Whether it is wrong is known when all functions are.
-    if from != 0 && after(i, v) {
-        noted(2, m.lent, u16(from), v.name, d.line, 0)
-        noted(3, m.goes.base, m.goes.drop, m.v.name, m.made, by)
+    if after(i, v) {
+        came_from = 0
+        origins(d, far != 0, v, m, d.line, by)
+        for e in all { e.mask &= ~VISITED }
+        if came_from != 0 { gone_with(m, came_from, v, d.line, by, 0) }
     }
+    // It may go to several at once: a function, and the closures that this one gets.
+    if i + 1 < u16(all.len) && let Use(w, _, _) = ev(i + 1) && w == m.v { return false }
     return true
 }
+// Where a value is from that is of the time of a mark: a bit for each that gives memory. A view that a call gave is from
+// wherever that leads.
+var came_from: u8
+const VISITED: u8 = 8
+fn origins(d: Shared<event.Ev>, far: bool, v: Shared<event.Var>, m: Shared<event.Mark>, line_: u16, by: u16) {
+    mem.deep()
+    if d.mask & VISITED != 0 { return }
+    d.mask |= VISITED
+    let Def(_, ref x) = d else { return }
+    var gave = deeds.VALUE
+    for s in &x.srcs { if let Static(f) = s.of { gave = f } }
+    for s in &x.srcs { if let Held(b) = s.of && b & time_of(m) != 0 {
+        if s.how == 0 { gone_with(m, types.from_of(0, true), v, line_, by, gave + 1) } else { came_from |= types.from_of(s.how, far || s.part == 0) }
+    } }
+    for p in d.from.follow(|p| p.next) { if ev(p.at).mask != 0 { origins(ev(p.at), far || ev(p.at).mask & FAR != 0, v, m, line_, by) } }
+}
+fn gone_with(m: Shared<event.Mark>, from: u8, v: Shared<event.Var>, line_: u16, by: u16, gave: u16) {
+    noted(2, m.lent, u16(from), v.name, line_, gave)
+    noted(3, m.goes.base, m.goes.drop, m.v.name, m.made, by)
+}
+// The mark itself, and those that went into it.
+fn time_of(m: Shared<event.Mark>) -> u8 { return 1 << (m.v.how >> 5) | m.from }
 fn noted(kind_: u8, of: u16, what: u16, name_: u16, line_: u16, by_: u16) { looks = Some(new facts.Look(looks, kind_, of, what, name_, line_, by_)) }
 fn from_then(bit: u8) {
     for e in all {
@@ -729,7 +761,7 @@ fn goes_on(i: u16) -> bool {
     return true
 }
 fn one_mark(m: Shared<event.Mark>) {
-    from_then(1 << (m.v.how >> 5))
+    from_then(time_of(m))
     going = Some(m)
     var more = true
     while more {

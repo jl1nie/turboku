@@ -5,22 +5,29 @@ use disk
 const GIVERS: u8 = 8
 const NODES: u8 = 32
 const OWN: usize = usize(GIVERS) * 2 + 1
-const KNOWN: usize = OWN + usize(NODES) * 2
+const ARENAS: usize = OWN + usize(NODES) * 2
+const KNOWN: usize = ARENAS + usize(GIVERS) * 2
 const LED: u8 = 12              // a Shared, with the number of what it leads to in the other bits
 var known: [KNOWN]u8
+var every: u8                   // all that there are
 pub fn load(path: []u8) {
     var f = disk.open(path)
     disk.read(&mut f, &mut known)
     let _ = os.unlink(path)
+    every = 0
+    for i in 0..usize(NODES) { every |= known[OWN + usize(NODES) + i] }
 }
 pub fn count() -> u8 { return known[0] }
+fn word(at: usize, i: u8) -> u16 { return u16(known[at + usize(i) * 2]) << 8 | u16(known[at + 1 + usize(i) * 2]) }
 // What gives the memory of nodes.
-pub fn giver(i: u8) -> u16 { return u16(known[1 + usize(i) * 2]) << 8 | u16(known[2 + usize(i) * 2]) }
+pub fn giver(i: u8) -> u16 { return word(1, i) }
+// The variables that are arenas, or 0xffff.
+pub fn arena(i: u8) -> u16 { return word(ARENAS, i) }
 pub const MOST: u8 = GIVERS
 // Of a type as it is written, for where that leads: a bit for each of those that it is from, itself or, with `far`,
-// with all that its fields lead to.
+// with all that its fields lead to. What has a Shared somewhere in it may lead to any.
 pub fn from_of(t: u8, far: bool) -> u8 {
-    if t & LED != LED { return 0 }
+    if t & LED != LED { return every }
     let i = usize(t & 3 | t >> 2 & 28)
     return known[OWN + if far { usize(NODES) + i } else { i }]
 }

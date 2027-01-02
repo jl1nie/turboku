@@ -67,6 +67,7 @@ var ids: u16
 var symbols: u16
 pub var free: u16               // what ku-borrow would say of its memory
 var givers: [8]u16
+var arenas: [8]u16              // the variables that are one, or 0xffff
 fn read(path: []u8) {
     files.open(&mut files.refs, path)
     begin = mem.here()
@@ -92,6 +93,7 @@ fn read(path: []u8) {
     }
     let v = mem.words(values)
     for g in &mut givers { g.* = word() }
+    for a in &mut arenas { a.* = word() }
     ids = word()
     symbols = word()
     free = word()
@@ -178,14 +180,33 @@ fn comes_to(id: u16, to: u16) -> bool {
     changed(id)
     return is(to, 64)
 }
+// Whether what this function gives may lead into a node, or to a global.
+fn shows(f: u16) -> bool {
+    anew(8)
+    if f == deeds.VALUE { for i in 0..ids { if is(i, 8) { follow(i) } } } else if f & deeds.GETS != 0 {
+        for p in passes.follow(|p| p.next) { if p.f == f & deeds.ID { follow(p.x & deeds.ID) } }
+    } else { follow(f) }
+    for x in &seen { if x.* & 16 != 0 { return true } }
+    return false
+}
 fn goes_back(l: Shared<Look>, m: Shared<Look>) -> bool {
+    if l.by != 0 && !shows(l.by - 1) { return false }
     // Who got it may have let what was made stay.
     if !comes_to(m.by, m.what) { return false }
     var rest = l.what
+    // Memory of an arena, by which the mark was made; that may be any if it was no variable.
+    let itself = m.of == deeds.ITSELF
+    var any = itself
+    if itself {
+        anew(8)
+        changed(m.what)
+        changed(m.line)
+        if l.of != 0xffff { set(l.of, 1) }
+        for a in arenas { if a != 0xffff && is(a, 1) { any = false } }
+    }
     for g in givers {
-        if m.of == deeds.ITSELF {
-            // Memory of an arena, by which the mark was made; that may be any if it was no variable.
-            if rest & 1 != 0 && (l.of == 0xffff || l.of == g) { return true }
+        if itself {
+            if rest & 1 != 0 && (any && !is_known(g) || is(g, 1)) { return true }
         } else if rest & 1 != 0 && comes_to(g, m.of) {
             // 1 is what the one changes, 16 what the other does.
             for x in &mut seen { x.* = x.* & 8 | (x.* & 1) << 4 }

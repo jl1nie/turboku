@@ -108,10 +108,26 @@ var givers: [GIVERS]u16
 var some: u8                    // of them
 var own_: [NODES]u8
 var all: [NODES]u8
+// The variables that are arenas.
+var arenas: [GIVERS]u16
+var of_them: u8
+fn arena_(s: Shared<sy.Sym>) {
+    if !spot.all.marks || !sy.is_arena(s.ty) { return }
+    let n = image.id(s)
+    for i in 0..of_them { if arenas[i] == n { return } }
+    if of_them == GIVERS { spot.bad(why.TOO_MANY_AT) }
+    arenas[of_them] = n
+    of_them += 1
+}
 // For ku-borrow: see its types.ku.
 pub fn known(path: []u8) {
     var k: [KNOWN]u8
     k[0] = nodes
+    for i in 0..usize(GIVERS) {
+        let n = if u8(i) < of_them { arenas[i] } else { 0xffff }
+        k[ARENAS + i * 2] = u8(n >> 8)
+        k[ARENAS + 1 + i * 2] = u8(n)
+    }
     for i in 0..usize(GIVERS) {
         k[1 + i * 2] = u8(givers[i] >> 8)
         k[2 + i * 2] = u8(givers[i])
@@ -124,7 +140,8 @@ pub fn known(path: []u8) {
     disk.send(&mut f, &k)
 }
 const OWN: usize = usize(GIVERS) * 2 + 1
-const KNOWN: usize = OWN + usize(NODES) * 2
+const ARENAS: usize = OWN + usize(NODES) * 2
+const KNOWN: usize = ARENAS + usize(GIVERS) * 2
 fn giver(s: Shared<sy.Sym>) -> u8 {
     if s.flags & sy.DONE != 0 { return own_[image.node_of(s)] }
     var i: u8 = 0
@@ -230,6 +247,33 @@ fn plain(ty: u8) -> u8 {
     }
     return t
 }
+// The first Shared that lies in a value of this type, or 0. Only where there are marks that is of interest.
+fn shared_in(x: u8) -> u8 {
+    mem.deep()
+    let t = sy.res(x)
+    match sy.k(t) {
+        sy.PTR => return if sy.n(t) & sy.REF != 0 { t } else { 0 }
+        sy.ARR | sy.LIST => return shared_in(sy.to(t))
+        sy.TUPLE => {
+            let r = shared_in(sy.to(t))
+            return if r != 0 { r } else { shared_in(sy.other(t)) }
+        }
+        sy.STRUCT => return first_shared(sy.sym(t).list, t)
+        sy.ENUM => for v in sy.fields(sy.sym(t).list) {
+            let r = first_shared(sy.values(v), t)
+            if r != 0 { return r }
+        }
+        _ => {}
+    }
+    return 0
+}
+fn first_shared(l: Option<Shared<sy.Field>>, of: u8) -> u8 {
+    for f in sy.fields(l) {
+        let r = shared_in(sy.subst(f.ty, of))
+        if r != 0 { return r }
+    }
+    return 0
+}
 // The byte for a type that is one pointer.
 fn leading(t: u8) -> u8 {
     var p = sy.PTR
@@ -264,13 +308,16 @@ fn type(ty: u8) {
     }
     var o: u8 = 0
     if sy.owns && sy.has_owner(t) { o = 128 }
+    let inner_ = if spot.all.marks { shared_in(t) } else { 0 }
+    // Of who has no views in it: there is a Shared.
+    let has = u8(inner_ != 0) << 4
     match sy.width(t) {
         1 => b(sy.U8 | o)
-        2 => b(sy.U16 | o)
-        3 => b(SMALL | o | (if views(t) { 64 | turns(t) } else { 0 }))
+        2 => b(if inner_ != 0 && o == 0 { leading(inner_) } else { sy.U16 | o })
+        3 => b(SMALL | o | (if views(t) { 64 | turns(t) } else { has }))
         4 => if k == sy.CLO { b(SLICE | 32) } else { b(SLICE | (if sy.n(t) == 2 { 96 } else { u8(sy.n(t)) << 6 }) | turns(t)) }
         _ => {
-            if views(t) { o |= 64 | turns(t) }
+            o |= if views(t) { 64 | turns(t) } else { has }
             // Only what looks after such values asks for it.
             if sy.owns && sy.has(t, sy.SOLO) { o |= 32 }
             b(MEMORY | o)
@@ -568,6 +615,7 @@ fn ex(all: Shared<fr.Node>) {
                 which(e)
             }
             fr.GLOB => {
+                arena_(fr.as_sym(e.a))
                 n(image.id(fr.as_sym(e.a)))
                 n(e.val)
             }

@@ -67,7 +67,7 @@ pub struct Fun {
     marks: Option<Shared<Mark>>
 } new unsafe mem.take
 // How a variable got a mark: made by which function, and the last global that was lent to that.
-pub struct Mark { next: Option<Shared<Mark>>, v: Shared<Var>, goes: Shared<Goes>, made: u16, lent: u16 } new unsafe mem.take
+pub struct Mark { next: Option<Shared<Mark>>, v: Shared<Var>, goes: Shared<Goes>, made: u16, lent: u16, from: u8 } new unsafe mem.take // from: a bit for each mark that went into it
 // Of a type that is a mark: what drops it, and what gives the memory that goes with it.
 pub struct Goes { drop: u16, base: u16 } new unsafe mem.take
 pub struct Use { next: Option<Shared<Use>>, v: Shared<Var>, change: bool } new unsafe mem.take
@@ -95,7 +95,7 @@ pub enum Root {
     Closure(u16)                // the variables that this one uses
     Solid(u16)                  // a global that does not change
     Room(Shared<Fun>)               // where the variables are that closures use
-    Held(u8)                    // it is from somewhere, while these marks were held: a bit for each
+    Held(u8)                    // it is from somewhere, while these marks were held: a bit for each; how: the type of the Shared, 0 for a view that a call gave
     Nothing                     // no memory that anybody could change, but not raw
     From(Shared<Var>)               // it was copied out of what this leads to, and has nothing of it
 }

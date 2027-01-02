@@ -166,6 +166,7 @@ pub fn end(n: u16, least: u16) {
     for i in 0..ids { if is(i, 8) { word(i) } }
     word(deeds.END)
     for i in 0..types.MOST { word(types.giver(i)) }
+    for i in 0..types.MOST { word(types.arena(i)) }
     word(ids)
     word(n)
     word(least)

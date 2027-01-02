@@ -132,6 +132,8 @@ fn part_of(o: Shared<event.Own>) {
     type()
     let Some(i) = owns else { return }
     if i.sees { o.sees = true }
+    // A mark that is a part of something is there as long as all of it.
+    if i.goes != None { o.goes = i.goes }
     for b in i.by.follow(|b| b.next) { o.by = Some(new event.By(o.by, b.f)) }
 }
 // What is in v is cleaned up.
@@ -201,9 +203,9 @@ var giving: u8                  // the marks that the call at hand gets
 var lent_: u16                  // the last global that was lent in this call
 var lent_to: u16                // the same for the last call
 // Whether it is of interest where this Shared comes from.
-fn led(t: u8) -> bool { return marked != 0 && ref(t) }
+fn led(t: u8) -> bool { return marked != 0 && leads_on(t) }
 // It may lead to what was made since the marks that are held now.
-fn since(t: u8, is_new: bool) { if held != 0 && led(t) { push(event.Root.Held(held), u8(is_new), 0) } }
+fn since(t: u8, is_new: bool) { if held != 0 && led(t) { push(event.Root.Held(held), u8(is_new), t) } }
 fn bit_of(v: Shared<event.Var>) -> u8 { return if v.how & event.GOES == 0 { 0 } else { 1 << (v.how >> 5) } }
 // It is not held any more; gives its bit if it was.
 fn lets_go(v: Shared<event.Var>) -> u8 {
@@ -271,13 +273,23 @@ fn holds(v: Shared<event.Var>) {
     let was = lets_go(v)
     close(if deep != 0 { b } else { was })
     held |= b
-    if let Some(m) = mark[v.how >> 5] && let Some(f) = event.now { f.marks = Some(new event.Mark(f.marks, v, m.goes, if last_call == 0xffff { m.goes.drop } else { last_call }, lent_to)) }
+    let Some(m) = mark[v.how >> 5] else { return }
+    let Some(f) = event.now else { return }
+    // It was made as those were that went into it.
+    let went = giving & ~b
+    var from = went
+    let all = f.marks
+    for x in all.follow(|x| x.next) { if went & bit_of(x.v) != 0 { from |= x.from } }
+    for x in all.follow(|x| x.next) { if went & bit_of(x.v) != 0 { f.marks = Some(new event.Mark(f.marks, v, m.goes, x.made, x.lent, from)) } }
+    if went == 0 || last_call != 0xffff { f.marks = Some(new event.Mark(f.marks, v, m.goes, if last_call == 0xffff { m.goes.drop } else { last_call }, lent_to, from)) }
 }
 
 // A slice, a reference, or what has one in it.
 fn views(t: u8) -> bool { return t & KIND == SLICE || t & (BIG | VIEWS) == 10 | VIEWS || t & (KIND | HALF) == PTR | HALF }
 fn pointer(t: u8) -> bool { return t & KIND == PTR }
 fn ref(t: u8) -> bool { return t & LED == LED }
+// A Shared, or a value without views that has one in it.
+fn leads_on(t: u8) -> bool { return ref(t) || t & (BIG | VIEWS | TURNS) == 10 | TURNS }
 // Where a Shared of this type leads: to some node, and nobody knows which.
 fn to_node(t: u8) { it = Place(event.Root.Global(nodes + u16(t & 3 | t >> 2 & 28)), 0, false, false) }
 fn in_node() -> bool {
@@ -684,7 +696,7 @@ fn lend(t: u8) -> u8 {
         Solid(_) => solid = true
         _ => {}
     }
-    if made { push(it.of, it.part, to_change(t)) }
+    if made { push(it.of, it.part, to_change(t)) } else if let Global(n) = it.of { push(event.Root.Held(0), u8(n - nodes), 0) }
     return t
 }
 fn through(p: &Place, how_: u8) {
@@ -772,7 +784,7 @@ fn ex(what: u8) -> u8 {
         MAKE => {
             parts_of(from, stay)
             // An address in what is no view counts only there.
-            if !views(t) && !stay { top = from }
+            if !views(t) && !led(t) && !stay { top = from }
             return t
         }
         DO => {
@@ -1043,7 +1055,7 @@ fn argument() -> Shared<Arg> {
     let u = ex(load.byte())
     hands_on = false
     if is_closure(u) && passed == 0xffff { passed = whom() }
-    let a = new Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed, None)
+    let a = new Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0 && views(u), passed, None)
     if pointer(u) { lent_to_it(a, u) }
     // What is lent to be changed counts from the call on.
     if a.from != top && !(pointer(u) && u & HALF == 0 && made) {
@@ -1090,6 +1102,7 @@ fn leads_into(first: Option<Shared<Arg>>, mask: u8) {
 fn call(op: u8) -> u8 {
     let from = top
     let t = type()
+    let gets_mark = if let Some(o) = owns { o.goes != None } else { false }
     var what = deeds.VALUE
     var mask: u8 = 255
     var n: u16 = 0
@@ -1112,10 +1125,13 @@ fn call(op: u8) -> u8 {
     for a in first.follow(|a| a.next) { if a.fun != 0xffff { facts.pass(what, a.fun) } }
     lent_later(first)
     top = from
+    // It may use what else it gets after they went.
+    hands(giving, what)
+    for a in first.follow(|a| a.next) { if a.fun != 0xffff { hands(giving, a.fun) } }
     called(first, what)
     if what == deeds.VALUE || what & deeds.GETS == 0 { facts.calls(what) }
-    hands(giving, what)
-    giving = was
+    // Who gets a mark and gives one may give the same.
+    giving = was | (if gets_mark { giving } else { 0 })
     last_call = what
     lent_to = lent_
     lent_ = around_
@@ -1133,6 +1149,7 @@ fn call(op: u8) -> u8 {
         return t
     }
     leads_into(first, mask)
+    if held != 0 { push(event.Root.Held(held), 0, 0) }
     if op == CALL { push(event.Root.Static(what), 0, u8(opens(t))) }
     push_value(named(from, how(t)))
     return t
@@ -1283,6 +1300,8 @@ fn assign(op: u8) {
     let node = place_of
     let who = told
     top = from
+    let gives_ = giving
+    giving = 0
     stays = is_global(p.of)
     last_call = 0xffff
     lent_to = 0xffff
@@ -1293,9 +1312,11 @@ fn assign(op: u8) {
         begins(v, from, p.whole)
         top = from
         holds(v)
+        giving = gives_
         return
     }
     goes(op, &p, t, from, node)
+    giving = gives_
 }
 // The value from there on goes to p.
 fn goes(op: u8, to: &Place, t: u8, from: u8, node: Option<Shared<event.Var>>) {
@@ -1603,13 +1624,13 @@ fn for_mark(v: Shared<event.Var>) {
             return
         }
         v.how |= event.GOES | marked << 5
-        mark[marked] = Some(new event.Mark(None, v, g, 0, 0))
+        mark[marked] = Some(new event.Mark(None, v, g, 0, 0, 0))
         marked += 1
     }
 }
 // Only where there is a mark is it of interest where one comes from.
 fn refs() {
-    for v in event.known.follow(|v| v.next) { if ref(v.ty) { v.how |= event.TRACKED } }
+    for v in event.known.follow(|v| v.next) { if leads_on(v.ty) { v.how |= event.TRACKED } }
 }
 fn bytes(t: u8) -> u16 {
     let k = t & KIND
