@@ -10,8 +10,7 @@ const TEXT: &str = include_str!("../self/parts.s");
 pub fn ours() -> Vec<(String, std::rc::Rc<str>)> {
     let part = |t: &str, n: &str| crate::modules::part(t, n).unwrap().into();
     let (os, c) = (include_str!("../targets/fuzix/os.s"), include_str!("../self/common/src/catch.s"));
-    // Its programs do not look at the stack yet, and nothing is known of it: see stack.rs.
-    vec![("os.need".into(), " clra\n clrb\n rts".into()), ("os.floor".into(), " rts".into()), ("os.sys".into(), part(os, "sys")), ("catch.keep".into(), part(c, "keep")), ("catch.back".into(), part(c, "back"))]
+    vec![("os.need".into(), "".into()), ("os.floor".into(), "".into()), ("os.sys".into(), part(os, "sys")), ("catch.keep".into(), part(c, "keep")), ("catch.back".into(), part(c, "back"))]
 }
 /// `more`: functions written in assembly, by name.
 pub fn file(more: &[(String, std::rc::Rc<str>)]) -> Vec<u8> {
@@ -20,7 +19,12 @@ pub fn file(more: &[(String, std::rc::Rc<str>)]) -> Vec<u8> {
         all.push((n.into(), crate::modules::part(TEXT, n.trim_end_matches('.')).unwrap()))
     }
     all.extend(crate::runtime::HELPERS.iter().map(|h| (h.0.to_string(), h.1.to_string())));
-    all.extend(more.iter().map(|m| (m.0.clone(), m.1.to_string())));
+    // Programs of the compiler in ku do not look at the stack yet, and nothing is known of it: see stack.rs.
+    all.extend(more.iter().map(|m| (m.0.clone(), match m.0.as_str() {
+        "os.need" => " clra\n clrb\n rts".into(),
+        "os.floor" => " rts".into(),
+        _ => m.1.to_string()
+    })));
     let mut out = vec![all.len() as u8];
     let names: Vec<&str> = all.iter().map(|a| a.0.as_str()).collect();
     for (n, t) in &all {

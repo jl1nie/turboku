@@ -216,7 +216,8 @@ pub struct Need {
 /// addresses are in variables. `bss`: how many bytes of variables there will be, and of what else is
 /// behind the code. What `os.floor` and its like use is made here as well:
 ///
-/// need.   what has to be free for the stack when the memory in use gets larger
+/// need.   what has to be free for the stack when the memory in use gets larger: then the first function
+///         that asks goes on, but does not come back to itself often
 /// asks.   what a function that asks wants to see above the end of that memory
 /// limit.  a variable: where that is now, with `asks.` added
 pub fn guard(items: &mut Vec<Item>, names: &mut Vec<String>, values: &[&str], hits: &Hits, target: &Target, rest: u32) -> Need {
@@ -251,6 +252,8 @@ full.:  fcb 115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
         ask: ask.iter().map(|k| (if let Item::Label(l) = &items[g.nodes[*k].at] { l.clone() } else { unreachable!() }, need[*k] + extra)).collect(),
     };
     let most = said.ask.iter().map(|a| a.1).max().unwrap_or(0);
+    // With as much as the first of them want to see where main gets to them.
+    let first = g.named("main").map_or(0, |m| needs(&g, &e, &ask, over.max(most))[m] + 2);
     let asking: BTreeMap<usize, i32> = ask.iter().map(|k| (g.nodes[*k].at, need[*k] + extra)).collect();
     // The system leaves different places for the stack. Where that may be too little, main asks.
     let len = |i: &Item| match i {
@@ -292,7 +295,7 @@ full.:  fcb 115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
         names.push("limit.".into());
         out.extend([Item::Label("limit.".into()), Item::Ins(Ins::new("fdb", Arg::To(Sym::Name(format!("end.+{most}")))))])
     }
-    for (n, v) in [("need.", said.main.max(most)), ("asks.", most)] { out.push(Item::Equ(n.into(), v.to_string())) }
+    for (n, v) in [("need.", said.main.max(most).max(first)), ("asks.", most)] { out.push(Item::Equ(n.into(), v.to_string())) }
     *items = out;
     said
 }
