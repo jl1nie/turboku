@@ -368,6 +368,6 @@ fn main(args: []mut []u8) -> u8 {
     files.close(&mut files.b)
     if next.at(args, 3) { next.go(args, 3) }
     con.putn(u16(mem.least))
-    con.write(" bytes of the stage that keeps were free\n")
+    con.write(" bytes were free\n")
     return 0
 }

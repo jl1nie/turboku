@@ -435,7 +435,6 @@ fn says(args: [][]u8, k: u16, c: u8) -> bool {
 }
 fn main(args: [][]u8) -> u8 {
     if args.len < 3 {
-        con.write("ku-lower IN OUT [-R] [-S]\n")
         return 1
     }
     // The next stage begins behind a `--`.
@@ -472,7 +471,7 @@ fn main(args: [][]u8) -> u8 {
     if oops.count != 0 { oops.finish() }
     if next.at(args, usize(k)) { next.go(args, usize(k)) }
     con.putn(u16(mem.least))
-    con.write(" bytes of the third stage were free\n")
+    con.write(" bytes were free\n")
     return 0
 }
 fn again(f: Shared<fr.Known>) {

@@ -224,17 +224,9 @@ pub fn large_result() {
     // main gives a number, also when it is written with an Error.
     if !fr.fun.fails && fr.fun.ret != sy.VOID && sy.width(fr.fun.ret) == 0 { fr.fun.result = Some(make.fresh(kinds.ptr(fr.fun.ret), fr.VPARAM)) }
 }
-pub fn closure(t: u8, lend: bool) -> Shared<fr.Node> {
-    // What belongs to the function around it.
-    let outer = fr.fun
-    let line = spot.line
-    let in_chain = make.chained
-    make.chained = false
-    let left = rest
-    make.level += 1
-    if make.level == make.LEVELS { spot.bad(why.CLOSURES_INSIDE_OF) }
-    ops.begins(sy.to(t))
-    var p = sy.other(t)
+// The names between the bars, and their types: the first ARG or 0.
+fn parameters(first: u8) {
+    var p = first
     if !lex.eat(token.OR) {
         lex.want('|')
         while lex.tok != '|' {
@@ -246,6 +238,18 @@ pub fn closure(t: u8, lend: bool) -> Shared<fr.Node> {
         lex.want('|')
     }
     if p != 0 { spot.bad(why.THIS_CLOSURE_GETS) }
+}
+pub fn closure(t: u8, lend: bool) -> Shared<fr.Node> {
+    // What belongs to the function around it.
+    let outer = fr.fun
+    let line = spot.line
+    let in_chain = make.chained
+    make.chained = false
+    let left = rest
+    make.level += 1
+    if make.level == make.LEVELS { spot.bad(why.CLOSURES_INSIDE_OF) }
+    ops.begins(sy.to(t))
+    parameters(sy.other(t))
     large_result()
     let env = make.fresh(kinds.ptr(sy.U8), fr.VPARAM)
     make.envs[make.level] = Some(env)

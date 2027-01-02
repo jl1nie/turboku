@@ -163,6 +163,17 @@ fn lend_part(l: &mut make.List, x: u16, p: Shared<fr.Node>, from: Shared<fr.Node
 // In a condition: what has an owner and is in no variable has to get a name, or it would be left.
 pub var stays: bool
 fn none_left(s: Shared<sy.Sym>, v: Shared<sy.Field>, t: u8) { for w in s.list.follow(sy.behind) { if w != v && sy.any_in(sy.values(w), t, sy.OWNER) { spot.bad(why.LEFT_WITHOUT) } } }
+// What a pointer that has no tag holds. Twice for a pointer: it is no address that was made here, as `&p.*` is.
+fn held_by(e: Shared<fr.Node>, q: u8) -> Shared<fr.Node> {
+    let a = make.taken_as(q, e)
+    return if sy.k(q) == sy.PTR && sy.n(sy.res(q)) == 0 { make.taken_as(q, a) } else { a }
+}
+// What all variants have is read by name: where that ends, when it begins at `from`.
+fn common(l: Option<Shared<sy.Field>>, from: u16) -> u16 {
+    var n = from
+    for f in l.follow(sy.behind) { if f.step & sy.COMMON != 0 { n = sy.fits(n, f.ty) + sy.size(f.ty) } }
+    return n
+}
 // A variant and names for its values, which come from `e`: that is `from`, looked for once.
 pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags: u8, binds: &mut make.List) -> Shared<sy.Field> {
     mem.deep()
@@ -175,12 +186,8 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
     let leaves = stays && spot.all.owners && !fr.is_place(from)
     if leaves { none_left(s, v, t) }
     // A pointer has no tag in front of it.
-    var off = u16(sy.niche(t) == 0)
-    // What all variants have is read by name.
-    while let Some(f) = rest && f.step & sy.COMMON != 0 {
-        off = sy.fits(off, f.ty) + sy.size(f.ty)
-        rest = sy.behind(f)
-    }
+    var off = common(rest, u16(sy.niche(t) == 0))
+    while let Some(f) = rest && f.step & sy.COMMON != 0 { rest = sy.behind(f) }
     // Without them it is as with a `_` for each.
     let names = lex.eat('(')
     if names || rest != None {
@@ -203,10 +210,7 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
                 lends = true
                 lend_part(binds, x, a, from, how)
             } else if x != token.NONE {
-                if off == 0 { a = make.taken_as(q, e)
-                    // Twice for a pointer: it is no address that was made here, as `&p.*` is.
-                    if sy.k(q) == sy.PTR && sy.n(sy.res(q)) == 0 { a = make.taken_as(q, a) }
-                }
+                if off == 0 { a = held_by(e, q) }
                 make.bind(binds, fr.local(make.declare(q, x, flags | change)), a)
                 if sy.moves(q) {
                     make.leaves(e, fr.is_place(from))

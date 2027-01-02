@@ -99,6 +99,6 @@ fn main(args: []mut []u8) -> u8 {
         next.go(args, 3)
     }
     con.putn(u16(mem.least))
-    con.write(" bytes of the last stage were free\n")
+    con.write(" bytes were free\n")
     return 0
 }

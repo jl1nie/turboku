@@ -146,26 +146,25 @@ fn binding(l: &mut make.List) {
             fr.as_var(v).hi = e.val
         }
     } else {
-        if sy.has(t, sy.ARRAY) && !sy.has_owner(t) {
-            let s = make.if_of(v)
-            s.op = fr.BLANK
-            s.other = fr.whole.begin
-            fr.whole.begin = Some(kinds.of_if(s))
-            make.add(l, kinds.of_if(s))
-        } else {
-            // It may not be used before it has one.
-            fr.as_var(v).lo = 2
-            sy.owns = true
-            make.add(l, make.does(fr.BEGINS, v))
-        }
+        make.add(l, without(v, t))
     }
 }
-// A struct or a tuple, from behind the '(' on.
-fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
-    mem.deep()
-    var of: Option<Shared<sy.Sym>> = None
-    if name != 0 { of = syms.find(f, name) }
-    var names: [16]u16
+// A variable that has no value yet.
+fn without(v: Shared<fr.Node>, t: u8) -> Shared<fr.St> {
+    if sy.has(t, sy.ARRAY) && !sy.has_owner(t) {
+        let s = make.if_of(v)
+        s.op = fr.BLANK
+        s.other = fr.whole.begin
+        fr.whole.begin = Some(kinds.of_if(s))
+        return kinds.of_if(s)
+    }
+    // It may not be used before it has one.
+    fr.as_var(v).lo = 2
+    sy.owns = true
+    return make.does(fr.BEGINS, v)
+}
+// The names before the `=`, and how many; 0x8000: it may change.
+fn names_of(names: &mut [16]u16) -> u8 {
     var k: u8 = 0
     while lex.tok != ')' {
         names[k] = u16(lex.eat(token.MUT)) << 15
@@ -175,6 +174,15 @@ fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
     }
     lex.right()
     lex.want('=')
+    return k
+}
+// A struct or a tuple, from behind the '(' on.
+fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
+    mem.deep()
+    var of: Option<Shared<sy.Sym>> = None
+    if name != 0 { of = syms.find(f, name) }
+    var names: [16]u16
+    let k = names_of(&mut names)
     let e = expr.expr()
     let t = make.typed(e)
     var rest = t
