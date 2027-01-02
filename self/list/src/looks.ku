@@ -16,24 +16,48 @@ fn keep(w: u16) {
     mem.bytes(2)
     mem.words(at)[0] = w
 }
-struct Look { next: Option<Shared<Look>>, kind: u8, of: u16, what: u16, name: u16, line: u16, by: u16, text: []u8 } new unsafe mem.take
+struct Look { next: Option<Shared<Look>>, kind: u8, of: u16, what: u16, name: u16, line: u16, by: u16, n: u16 } new unsafe mem.take
 var looks: Option<Shared<Look>>
+var count: u16                  // how many were there so far
+// Its text stays in the file: most of them are right, and there are many.
 fn look() -> Shared<Look> {
-    let l = new Look(looks, u8(word()), word(), word(), word(), word(), word(), "")
-    var t: [255]u8
-    var n: usize = 0
+    let l = new Look(looks, u8(word()), word(), word(), word(), word(), word(), count)
+    count += 1
+    text(false)
+    return l
+}
+// Its text, which goes out if it is wanted.
+fn text(out: bool) {
     loop {
         let c = files.byte(&mut files.refs)
         if c == '\n' || c == 0 { break }
-        if n != t.len {
-            t[n] = c
-            n += 1
-        }
+        if out { con.putc(c) }
     }
-    let to = mem.some(n)
-    for i in 0..n { to[i] = t[i] }
-    l.text = to
-    return l
+}
+fn wrong(n: u16) -> bool {
+    for l in looks.follow(|l| l.next) { if l.n == n { return l.kind != 3 } }
+    return false
+}
+// The texts of those that are wrong.
+fn tell(path: []u8) {
+    files.open(&mut files.refs, path)
+    var n: u16 = 0
+    loop {
+        let w = word()
+        if w == deeds.END { break }
+        if w != deeds.LOOK && w != deeds.PASS { continue }
+        for i in 0..if w == deeds.PASS { 2 } else { 6 } { word() }
+        if w == deeds.PASS { continue }
+        let is = wrong(n)
+        if is { oops.begin() }
+        text(is)
+        if is {
+            con.putc('\n')
+            oops.count += 1
+        }
+        n += 1
+    }
+    files.close(&mut files.refs)
 }
 struct Pass { next: Option<Shared<Pass>>, f: u16, x: u16 } new unsafe mem.take
 var passes: Option<Shared<Pass>>
@@ -259,16 +283,10 @@ fn write(to: []u8) {
 pub fn all(args: [][]u8) {
     mem.start(3840, 270)
     read(args[1])
-    let _ = os.unlink(args[1])
     if args.len > 5 && str.eq(args[4], "-l") { write(args[5]) }
     sift()
     oops.more(u8(str.eq(args[2], "-e")))
-    for l in looks.follow(|l| l.next) {
-        if l.text.len == 0 { continue }
-        oops.begin()
-        con.write(l.text)
-        con.putc('\n')
-        oops.count += 1
-    }
+    if looks != None { tell(args[1]) }
+    let _ = os.unlink(args[1])
     if oops.count != 0 { oops.finish() }
 }
