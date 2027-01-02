@@ -4,8 +4,8 @@ namespace KuCore
 variable {W : World} {E : Env} {G : Tys} {P : Prog} {σ : Mem} {A : Ctx}
 
 /-- How a statement ends, and that what is known there is right. -/
-def Ends (W : World) (E : Env) (G : Tys) (F : Fn) (o : Out) : Flow → Mem → Prop := fun r σ' =>
-  ∃ G', Ext G G' ∧ Heap W G' σ' ∧ match r with
+def Ends (P : Prog) (W : World) (E : Env) (G : Tys) (F : Fn) (o : Out) : Flow → Mem → Prop := fun r σ' =>
+  ∃ G', Ext G G' ∧ Heap P W G' σ' ∧ match r with
     | .next => ∃ B, o.next = some B ∧ Vars W G' σ' E B
     | .brk => ∃ B, o.brk = some B ∧ Vars W G' σ' E B
     | .cont => ∃ B, o.cont = some B ∧ Vars W G' σ' E B
@@ -45,7 +45,7 @@ theorem leO_le {a : Option Ctx} {B : Ctx} (h : leO a B = true) {A : Ctx} (e : a 
   subst e; exact leCtx_le (by simpa [leO] using h)
 
 /-- What there was is there still. -/
-theorem Live.same {G' : Tys} {σ' : Mem} (hp : Heap W G σ) (ex : Ext G G') (e : ∀ o, o < σ.next → σ'.cell o = σ.cell o) {r : Addr} (h : Live G σ r) : Live G' σ' r := by
+theorem Live.same {G' : Tys} {σ' : Mem} (hp : Heap P W G σ) (ex : Ext G G') (e : ∀ o, o < σ.next → σ'.cell o = σ.cell o) {r : Addr} (h : Live G σ r) : Live G' σ' r := by
   obtain ⟨v, U, t, c, g, s⟩ := h
   have lt : r.obj < σ.next := Nat.lt_of_not_le fun l => by rw [(hp.none _ l).2] at c; simp at c
   exact ⟨v, U, t, by rw [e _ lt, c], ex _ _ g, s⟩
@@ -134,13 +134,13 @@ theorem vars_pop (gd : W.Good P) {o : Nat} {B : Ctx} (vs : Vars W G σ (E ++ [o]
 
 def withTys (G : Tys) (o : Nat) (ts : List Ty) : Tys := fun p => if o ≤ p then ts[p - o]? else G p
 
-theorem withTys_ext (hp : Heap W G σ) (ts : List Ty) : Ext G (withTys G σ.next ts) := by
+theorem withTys_ext (hp : Heap P W G σ) (ts : List Ty) : Ext G (withTys G σ.next ts) := by
   intro o U h
   have : o < σ.next := Nat.lt_of_not_le fun l => by rw [(hp.none o l).1] at h; simp at h
   simp [withTys, Nat.not_le.2 this, h]
 
-theorem alloc_heap (gd : W.Good P) (hp : Heap W G σ) {ws : List Val} {ts : List Ty} (len : ws.length = ts.length) (f : ∀ (i : Nat) (v : Val) (t : Ty), ws[i]? = some v → ts[i]? = some t → Fits G v t) :
-    Heap W (withTys G σ.next ts) { σ with cell := fun o => if σ.next ≤ o then ws[o - σ.next]? else σ.cell o, next := σ.next + ws.length } := by
+theorem alloc_heap (gd : W.Good P) (hp : Heap P W G σ) {ws : List Val} {ts : List Ty} (len : ws.length = ts.length) (f : ∀ (i : Nat) (v : Val) (t : Ty), ws[i]? = some v → ts[i]? = some t → Fits G v t) (ns : ∀ t, t ∈ ts → t.isSlot = false) :
+    Heap P W (withTys G σ.next ts) { σ with cell := fun o => if σ.next ≤ o then ws[o - σ.next]? else σ.cell o, next := σ.next + ws.length } := by
   have ex := withTys_ext hp ts
   constructor
   · intro o v h
@@ -155,14 +155,31 @@ theorem alloc_heap (gd : W.Good P) (hp : Heap W G σ) {ws : List Val} {ts : List
   · intro o h
     dsimp only at h
     by_cases l : σ.next ≤ o
-    · exact ⟨ts[o - σ.next]'(by omega), by simp [withTys, l, List.getElem?_eq_getElem (show o - σ.next < ts.length by omega)]⟩
-    · obtain ⟨U, g⟩ := hp.typed o (by omega); exact ⟨U, ex _ _ g⟩
+    · exact fun _ => ⟨ts[o - σ.next]'(by omega), by simp [withTys, l, List.getElem?_eq_getElem (show o - σ.next < ts.length by omega)]⟩
+    · intro k; obtain ⟨U, g⟩ := hp.typed o (by omega) k; exact ⟨U, ex _ _ g⟩
   · intro o h
     dsimp only at h
     have l : σ.next ≤ o := by omega
     simp only [withTys, l, ite_true]
     exact ⟨List.getElem?_eq_none_iff.2 (by omega), List.getElem?_eq_none_iff.2 (by omega)⟩
-  · exact fun o U h => ex _ _ (hp.ext o U h)
+  · exact fun o U h l => ex _ _ (hp.ext o U h l)
+  · intro o U l h
+    have := hp.base
+    simp only [withTys, show ¬ σ.next ≤ o by omega, ite_false] at h
+    exact hp.old _ _ l h
+  · intro o U l h
+    have := hp.base; have := gd.ngb
+    have no : ¬ σ.next ≤ o := by omega
+    simp only [withTys, no, ite_false] at h
+    obtain ⟨v, e, f⟩ := hp.stat _ _ l h
+    exact ⟨v, by simp [no, e], f⟩
+  · exact fun g Q h => ex _ _ (hp.glob g Q h)
+  · intro o n j t h
+    simp only [withTys] at h
+    split at h
+    · have := ns _ (List.mem_of_getElem? h); simp [Ty.isSlot] at this
+    · exact hp.slots _ _ _ _ h
+  · exact hp.table
   · exact Nat.le_trans hp.base (Nat.le_add_right _ _)
   · intro o h
     obtain ⟨v, e⟩ := hp.live o h
@@ -179,10 +196,13 @@ theorem alloc_heap (gd : W.Good P) (hp : Heap W G σ) {ws : List Val} {ts : List
     have : ¬ σ.next ≤ o := by have := hp.base; omega
     simp only [this, ite_false] at e
     exact hp.ok o v m r h e k
-  · exact fun r k => (hp.valid r k).same hp ex fun o l => by simp [Nat.not_le.2 l]
+  · intro r U k h
+    have lt : r.obj < σ.next := Nat.lt_of_lt_of_le (gd.oldK r k) hp.base
+    simp only [withTys, show ¬ σ.next ≤ r.obj by omega, ite_false] at h
+    exact (hp.valid r U k h).same hp ex fun o l => by simp [Nat.not_le.2 l]
 
-theorem free_heap (hp : Heap W G σ) {o n : Nat} (gd : W.Good P) (new : W.base ≤ o) :
-    Heap W G { σ with cell := fun p => if o ≤ p ∧ p < o + n then none else σ.cell p } := by
+theorem free_heap (hp : Heap P W G σ) {o n : Nat} (gd : W.Good P) (new : W.base ≤ o) :
+    Heap P W G { σ with cell := fun p => if o ≤ p ∧ p < o + n then none else σ.cell p } := by
   constructor
   · intro p v h
     dsimp only at h
@@ -196,6 +216,14 @@ theorem free_heap (hp : Heap W G σ) {o n : Nat} (gd : W.Good P) (new : W.base �
     · rfl
     · exact (hp.none p h).2
   · exact hp.ext
+  · exact hp.old
+  · intro p U l h
+    have := gd.ngb
+    obtain ⟨v, e, f⟩ := hp.stat _ _ l h
+    exact ⟨v, by dsimp only; rw [ite_eq_right (by omega)]; exact e, f⟩
+  · exact hp.glob
+  · exact hp.slots
+  · exact hp.table
   · exact hp.base
   · intro p h
     have := gd.live p h
@@ -211,13 +239,13 @@ theorem free_heap (hp : Heap W G σ) {o n : Nat} (gd : W.Good P) (new : W.base �
     split at e
     · simp at e
     · exact hp.ok p v m r h e k
-  · intro r k
+  · intro r U k h
     have := gd.oldK r k
-    obtain ⟨v, U, t, c, g⟩ := hp.valid r k
+    obtain ⟨v, U, t, c, g⟩ := hp.valid r U k h
     exact ⟨v, U, t, by dsimp only; rw [ite_eq_right (by omega)]; exact c, g⟩
 
 /-- There are more objects now. -/
-theorem vars_old (hp : Heap W G σ) (vs : Vars W G σ E A) {σ' : Mem} {G' : Tys} (ex : Ext G G') (e : ∀ o, o < σ.next → σ'.cell o = σ.cell o) :
+theorem vars_old (hp : Heap P W G σ) (vs : Vars W G σ E A) {σ' : Mem} {G' : Tys} (ex : Ext G G') (e : ∀ o, o < σ.next → σ'.cell o = σ.cell o) :
     Vars W G' σ' E A := by
   have lt : ∀ {o : Nat} {v : Val}, σ.cell o = some v → o < σ.next := fun d => Nat.lt_of_not_le fun l => by rw [(hp.none _ l).2] at d; simp at d
   refine ⟨vs.len, vs.inj, fun x t s m => ?_, ?_⟩
@@ -237,7 +265,7 @@ theorem vars_old (hp : Heap W G σ) (vs : Vars W G σ E A) {σ' : Mem} {G' : Tys
     exact vs.calm b m r (back _ _ hb) (back _ _ hr) (hu.back ex ⟨U, g, s⟩)
 
 /-- A new variable with this value, of which that is known. -/
-theorem vars_push (hp : Heap W G σ) (vs : Vars W G σ E A) (t : Ty) (v : Val) (s : St) (ok : W.stOk E G σ v s) (cal : Calm G fun m r => ((∃ rs ls, s = .has rs ls) ∧ v.has m r) ∨ Held σ E A m r) :
+theorem vars_push (hp : Heap P W G σ) (vs : Vars W G σ E A) (t : Ty) (v : Val) (s : St) (ok : W.stOk E G σ v s) (cal : Calm G fun m r => ((∃ rs ls, s = .has rs ls) ∧ v.has m r) ∨ Held σ E A m r) :
     Vars W (withTys G σ.next [t]) { σ with cell := fun o => if σ.next ≤ o then [v][o - σ.next]? else σ.cell o, next := σ.next + [v].length } (E ++ [σ.next]) (A ++ [(t, s)]) := by
   have ex := withTys_ext hp [t]
   have same : ∀ o, o < σ.next → (if σ.next ≤ o then [v][o - σ.next]? else σ.cell o) = σ.cell o := fun o l => by simp [Nat.not_le.2 l]
@@ -300,7 +328,7 @@ theorem vars_push (hp : Heap W G σ) (vs : Vars W G σ E A) (t : Ty) (v : Val) (
     exact cal b m r (back _ _ hb) (back _ _ hr) (hu.back ex ty)
 
 /-- What a function starts with. -/
-theorem vars_start (gd : W.Good P) {F : Fn} {ws : List Val} (en : Entry W G σ F ws) :
+theorem vars_start (gd : W.Good P) {F : Fn} {ws : List Val} (en : Entry P W G σ F ws) :
     Vars W (withTys G σ.next F.params) { σ with cell := fun o => if σ.next ≤ o then ws[o - σ.next]? else σ.cell o, next := σ.next + ws.length } (List.range' σ.next ws.length) F.start := by
   have at' : ∀ {x o : Nat}, (List.range' σ.next ws.length)[x]? = some o → x < ws.length ∧ o = σ.next + x := by
     intro x o e
@@ -321,19 +349,22 @@ theorem vars_start (gd : W.Good P) {F : Fn} {ws : List Val} (en : Entry W G σ F
     obtain ⟨f, full, r⟩ := en.args x ws[x] t (by simp [l]) m
     refine ⟨σ.next + x, ws[x], by rw [List.getElem?_range' l]; simp, by rw [en.here.1]; omega, by simp [withTys, m], by simp [l], full, fun md q k => ⟨?_, ?_, ?_⟩⟩
     · exact dens_ofVal (f.mono ex) k ⟨_, List.mem_singleton.2 rfl, r md q k, by simp⟩
-    · exact (en.heap.valid q (gd.known _ _ _ (.inl (r md q k)))).same en.heap ex fun o l => by simp [Nat.not_le.2 l]
+    · obtain ⟨U, _, gq, _⟩ := f.typed k
+      exact (en.heap.valid q U (gd.known _ _ _ (.inl (r md q k))) gq).same en.heap ex fun o l => by simp [Nat.not_le.2 l]
     · exact .old (Good.obj gd (.inl (r md q k)))
-  · have back : ∀ m r, Held { σ with cell := fun o => if σ.next ≤ o then ws[o - σ.next]? else σ.cell o, next := σ.next + ws.length } (List.range' σ.next ws.length) F.start m r → ∃ p, W.D p m r := by
+  · have back : ∀ m r, Held { σ with cell := fun o => if σ.next ≤ o then ws[o - σ.next]? else σ.cell o, next := σ.next + ws.length } (List.range' σ.next ws.length) F.start m r → ∃ p U, W.D p m r ∧ G r.obj = some U := by
       rintro m r ⟨x, t, rs, ls, o, v, a, b, c, k⟩
       obtain ⟨a, _, l, _⟩ := get a
       obtain ⟨_, rfl⟩ := at' b
       simp [l] at c; subst c
-      exact ⟨x, (en.args x ws[x] t (by simp [l]) a).2.2 m r k⟩
+      have ar := en.args x ws[x] t (by simp [l]) a
+      obtain ⟨U, _, gq, _⟩ := ar.1.typed k
+      exact ⟨x, U, ar.2.2 m r k, gq⟩
     intro b m r hb hr hu
-    obtain ⟨p, hb⟩ := back _ _ hb
-    obtain ⟨q, hr⟩ := back _ _ hr
-    obtain ⟨_, U, t, _, g, s, _⟩ := en.heap.valid b (gd.known _ _ _ (.inl hb))
-    exact gd.apart p b r (.inl hb) (gd.known _ _ _ (.inl hr)) ((hu.back ex ⟨U, g, s⟩).old gd en.heap (Good.obj gd (.inl hb)))
+    obtain ⟨p, Ub, hb, gb⟩ := back _ _ hb
+    obtain ⟨q, _, hr, _⟩ := back _ _ hr
+    obtain ⟨_, U, t, _, g, s, _⟩ := en.heap.valid b Ub (gd.known _ _ _ (.inl hb)) gb
+    exact gd.apart p b r (.inl hb) (gd.known _ _ _ (.inl hr)) ((hu.back ex ⟨U, g, s⟩).old gd en.heap.toOld (Good.obj gd (.inl hb)))
 
 /-! ## Names for what is in an enum -/
 
@@ -353,9 +384,9 @@ theorem alt_of_variant {t u : Ty} {j : Nat} (h : t.variant j = some u) : ∃ a b
   | _ => cases j <;> simp [Ty.variant] at h
 
 /-- The variant is there: then the name is what the rules say. -/
-theorem held_ok (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {i : PI} {a : Addr} (pl : PlaceOk W E G σ A i a) {u : Ty} {j : Nat} (vr : i.ty.variant j = some u) {how : Option Bool} {xs : List Nat}
+theorem held_ok (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {i : PI} {a : Addr} (pl : PlaceOk W E G σ A i a) {u : Ty} {j : Nat} (vr : i.ty.variant j = some u) {how : Option Bool} {xs : List Nat}
     {g : Given} (h : held true A i u how (nums true A xs) (touch true (nums true A xs) i.x i.way false true) = some g) {V v x : Val} (e : σ.cell a.obj = some V) (gv : V.get a.way = some v)
-    (fv : Fits G v i.ty) (full : v.full = true) (gx : v.get (elem j) = some x) : GivenOk W E G g (named how (a.to (elem j)) x) σ := by
+    (fv : Fits G v i.ty) (full : v.full = true) (gx : v.get (elem j) = some x) : GivenOk P W E G g (named how (a.to (elem j)) x) σ := by
   have sb := variant_sub vr
   have ty := pl.1
   have fx := fv.part sb gx
@@ -393,6 +424,9 @@ theorem held_ok (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {i : P
     obtain ⟨U', g', s'⟩ := ty.to sb
     exact ⟨V, U', u, e, g', s', .inl ⟨x, by simp only [Addr.to, get_append, gv, Option.bind_some]; exact gx⟩⟩
   | none =>
+    dsimp only at h
+    split at h
+    · simp at h
     simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨rs, vo, h⟩ := h
     have cw : u.copy = true ∨ i.w = true := by
@@ -423,7 +457,7 @@ theorem held_ok (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {i : P
         · simp [c]
       rw [e] at n1 n2
       exact ⟨by rw [ite_eq_right (by simp [np])]; exact near_ofVal fx k n1, n2⟩
-    have fin : ∀ {B : Ctx}, LeCtx A B → GivenOk W E G ⟨u, rs, if u.plain then [] else loansAt A i.rs, B⟩ x σ := fun le =>
+    have fin : ∀ {B : Ctx}, LeCtx A B → GivenOk P W E G ⟨u, rs, if u.plain then [] else loansAt A i.rs, B⟩ x σ := fun le =>
       .here hp (vs.le le) fx (get_full gx full) (fun m q k => (r m q k).1) ((held_calm gd hp vs).mono fun m q k => k.elim (fun k => (r m q k).2) fun k => .inl ⟨m, id, k.le le⟩)
     split at h
     · simp at h; subst h; exact fin (place_le ..)
@@ -433,5 +467,84 @@ theorem held_ok (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {i : P
           exact fin (((nums_le ..).trans (touch_le ..)).trans (setSt_le _ _ _ fun _ _ _ => by trivial))
         · simp at h
       · simp at h
+
+/-- No variable has the type of the place of a node. -/
+theorem held_slot {i : PI} {u : Ty} {how : Option Bool} {N B : Ctx} {g : Given} (h : held true A i u how N B = some g) : g.ty.isSlot = false := by
+  unfold held at h
+  cases how with
+  | some m => dsimp only at h; split at h <;> simp at h; subst h; rfl
+  | none =>
+    dsimp only at h
+    split at h
+    · simp at h
+    rename_i n
+    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨_, _, h⟩ := h
+    split at h
+    · simp at h; subst h; simpa using n
+    · split at h
+      · split at h
+        · simp at h; subst h; simpa using n
+        · simp at h
+      · simp at h
+
+theorem seen_slot {u : Ty} {how : Option Bool} {B : Ctx} {g : Given} (n : u.isSlot = false) (h : seen A u how B = some g) : g.ty.isSlot = false := by
+  unfold seen at h
+  cases how with
+  | some m => simp at h; subst h; rfl
+  | none =>
+    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨_, _, h⟩ := h
+    split at h
+    · simp at h; subst h; exact n
+    · simp at h
+
+/-- The fields of a node that only this variant has: a name for them can be made whatever they hold. -/
+theorem seen_ok (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {n j q : Nat} {c u : Ty} {k d x : Val} (g : G q = some (.slot n j (.pair c u))) (e : σ.cell q = some (.pair k (.pair d x)))
+    {how : Option Bool} {B : Ctx} (le : LeCtx A B) {g' : Given} (h : seen A u how B = some g') : GivenOk P W E G g' (named how ⟨q, [true, true]⟩ x) σ := by
+  have lt := hp.slots _ _ _ _ g
+  have g0 := hp.old _ _ (Nat.lt_of_lt_of_le lt gd.ngb) g
+  have full := hp.whole (.inr lt) e
+  obtain ⟨U, gu, f⟩ := hp.fits _ _ e
+  rw [g] at gu; cases gu
+  have f : Fits G (.pair d x) (.pair c u) := f.2
+  have fx : Fits G x u := f.2
+  have lx : x.full = true := by simp only [Val.full, Bool.and_eq_true] at full; exact full.2.2
+  have so : SolidA W.G₀ ⟨q, [true, true]⟩ := ⟨_, u, g0, by simp [Ty.sub], by simp [Ty.solid]⟩
+  have ty : Typed G ⟨q, [true, true]⟩ u := ⟨_, g, by simp [Ty.sub]⟩
+  have pl : PlaceOk W E G σ A (statPI u true) ⟨q, [true, true]⟩ := stat_place gd hp lt so ty
+  unfold seen at h
+  cases how with
+  | some m =>
+    simp at h; subst h
+    have f : Fits G (.ref m ⟨q, [true, true]⟩) (.ref m u) := ⟨rfl, ty⟩
+    refine .here hp (vs.le le) f rfl (fun k r z => near_ofVal f z ?_) ((held_calm gd hp vs).mono fun k r z => z.elim (fun z => .inr (.inr ?_)) fun z => .inl ⟨k, id, z.le le⟩)
+    · obtain ⟨rfl, rfl⟩ := z
+      refine ⟨dens_ofPlace ty ?_, pl.2.2.1, .old (Nat.lt_of_lt_of_le lt gd.ngb)⟩
+      exact ⟨_, List.mem_singleton.2 rfl, ⟨lt, so⟩, by simp⟩
+    · obtain ⟨rfl, rfl⟩ := z; exact ⟨lt, so⟩
+  | none =>
+    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨rs, vo, h⟩ := h
+    split at h
+    · simp at h; subst h
+      have r : ∀ m r, x.has m r → W.near E G σ rs [] m r ∧ W.or (Held σ E A) m r := by
+        intro m r z
+        have np : u.plain = false := by
+          cases y : u.plain
+          · rfl
+          · exact absurd z (fx.plain y)
+        simp only [valueOf, show (statPI u true).ty = u from rfl, np, Bool.false_eq_true, ite_false, Option.map_eq_some_iff] at vo
+        obtain ⟨cs, c', rfl⟩ := vo
+        obtain ⟨U, g1, s1⟩ := ty
+        obtain ⟨n1, n2⟩ := (conts_sat gd hp vs ⟨U, _, g1, s1, np⟩ pl.2.1 c' e).2 m r (by simp only [Val.has]; exact .inr (.inr z))
+        have e : ((statPI u true).w && m) = m := by simp [statPI]
+        rw [e] at n1 n2
+        have o : r.obj < W.base := by
+          have l := Nat.lt_of_lt_of_le lt gd.ngb
+          exact Nat.lt_of_lt_of_le ((gd.globs _ _ _ lt).1 (hp.ok _ _ m r l ‹_› (by simp only [Val.has]; exact .inr (.inr z)))).1 gd.ngb
+        exact ⟨near_ofVal fx z ⟨n1.1, n1.2.1, .old o⟩, n2⟩
+      exact .here hp (vs.le le) fx lx (fun m q k => (r m q k).1) ((held_calm gd hp vs).mono fun m q k => k.elim (fun k => (r m q k).2) fun k => .inl ⟨m, id, k.le le⟩)
+    · simp at h
 
 end KuCore

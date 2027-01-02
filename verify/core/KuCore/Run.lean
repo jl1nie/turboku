@@ -4,7 +4,12 @@ import KuCore.Lang
 `broken` is what must never happen: something is read or written that is gone, that lies outside, or that has another shape than it is
 taken for; or a value is used that was never put there. Of another variant of an enum than the one that is there, and behind the end of
 a list, only integers over integers can be read and written (`Val.lax`). `stop` is a check of a range that fails, or `panic`: that is no damage.
-`fuel` says that it is not done yet. The machine does not look at types. -/
+`fuel` says that it is not done yet. The machine does not look at types.
+
+Nodes: from the start there are places for them, each for one variant of one node type. `new` puts a node into any such place, which one is
+chosen from outside: one that was never used, or one where there is a node already. So it is as if every node had been given back all
+the time, and marks need not be said. That places do not overlap, and keep their kind, is what the function that gives the memory has to
+see to: this is not proved here. If there is no place, the program stops. -/
 namespace KuCore
 
 structure Mem where
@@ -17,6 +22,10 @@ structure Mem where
   time : Nat
   /-- what numbers lie there then, for who looks at another variant -/
   fog : Nat → Addr → Nat → Int
+  /-- which of the objects are places for nodes, and for what variant of what type -/
+  slot : Nat → Option (Nat × Nat)
+  /-- where a node goes that is made then -/
+  pick : Nat → Nat × Nat → Nat
 
 inductive Res (α : Type)
   | ok (a : α) (σ : Mem)
@@ -57,6 +66,12 @@ def store (a : Addr) (x : Val) : M Unit := fun σ =>
           .ok () { σ with cell := fun o => if o = a.obj then some (v.smudge (σ.fog σ.time a) a.way) else σ.cell o, time := σ.time + 1 } else .broken
       | none => .broken
 
+/-- A node, somewhere: also where there was one before, if that was the same variant of the same type. -/
+def make (n j : Nat) (v : Val) : M Val := fun σ =>
+  if σ.slot (σ.pick σ.time (n, j)) = some (n, j) then
+    .ok (.node (σ.pick σ.time (n, j))) { σ with cell := fun p => if p = σ.pick σ.time (n, j) then some (.pair (.kind n j) v) else σ.cell p, time := σ.time + 1 }
+  else .stop
+
 /-- New objects, one for each value: the first is `next`. -/
 def alloc (vs : List Val) : M Nat := fun σ =>
   .ok σ.next { σ with cell := fun o => if σ.next ≤ o then vs[o - σ.next]? else σ.cell o, next := σ.next + vs.length }
@@ -75,6 +90,12 @@ def var (E : Env) (x : Nat) : M Val :=
 def num (E : Env) (x : Nat) : M Int := do
   match ← var E x with
   | .num n => pure n
+  | _ => broken
+
+/-- Where the common fields of a node are. -/
+def comAt (v : Val) : M Addr :=
+  match v with
+  | .node o => pure ⟨o, [true, false]⟩
   | _ => broken
 
 def addr (E : Env) : Place → M Addr
@@ -105,6 +126,7 @@ def addr (E : Env) : Place → M Addr
     | .slice _ a n => if 0 ≤ i ∧ i < n then pure (a.to (elem i.toNat)) else halt
     | .nil => halt
     | _ => broken
+  | .com p => do comAt (← load (← addr E p))
 
 /-- The elements from `lo` to `hi` of those `n` that begin at `a`. -/
 def cut (m : Bool) (a : Addr) (n : Nat) (lo hi : Int) : M Val :=
@@ -199,6 +221,11 @@ def eval (inp : Nat → Int) (call : Nat → List Val → M Val) (E : Env) : Exp
   | .call f xs => do
     let vs ← vars E xs
     call f vs
+  | .new n j x => do make n j (← var E x)
+  | .same x y => do
+    match ← var E x, ← var E y with
+    | .node o, .node p => pure (.num (if o = p then 1 else 0))
+    | _, _ => broken
 
 inductive Flow | next | brk | cont | ret (v : Val)
 
@@ -255,6 +282,18 @@ def exec (inp : Nat → Int) (P : Prog) : Nat → Env → Stmt → M Flow
           pure r
         | none => exec inp P n E b
       | _ => broken
+    | .look p j how a b => do
+      match ← load (← addr E p) with
+      | .node q => match ← load ⟨q, []⟩ with
+        | .pair (.kind _ i) (.pair _ x) =>
+          if i = j then do
+            let o ← alloc [named how ⟨q, [true, true]⟩ x]
+            let r ← exec inp P n (E ++ [o]) a
+            free o 1
+            pure r
+          else exec inp P n E b
+        | _ => broken
+      | _ => broken
     | .loop b => do
       match ← exec inp P n E b with
       | .next | .cont => exec inp P n E (.loop b)
@@ -265,16 +304,23 @@ def exec (inp : Nat → Int) (P : Prog) : Nat → Env → Stmt → M Flow
     | .ret x => do pure (.ret (← var E x))
     | .stop => halt
 
-/-- The global variables are the first objects. -/
-def Prog.mem (P : Prog) (fog : Nat → Addr → Nat → Int) : Mem := { cell := fun o => (P.globs[o]?).map (·.init), next := P.globs.length, tick := 0, time := 0, fog := fog }
+/-- The global variables are the first objects, then come the places for nodes: nothing lies there yet. -/
+def Prog.mem (P : Prog) (fog : Nat → Addr → Nat → Int) (slots : List (Nat × Nat)) (pick : Nat → Nat × Nat → Nat) : Mem where
+  cell o := (P.globs[o]?).map (·.init)
+  next := P.globs.length + slots.length
+  tick := 0
+  time := 0
+  fog := fog
+  slot o := if o < P.globs.length then none else slots[o - P.globs.length]?
+  pick := pick
 
-/-- The program with this much fuel, and these numbers from outside and in the fog. -/
-def Prog.run (P : Prog) (inp : Nat → Int) (fog : Nat → Addr → Nat → Int) (n : Nat) : Res Flow :=
+/-- The program with this much fuel, these numbers from outside and in the fog, and these places for nodes. -/
+def Prog.run (P : Prog) (inp : Nat → Int) (fog : Nat → Addr → Nat → Int) (slots : List (Nat × Nat)) (pick : Nat → Nat × Nat → Nat) (n : Nat) : Res Flow :=
   match P.fns[P.main]? with
   | none => .broken
-  | some F => exec inp P n [] F.body (P.mem fog)
+  | some F => exec inp P n [] F.body (P.mem fog slots pick)
 
 /-- It never touches what is gone, what lies outside, or what has another shape: whatever comes in, however long it runs. -/
-def Prog.Safe (P : Prog) : Prop := ∀ inp fog n, P.run inp fog n ≠ .broken
+def Prog.Safe (P : Prog) : Prop := ∀ inp fog slots pick n, P.run inp fog slots pick n ≠ .broken
 
 end KuCore

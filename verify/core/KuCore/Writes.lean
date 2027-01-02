@@ -10,8 +10,8 @@ theorem Sat.and {m : M α} {σ : Mem} {Q R : α → Mem → Prop} (h : Sat m σ 
 /-- There is this value now, and it is later. -/
 def putIn (σ : Mem) (o : Nat) (w : Val) : Mem := { σ with cell := fun p => if p = o then some w else σ.cell p, time := σ.time + 1 }
 
-theorem putIn_heap (hp : Heap W G σ) {o : Nat} {U : Ty} {v w : Val} (e : σ.cell o = some v) (g : G o = some U) (fw : Fits G w U) (lw : v.full = true → w.full = true)
-    (hw : o < W.base → ∀ m r, w.has m r → v.has m r ∨ W.ok o m r) (lv : ∀ r, W.K r → Live G (putIn σ o w) r) : Heap W G (putIn σ o w) := by
+theorem putIn_heap (hp : Heap P W G σ) {o : Nat} {U : Ty} {v w : Val} (e : σ.cell o = some v) (g : G o = some U) (fw : Fits G w U) (lw : v.full = true → w.full = true)
+    (hw : o < W.base → ∀ m r, w.has m r → v.has m r ∨ W.ok o m r) (lv : ∀ r U, W.K r → G r.obj = some U → Live G (putIn σ o w) r) : Heap P W G (putIn σ o w) := by
   constructor
   · intro o' u h
     simp only [putIn] at h
@@ -26,6 +26,17 @@ theorem putIn_heap (hp : Heap W G σ) {o : Nat} {U : Ty} {v w : Val} (e : σ.cel
     · rename_i q; subst q; rw [(hp.none _ h).1] at g; simp at g
     · exact (hp.none o' h).2
   · exact hp.ext
+  · exact hp.old
+  · intro o' V l h
+    simp only [putIn]
+    split
+    · rename_i q; subst q
+      obtain ⟨v', e', full⟩ := hp.stat _ _ l h
+      rw [e] at e'; cases e'; exact ⟨w, rfl, lw full⟩
+    · exact hp.stat _ _ l h
+  · exact hp.glob
+  · exact hp.slots
+  · exact hp.table
   · exact hp.base
   · intro o' h
     simp only [putIn]
@@ -46,9 +57,9 @@ theorem putIn_heap (hp : Heap W G σ) {o : Nat} {U : Ty} {v w : Val} (e : σ.cel
   · exact lv
 
 /-- A value that fits is put there: who looked elsewhere still can. -/
-theorem store_sat (hp : Heap W G σ) {a : Addr} {t : Ty} {x : Val} (ty : Typed G a t) (lv : Live G σ a) (fx : Fits G x t) (full : x.full = true)
+theorem store_sat (hp : Heap P W G σ) {a : Addr} {t : Ty} {x : Val} (ty : Typed G a t) (lv : Live G σ a) (fx : Fits G x t) (full : x.full = true)
     (ok : a.obj < W.base → ∀ m r, x.has m r → W.ok a.obj m r) (un : ∀ r, W.K r → ¬ Hurts G a r) :
-    Sat (store a x) σ fun _ σ' => ∃ v w, σ.cell a.obj = some v ∧ σ' = putIn σ a.obj w ∧ Heap W G (putIn σ a.obj w) ∧ (∀ m r, w.has m r → v.has m r ∨ x.has m r) ∧ (v.full = true → w.full = true)
+    Sat (store a x) σ fun _ σ' => ∃ v w, σ.cell a.obj = some v ∧ σ' = putIn σ a.obj w ∧ Heap P W G (putIn σ a.obj w) ∧ (∀ m r, w.has m r → v.has m r ∨ x.has m r) ∧ (v.full = true → w.full = true)
       ∧ (a.way = [] → w = x) ∧ ∀ r, Live G σ r → ¬ Hurts G a r → Live G (putIn σ a.obj w) r := by
   obtain ⟨v, U, t', e, g, s, go⟩ := lv
   obtain ⟨U', g', s'⟩ := ty
@@ -58,7 +69,7 @@ theorem store_sat (hp : Heap W G σ) {a : Addr} {t : Ty} {x : Val} (ty : Typed G
   -- It is enough to know of the object as a whole.
   have fin : ∀ w : Val, Fits G w U → (v.full = true → w.full = true) → (∀ m r, w.has m r → v.has m r ∨ x.has m r) → (a.way = [] → w = x) →
       (∀ r q, r.obj = a.obj → U.sub r.way = some q → v.goes r.way → ¬ Hurts G a r → w.goes r.way) →
-      ∃ v w', σ.cell a.obj = some v ∧ putIn σ a.obj w = putIn σ a.obj w' ∧ Heap W G (putIn σ a.obj w') ∧ (∀ m r, w'.has m r → v.has m r ∨ x.has m r) ∧ (v.full = true → w'.full = true)
+      ∃ v w', σ.cell a.obj = some v ∧ putIn σ a.obj w = putIn σ a.obj w' ∧ Heap P W G (putIn σ a.obj w') ∧ (∀ m r, w'.has m r → v.has m r ∨ x.has m r) ∧ (v.full = true → w'.full = true)
       ∧ (a.way = [] → w' = x) ∧ ∀ r, Live G σ r → ¬ Hurts G a r → Live G (putIn σ a.obj w') r := by
     intro w fw lw hw ww gw
     have live : ∀ r, Live G σ r → ¬ Hurts G a r → Live G (putIn σ a.obj w) r := by
@@ -67,7 +78,7 @@ theorem store_sat (hp : Heap W G σ) {a : Addr} {t : Ty} {x : Val} (ty : Typed G
       · rw [y] at c g'; rw [e] at c; cases c; rw [g] at g'; cases g'
         exact ⟨w, U, q, by simp [putIn, y], by rw [y]; exact g, k, gw r q y k go' n⟩
       · exact ⟨v', U', q, by simp [putIn, y, c], g', k, go'⟩
-    exact ⟨v, w, e, rfl, putIn_heap hp e g fw lw (fun l m r k => (hw m r k).imp id (ok l m r)) (fun r k => live r (hp.valid r k) (un r k)), hw, lw, ww, live⟩
+    exact ⟨v, w, e, rfl, putIn_heap hp e g fw lw (fun l m r k => (hw m r k).imp id (ok l m r)) (fun r U k g => live r (hp.valid r U k g) (un r k)), hw, lw, ww, live⟩
   rcases go with ⟨y, gy⟩ | ⟨q, lx⟩
   · have fy := f.part s gy
     obtain ⟨w, sw, fw, hw, lw⟩ := Fits.set fx f s gy
@@ -93,7 +104,7 @@ theorem store_sat (hp : Heap W G σ) {a : Addr} {t : Ty} {x : Val} (ty : Typed G
 
 /-! ## Who is not hurt by it -/
 
-theorem sees_hurtK (gd : W.Good P) (hp : Heap W G σ) {b r : Addr} (hb : W.sees true b) (hr : W.K r) : ¬ Hurts G b r := fun h => by
+theorem sees_hurtK (gd : W.Good P) (hp : Old W G) {b r : Addr} (hb : W.sees true b) (hr : W.K r) : ¬ Hurts G b r := fun h => by
   have h' := h.old gd hp (hb.old gd)
   rcases hb with ⟨q, hb⟩ | hb
   · exact gd.apart q b r hb hr h'
@@ -106,7 +117,7 @@ theorem own_new (vs : Vars W G σ E A) {x o : Nat} (e : E[x]? = some o) : W.base
   rw [e] at e'; cases e'; exact k
 
 /-- What the caller looks at. -/
-theorem unhurtK (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {i : PI} {a : Addr} (bk : Back W E G σ A i a) (w : i.w = true) {r : Addr} (k : W.K r) : ¬ Hurts G a r := fun h => by
+theorem unhurtK (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {i : PI} {a : Addr} (bk : Back W E G σ A i a) (w : i.w = true) {r : Addr} (k : W.K r) : ¬ Hurts G a r := fun h => by
   rcases bk with ⟨x, U, _, e, _⟩ | ⟨_, b, sb, ⟨z, rfl⟩, _⟩
   · have := own_new vs e; have := gd.oldK r k; rw [h.obj] at this; omega
   · have h := to_hurts h
@@ -119,7 +130,7 @@ theorem unhurtK (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {i : P
     · exact sees_hurtK gd hp sb k h
 
 /-- What the variables have, and a value on its way: if no loan of theirs meets the place. -/
-theorem unhurt (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {S : Bool → Addr → Prop} (cal : Calm G fun m r => S m r ∨ Held σ E A m r)
+theorem unhurt (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {S : Bool → Addr → Prop} (cal : Calm G fun m r => S m r ∨ Held σ E A m r)
     (cls : ∀ m r, S m r → ∃ rs, W.dens E G rs m r) {i : PI} {a : Addr} (bk : Back W E G σ A i a) (w : i.w = true) {m : Bool} {r : Addr} (hr : W.or (fun m r => S m r ∨ Held σ E A m r) m r)
     {ls : List Loan} (cv : Cover W E G ls m r) {deep : Bool} (no : ∀ l, l ∈ ls → some l.x = i.x → meets deep l.way i.way = false) : ¬ Hurts G a r := fun h => by
   rcases bk with ⟨x, U, ix, e, g, wy, _⟩ | ⟨_, b, sb, ⟨z, rfl⟩, _⟩
@@ -137,7 +148,7 @@ theorem unhurt (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {S : Bo
     · rw [w] at sb; exact sb.mono fun _ _ => .inr
 
 /-- What is left after the place was used for writing. -/
-theorem touched (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {i : PI} {a : Addr} (bk : Back W E G σ A i a) (w : i.w = true) {B : Ctx} (l : LeCtx A B) {deep : Bool} {m : Bool} {r : Addr}
+theorem touched (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {i : PI} {a : Addr} (bk : Back W E G σ A i a) (w : i.w = true) {B : Ctx} (l : LeCtx A B) {deep : Bool} {m : Bool} {r : Addr}
     (hr : Held σ E (touch true B i.x i.way true deep) m r) : ¬ Hurts G a r := by
   have vs1 := vs.le (l.trans (touch_le true B i.x i.way true deep))
   obtain ⟨y, t, rs, ls, o, v, e1, e2, c, k⟩ := hr
@@ -173,7 +184,7 @@ theorem getElem?_addTo {rs : List Root} {ls : List Loan} {to : List Root} {A : C
   | _ => right; simp
 
 /-- What may be kept where the root leads is allowed there. -/
-theorem canKeep_ok {stores : Nat → Bool} (gd : W.Good P) (hp : Heap W G σ) (hS : W.S = stores) {rs : List Root} {r : Root} {m : Bool} {a b : Addr} (rd : r.deep = true)
+theorem canKeep_ok {stores : Nat → Bool} (gd : W.Good P) (hp : Old W G) (hS : W.S = stores) {rs : List Root} {r : Root} {m : Bool} {a b : Addr} (rd : r.deep = true)
     (k : canKeep stores rs r = true) (at_ : W.at_ E r.at_ true a) (nl : ∀ x, r.at_ ≠ .loc x) (old : a.obj < W.base) (dp : DeepA G a) (d : W.dens E G rs m b) : W.ok a.obj m b := by
   obtain ⟨s, mem, b', f⟩ := d
   have dp' : DeepA W.G₀ a := by
@@ -257,12 +268,12 @@ theorem put_le {stores : Nat → Bool} {deep more : Bool} {i : PI} {p : Place} {
       · simp at h
 
 /-- A value is put where a place leads. `A₀`: what was known when the place was found. -/
-theorem put_sat (gd : W.Good P) (hp : Heap W G σ) {A₀ : Ctx} (vs₀ : Vars W G σ E A₀) (l₀ : LeCtx A₀ A) {deep : Bool} {i : PI} {p : Place} {g : Given} {a : Addr} {x : Val} {B : Ctx}
+theorem put_sat (gd : W.Good P) (hp : Heap P W G σ) {A₀ : Ctx} (vs₀ : Vars W G σ E A₀) (l₀ : LeCtx A₀ A) {deep : Bool} {i : PI} {p : Place} {g : Given} {a : Addr} {x : Val} {B : Ctx}
     {more : Bool} (h : put true W.S A i p g deep more = some B) (dp : i.ty.plain = false → DeepA G a) (d : W.lies E G i.rs i.w a) (bk : Back W E G σ A₀ i a)
     {w₀ : List Bool} {u : Ty} {X : Val} (ty : Typed G (a.to w₀) u) (lv : Live G σ (a.to w₀)) (fX : Fits G X u) (lX : X.full = true) (sX : ∀ m r, X.has m r → x.has m r)
     (isVar : ∀ y, p = .var y → E[y]? = some a.obj ∧ a.way = [] ∧ w₀ = [] ∧ X = x)
     (fx : Fits G x g.ty) (full : x.full = true) (rx : ∀ m r, x.has m r → W.near E G σ g.rs g.ls m r) (cal : Calm G fun m r => x.has m r ∨ Held σ E A₀ m r) :
-    Sat (store (a.to w₀) X) σ fun _ σ' => Heap W G σ' ∧ Vars W G σ' E B ∧ (∀ r, Live G σ r → ¬ Hurts G a r → Live G σ' r) ∧ ∀ m r, Held σ' E B m r → x.has m r ∨ Held σ E A₀ m r := by
+    Sat (store (a.to w₀) X) σ fun _ σ' => Heap P W G σ' ∧ Vars W G σ' E B ∧ (∀ r, Live G σ r → ¬ Hurts G a r → Live G σ' r) ∧ ∀ m r, Held σ' E B m r → x.has m r ∨ Held σ E A₀ m r := by
   have vs := vs₀.le l₀
   unfold put at h
   split at h
@@ -384,7 +395,7 @@ theorem put_sat (gd : W.Good P) (hp : Heap W G σ) {A₀ : Ctx} (vs₀ : Vars W 
     have hw : ∀ m r, w.has m r → v.has m r ∨ x.has m r := fun m r k => (hw' m r k).imp id (sX m r)
     have live : ∀ r, Live G σ r → ¬ Hurts G a r → Live G (putIn σ a.obj w) r := fun r k n => live' r k fun h => n (to_hurts h)
     have e : σ.cell a.obj = some v := e
-    have hp' : Heap W G (putIn σ a.obj w) := hp'
+    have hp' : Heap P W G (putIn σ a.obj w) := hp'
     have e1 : σ' = putIn σ a.obj w := e1
     subst e1
     have live1 : ∀ m r, Held σ E A1 m r → Live G (putIn σ a.obj w) r := fun m r k => live r (k.near vs1).1 (unh m r k)
@@ -452,10 +463,10 @@ theorem put_sat (gd : W.Good P) (hp : Heap W G σ) {A₀ : Ctx} (vs₀ : Vars W 
         | has qs ks => exact absurd rfl (q qs ks)
 
 /-- The same where the place is what the value is for. -/
-theorem put_here (gd : W.Good P) (hp : Heap W G σ) {A₀ : Ctx} (vs₀ : Vars W G σ E A₀) (l₀ : LeCtx A₀ A) {deep more : Bool} {i : PI} {p : Place} {g : Given} {a : Addr} {x : Val} {B : Ctx}
+theorem put_here (gd : W.Good P) (hp : Heap P W G σ) {A₀ : Ctx} (vs₀ : Vars W G σ E A₀) (l₀ : LeCtx A₀ A) {deep more : Bool} {i : PI} {p : Place} {g : Given} {a : Addr} {x : Val} {B : Ctx}
     (h : put true W.S A i p g deep more = some B) (pl : PlaceOk W E G σ A₀ i a) (isVar : ∀ y, p = .var y → E[y]? = some a.obj ∧ a.way = [])
     (fx : Fits G x g.ty) (full : x.full = true) (rx : ∀ m r, x.has m r → W.near E G σ g.rs g.ls m r) (cal : Calm G fun m r => x.has m r ∨ Held σ E A₀ m r) :
-    Sat (store a x) σ fun _ σ' => Heap W G σ' ∧ Vars W G σ' E B ∧ (∀ r, Live G σ r → ¬ Hurts G a r → Live G σ' r) ∧ ∀ m r, Held σ' E B m r → x.has m r ∨ Held σ E A₀ m r := by
+    Sat (store a x) σ fun _ σ' => Heap P W G σ' ∧ Vars W G σ' E B ∧ (∀ r, Live G σ r → ¬ Hurts G a r → Live G σ' r) ∧ ∀ m r, Held σ' E B m r → x.has m r ∨ Held σ E A₀ m r := by
   have te : g.ty = i.ty := by
     by_cases z : g.ty = i.ty
     · exact z

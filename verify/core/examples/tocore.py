@@ -17,7 +17,7 @@ def seq(a, b):
     return ('seq', a, b)
 def has_arr(t): return t[0] in ('arr', 'list') or t[0] == 'pair' and (has_arr(t[1]) or has_arr(t[2]))
 def copies(t): return not (t[0] in ('ref', 'slice') and t[1]) and (t[0] in ('ref', 'slice') or all(copies(x) for x in t[1:] if isinstance(x, tuple)))
-def starts(t): return starts(t[1]) if t[0] == 'alt' else t[0] not in ('ref',) and all(starts(x) for x in t[1:] if isinstance(x, tuple) and t[0] in ('pair', 'arr'))
+def starts(t): return starts(t[1]) if t[0] == 'alt' else t[0] not in ('ref', 'node') and all(starts(x) for x in t[1:] if isinstance(x, tuple) and t[0] in ('pair', 'arr'))
 def product(fs):
     if not fs: return UNIT
     r = fs[-1]
@@ -59,7 +59,7 @@ class Case:
         for l in ls:
             if l.startswith('Y '):
                 f = read(l[2:]); s.trees[int(f[0])] = f
-        s.stubs = 0; s.globs = []; s.where = {}; s.fns = {}; s.order = []
+        s.stubs = 0; s.globs = []; s.where = {}; s.fns = {}; s.order = []; s.nodes = []
     # types
     def ty(s, t, sub=(), ptr=None):
         n, a = name(t), args(t)
@@ -74,19 +74,45 @@ class Case:
         if n == 'Ptr' and ptr is not None: return ('ref', ptr, s.ty(a[0], sub))
         if n == 'Struct':
             d = s.structs[int(a[0])]
+            if d['own'] == 'true' and d['room'] != 'None': return UNIT  # a mark: what it does is in how `new` takes a place
             if d['own'] == 'true': raise Out('owner')
-            if d['node'] == 'true': raise Out('node')
+            if d['node'] == 'true': raise Out('node as a value')
             fs = [s.ty(f[1], [s.ty(x, sub) for x in a[1]]) for f in d['fields']]
             return product(fs)
         if n == 'Enum':
             d = s.enums[int(a[0])]
-            if d['node'] == 'true': raise Out('node')
+            if d['node'] == 'true': raise Out('node as a value')
             sub2 = [s.ty(x, sub) for x in a[1]]; r = UNIT
             for v in reversed(d['variants']): r = ('alt', product([s.ty(x, sub2) for x in v[1]]), r)
             return r
-        raise Out({'Ref': 'node', 'Ptr': 'pointer', 'Fn': 'function value', 'Clo': 'closure'}.get(n, n))
+        if n == 'Ref': return ('node', s.node(a[0]))
+        raise Out({'Ptr': 'pointer', 'Fn': 'function value', 'Clo': 'closure'}.get(n, n))
+    def is_node(s, t): return name(t) in ('Struct', 'Enum') and (s.structs if name(t) == 'Struct' else s.enums)[int(args(t)[0])]['node'] == 'true'
+    def node(s, t):
+        k = (name(t), int(args(t)[0]))
+        if k not in s.nodes: s.nodes.append(k)
+        return s.nodes.index(k)
+    def common(s, t):
+        """The types of the fields that all nodes of this type have."""
+        if name(t) == 'Struct': return [s.ty(f[1]) for f in s.structs[int(args(t)[0])]['fields']]
+        d = s.enums[int(args(t)[0])]
+        return [s.ty(x) for x in d['variants'][0][1][:len(d['common'])]] if d['variants'] else []
+    def only(s, t, j):
+        """Those that only variant `j` has."""
+        if name(t) == 'Struct': return []
+        d = s.enums[int(args(t)[0])]; return [s.ty(x) for x in d['variants'][j][1][len(d['common']):]]
+    def all_nodes(s):
+        out = []
+        while len(out) < len(s.nodes):
+            k = s.nodes[len(out)]; t = (k[0], [k[1], []])
+            out.append(('type', product(s.common(t)), [product(s.only(t, j)) for j in range(1 if k[0] == 'Struct' else len(s.enums[k[1]]['variants']))]))
+        return out
+    def marks(s, i):
+        """It gets or gives a mark, or it gives memory: what it does is in how `new` takes a place."""
+        g = s.sigs[i][1][1]
+        return any(name(t) == 'Struct' and s.structs[int(args(t)[0])]['own'] == 'true' and s.structs[int(args(t)[0])]['room'] != 'None' for t in g['params'] + [g['ret']])
     def fields(s, t):
-        return len(s.structs[int(args(t)[0])]['fields'])
+        return len(s.common(t)) if s.is_node(t) else len(s.structs[int(args(t)[0])]['fields'])
     def glob(s, key, t, mut):
         if key not in s.where:
             s.where[key] = len(s.globs); s.globs.append((t, mut))
@@ -130,15 +156,16 @@ class Case:
         if s.sigs[main[0]][1][1]['params']: raise Out('main with arguments')
         main = s.fn(main[0])
         for i in range(len(s.sigs)):
-            if not s.lib(i): s.fn(i)
+            if not s.lib(i) and name(s.sigs[i][1][1]['ret']) != 'Ptr': s.fn(i)
         out = []; k = 0
         while k < len(s.order):
             i = s.order[k]; k += 1
-            if i in s.trees and not s.lib(i): out.append(Fn(s, i).go())
+            if s.marks(i): out.append(s.stub(i))
+            elif i in s.trees and not s.lib(i): out.append(Fn(s, i).go())
             elif s.lib(i) or bad: out.append(s.stub(i)); s.stubs += not s.lib(i)
             else: raise Out('no tree')
         if bad and not any(i in s.trees for i in s.order if not s.lib(i)): raise Out('the compiler stopped before the trees')
-        return ('prog', [('glob', t, m, s.zero(t)) for t, m in s.globs], out, main)
+        return ('prog', [('glob', t, m, s.zero(t)) for t, m in s.globs], out, main, s.all_nodes())
 class Fn:
     def __init__(s, c, i):
         s.c, s.i = c, i; f = c.trees[i]
@@ -165,6 +192,7 @@ class Fn:
         t = s.c.ty(s.vars[v][2], ptr=s.ptr.get(v))
         return ('slice', 1, t[2]) if v in s.written else t
     def ety(s, e):
+        if name(K(e)) == 'Field' and s.c.is_node(T(args(K(e))[0])): return s.c.common(T(args(K(e))[0]))[int(args(K(e))[1])]
         if name(K(e)) == 'Field' and name(T(args(K(e))[0])) == 'Struct':
             # As it is declared: behind an `&` the tree says `[]T` of a `[]mut T`.
             a = args(K(e)); t = s.ety(a[0]); i, m = int(a[1]), s.c.fields(T(a[0]))
@@ -198,14 +226,16 @@ class Fn:
             g = s.c.globals[int(a[0])]
             return k(('glob', s.c.glob(int(a[0]), s.c.ty(g[1]), int(g[2] == 'true'))), env)
         if n == 'Field':
-            i, m = int(a[1]), s.c.fields(T(a[0])) if name(T(a[0])) == 'Struct' else 0
+            i, m = int(a[1]), s.c.fields(T(a[0])) if name(T(a[0])) == 'Struct' or s.c.is_node(T(a[0])) else 0
             if not m: raise Out('field behind a pointer')
             def f(p, env):
                 for _ in range(i): p = ('fld', p, 1)
                 if i < m - 1: p = ('fld', p, 0)
                 return k(p, env)
+            if s.c.is_node(T(a[0])): return s.shared(a[0], env, lambda p, env: f(('com', p), env))
             return s.place(a[0], env, f)
         if n == 'Deref':
+            if name(T(a[0])) == 'Ref': raise Out('node as a value')
             if s.is_place(a[0]): return s.place(a[0], env, lambda p, env: k(('deref', p), env))
             return s.val(a[0], env, lambda x, env: k(('deref', ('var', x)), env))
         if n == 'Index':
@@ -226,6 +256,38 @@ class Fn:
                 return s.place(a[0], env, lambda p, env: at((int(args(t)[0]), p, None), env))
             return s.base(a[0], env, at)
         return s.val(e, env, lambda x, env: k(('var', x), env))
+    def shared(s, e, env, k):
+        """The place of the `Shared` whose node `e` is."""
+        if name(K(e)) != 'Deref': raise Out('node as a value')
+        x = args(K(e))[0]
+        return s.place(x, env, k) if s.is_place(x) else s.val(x, env, lambda x, env: k(('var', x), env))
+    def together(s, ts, xs, env, k):
+        """The values in these variables as one."""
+        if not ts: return s.tmp(env, UNIT, ('unit',), k)
+        def pair(j, x, tt, env):
+            if j < 0: return k(x, env)
+            u = ('pair', ts[j], tt)
+            return s.tmp(env, u, ('mk', xs[j], x), lambda x, env: pair(j - 1, x, u, env))
+        return pair(len(xs) - 2, xs[-1], ts[-1], env)
+    def new_node(s, t, make, env, k):
+        """First the values, then the place."""
+        if name(K(make)) != 'Make': raise Out('node as a value')
+        a = args(K(make)); j = int(a[0][1][0]) if a[0] != 'None' else 0
+        cs, vs = s.c.common(t), s.c.only(t, j); ts = cs + vs; m = len(cs); n = s.c.node(t)
+        def more(i, xs, env):
+            if i < len(ts): return s.val(a[1][i], env, lambda x, env: more(i + 1, xs + [x], env), want=ts[i])
+            return s.together(cs, xs[:m], env, lambda c, env: s.together(vs, xs[m:], env, lambda v, env:
+                s.tmp(env, ('pair', product(cs), product(vs)), ('mk', c, v), lambda x, env: k(('new', n, j, x), env))))
+        return more(0, [], env)
+    def maybe(s, c):
+        """`if let Some(v) = e` of an `Option<Shared<T>>`, as the compiler writes it out: `v` and `e`."""
+        if name(K(c)) != 'Do' or len(args(K(c))[0]) != 1: return None
+        l, x = args(K(c)); l = l[0]
+        if l[0] != 'Init' or name(K(x)) != 'Bin' or args(K(x))[0] != 'Ne' or name(K(l[1][1])) != 'Cast' or name(T(l[1][1])) != 'Ref' or name(K(args(K(x))[2])) != 'Int': return None
+        e = args(K(l[1][1]))[0]
+        return (int(args(K(l[1][0]))[0]), e) if name(T(e)) == 'Enum' else None
+    def some(s, v, e, env, yes, no):
+        return s.place(e, env, lambda p, env: ('case', p, 1, 'none', s.sub(yes, env.new(v)), no(env)))
     def base(s, e, env, k):
         """Where a pointer to elements goes: `k` gets (how many or None for a slice, place, offset)."""
         n, a = name(K(e)), args(K(e))
@@ -285,6 +347,9 @@ class Fn:
                 j = int(args(K(y))[0][1][0]); d = env.d
                 def say(b): return lambda env: s.lit(env, BOOL, b, lambda c, env: ('set', ('var', d), ('get', ('var', c))))
                 return ('decl', t, seq(s.place(x, env.new(), lambda p, env: ('case', p, j, 'none', say(int(o == 'Eq'))(env.new()), say(int(o == 'Ne'))(env))), k(d, env.new())))
+            if tx[0] == 'node' and name(K(y)) != 'Int' and o in ('Eq', 'Ne'):
+                def no(x, env): return k(x, env) if o == 'Eq' else s.lit(env, BOOL, 0, lambda z, env: s.tmp(env, BOOL, ('op', 0, 1, 'eq', x, z), k))
+                return s.val(x, env, lambda l, env: s.val(y, env, lambda r, env: s.tmp(env, BOOL, ('same', l, r), no)))
             if tx[0] not in ('int', 'bool'): raise Out('comparison of ' + ('enums' if tx[0] == 'alt' else 'views'))
             sb = tx[1:] if tx[0] == 'int' else (0, 1)
             return s.val(x, env, lambda l, env: s.val(y, env, lambda r, env: s.tmp(env, t, ('op', sb[0], sb[1], OPS[o], l, r), k)))
@@ -387,8 +452,11 @@ class Fn:
             first = ('set', ('var', env.d), ('start', t)) if has_arr(t) and starts(t) else ('skip',)
             return ('decl', t, seq(first, more(env.new(v))))
         if n == 'Init':
-            if name(K(a[0])) != 'Local': raise Out('node')
+            if name(K(a[0])) != 'Local': raise Out('node as a value')
             v = int(args(K(a[0]))[0]); t = s.vty(v); d = env.d
+            if t[0] == 'node' and name(K(a[1])) == 'Cast' and name(T(args(K(a[1]))[0])) == 'Ptr':
+                y = rest[0]; rest = rest[1:]
+                return ('decl', t, seq(s.new_node(T(y[1][0]), y[1][1], env.new(), lambda e, env: ('set', ('var', d), e)), s.block(rest, env.new(v), k)))
             # Its value may use another variable of the same number in the tree: that is never so there.
             return ('decl', t, seq(s.val(a[1], env.new(), lambda y, env: ('set', ('var', d), ('get', ('var', y))), want=t, lend=s.vars[v][1] == 'Made'), more(env.new(v))))
         if n == 'Take':
@@ -415,6 +483,8 @@ class Fn:
                 return s.place(a[0], env, end)
             return s.val(a[1], env, to, want=t)
         if n == 'Expr': return s.val(a[0], env, lambda x, env: ('skip',))
+        if n in ('If', 'While') and (z := s.maybe(a[0])):
+            return s.some(z[0], z[1], env, a[1], lambda env: s.sub(a[2], env)) if n == 'If' else ('loop', s.some(z[0], z[1], env, a[1], lambda env: ('brk',)))
         if n == 'If': return s.val(a[0], env, lambda c, env: ('ite', c, s.sub(a[1], env), s.sub(a[2], env)))
         if n == 'While': return ('loop', s.val(a[0], env, lambda c, env: ('ite', c, s.sub(a[1], env), ('brk',))))
         if n == 'Loop': return ('loop', s.sub(a[0], env))
@@ -464,17 +534,23 @@ class Fn:
             return s.val(a[0][1][0], env, lambda x, env: ('ret', x), want=s.ret)
         if n == 'Never': return ('stop',)
         if n == 'MatchE':
-            t = s.ety(a[0])
+            nt = T(a[0]) if s.c.is_node(T(a[0])) else None
+            t = None if nt else s.ety(a[0])
             def arms(p, env):
                 def go(l, env):
                     if not l: return ('stop',) if a[3] == 'true' else s.sub(a[2], env)
                     def keys(ks, env):
                         if not ks: return go(l[1:], env)
-                        j = int(ks[0]); u = variant(t, j); how, body = s.named(u, l[0][1], l[0][2], env, len(s.c.enums[int(args(T(a[0]))[0])]['variants'][j][1]))
+                        j = int(ks[0])
+                        if nt:
+                            fs = s.c.only(nt, j); c = len(s.c.common(nt))
+                            how, body = s.named(product(fs), [(v, int(i) - c) for v, i in l[0][1]], l[0][2], env, len(fs))
+                            return ('look', p, j, how, body, keys(ks[1:], env))
+                        u = variant(t, j); how, body = s.named(u, l[0][1], l[0][2], env, len(s.c.enums[int(args(T(a[0]))[0])]['variants'][j][1]))
                         return ('case', p, j, how, body, keys(ks[1:], env))
                     return keys(l[0][0], env)
                 return go(a[1], env)
-            return s.place(a[0], env, arms)
+            return s.shared(a[0], env, arms) if nt else s.place(a[0], env, arms)
         raise Out({'Steps': 'chain'}.get(n, n))
     def named(s, u, binds, body, env, fs):
         """How a variant of `fs` values is looked at, and the arm with its names; the new variable has what it holds, or where that is."""

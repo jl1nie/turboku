@@ -19,6 +19,8 @@ def Ty.plain : Ty → Bool
   | .arr _ t => t.plain
   | .list _ t => t.plain
   | .alt a b => a.plain && b.plain
+  | .node _ => true
+  | .slot _ _ t => t.plain
   | .ref .. | .slice .. => false
 
 /-- Behind a reference in it there are references. -/
@@ -28,6 +30,8 @@ def Ty.deep : Ty → Bool
   | .arr _ t => t.deep
   | .list _ t => t.deep
   | .alt a b => a.deep || b.deep
+  | .node _ => false
+  | .slot _ _ t => t.deep
   | .ref _ t | .slice _ t => !t.plain
 
 /-- It can be copied: there is no `&mut` and no `[]mut` in it. -/
@@ -37,6 +41,8 @@ def Ty.copy : Ty → Bool
   | .arr _ t => t.copy
   | .list _ t => t.copy
   | .alt a b => a.copy && b.copy
+  | .node _ => true
+  | .slot _ _ t => t.copy
   | .ref m _ | .slice m _ => !m
 
 /-- Whoever has it can put references where it leads. -/
@@ -46,6 +52,8 @@ def Ty.stores : Ty → Bool
   | .arr _ t => t.stores
   | .list _ t => t.stores
   | .alt a b => a.stores || b.stores
+  | .node _ => false
+  | .slot _ _ t => t.stores
   | .ref m t | .slice m t => m && !t.plain
 
 /-- A variable of this type may be without a first value. -/
@@ -55,7 +63,7 @@ def Ty.starts : Ty → Bool
   | .arr _ t => t.starts
   | .list .. => true
   | .alt a _ => a.starts
-  | .ref .. => false
+  | .ref .. | .node _ | .slot .. => false
 
 /-! ## What is known -/
 
@@ -66,7 +74,7 @@ inductive At
   | par (p : Nat)
   /-- what lies behind that, however far -/
   | past (p : Nat)
-  /-- the global variables -/
+  /-- the global variables and the nodes -/
   | stat
   deriving Repr, DecidableEq, Inhabited
 
@@ -174,6 +182,9 @@ def PI.own (i : PI) : Bool := i.x.isSome && !i.way.contains .deref
 integers it does not matter. -/
 def PI.lends (i : PI) : Bool := !i.shut || i.own
 
+/-- Any place in global variables or nodes. -/
+def statPI (t : Ty) (w : Bool) : PI := ⟨t, ofPlace t [⟨.stat, true⟩], w, none, [], [], true, false⟩
+
 def isInt (A : Ctx) (x : Nat) : Bool :=
   match A[x]? with
   | some (.int .., .has ..) => true
@@ -185,7 +196,7 @@ def place (P : Prog) (A : Ctx) : Place → Option PI
     some ⟨t, ofPlace t [⟨.loc x, true⟩], true, some x, [], [], false, false⟩
   | .glob g => do
     let G ← P.globs[g]?
-    some ⟨G.ty, ofPlace G.ty [⟨.stat, true⟩], G.mutable, none, [], [], true, false⟩
+    some (statPI G.ty G.mutable)
   | .fld p b => do
     let i ← place P A p
     match i.ty with
@@ -203,6 +214,14 @@ def place (P : Prog) (A : Ctx) : Place → Option PI
     match i.ty with
     | .list _ t => some { i with ty := t, rs := ofPlace t i.rs, way := i.way ++ [.elem], shut := i.shut || !t.nums }
     | _ => none
+  | .com p => do
+    let i ← place P A p
+    if !filled A i.rs then none else
+    match i.ty with
+    | .node n => do
+      let N ← P.nodes[n]?
+      some (statPI N.common true)
+    | _ => none
   | .deref p => do
     let i ← place P A p
     match i.ty with
@@ -219,9 +238,16 @@ def place (P : Prog) (A : Ctx) : Place → Option PI
       some ⟨t, ofPlace t rs, i.w && m, i.x, i.way ++ [.deref, .elem], i.ls ++ loansAt A i.rs, i.free || !m, false⟩
     | _ => none
 
-/-- The variables that say which element. -/
+/-- The variable where the way begins. -/
+def Place.root : Place → List Nat
+  | .var x => [x]
+  | .glob _ | .com _ => []
+  | .fld p _ | .idx p .. | .ent p _ | .deref p | .at p _ => p.root
+
+/-- The variables that say which element, and which node. -/
 def Place.nums : Place → List Nat
   | .var _ | .glob _ => []
+  | .com p => p.nums ++ p.root
   | .fld p _ | .deref p => p.nums
   | .idx p _ x | .at p x | .ent p x => p.nums ++ [x]
 
@@ -475,6 +501,17 @@ def exp (strict : Bool) (stores : Nat → Bool) (P : Prog) (A : Ctx) : Exp → O
     match i.ty with
     | .slice .. => if filled A i.rs then some ⟨.int false sizeBits, [], [], touch strict (nums strict A p.nums) i.x i.way false false⟩ else none
     | _ => none
+  | .new n j x => do
+    let g ← take strict A x
+    let t ← P.content n j
+    -- Nodes stay: so what is kept there has to.
+    if g.ty = t ∧ (t.plain ∨ g.rs.all (·.at_ == .stat)) then some ⟨.node n, [], [], g.A⟩ else none
+  | .same x y => do
+    let t ← tyAt A x
+    let u ← tyAt A y
+    match t, u with
+    | .node n, .node m => if n = m then some ⟨.bool, [], [], nums strict A [x, y]⟩ else none
+    | _, _ => none
   | .mk x y => do
     let a ← take strict A x
     let b ← take strict a.A y
@@ -570,12 +607,21 @@ def held (strict : Bool) (A : Ctx) (i : PI) (u : Ty) (how : Option Bool) (N B : 
     if m && !i.w || !(i.ty.loose && !i.shut || i.own) then none else
     some ⟨.ref m u, ofVal (.ref m u) (ofPlace u i.rs), loanOf i m, touch strict N i.x i.way m true⟩
   | none => do
+    if u.isSlot then none else
     let vs ← valueOf A { i with ty := u }
     let ls := if u.plain then [] else loansAt A i.rs
     if u.copy then some ⟨u, vs, ls, B⟩ else
     match i.x with
     | some x => if i.w && i.way.all Step.isFld then some ⟨u, vs, ls, setSt (touch strict N i.x i.way true true) x .empty⟩ else none
     | none => none
+
+/-- The same for the fields of a node: it stays the variant that it is, so a reference can be made whatever they hold (rule 4). -/
+def seen (A : Ctx) (u : Ty) (how : Option Bool) (B : Ctx) : Option Given :=
+  match how with
+  | some m => some ⟨.ref m u, ofVal (.ref m u) (statPI u true).rs, [], B⟩
+  | none => do
+    let vs ← valueOf A (statPI u true)
+    if u.copy then some ⟨u, vs, [], B⟩ else none
 
 def stmt (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) : Stmt → Option Out
   | .skip => some ⟨some A, none, none⟩
@@ -587,6 +633,7 @@ def stmt (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) : Stmt → Option Out
       let q ← stmt strict P F B b
       o.join q q.next
   | .decl t b => do
+    if t.isSlot then none else
     let o ← stmt strict P F (A ++ [(t, .empty)]) b
     some ⟨o.next.map pop, o.brk.map pop, o.cont.map pop⟩
   | .set p e => do
@@ -613,6 +660,21 @@ def stmt (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) : Stmt → Option Out
     let q ← stmt strict P F B b
     let n := joinO o.next q.next
     if covers o.next n && covers q.next n then o.join q n else none
+  | .look p j how a b => do
+    let i ← place P A p
+    match i.ty with
+    | .node n => do
+      let N ← P.nodes[n]?
+      let u ← N.variants[j]?
+      if !filled A i.rs || u.isSlot then none else
+      let B := touch strict (nums strict A p.nums) i.x i.way false true
+      let g ← seen A u how B
+      let o ← stmt strict P F (g.A ++ [(g.ty, .has g.rs g.ls)]) a
+      let o : Out := ⟨o.next.map pop, o.brk.map pop, o.cont.map pop⟩
+      let q ← stmt strict P F B b
+      let n := joinO o.next q.next
+      if covers o.next n && covers q.next n then o.join q n else none
+    | _ => none
   | .loop b => do
     let (I, o) ← turns (fun I => stmt strict P F I b) 64 A
     if leCtx A I then some ⟨o.brk, none, none⟩ else none
@@ -630,6 +692,7 @@ def Fn.start (F : Fn) : Ctx := F.params.mapIdx fun i t => (t, .has (ofVal t [⟨
 
 /-- Nothing else lies there when a function without a result ends by itself. -/
 def fnOk (strict : Bool) (P : Prog) (F : Fn) : Bool :=
+  F.params.all (!·.isSlot) &&
   match stmt strict P F F.start F.body with
   | some o => o.brk.isNone && o.cont.isNone && (o.next.isNone || F.ret == .unit)
   | none => false

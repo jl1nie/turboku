@@ -20,6 +20,7 @@ partial def ty : S → R Ty
   | .l [.w "alt", a, b] => return .alt (← ty a) (← ty b)
   | .l [.w "list", n, t] => return .list (← nat n) (← ty t)
   | .l [.w "arr", n, t] => return .arr (← nat n) (← ty t)
+  | .l [.w "node", n] => return .node (← nat n)
   | .l [.w "ref", m, t] => return .ref (← flag m) (← ty t)
   | .l [.w "slice", m, t] => return .slice (← flag m) (← ty t)
   | _ => .error "type"
@@ -38,7 +39,7 @@ partial def plc : S → R Place
   | .l [.w "var", x] => return .var (← nat x) | .l [.w "glob", x] => return .glob (← nat x)
   | .l [.w "fld", p, b] => return .fld (← plc p) (← flag b) | .l [.w "idx", p, n, x] => return .idx (← plc p) (← nat n) (← nat x)
   | .l [.w "deref", p] => return .deref (← plc p) | .l [.w "at", p, x] => return .at (← plc p) (← nat x)
-  | .l [.w "ent", p, x] => return .ent (← plc p) (← nat x)
+  | .l [.w "ent", p, x] => return .ent (← plc p) (← nat x) | .l [.w "com", p] => return .com (← plc p)
   | _ => .error "place"
 def xp : S → R Exp
   | .l [.w "lit", t, n] => return .lit (← ty t) (← int n) | .l [.w "unit"] => .ok .unit | .l [.w "ask", t] => return .ask (← ty t) | .l [.w "start", t] => return .start (← ty t)
@@ -51,6 +52,7 @@ def xp : S → R Exp
   | .l [.w "count", p] => return .count (← plc p) | .l [.w "push", p, x] => return .push (← plc p) (← nat x) | .l [.w "last", p] => return .last (← plc p)
   | .l [.w "len", p] => return .len (← plc p) | .l [.w "mk", x, y] => return .mk (← nat x) (← nat y)
   | .l [.w "inj", t, j, x] => return .inj (← ty t) (← nat j) (← nat x)
+  | .l [.w "new", n, j, x] => return .new (← nat n) (← nat j) (← nat x) | .l [.w "same", x, y] => return .same (← nat x) (← nat y)
   | .l [.w "call", f, .l xs] => return .call (← nat f) (← xs.mapM nat)
   | _ => .error "expression"
 def how : S → R (Option Bool) | .w "none" => .ok none | h => return some (← flag h)
@@ -58,11 +60,13 @@ partial def st : S → R Stmt
   | .l [.w "skip"] => .ok .skip | .l [.w "seq", a, b] => return .seq (← st a) (← st b) | .l [.w "decl", t, b] => return .decl (← ty t) (← st b)
   | .l [.w "set", p, e] => return .set (← plc p) (← xp e) | .l [.w "ite", x, a, b] => return .ite (← nat x) (← st a) (← st b) | .l [.w "loop", b] => return .loop (← st b)
   | .l [.w "case", p, j, h, a, b] => return .case (← plc p) (← nat j) (← how h) (← st a) (← st b)
+  | .l [.w "look", p, j, h, a, b] => return .look (← plc p) (← nat j) (← how h) (← st a) (← st b)
   | .l [.w "brk"] => .ok .brk | .l [.w "cont"] => .ok .cont | .l [.w "ret", x] => return .ret (← nat x) | .l [.w "stop"] => .ok .stop
   | _ => .error "statement"
 def prog : S → R Prog
-  | .l [.w "prog", .l gs, .l fs, m] => return ⟨← gs.mapM fun | .l [.w "glob", t, m, v] => return ⟨← ty t, ← flag m, ← value v⟩ | _ => .error "global",
-      ← fs.mapM fun | .l [.w "fn", .l ps, r, .l src, b] => return ⟨← ps.mapM ty, ← ty r, ← src.mapM nat, ← st b⟩ | _ => .error "function", ← nat m⟩
+  | .l [.w "prog", .l gs, .l fs, m, .l ns] => return ⟨← gs.mapM fun | .l [.w "glob", t, m, v] => return ⟨← ty t, ← flag m, ← value v⟩ | _ => .error "global",
+      ← fs.mapM fun | .l [.w "fn", .l ps, r, .l src, b] => return ⟨← ps.mapM ty, ← ty r, ← src.mapM nat, ← st b⟩ | _ => .error "function", ← nat m,
+      ← ns.mapM fun | .l [.w "type", c, .l vs] => return ⟨← ty c, ← vs.mapM ty⟩ | _ => .error "node type"⟩
   | _ => .error "program"
 def readProg (s : String) : R Prog := match (many [] ((s.splitOn " ").filter (· ≠ ""))).1 with | [x] => prog x | _ => .error "one program"
 /-- The first statement that the rules refuse, and what is known there. -/
@@ -86,6 +90,17 @@ partial def why (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) (s : Stmt) : Optio
     match d with
     | none => some (.case p j how .skip .skip, A)
     | some (g, B) => ((why strict P F (g.A ++ [(g.ty, .has g.rs g.ls)]) a).orElse fun _ => why strict P F B b).orElse fun _ => some (.case p j how .skip .skip, A)
+  | .look p j how a b =>
+    let d := (do
+      let i ← place P A p
+      let .node n := i.ty | none
+      let u ← (← P.nodes[n]?).variants[j]?
+      if !filled A i.rs then none else
+      let B := touch strict (nums strict A p.nums) i.x i.way false true
+      some (← seen A u how B, B))
+    match d with
+    | none => some (.look p j how .skip .skip, A)
+    | some (g, B) => ((why strict P F (g.A ++ [(g.ty, .has g.rs g.ls)]) a).orElse fun _ => why strict P F B b).orElse fun _ => some (.look p j how .skip .skip, A)
   | .loop b => (why strict P F A b).orElse fun _ =>
       -- The state that the turns come to.
       let rec go : Nat → Ctx → Option (Stmt × Ctx)
@@ -98,6 +113,19 @@ partial def why (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) (s : Stmt) : Optio
 def whyFn (strict : Bool) (P : Prog) (F : Fn) : String := match why strict P F F.start F.body with
   | some (s, A) => (toString (repr s) ++ " WITH " ++ toString (repr A)).replace "\n" " " |>.replace "KuCore." ""
   | none => "its end"
+/-- For each kind of node `m` places, and `new` takes them in turn. With few of them nearly every node is used again while it is still looked at. -/
+def places (P : Prog) (m : Nat) : List (Nat × Nat) :=
+  (P.nodes.zipIdx.map fun (N, n) => (List.range N.variants.length).flatMap fun j => List.replicate m (n, j)).flatten
+def turn (P : Prog) (m : Nat) : Nat → Nat × Nat → Nat :=
+  let l := (places P m).toArray
+  fun t k => P.globs.length + (l.findIdx? (· == k)).getD 0 + t % m
+/-- With these places, this fuel: how it ends. -/
+def ends (P : Prog) (m n : Nat) : String :=
+  match P.run (fun n => (n * 7919 : Nat) % 23) (fun t a k => (t * 31 + a.way.length * 7 + k * 5 + 3 : Nat) % 251) (places P m) (turn P m) n with
+  | .ok .. => "done" | .stop => "stop" | .broken => "BROKEN" | .fuel => "fuel"
+/-- And with one or two places for each kind, as far as it comes: a tree may lead back to itself then. -/
+def tries (P : Prog) : String :=
+  if P.nodes.isEmpty then ends P 1 3000 else if ends P 1 60 == "BROKEN" || ends P 2 60 == "BROKEN" then "BROKEN" else ends P 97 400
 end KuCore
 open KuCore
 def main (args : List String) : IO Unit := do
@@ -113,7 +141,7 @@ def main (args : List String) : IO Unit := do
       | .ok P =>
         let a := P.takenBy true; let b := P.takenBy false
         let bad := (P.fns.zipIdx.filter fun f => !fnOk true P f.1).map (·.2)
-        let r := if !a && !b then "-" else match P.run (fun n => (n * 7919 : Nat) % 23) (fun t a k => (t * 31 + a.way.length * 7 + k * 5 + 3 : Nat) % 251) 3000 with | .ok .. => "done" | .stop => "stop" | .broken => "BROKEN" | .fuel => "fuel"
+        let r := if !a && !b then "-" else tries P
         if args.length > 1 then
           for (f, i) in P.fns.zipIdx do if !fnOk true P f then IO.println s!"   fn {i}: {whyFn true P f}"
         IO.println s!"{n}\t{w}\t{said}\t{if a then "takes" else s!"refuses {bad}"}\t{if b then "takes" else "refuses"}\t{r}"

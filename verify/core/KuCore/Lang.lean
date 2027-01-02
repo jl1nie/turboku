@@ -1,6 +1,6 @@
 /-! # The small core of ku: types, values, programs
 
-Integers and `bool`, structs, enums, arrays, lists and slices, references, functions, global variables. A struct is pairs of pairs, an array is
+Integers and `bool`, structs, enums, arrays, lists and slices, references, functions, global variables, nodes. A struct is pairs of pairs, an array is
 its first element and the rest, an enum its first variant or one of the rest: so a place is a way of `first` / `second` and every proof
 about places is about one list.
 
@@ -23,6 +23,10 @@ inductive Ty
   | ref (m : Bool) (t : Ty)
   /-- `[]T`, and `[]mut T` if `m` -/
   | slice (m : Bool) (t : Ty)
+  /-- `Shared<T>`, where `T` is the node type number `n` of the program: types can lead back to themselves this way -/
+  | node (n : Nat)
+  /-- a node as it lies there: variant `j` of node type `n`, with this in it. Only the place of a node has it, never a variable -/
+  | slot (n j : Nat) (t : Ty)
   deriving Repr, DecidableEq, Inhabited
 
 /-- An object, and the way to the part of it: `false` the first of a pair, the first element or what the first variant
@@ -47,6 +51,10 @@ inductive Val
   | nil
   /-- a list ends here, with room for `n` more; `c`: it has a value, which may be no elements -/
   | gap (n : Nat) (t : Ty) (c : Bool)
+  /-- a `Shared`: it leads to this object -/
+  | node (o : Nat)
+  /-- what a node begins with: which variant of which type it is -/
+  | kind (n j : Nat)
   /-- no value has been put here -/
   | junk
   deriving Repr, DecidableEq, Inhabited
@@ -69,6 +77,8 @@ inductive Place
   | deref (p : Place)
   /-- element `x` of the slice in `p` -/
   | at (p : Place) (x : Nat)
+  /-- of the node that the `Shared` in `p` leads to: the fields that all its variants have -/
+  | com (p : Place)
   deriving Repr, Inhabited
 
 /-- What gives a value. -/
@@ -105,6 +115,10 @@ inductive Exp
   /-- variant `j` of the enum `t`, which holds `x` -/
   | inj (t : Ty) (j x : Nat)
   | call (f : Nat) (xs : List Nat)
+  /-- a node: variant `j` of node type `n`, which holds `x` -/
+  | new (n j x : Nat)
+  /-- do two `Shared` lead to the same node? -/
+  | same (x y : Nat)
   deriving Repr, Inhabited
 
 inductive Stmt
@@ -116,6 +130,8 @@ inductive Stmt
   | ite (x : Nat) (a b : Stmt)
   /-- is the enum in `p` variant `j`? Then a new variable has what it holds for `a`: the value, or `&` or `&mut` to where it is -/
   | case (p : Place) (j : Nat) (how : Option Bool) (a b : Stmt)
+  /-- the same for the node that the `Shared` in `p` leads to, and the fields of its variant `j` -/
+  | look (p : Place) (j : Nat) (how : Option Bool) (a b : Stmt)
   | loop (b : Stmt)
   | brk
   | cont
@@ -138,11 +154,24 @@ structure Glob where
   init : Val
   deriving Repr, Inhabited
 
+/-- A type made of nodes: the fields that all of them have, and those of each variant. A struct has one variant, without any. -/
+structure Node where
+  common : Ty
+  variants : List Ty
+  deriving Repr, Inhabited
+
 structure Prog where
   globs : List Glob
   fns : List Fn
   main : Nat
+  nodes : List Node
   deriving Repr, Inhabited
+
+/-- What lies in a node of variant `j` of node type `n`. -/
+def Prog.content (P : Prog) (n j : Nat) : Option Ty := do
+  let N ← P.nodes[n]?
+  let t ← N.variants[j]?
+  some (.pair N.common t)
 
 /-! ## Numbers -/
 
@@ -200,6 +229,7 @@ def Ty.sub : Ty → List Bool → Option Ty
   | .list (n + 1) t, true :: w => (Ty.list n t).sub w
   | .alt a _, false :: w => a.sub w
   | .alt _ b, true :: w => b.sub w
+  | .slot _ _ t, true :: w => t.sub w
   | _, _ :: _ => none
 
 /-- What variant `j` holds. -/
@@ -207,6 +237,11 @@ def Ty.variant : Ty → Nat → Option Ty
   | .alt a _, 0 => some a
   | .alt _ b, j + 1 => b.variant j
   | _, _ => none
+
+/-- It is the type of the place of a node. -/
+def Ty.isSlot : Ty → Bool
+  | .slot .. => true
+  | _ => false
 
 /-- Nothing but integers: whatever bits lie there, they are a value of it. A `bool` is none, and another enum is none. -/
 def Ty.nums : Ty → Bool
@@ -228,6 +263,7 @@ def Ty.solid : Ty → List Bool → Bool
   | .pair _ b, true :: w => b.solid w
   | .arr (_ + 1) t, false :: w => t.solid w
   | .arr (n + 1) t, true :: w => (Ty.arr n t).solid w
+  | .slot _ _ t, true :: w => t.solid w
   | .alt a b, d :: w => (Ty.alt a b).loose && ((Ty.alt a b).sub (d :: w)).any Ty.nums
   | .list n t, d :: w => t.nums && ((Ty.list n t).sub (d :: w)).any Ty.nums
   | _, _ => false
@@ -264,6 +300,8 @@ def Val.shape : Val → Ty → Bool
   | .pair a b, .list (n + 1) t => a.shape t && b.shape (.list n t)
   | .gap m u _, .list n t => n = m ∧ t = u
   | .tag c d _ _, .alt a b => a = c ∧ b = d
+  | .node _, .node _ | .junk, .node _ => true
+  | .pair a b, .slot n j t => a = .kind n j && b.shape t
   | .junk, .alt .. | .ref .., .ref .. | .junk, .ref .. | .slice .., .slice .. | .nil, .slice .. | .junk, .slice .. => true
   | _, _ => false
 
@@ -277,6 +315,7 @@ def Val.like : Val → Val → Bool
   | .slice .., .slice .. | .slice .., .nil | .nil, .slice .. | .nil, .nil | .slice .., .junk | .nil, .junk | .junk, .slice .. | .junk, .nil => true
   | .tag a b _ _, .tag c d _ _ => a = c ∧ b = d
   | .tag .., .junk | .junk, .tag .. => true
+  | .node _, .node _ | .node _, .junk | .junk, .node _ | .kind .., .kind .. => true
   | .junk, .junk => true
   | _, _ => false
 
@@ -309,6 +348,7 @@ def startV (inp : Nat → Int) : Ty → Nat → Val × Nat
     (.tag a b false x, k)
   | .ref .., k => (.junk, k)
   | .slice .., k => (.nil, k)
+  | .node _, k | .slot .., k => (.junk, k)
 
 /-- A variable that has no value yet: it has its room. -/
 def junkV : Ty → Val
@@ -316,6 +356,7 @@ def junkV : Ty → Val
   | .arr n t => (rep (fun k => (junkV t, k)) n 0).1
   | .list n t => .gap n t false
   | .unit => .unit
+  | .slot n j t => .pair (.kind n j) (junkV t)
   | _ => .junk
 
 /-- Variant `j` of `t`, which holds `v`. -/

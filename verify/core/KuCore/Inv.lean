@@ -6,10 +6,11 @@ what lies behind that (`B`), each with whether it can be written by that way. Th
 namespace KuCore
 
 structure World where
-  /-- how many global variables -/
+  /-- how many global variables and places for nodes: these objects are there as long as the program runs -/
   ng : Nat
   /-- the objects before the call are those below -/
   base : Nat
+  /-- their types; of a place for a node also when there was none yet -/
   G₀ : Tys
   D : Nat → Bool → Addr → Prop
   B : Nat → Bool → Addr → Prop
@@ -57,15 +58,15 @@ def Pre : Ty → List Step → List Bool → Prop
   | _, _, _ => False
 
 structure World.Good (W : World) (P : Prog) : Prop where
-  ng : W.ng = P.globs.length
+  ng : P.globs.length ≤ W.ng
   ngb : W.ng ≤ W.base
   glob : ∀ g Q, P.globs[g]? = some Q → W.G₀ g = some Q.ty
   typed : ∀ o, o < W.base → ∃ U, W.G₀ o = some U
   none : ∀ o, W.base ≤ o → W.G₀ o = none
-  old : ∀ p m a, W.D p m a ∨ W.B p m a → W.keep a.obj
+  old : ∀ p m a, W.D p m a ∨ W.B p m a → W.keep a.obj ∨ a.obj < W.ng
   keep : ∀ o, W.keep o → W.live o
   live : ∀ o, W.live o → o < W.base
-  stat : ∀ o, o < W.ng → W.keep o
+  slots : ∀ o n j t, W.G₀ o = some (.slot n j t) → o < W.ng ∧ P.content n j = some t
   /-- a part of what the parameter leads to is that, too -/
   extD : ∀ p m a c, W.D p m a → Part W.G₀ a c → W.D p m c
   extB : ∀ p m a c, W.B p m a → Part W.G₀ a c → W.B p m c
@@ -84,16 +85,31 @@ structure World.Good (W : World) (P : Prog) : Prop where
   apart : ∀ p b r, W.D p true b ∨ W.B p true b → W.K r → ¬ Hurts W.G₀ b r
 
 /-- The memory is right, as far as it was there before. -/
-structure Heap (W : World) (G : Tys) (σ : Mem) : Prop where
+structure Heap (P : Prog) (W : World) (G : Tys) (σ : Mem) : Prop where
   fits : ∀ o v, σ.cell o = some v → ∃ U, G o = some U ∧ Fits G v U
-  typed : ∀ o, o < σ.next → ∃ U, G o = some U
+  typed : ∀ o, o < σ.next → W.ng ≤ o → ∃ U, G o = some U
   none : ∀ o, σ.next ≤ o → G o = none ∧ σ.cell o = none
-  ext : ∀ o U, W.G₀ o = some U → G o = some U
+  ext : ∀ o U, W.G₀ o = some U → W.ng ≤ o → G o = some U
+  old : ∀ o U, o < W.base → G o = some U → W.G₀ o = some U
+  /-- a global variable, or a node that was made: it is there, and has a value as a whole -/
+  stat : ∀ o U, o < W.ng → G o = some U → ∃ v, σ.cell o = some v ∧ v.full = true
+  glob : ∀ (g : Nat) (Q : Glob), P.globs[g]? = some Q → G g = some Q.ty
+  /-- only the places for nodes have such a type -/
+  slots : ∀ o n j t, G o = some (.slot n j t) → o < W.ng
+  /-- what the machine takes for the place of a node is one -/
+  table : ∀ o n j t, σ.slot o = some (n, j) → P.content n j = some t → W.G₀ o = some (.slot n j t)
   base : W.base ≤ σ.next
   live : ∀ o, W.live o → ∃ v, σ.cell o = some v
   keep : ∀ o v, W.keep o → σ.cell o = some v → v.full = true
   ok : ∀ o v m r, o < W.base → σ.cell o = some v → v.has m r → W.ok o m r
-  valid : ∀ r, W.K r → Live G σ r
+  valid : ∀ r U, W.K r → G r.obj = some U → Live G σ r
+
+/-- What is known of a type was known before. -/
+structure Old (W : World) (G : Tys) : Prop where
+  old : ∀ o U, o < W.base → G o = some U → W.G₀ o = some U
+
+theorem Heap.toOld {P : Prog} {W : World} {G : Tys} {σ : Mem} (hp : Heap P W G σ) : Old W G := ⟨hp.old⟩
+instance {P : Prog} {W : World} {G : Tys} {σ : Mem} : CoeOut (Heap P W G σ) (Old W G) := ⟨Heap.toOld⟩
 
 /-! ## Where a reference leads -/
 
@@ -373,19 +389,17 @@ theorem FlatA.to {a : Addr} {t u : Ty} {w : List Bool} (f : FlatA G a) (h : Type
 
 variable {P : Prog} {σ : Mem}
 
-theorem Typed.old {a : Addr} {t : Ty} (gd : W.Good P) (hp : Heap W G σ) (o : a.obj < W.base) (h : Typed G a t) : Typed W.G₀ a t := by
+theorem Typed.old {a : Addr} {t : Ty} (gd : W.Good P) (hp : Old W G) (o : a.obj < W.base) (h : Typed G a t) : Typed W.G₀ a t := by
   obtain ⟨U, b, c⟩ := h
-  obtain ⟨V, d⟩ := gd.typed _ o
-  have := hp.ext _ _ d
-  rw [b] at this; cases this
-  exact ⟨_, d, c⟩
+  exact ⟨_, hp.old _ _ o b, c⟩
 
-theorem FlatA.old {a : Addr} (gd : W.Good P) (hp : Heap W G σ) (o : a.obj < W.base) (h : FlatA G a) : FlatA W.G₀ a := by
+theorem FlatA.old {a : Addr} (gd : W.Good P) (hp : Old W G) (o : a.obj < W.base) (h : FlatA G a) : FlatA W.G₀ a := by
   obtain ⟨U, t, b, c, d⟩ := h
   obtain ⟨V, b', c'⟩ := Typed.old gd hp o (t := t) ⟨U, b, c⟩
   exact ⟨V, t, b', c', d⟩
 
-theorem Good.obj (gd : W.Good P) {p : Nat} {m : Bool} {a : Addr} (h : W.D p m a ∨ W.B p m a) : a.obj < W.base := gd.live _ (gd.keep _ (gd.old _ _ _ h))
+theorem Good.obj (gd : W.Good P) {p : Nat} {m : Bool} {a : Addr} (h : W.D p m a ∨ W.B p m a) : a.obj < W.base :=
+  (gd.old _ _ _ h).elim (fun k => gd.live _ (gd.keep _ k)) fun k => Nat.lt_of_lt_of_le k gd.ngb
 
 /-- What can be written can be read only, too. -/
 theorem dens_down (gd : W.Good P) {rs : List Root} {m : Bool} (w : Bool) {a : Addr} (d : W.dens E G rs m a) : W.dens E G rs (w && m) a := by
@@ -415,17 +429,15 @@ theorem Part.mono {G' : Tys} {a c : Addr} (hG : Ext G G') (h : Part G a c) : Par
 theorem Part.obj {a c : Addr} (h : Part G a c) : c.obj = a.obj := by obtain ⟨w, _, _, _, rfl, _⟩ := h; rfl
 
 /-- What is known of a type before the call is what is known of it now. -/
-theorem old_ty (gd : W.Good P) (hp : Heap W G σ) {o : Nat} {U : Ty} (l : o < W.base) (g : G o = some U) : W.G₀ o = some U := by
-  obtain ⟨V, d⟩ := gd.typed _ l
-  have := hp.ext _ _ d
-  rw [g] at this; cases this; exact d
+theorem old_ty (gd : W.Good P) (hp : Old W G) {o : Nat} {U : Ty} (l : o < W.base) (g : G o = some U) : W.G₀ o = some U := by
+  exact hp.old _ _ l g
 
-theorem Part.old (gd : W.Good P) (hp : Heap W G σ) {a c : Addr} (o : a.obj < W.base) (h : Part G a c) : Part W.G₀ a c := by
+theorem Part.old (gd : W.Good P) (hp : Old W G) {a c : Addr} (o : a.obj < W.base) (h : Part G a c) : Part W.G₀ a c := by
   obtain ⟨w, U, t, u, e, g, s⟩ := h; exact ⟨w, U, t, u, e, old_ty gd hp o g, s⟩
 
 theorem Hurts.obj {b r : Addr} (h : Hurts G b r) : r.obj = b.obj := by obtain ⟨w, _, _, _, rfl, _⟩ := h; rfl
 
-theorem Hurts.old (gd : W.Good P) (hp : Heap W G σ) {b r : Addr} (o : b.obj < W.base) (h : Hurts G b r) : Hurts W.G₀ b r := by
+theorem Hurts.old (gd : W.Good P) (hp : Old W G) {b r : Addr} (o : b.obj < W.base) (h : Hurts G b r) : Hurts W.G₀ b r := by
   obtain ⟨w, U, t, u, e, g, s⟩ := h; exact ⟨w, U, t, u, e, old_ty gd hp o g, s⟩
 
 /-- Types do not change, so nothing that is harmless comes to hurt. -/
@@ -488,7 +500,7 @@ theorem SolidA.mono {G' : Tys} (hG : Ext G G') {a : Addr} (h : SolidA G a) : Sol
   obtain ⟨U, t, g, s⟩ := h; exact ⟨U, t, hG _ _ g, s⟩
 
 /-- A part of where the roots lead: there they lead too. In an own variable it does not matter which enums are between. -/
-theorem dens_to (gd : W.Good P) (hp : Heap W G σ) {rs : List Root} {m : Bool} {a : Addr} {t u : Ty} {w : List Bool} (h : Typed G a t) (k : t.sub w = some u)
+theorem dens_to (gd : W.Good P) (hp : Old W G) {rs : List Root} {m : Bool} {a : Addr} {t u : Ty} {w : List Bool} (h : Typed G a t) (k : t.sub w = some u)
     (so : W.base ≤ a.obj ∨ t.solid w = true) (d : W.dens E G rs m a) : W.dens E G rs m (a.to w) := by
   obtain ⟨r, mem, b, f⟩ := d
   refine ⟨r, mem, ?_, fun e => (f e).imp (·.to h k) id⟩
@@ -547,19 +559,22 @@ theorem lies_new (gd : W.Good P) {rs : List Root} {m : Bool} {a : Addr} (n : W.b
   · obtain ⟨c, v, b, rfl⟩ := b; have := Good.obj (a := c) gd (.inr b); simp only [Addr.to] at n; omega
   · have := gd.ngb; omega
 
-/-- Where roots lead there is something. -/
-theorem dens_live (gd : W.Good P) (hp : Heap W G σ) {A : Ctx} (vs : Vars W G σ E A) {rs : List Root} {m : Bool} {a : Addr} (d : W.dens E G rs m a) : ∃ v, σ.cell a.obj = some v := by
-  obtain ⟨r, m, b, f⟩ := d
-  unfold World.at_ at b
-  split at b
-  · rename_i x _
-    obtain ⟨l, _⟩ := List.getElem?_eq_some_iff.1 b
-    have l' : x < A.length := vs.len ▸ l
-    obtain ⟨o, v, e, _, _, c, _⟩ := vs.var x A[x].1 A[x].2 (by simp [l'])
-    rw [b] at e; cases e; exact ⟨v, c⟩
-  · exact hp.live _ (gd.keep _ (gd.old _ _ _ (.inl b)))
-  · exact hp.live _ (gd.keep _ (gd.old _ _ _ (.inr b)))
-  · exact hp.live _ (gd.keep _ (gd.stat _ b.1))
+/-- What was there before the call has a value as a whole. -/
+theorem Heap.whole (hp : Heap P W G σ) {o : Nat} {v : Val} (k : W.keep o ∨ o < W.ng) (e : σ.cell o = some v) : v.full = true := by
+  rcases k with k | k
+  · exact hp.keep _ _ k e
+  · obtain ⟨U, g, _⟩ := hp.fits _ _ e
+    obtain ⟨v', e', f⟩ := hp.stat _ _ k g
+    rw [e] at e'; cases e'; exact f
+
+/-- In a global variable, or a node that was made, one can look at whatever a reference may lead to. -/
+theorem stat_live (hp : Heap P W G σ) {b : Addr} {U : Ty} (l : b.obj < W.ng) (h : SolidA W.G₀ b) (lb : b.obj < W.base) (g : G b.obj = some U) : Live G σ b := by
+  obtain ⟨v, e, full⟩ := hp.stat _ _ l g
+  obtain ⟨U', t, g', s, so⟩ := h
+  rw [hp.old _ _ lb g] at g'; cases g'
+  obtain ⟨U', g', f⟩ := hp.fits _ _ e
+  rw [g] at g'; cases g'
+  exact ⟨v, U, t, e, g, s, goes_solid f full so s⟩
 
 /-! ## Who sees what -/
 
@@ -588,7 +603,7 @@ theorem dens_sees (gd : W.Good P) (vs : Vars W G σ E A) {rs : List Root} {m : B
   · exact .inr (.inl ⟨_, .inr b⟩)
   · exact .inr (.inr b)
 
-theorem sees_hurt (gd : W.Good P) (hp : Heap W G σ) {b r : Addr} {m : Bool} (hb : W.sees true b) (hr : W.sees m r) : ¬ Hurts G b r := fun h => by
+theorem sees_hurt (gd : W.Good P) (hp : Old W G) {b r : Addr} {m : Bool} (hb : W.sees true b) (hr : W.sees m r) : ¬ Hurts G b r := fun h => by
   have h' := h.old gd hp (hb.old gd)
   rcases hr with ⟨p, hr⟩ | hr
   · rcases hb with ⟨q, hb⟩ | hb
@@ -598,7 +613,7 @@ theorem sees_hurt (gd : W.Good P) (hp : Heap W G σ) {b r : Addr} {m : Bool} (hb
   · exact hr.2.not_hurt h'
 
 /-- If nobody in `S` can hurt another one, then nobody at all can: who called has seen to the rest. -/
-theorem calm_or (gd : W.Good P) (hp : Heap W G σ) {S : Bool → Addr → Prop} (cal : Calm G S) (cls : ∀ m r, S m r → W.base ≤ r.obj ∨ W.sees m r) : Calm G (W.or S) := by
+theorem calm_or (gd : W.Good P) (hp : Old W G) {S : Bool → Addr → Prop} (cal : Calm G S) (cls : ∀ m r, S m r → W.base ≤ r.obj ∨ W.sees m r) : Calm G (W.or S) := by
   rintro b m r (⟨m1, e1, sb⟩ | sb) (⟨m2, _, sr⟩ | sr) h
   · rw [e1 rfl] at sb; exact cal _ _ _ sb sr h
   · rw [e1 rfl] at sb
@@ -610,14 +625,10 @@ theorem calm_or (gd : W.Good P) (hp : Heap W G σ) {S : Bool → Addr → Prop} 
     · exact sees_hurt gd hp sb k h
   · exact sees_hurt gd hp sb sr h
 
-theorem sees_live (gd : W.Good P) (hp : Heap W G σ) {m : Bool} {b : Addr} (h : W.sees m b) : Live G σ b := by
+theorem sees_live (gd : W.Good P) (hp : Heap P W G σ) {m : Bool} {b : Addr} (h : W.sees m b) {U : Ty} (g : G b.obj = some U) : Live G σ b := by
   rcases h with ⟨p, h⟩ | ⟨l, h⟩
-  · exact hp.valid _ (gd.known _ _ _ h)
-  · obtain ⟨v, e⟩ := hp.live _ (gd.keep _ (gd.stat _ l))
-    obtain ⟨U, t, g, s, so⟩ := h.mono hp.ext
-    obtain ⟨U', g', f⟩ := hp.fits _ _ e
-    rw [g] at g'; cases g'
-    exact ⟨v, U, t, e, g, s, goes_solid f (hp.keep _ _ (gd.stat _ l) e) so s⟩
+  · exact hp.valid _ _ (gd.known _ _ _ h) g
+  · exact stat_live hp l h (Nat.lt_of_lt_of_le l gd.ngb) g
 
 /-- What a variable has is there, and its roots say what was there before. -/
 theorem Held.near (vs : Vars W G σ E A) {m : Bool} {r : Addr} (h : Held σ E A m r) : Live G σ r ∧ ∃ rs, W.dens E G rs m r := by
@@ -626,11 +637,11 @@ theorem Held.near (vs : Vars W G σ E A) {m : Bool} {r : Addr} (h : Held σ E A 
   rw [e] at e'; cases e'; rw [c] at c'; cases c'
   exact ⟨(q.2 m r k).2.1, rs, (q.2 m r k).1⟩
 
-theorem held_calm (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) : Calm G (W.or (Held σ E A)) :=
+theorem held_calm (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) : Calm G (W.or (Held σ E A)) :=
   calm_or gd hp vs.calm fun _ _ h => (h.near vs).2.elim fun _ d => dens_sees gd vs d
 
-theorem or_live (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {m : Bool} {b : Addr} (h : W.or (Held σ E A) m b) : Live G σ b :=
-  h.elim (fun ⟨_, _, h⟩ => (h.near vs).1) (sees_live gd hp)
+theorem or_live (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {m : Bool} {b : Addr} (h : W.or (Held σ E A) m b) {U : Ty} (g : G b.obj = some U) : Live G σ b :=
+  h.elim (fun ⟨_, _, h⟩ => (h.near vs).1) fun h => sees_live gd hp h g
 
 theorem World.or.down (gd : W.Good P) {S : Bool → Addr → Prop} {m : Bool} (w : Bool) {b : Addr} (h : W.or S m b) : W.or S (w && m) b := by
   rcases h with ⟨m', e, h⟩ | ⟨p, h⟩ | h
