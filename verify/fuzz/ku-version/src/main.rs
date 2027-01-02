@@ -79,6 +79,7 @@ fn one(s: &BTreeMap<&str, Vec<u8>>, d: &Files, src: &str, runs: bool) -> (String
             Ok(e) => e,
             Err(e) => return (format!("CRASH in {n}: {e}"), "-".into()),
         };
+        if std::env::var("SHOW").is_ok() && *n == "tree" { eprintln!("{}", String::from_utf8_lossy(&e.said)) }
         if e.b != 0 {
             return (String::from_utf8_lossy(&e.said).trim().to_string(), "-".into());
         }

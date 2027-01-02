@@ -515,7 +515,8 @@ fn part(i: &mut Pi, from: u16, want: u8) {
                 break
             }
             sy.SLICE => {
-                i.how |= ASKS
+                // Where it begins is as good as all of it.
+                if sy.k(want) != sy.PTR { i.how |= ASKS }
                 break
             }
             _ => break
@@ -530,6 +531,7 @@ fn follow(i: &mut Pi, p: u8) {
     let to = sy.to(if slice { i.ty } else { p })
     let how = if slice { sy.READ + u8(sy.n(sy.res(i.ty)) == 1) } else { lent(i.ty) }
     if !slice && sy.n(sy.res(p)) & sy.REF != 0 {
+        touch(i.x, i.way, false, true)
         i.* = anywhere(to, MAY | NODE)
         return
     }
@@ -538,7 +540,15 @@ fn follow(i: &mut Pi, p: u8) {
         return
     }
     i.how &= MAY | FREE
-    if how == sy.READ { i.how = FREE }
+    if how == sy.READ {
+        i.how = FREE
+        if i.way != None {
+            // It is copied first: that place may change then.
+            touch(i.x, i.way, false, true)
+            i.x = None
+            i.way = None
+        }
+    }
     let s = behind(i.roots)
     i.roots = s
     i.loans = both(i.loans, only(s, true))
@@ -576,6 +586,13 @@ fn outer(e: Shared<fr.Node>) -> Option<Shared<fr.Var>> {
     }
     if a.op != fr.LOCAL { return None }
     let v = fr.as_var(a.a)
+    if v.lo != 1 || v.flags & fr.VLENT == 0 { return None }
+    return Some(v)
+}
+// The same for where such a large one is.
+fn comes_by(e: Shared<fr.Node>) -> Option<Shared<fr.Var>> {
+    var v = fr.as_var(e.a)
+    if e.op == fr.DEREF && e.a.op == fr.OFF { v = fr.as_var(fr.as_two(e.a).b) } else if e.op != fr.LOCAL { return None }
     if v.lo != 1 || v.flags & fr.VLENT == 0 { return None }
     return Some(v)
 }
@@ -633,6 +650,7 @@ fn where(p: Shared<fr.Node>) -> Pi {
             }
         }
         fr.LOCAL | fr.GLOB | fr.DEREF => {
+            if let Some(v) = comes_by(p) { return at_hand(v) }
             if p.op == fr.LOCAL && is_alias(fr.as_var(p.a)) { if let Some(a) = alias(fr.as_var(p.a)) { return a.to } }
             var i = place(p)
             follow(&mut i, p.ty)
@@ -670,6 +688,10 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
     match e.op {
         fr.CONST | fr.STR | fr.HERE | fr.OFF => return None
         fr.LOCAL | fr.GLOB | fr.DEREF => {
+            if let Some(v) = comes_by(e) {
+                let i = at_hand(v)
+                return lends(&i, lent(e.ty) == sy.WRITE, has(e.ty))
+            }
             var i = place(e)
             return taken(&mut i, e.ty, lend)
         }
@@ -759,7 +781,9 @@ fn asked(e: Shared<fr.Node>) {
         return
     }
     let i = place(e)
-    touch(i.x, i.way, false, sy.k(i.ty) != sy.ENUM)
+    touch(i.x, i.way, false, i.how & ASKS == 0 && sy.k(i.ty) != sy.ENUM)
+    // Where somebody goes over something, and whether that is the end.
+    if lent(i.ty) != 0 && let Some(v) = i.x { now(v) }
 }
 // The value in a place. want: the type that it is taken as.
 var half: Option<Shared<fr.Var>>    // the last variable that a part was taken from, so that the rest went too,
@@ -771,8 +795,8 @@ fn taken(i: &mut Pi, want: u8, lend: bool) -> Option<Shared<Set>> {
     }
     let slice = sy.k(i.ty) == sy.SLICE
     if slice && sy.n(sy.res(i.ty)) == 1 || lent(i.ty) == sy.WRITE {
-        let less = if slice { sy.n(sy.res(want)) != 1 } else { lent(want) != sy.WRITE }
-        if less || lend {
+        let less = if sy.k(want) == sy.SLICE { sy.n(sy.res(want)) != 1 } else { lent(want) != sy.WRITE }
+        if less || lend || slice && sy.k(want) == sy.PTR {
             let t = i.ty
             follow(i, t)
             return lends(i, !less, has(want))
@@ -1131,9 +1155,14 @@ fn gets_one(s: Shared<fr.St>) {
         }
         let g = value(s.b, is_made(v))
         declare(v)
-        if s.op == fr.SET && a.val == 0 && let Some(i) = slot(v) { clean(v, i) }
         let i = place(a)
-        fills(&i, i.way == None && i.how & PART == 0, g, false)
+        if i.how & ASKS != 0 {
+            if sy.k(i.ty) == sy.LIST { length(&i, s.b) }
+            return
+        }
+        let whole = i.way == None && i.how & PART == 0
+        if whole && s.op == fr.SET && let Some(j) = slot(v) { clean(v, j) }
+        fills(&i, whole, g, false)
         return
     }
     let id = begins()
@@ -1329,28 +1358,40 @@ fn turns(r: Shared<fr.Loop>) {
     let was = quiet
     let l = leave
     let a = again
+    let n = count
+    goes_over(r.step)
+    goes_over(r.body)
+    let all = count
     let head = save()
     leave = Some(room(0))
     again = Some(room(0))
     quiet = true
-    while turn(r, line) && grows(head) { back(head) }
+    while turn(r, line, n, all) && grows(head) { back(head) }
     quiet = was
     if !quiet {
         back(head)
-        turn(r, line)
+        turn(r, line, n, all)
     }
     let out = leave
     leave = l
     again = a
     if let Some(o) = out { back(o) }
+    if !gone { end(n) }
+}
+// A pointer of the compiler goes over elements: these are lent for all turns.
+fn goes_over(l: Option<Shared<fr.St>>) {
+    for s in l.follow(|s| s.next) {
+        if s.op == fr.SET && s.a.op == fr.LOCAL && is_alias(fr.as_var(s.a.a)) && let Some(a) = alias(fr.as_var(s.a.a)) { push(None, lends(&a.to, false, VIEW)) }
+    }
 }
 // Gives whether there is a next one.
-fn turn(r: Shared<fr.Loop>, line: u16) -> bool {
+fn turn(r: Shared<fr.Loop>, line: u16, from: u8, to: u8) -> bool {
     let Some(out) = leave else { return false }
     let Some(next) = again else { return false }
     spot.line = line
     out.live = false
     next.live = false
+    for i in from..to { used(state[i]) }
     if r.op == fr.LOOP && let Some(c) = r.a { condition(c, out) }
     if !gone { list(r.body) }
     joins(next)
