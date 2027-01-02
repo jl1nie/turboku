@@ -59,11 +59,18 @@ kuのソースと、核の形は、同じ例から別々に作ります(`lang.py
 
 ### ku版を比べる
 
-`KU=プログラム ./check.py` とします。そのプログラムは、`### 名前` で区切ったファイルを1つ受け取り、例ごとに次の1行を出します。
+    cargo build --release --manifest-path ku-version/Cargo.toml --target-dir .work/kuv
+    KU=.work/kuv/release/ku-fuzz-stages ./check.py
+
+`self/` にあるku版の段を、Rust版で作ってから、FUZIXをまねた中で順に動かします。段に `tree` がある版が要ります(枝 `ku-eight-rules`)。その枝にこのフォルダを取り込んで使います。段の順番が変わったら、`ku-version/src/main.rs` の `STEPS` を直します。短い組は4つの並列で約5秒です。
+
+ku版のFUZIXの外からメモリは見えないので、出た数は `Told` の代わりに画面へ書かせます。長い組は `compare.py` の `ku-fuzz` を置き換えて比べます(`KU` を見ます)。
+
+ほかのプログラムでも比べられます。`### 名前` で区切ったファイルを1つ受け取り、例ごとに次の1行を出せば使えます。
 
     名前<タブ>takes か、エラー<タブ>done と出た数、stop、動かさないなら -
 
-出た数は、プログラムの中の `Told` と `Many` から読みます。エラーの言葉から規則を決める表は、`compare.py` の `KINDS` にあります。
+エラーの言葉から規則を決める表は、`compare.py` の `KINDS` にあります。
 
 ## 道具の確かめ方
 
