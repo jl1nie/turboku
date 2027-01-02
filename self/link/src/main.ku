@@ -174,6 +174,59 @@ fn done(size: u16, last: u16, one: bool, wanted: bool) {
 }
 let names: [2][]u8 = ["irq.", "firq."]
 var ints: [2]u8                 // the parts with these names, if they are needed
+// Where everything is: the code of functions up to `end`, the parts, variables without a value.
+var full: u16
+var last: u16
+fn place(end: u16) {
+    let args = gets && fuzix()
+    if args { first = parts.find("args") }
+    for (i, c) in calls.enumerate() { if c != 0xffff { ints[i] = parts.find(names[i]) } }
+    var here = end
+    for i in 1..parts.count {
+        if parts.need[i] {
+            parts.place[i] = here
+            here += parts.length(i)
+        }
+    }
+    full = ahead.code(here)
+    top = max(full, parts.org() + parts.least())
+    last = ahead.rest(top + rest)
+    rest = last - top
+    if last < top || last > parts.top() { too_much() }
+    parts.place[0] = parts.org()
+    parts.made[0] = parts.org()
+    parts.made[1] = parts.org() + parts.halt()
+    parts.made[2] = top
+    parts.made[3] = last
+}
+var first: u8                   // what makes the arguments
+// Where part i is, or else that.
+fn part(i: u8, other: u16) -> u16 { return if i != 0 { parts.place[i] } else { other } }
+fn write(name: []u8, kur: []u8) {
+    files.open(&mut files.code, name, 't')
+    files.open(&mut files.refs, name, 'r')
+    let size = top - parts.org()
+    if fuzix() { header(size) }
+    let entry = address(main_)
+    for (i, c) in calls.enumerate() { if c != 0xffff { parts.made[i + 5] = address(c) } }
+    let one = kur.len != 0 && os9.fits(kur, name, size, last)
+    files.create(name)
+    if one { os9.begin(size) }
+    // What makes the arguments goes first, or what lets interrupts come: for a FIRQ, and then for an IRQ.
+    let inner = part(ints[0], entry)
+    parts.write(0, part(first, part(ints[1], inner)))
+    functions()
+    for j in 1..parts.count { if parts.need[j] { parts.write(j, if j == ints[1] { inner } else { entry }) } }
+    ahead.write()
+    for j in full..top { files.put(0) }
+    if one { os9.end(name) }
+    files.flush()
+    files.close(&mut files.out, name, 0)
+    let _ = os.chmod(name, 0x1ed)
+    files.close(&mut files.code, name, 't')
+    files.close(&mut files.refs, name, 'r')
+    done(size, last, one, kur.len != 0)
+}
 fn main(args: [][]u8) -> u8 {
     if args.len < 3 {
         con.write("ku-link OUT PARTS [-] [-m KUR] [CODE] [-a]\n")
@@ -211,53 +264,8 @@ fn main(args: [][]u8) -> u8 {
         files.remove(name, 'r', 0)
         bad(m)
     }
-    let args_ = gets && fuzix()
-    if args_ { parts.find("args") }
-    for (i, c) in calls.enumerate() { if c != 0xffff { ints[i] = parts.find(names[i]) } }
-    // Where everything is: the code of functions, the parts, variables without a value.
-    files.open(&mut files.code, name, 't')
-    files.open(&mut files.refs, name, 'r')
-    var here = end
-    for i in 1..parts.count {
-        if parts.need[i] {
-            parts.place[i] = here
-            here += parts.length(i)
-        }
-    }
-    here = ahead.code(here)
-    let full = here
-    here = max(here, parts.org() + parts.least())
-    top = here
-    let last = ahead.rest(top + rest)
-    rest = last - top
-    if last < top || last > parts.top() { too_much() }
-    parts.place[0] = parts.org()
-    parts.made[0] = parts.org()
-    parts.made[1] = parts.org() + parts.halt()
-    parts.made[2] = top
-    parts.made[3] = last
-    let size = here - parts.org()
-    if fuzix() { header(size) }
-    let entry = address(main_)
-    for (i, c) in calls.enumerate() { if c != 0xffff { parts.made[i + 5] = address(c) } }
-    var one = false
-    if kur.len != 0 { one = os9.fits(kur, name, size, last) }
-    files.create(name)
-    if one { os9.begin(size) }
-    // What makes the arguments goes first, or what lets interrupts come: for a FIRQ, and then for an IRQ.
-    let inner = if ints[0] != 0 { parts.place[ints[0]] } else { entry }
-    parts.write(0, if args_ { parts.place[parts.find("args")] } else if ints[1] != 0 { parts.place[ints[1]] } else { inner })
-    functions()
-    for j in 1..parts.count { if parts.need[j] { parts.write(j, if j == ints[1] { inner } else { entry }) } }
-    ahead.write()
-    for j in full..here { files.put(0) }
-    if one { os9.end(name) }
-    files.flush()
-    files.close(&mut files.out, name, 0)
-    let _ = os.chmod(name, 0x1ed)
-    files.close(&mut files.code, name, 't')
-    files.close(&mut files.refs, name, 'r')
+    place(end)
+    write(name, kur)
     if tidy { clean(name) }
-    done(size, last, one, kur.len != 0)
     return 0
 }

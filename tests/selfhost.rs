@@ -953,12 +953,19 @@ fn interrupts_anywhere() {
     let made = |src: &str, level: usize| {
         let mut d = d.clone();
         d.insert("main.ku".into(), src.into());
+        d.insert("main.s".into(), b"bump: addd #1\n rts\n".to_vec());
+        d.insert("clock.ku".into(), b"pub atomic var n: u16\npub interrupt fn firq() { n += 1 }\n".to_vec());
         let after = commanded(&ku, &d, &[["-O0", "-O1", "-O2"][level], "-t", "multicomp", "main.ku"]).map_err(|e| e.0)?;
         let mut i = Image::board(after["main.bin"].clone());
-        for n in ["irq", "firq"] { if src.contains(&format!("interrupt fn {n}(")) { i.syms.insert(n.into(), 0); } }
+        for n in ["irq", "firq"] { if src.contains(&format!("interrupt fn {n}(")) || n == "firq" && src.contains("use clock") { i.syms.insert(n.into(), 0); } }
         Ok::<_, String>(i)
     };
-    for (name, src, wanted) in SHARED {
+    // One with a function in assembly, and one that has what the interrupt calls in another file.
+    let more = [
+        ("assembly", "unsafe extern safe interrupt fn bump(n: u16) -> u16\natomic var n: u16\natomic var m: u16\ninterrupt fn irq() { n = bump(n)\n m += 1 }\nfn main() { for i in 0..5 { atomic { n = bump(n) } }\n if atomic { n == m + 5 } { print(\"well\") } }", "well"),
+        ("clock", "use clock\nfn main() { let a = atomic { clock.n }\n for i in 0..9 { atomic { clock.n += 1 } }\n if atomic { clock.n } >= a + 9 { print(\"well\") } }", "well"),
+    ];
+    for (name, src, wanted) in SHARED.into_iter().chain(more) {
         for level in 0..3 {
             let i = made(src, level).unwrap_or_else(|e| panic!("{name}: {e}"));
             let all = run(&i, When::Never, false).unwrap().2;
@@ -1216,7 +1223,7 @@ fn the_library_made_ahead() {
     let files: Vec<&str> = d.keys().filter_map(|k| k.strip_prefix("usr/lib/")).collect();
     assert_eq!(made.len(), files.len() + 2);
     let head = |n: &str| String::from_utf8(after[&format!("usr/heads/{n}.ku")].clone()).unwrap();
-    assert!(head("con").starts_with("pub unsafe extern safe fn write(s: []u8)\n"));
+    assert!(head("con").starts_with("pub unsafe extern safe interrupt fn write(s: []u8)\n"));
     assert!(head("os").contains("\npub unsafe extern safe fn exit(code: u8) -> !\npub unsafe extern safe fn strerror"));
     assert!(head("prelude").starts_with("pub enum Option<T>"));
     // Every function in the headings is in the code, and all of the file is accounted for.
@@ -1242,7 +1249,7 @@ fn the_library_made_ahead() {
     assert_eq!(i + code.iter().map(|c| c.0).sum::<usize>(), c.len());
     for f in files {
         let f = f.strip_suffix(".ku").unwrap();
-        for l in head(f).lines().filter_map(|l| l.strip_prefix("pub unsafe extern ")).map(|l| l.trim_start_matches("safe ").strip_prefix("fn ").unwrap()) {
+        for l in head(f).lines().filter_map(|l| l.strip_prefix("pub unsafe extern ")).map(|l| l.trim_start_matches("safe ").trim_start_matches("interrupt ").strip_prefix("fn ").unwrap()) {
             let name = format!("{f}.{}", l.split('(').next().unwrap());
             assert!(names.contains(&name), "{name}")
         }

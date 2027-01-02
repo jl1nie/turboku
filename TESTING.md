@@ -58,7 +58,7 @@ This was tried on Linux on x86-64. It takes about 200 MB of disk besides Rust it
 | The assembler: `src/text.rs`, `src/parts.rs`, `self/asm`, `self/link` | `--test asm`, `--test fuzix`, `--test os9`, `--test selfhost functions_in_assembly`, `--test selfhost programs_for_the_bare_board` |
 | The library (`lib/`) | `--test collections`, `--test chains`, `--test nodes`, `--test marks`, `--test selfhost library` |
 | How FUZIX is reached, `src/fuzix.rs` | `--test fuzix`, `--test os9`, `--test samples` |
-| Interrupts, the start-up code of `multicomp` | `--test interrupts`, `--test rules` |
+| Interrupts, the start-up code of `multicomp` | `--test interrupts`, `--test rules`, `--test selfhost interrupts` |
 | `tku` | `--test tku` |
 | Only tests | Those tests |
 | A release | Everything (`cargo test --release`) |
