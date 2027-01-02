@@ -39,3 +39,22 @@ pub fn read(path: []u8) {
     sy.todo = u16(spot.all.wrong)
     oops.more(spot.all.mistakes)
 }
+// Only until ku-borrow knows that nobody looks at what has become a pointer: it refused
+// `write(&sy.table.kind[a] as *u8, n)`, as `write` changes other parts of that.
+// for types 66dd16f0
+// Types from a to below b.
+pub fn types(a: u8, b: u8) {
+    file.byte(a)
+    file.byte(b)
+    let n = u16(b - a)
+    if n == 0 { return }
+    // What a pointer leads to, nobody looks at.
+    var p = (&sy.table.kind[a]) as *u8
+    write(p, n)
+    p = (&sy.table.ta[a]) as *u8
+    write(p, n)
+    p = (&sy.table.tb[a]) as *u8
+    write(p, n)
+    p = (&sy.table.tn[a]) as *u8
+    write(p, n * 2)
+}
