@@ -220,7 +220,7 @@ struct Row { n: u8, all: []mut event.Loan }
 fn there(r: &mut Row) -> []mut event.Loan from r { return &mut r.all[..r.n] }
 var mine: Row
 var theirs: Row
-// Only the globals are of interest.
+// Only the globals are of interest, and not the nodes: these stay, and what is in one is there as long as the node.
 fn loan(to: &mut Row, of: event.Root, part: u8, how: u8, at: u16, way: Option<Shared<event.Way>>) {
     if !is_global(of) { return }
     for l in &mut there(to) {
@@ -378,7 +378,8 @@ fn bit(of: event.Root) -> u8 {
 }
 fn is_global(of: event.Root) -> bool {
     match of {
-        Global(_) | Static(_) => return true
+        Global(n) => return n < nodes
+        Static(_) => return true
         _ => return false
     }
 }
