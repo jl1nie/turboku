@@ -285,10 +285,10 @@ fn leading(t: u8) -> u8 {
         return node(if n & sy.REF != 0 { sy.to(t) } else { sy.other(t) })
     }
     p |= u8(n & 3) << 5
-    if n & 5 != 0 || n == 0 && spot.all.nodes {
+    if n & 5 != 0 || spot.all.nodes {
         let may = turns(sy.to(t))
-        if n != 0 { p |= may }
-        if may == 0 && n & 2 == 0 && spot.all.nodes { p |= STAYS }
+        if n & 5 != 0 { p |= may }
+        if may == 0 && spot.all.nodes { p |= STAYS }
     }
     return p
 }
