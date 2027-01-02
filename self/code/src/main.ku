@@ -23,7 +23,10 @@ var views: bool                 // there is a slice in the last type
 fn type() -> u8 {
     let t = load.byte()
     // The address of a function is told from a number.
-    if t == sy.U32 | 64 { return sy.PTR }
+    if t == sy.U32 | 64 {
+        views = false
+        return sy.PTR
+    }
     var ty = t & 15
     if ty > 11 { ty = sy.PTR }
     let v = ty == sy.SLICE || (ty == 11 || t & 15 == sy.PTR) && t & 64 != 0
@@ -139,6 +142,7 @@ fn ex(what: u8) -> Shared<fr.Node> {
     if op == fr.USED {
         let v = load.byte()
         let e = some()
+        if !fr.marks { return e }
         return new fr.Node.Used(e.ty, e, v)
     }
     let ty = type()

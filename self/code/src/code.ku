@@ -8,6 +8,7 @@
 // Variables whose address nobody takes are in d2 to d7 and a2 to a5, those that are used most; the others
 // and all else in the frame, below a6. How values go to functions and come back: docs/ja/M68K-KU.md.
 use mem
+use con
 use say
 use save
 use sy
@@ -60,7 +61,7 @@ fn count(e: Shared<fr.Node>) {
     mem.deep()
     match e {
         Local(v, _, _) => v.lo = if v.lo > 0xffff - often { 0xffff } else { v.lo + often }
-        Deref(a, _, _) | Addr(a, _) | Un(a, _) => count(a)
+        Deref(a, _, _) | Addr(a, _) | Un(a, _) | Used(a, _) => count(a)
         Call(ref c) => for a in fr.items(c.args) { count(a.a) }
         Make(_, l) => for a in fr.items(l) { count(a.a) }
         Do(l, v) => {
@@ -164,7 +165,7 @@ fn pure(e: Shared<fr.Node>) -> bool {
     mem.deep()
     match e {
         Call(_) | Do(_, _) | Make(_, _) => return false
-        Deref(a, _, _) | Addr(a, _) | Un(a, _) => return pure(a)
+        Deref(a, _, _) | Addr(a, _) | Un(a, _) | Used(a, _) => return pure(a)
         Bin(a, b, _) | Elem(a, b, _, _) | Pair(a, b) | Check(a, b, _, _) => return pure(a) && pure(b)
         _ => return true
     }
@@ -234,6 +235,11 @@ fn easy(e: Shared<fr.Node>) -> bool {
     }
 }
 
+fn lacks(e: Shared<fr.Node>) -> ! {
+    con.putn(u16(e.ty))
+    con.write(match e { Const(_, _, _) => " const", Str(_) => " str", Pair(_, _) => " pair", Elem(_, _, _, _) => " elem", Addr(_, _) => " addr", Make(_, _) => " make", Un(_, _) => " un", Bin(_, _, _) => " bin", Check(_, _, _, _) => " check", Used(_, _) => " used", _ => " other" })
+    say.bad(": something cannot be worked out")
+}
 // ---- values into registers ----
 // Makes what is in the register as wide as that, from what its type says.
 fn widen(ty: u8, r: u8) {
@@ -314,6 +320,7 @@ fn worked(e: Shared<fr.Node>, r: u8) {
             stmts(l)
             value(v, r)
         }
+        Used(a, _) => value(a, r)
         Call(_) => call(e, None)
         Make(tag, l) => if let Some(a) = l { value(a.a, r) } else { ins.move(ins.L, ins.imm(u32(tag) - 1), ins.d(r)) }
         Un(a, o) => {
@@ -339,7 +346,12 @@ fn worked(e: Shared<fr.Node>, r: u8) {
         Bin(a, b, o) => {
             if o <= fr.GT { truth(e, a, b, o) } else { arithmetic(e, a, b, o) }
         }
-        _ => say.bad("something cannot be worked out")
+        Elem(_, _, _, _) | Addr(_, _) | Str(_) => {
+            // An address that is counted with.
+            address(e, 0)
+            ins.move(ins.L, ins.a(0), ins.d(r))
+        }
+        _ => lacks(e)
     }
 }
 // Where the function goes when an index is outside.
@@ -594,13 +606,14 @@ fn found(e: Shared<fr.Node>, a: u8) {
     }
     match e {
         Str(k) => ins.lea(ins.sym(k, 0), a)
-        Local(v, _, _) => ins.move(ins.L, if v.how != 0 { in_register(v) } else { ins.at(ins.FP, home(v)) }, ins.a(a))
+        Local(v, off, _) => ins.move(ins.L, if v.how != 0 { in_register(v) } else { ins.at(ins.FP, home(v) + u32(off)) }, ins.a(a))
         Glob(_, _) | Deref(_, _, _) => ins.move(ins.L, reach(e, a), ins.a(a))
         Addr(p, _) => ins.lea(reach(p, a), a)
         Un(x, _) => if is_ptr(x) { address(x, a) } else {
             value(x, if easy(x) { 1 } else { 0 })
             ins.move(ins.L, ins.d(if easy(x) { 1 } else { 0 }), ins.a(a))
         }
+        Used(v, _) => address(v, a)
         Do(l, v) => {
             stmts(l)
             address(v, a)
@@ -629,7 +642,7 @@ fn found(e: Shared<fr.Node>, a: u8) {
             element(x, y, 1, a)
         }
         Make(_, l) => if let Some(x) = l { address(x.a, a) } else { ins.move(ins.L, ins.imm(0), ins.a(a)) }
-        _ => say.bad("an address cannot be worked out")
+        _ => lacks(e)
     }
 }
 // So many bytes behind x as i times `by` is.
@@ -694,7 +707,7 @@ fn pair(e: Shared<fr.Node>) {
             two(v)
         }
         Call(_) => call(e, None)
-        Un(a, _) => two(a)
+        Un(a, _) | Used(a, _) => two(a)
         Pair(x, y) => {
             // A function stands behind its variables in the tree.
             let clo = e.ty == sy.CLO
@@ -759,6 +772,7 @@ fn puts(e: Shared<fr.Node>, to: &Mem) {
         return
     }
     match e {
+        Used(v, _) => into(v, to)
         Do(l, v) => {
             stmts(l)
             into(v, to)
@@ -1102,6 +1116,7 @@ fn is_place(e: Shared<fr.Node>) -> bool {
 fn effect(e: Shared<fr.Node>) {
     mem.deep()
     match e {
+        Used(v, _) => effect(v)
         Do(l, v) => {
             stmts(l)
             effect(v)
