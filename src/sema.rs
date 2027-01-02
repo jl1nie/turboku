@@ -10,6 +10,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 /// In front of the function that `for` asks.
 const NEXT: &str = ".next ";
+/// The variable that is there as long as an `atomic { }` is. No program can write this name.
+pub(crate) const HELD: &str = "atomic { }";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ty {
@@ -89,6 +91,9 @@ impl Cx {
     /// The function is named here; an `unsafe fn` only in `unsafe { }`.
     fn usable(&self, f: usize, line: u32) -> Res<()> {
         self.used.set(self.used.get() || self.bare.contains(&f));
+        if let Some(h) = self.handlers.iter().find(|h| h.1 == f) {
+            return err(line, format!("'{}' is only called by the interrupt; put what it does into another interrupt fn, and use that", h.0));
+        }
         if self.bare.contains(&f) && self.open == 0 {
             return err(line, format!("'{}' is an unsafe fn: write unsafe {{ }} around what uses it", self.fn_name(f)));
         }
@@ -370,6 +375,11 @@ pub(crate) struct Cx {
     /// Written `unsafe fn`.
     bare: std::collections::HashSet<usize>,
     pub(crate) roots: std::collections::HashSet<usize>,
+    /// Written `interrupt fn`, and those of them that an interrupt calls.
+    interrupt: std::collections::HashSet<usize>,
+    handlers: Vec<(String, usize)>,
+    /// Written `atomic var`.
+    pub(crate) atomic: std::collections::HashSet<usize>,
     /// Into which parameters what a function gives may lead; `None`: nothing was said.
     pub froms: Vec<Option<Vec<usize>>>,
     /// Mistakes with views, of the function at hand.
@@ -604,6 +614,15 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             if f.bare {
                 cx.bare.insert(cx.sigs.len());
             }
+            if f.interrupt {
+                cx.interrupt.insert(cx.sigs.len());
+            }
+            if let Some(h) = f.handler() {
+                if !t.params.is_empty() || t.ret != Ty::Void || f.text.is_some() || f.bare || f.never {
+                    return err(f.line, format!("the interrupt gives nothing and takes nothing: interrupt fn {h}() {{ ... }}"));
+                }
+                cx.handlers.push((h.into(), cx.sigs.len()))
+            }
             if f.root {
                 cx.roots.insert(cx.sigs.len());
             }
@@ -697,9 +716,15 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         cx.module = top.module;
         cx.file = top.file.clone();
         let it = &top.item;
-        if let Item::Global { name, mutable, ty, init, line } = it {
+        if let Item::Global { name, mutable, atomic, ty, init, line } = it {
             let (t, init) = cx.global(ty, init, *line)?;
             let size = cx.size(&t, *line)?;
+            if *atomic {
+                if let Some(x) = cx.elsewhere(&t) {
+                    return err(*line, format!("an atomic var cannot hold {}: what that leads to is not kept from the interrupts", cx.show(&x)));
+                }
+                cx.atomic.insert(cx.globals.len());
+            }
             if cx.own(&t) && !cx.empty(&t) {
                 return err(*line, format!("a global starts as zeros, which would make a {} out of nothing; use Option<...>, which starts as None", cx.show(&t)));
             }
@@ -728,6 +753,9 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         };
         if !matches!(cx.globals[g].1, Ty::Struct(i, _) if Some(i) == cx.comes("Arena")) || !cx.globals[g].2 {
             return err(r.line, format!("'{}' has to be an arena: var {0}: arena.Arena", r.name));
+        }
+        if cx.atomic.contains(&g) {
+            return err(r.line, format!("the nodes in '{}' are used anywhere, so this cannot be an atomic var", r.name));
         }
         cx.lies_in(name, is_enum, Giver::Arena(g));
         // With marks each kind of node, a type and a variant, has pieces of memory of its own.
@@ -812,7 +840,8 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             }
         })
     }
-    Ok(ir::Program { funcs, globals, sigs: std::mem::take(&mut cx.kinds), strs: std::mem::take(&mut cx.strs), notes: std::mem::take(&mut cx.notes) })
+    let handlers = cx.handlers.iter().map(|h| (h.0.clone(), cx.fn_name(h.1))).collect();
+    Ok(ir::Program { handlers, funcs, globals, sigs: std::mem::take(&mut cx.kinds), strs: std::mem::take(&mut cx.strs), notes: std::mem::take(&mut cx.notes) })
 }
 /// What the parameters can be of functions that are called by nobody but the functions of their
 /// own file.
@@ -1000,6 +1029,16 @@ impl Cx {
             Ty::Enum(i, a) => self.enums[*i].variants.iter().any(|v| v.1.iter().any(|f| self.has_array(&subst(f, a)))),
             Ty::Arr(..) | Ty::List(..) => true,
             _ => false,
+        }
+    }
+    /// The first type in it whose values lead somewhere else. Where a pointer leads is a matter of `unsafe { }`.
+    fn elsewhere(&self, t: &Ty) -> Option<Ty> {
+        match t {
+            Ty::Lent(..) | Ty::Slice(..) | Ty::Ref(_) | Ty::Fn(_) | Ty::Clo(_) => Some(t.clone()),
+            Ty::Struct(i, a) => self.structs[*i].fields.iter().find_map(|f| self.elsewhere(&subst(&f.1, a))),
+            Ty::Enum(i, a) => self.enums[*i].variants.iter().flat_map(|v| &v.1).find_map(|f| self.elsewhere(&subst(f, a))),
+            Ty::Arr(_, t) | Ty::List(_, t) => self.elsewhere(t),
+            _ => None,
         }
     }
     fn endless(&self, t: &Ty, deep: u32) -> bool {
@@ -1642,6 +1681,8 @@ pub(crate) struct FnCx<'a> {
     /// Behind `new`: a node may be made.
     making: bool,
     pub cx: &'a mut Cx,
+    /// The variable of the `atomic { }` around this, if there is one in this function or closure.
+    held: Option<V>,
     slots: Vec<Slot>,
     pub vars: Vec<LVar>,
     pub(crate) scope: Vec<Vec<(String, V)>>,
@@ -1708,7 +1749,7 @@ impl<'a> FnCx<'a> {
             pre: vec![],
             late: false,
             making: false,
-            cx, slots: vec![], vars: vec![], scope: vec![vec![]], lits: vec![], ranges: vec![],
+            cx, held: None, slots: vec![], vars: vec![], scope: vec![vec![]], lits: vec![], ranges: vec![],
             loops: 0, chained: false, behind: vec![], sieved: false, ret: Ty::Void, sink: None, goal: None, outlet: None, left: false, ivars: vec![], out: None, boxed: vec![], split: vec![],
             clos: vec![], level: 0, to_read: vec![], pairs: HashMap::new(), caught: vec![], block_var: None, first: 0, envs: vec![], up: vec![], used: vec![],
         }
@@ -1725,7 +1766,10 @@ impl<'a> FnCx<'a> {
         }
         let ret = c.ret.clone();
         c.cx.follows.set(false);
+        // While that runs, no other interrupt comes.
+        let start = f.handler().map(|_| c.off(f.line));
         let mut body = c.arm(&f.body, &Some(ret).filter(|t| *t != Ty::Void))?;
+        body.splice(0..0, start);
         if f.never && !returns(&body) {
             return err(f.end_line, format!("'{}' never comes back, but its end can be reached", f.name));
         }
@@ -1742,6 +1786,10 @@ impl<'a> FnCx<'a> {
         crate::safe::trees::body(c, me, &body, "Y");
         c.plain_words(&mut body);
         let whole = crate::moves::check(c, &mut body, me)?;
+        if f.interrupt {
+            let mut line = f.line;
+            c.clos.iter().map(|k| &k.body).chain([&body]).try_for_each(|b| c.apart(b, &mut line))?
+        }
         for v in 0..f.params.len() {
             let t = c.res(&c.vars[v].ty);
             if whole[v] || c.vars[v].lent != Lend::No || c.cx.own(&t) || !matches!(t, Ty::Struct(..) | Ty::Enum(..) | Ty::Arr(..) | Ty::List(..)) {
@@ -1755,6 +1803,45 @@ impl<'a> FnCx<'a> {
             }
         }
         Ok(body)
+    }
+    /// What stands for an `atomic { }` from here on, where the interrupts are off already or there are none.
+    fn off(&mut self, line: u32) -> TS {
+        let v = self.declare(HELD, Ty::U8, false, line);
+        self.held = Some(v);
+        TS::Decl(v)
+    }
+    /// An `interrupt fn` and the program itself have nothing in common but what is atomic. `line`: what was seen last;
+    /// what cleans up has none.
+    fn apart(&self, b: &[TS], line: &mut u32) -> Res<()> {
+        for s in b {
+            let (e, b) = crate::safe::unfold::inside(s);
+            e.into_iter().try_for_each(|e| self.apart_ex(e, line))?;
+            b.into_iter().try_for_each(|b| self.apart(b, line))?
+        }
+        Ok(())
+    }
+    fn apart_ex(&self, e: &TE, line: &mut u32) -> Res<()> {
+        if e.line > 0 {
+            *line = e.line
+        }
+        let by = |f: &usize| if self.cx.interrupt.contains(f) { Ok(()) } else {
+            let n = self.cx.fn_name(*f);
+            err(*line, if e.line == 0 { format!("'{n}' drops what ends here, and an interrupt fn only calls others; write interrupt fn {n}") } else if n.starts_with("arena.take") {
+                "an interrupt fn cannot make a node: it could come while another one is made".into()
+            } else { format!("an interrupt fn only calls others, and '{n}' is none; write interrupt fn {n}, if it uses no var but atomic ones") })
+        };
+        match &e.k {
+            TEK::Global(g) if self.cx.globals[*g].2 && !self.cx.atomic.contains(g) => {
+                return err(*line, format!("an interrupt fn uses no var but atomic ones: '{}' may be in use when the interrupt comes", self.cx.globals[*g].0))
+            }
+            TEK::Call(f, _) | TEK::Func(f) => by(f)?,
+            TEK::CallP(f, _) if matches!(self.res(&f.ty), Ty::Fn(_)) => return err(*line, "an interrupt fn calls by name, or what it gets as &fn(...): nobody knows what this one uses"),
+            TEK::Plain(f) if !matches!(f.k, TEK::Func(_)) => return err(*line, "an interrupt fn lends only what it names: nobody knows what this one uses"),
+            TEK::Show(..) => return err(*line, "print and format use variables of their own, so an interrupt fn has neither"),
+            TEK::Do(b, _) => self.apart(b, line)?,
+            _ => (),
+        }
+        crate::safe::unfold::parts(e).into_iter().try_for_each(|e| self.apart_ex(e, line))
     }
     /// From here on a `usize` is the word that it is, and turning one into the other is nothing.
     fn plain_words(&mut self, body: &mut [TS]) {
@@ -3007,6 +3094,24 @@ impl<'a> FnCx<'a> {
                 let b = self.arm(b, &want)?;
                 out.extend(b)
             }
+            SK::Atomic(b) if self.held.is_some() => {
+                let b = self.arm(b, &want)?;
+                out.extend(b)
+            }
+            SK::Atomic(b) => {
+                self.scope.push(vec![]);
+                if self.cx.handlers.is_empty() { out.push(self.off(line)) } else {
+                    let ty = Ty::Struct(self.cx.struct_ids[&format!("{}.Off", crate::modules::ATOMIC)], Rc::default());
+                    let f = self.cx.fn_ids[&format!("{}.off", crate::modules::ATOMIC)];
+                    let v = self.declare(HELD, ty.clone(), false, line);
+                    self.held = Some(v);
+                    out.push(TS::Init(TE { k: TEK::Local(v), ty: ty.clone(), line }, TE { k: TEK::Call(f, vec![]), ty, line }))
+                }
+                let b = self.arm(b, &want);
+                self.held = None;
+                out.extend(b?);
+                self.end_scope(out)
+            }
             SK::Unsafe(b) => {
                 let b = self.open(line, |c| c.arm(b, &want))?;
                 out.extend(b)
@@ -3209,6 +3314,9 @@ impl<'a> FnCx<'a> {
                     return te(TEK::Int(c.v), t);
                 }
                 if let Some(&g) = self.cx.global_ids.get(n) {
+                    if self.cx.atomic.contains(&g) && self.held.is_none() {
+                        return err(line, format!("'{n}' is an atomic var: write atomic {{ }} around what uses it"));
+                    }
                     return te(TEK::Global(g), self.cx.globals[g].1.clone());
                 }
                 if let Some(&f) = self.cx.fn_ids.get(n) {
@@ -4221,7 +4329,7 @@ impl<'a> FnCx<'a> {
         let line = a.line;
         let ty = Ty::Clo(f.clone());
         let x = match &a.k {
-            EK::Closure(..) => return Ok(TE { k: TEK::Closure(self.closure(a, f)?), ty, line }),
+            EK::Closure(..) => return Ok(TE { k: TEK::Closure(self.closure(a, f, true)?), ty, line }),
             EK::Addr(x) => x,
             _ => return err(line, format!("'{n}' takes a function here; write &name or |x| ...")),
         };
@@ -4244,7 +4352,7 @@ impl<'a> FnCx<'a> {
         if let EK::Closure(..) = e.k
             && let Ty::Fn(f) = self.res(want)
         {
-            let n = self.closure(e, &f)?;
+            let n = self.closure(e, &f, false)?;
             if let Some((v, l)) = &self.clos[n].names {
                 return err(*l, format!("this closure uses '{}', so it can only be lent to a parameter of type &{}", self.vars[*v].name, self.cx.show(&Ty::Fn(f))));
             }
@@ -4264,7 +4372,8 @@ impl<'a> FnCx<'a> {
         }
         self.expr(e)
     }
-    fn closure(&mut self, e: &Expr, f: &Rc<FnTy>) -> Res<usize> {
+    /// `lent`: to a parameter of type &fn(...).
+    fn closure(&mut self, e: &Expr, f: &Rc<FnTy>, lent: bool) -> Res<usize> {
         let EK::Closure(names, body, short) = &e.k else { unreachable!() };
         if names.len() != f.params.len() {
             return err(e.line, format!("{} takes {} values, this closure names {}", self.cx.show(&Ty::Fn(f.clone())), f.params.len(), names.len()));
@@ -4272,6 +4381,8 @@ impl<'a> FnCx<'a> {
         let n = self.clos.len();
         let (parent, loops, ret) = (std::mem::replace(&mut self.level, n + 1), std::mem::take(&mut self.loops), std::mem::replace(&mut self.ret, f.ret.clone()));
         let (goal, chained) = (self.goal.take(), std::mem::take(&mut self.chained));
+        // One that is only lent runs while the block does. Another one may be called at any time.
+        let held = self.held.take().filter(|_| lent);
         self.scope.push(vec![]);
         let env = self.declare(".env", Ty::Ptr(Rc::new(Ty::U8)), false, e.line);
         self.vars[env].param = true;
@@ -4284,6 +4395,7 @@ impl<'a> FnCx<'a> {
             self.vars[v].param = true;
             self.clos[n].params.push(v)
         }
+        let start = held.map(|_| self.off(e.line));
         let b = if *short && f.ret != Ty::Void {
             let SK::Expr(x) = &body[0].k else { unreachable!() };
             self.block(&[Stmt { k: SK::Return(Some(x.clone())), line: e.line, on: None }])?
@@ -4293,7 +4405,8 @@ impl<'a> FnCx<'a> {
         if f.ret != Ty::Void && !returns(&b) {
             return err(e.line, format!("this closure can end without returning a {}", self.cx.show(&f.ret)));
         }
-        self.clos[n].body = b;
+        self.clos[n].body = start.into_iter().chain(b).collect();
+        self.held = held;
         self.scope.pop();
         (self.level, self.loops, self.ret, self.goal, self.chained) = (parent, loops, ret, goal, chained);
         Ok(n)

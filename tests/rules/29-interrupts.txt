@@ -1,0 +1,328 @@
+# 29.1 `interrupt fn irq()` は、割り込みが来た時にシステムが呼ぶ
+= 3 3
+use con
+const TIMER = 0xFFDD as *u8
+atomic var n: u8
+atomic var m: u32
+interrupt fn irq() {
+ unsafe { TIMER.* = 0x82 }
+ n += 1
+ m += 1
+ if n == 3 { unsafe { TIMER.* = 0x80 } } }
+fn main() {
+ unsafe { TIMER.* = 2 }
+ while atomic { n } < 3 {}
+ let all = atomic { m }
+ con.putn(u16(atomic { n }))
+ print(" {all}") }
+# 引数も戻り値もない
+! 1 interrupt
+interrupt fn irq(n: u8) { }
+fn main() { }
+! 1 interrupt
+interrupt fn irq() -> u8 { return 1 }
+fn main() { }
+# プログラムからは呼べない
+! 3 interrupt
+interrupt fn irq() { }
+fn main() {
+ irq() }
+! 3 interrupt
+interrupt fn irq() { }
+fn main() {
+ let f = irq
+ f() }
+! 3 interrupt
+interrupt fn irq() { }
+interrupt fn firq() {
+ irq() }
+fn main() { }
+# プログラムに1つずつ。ほかのファイルにあってもよい
+! 2 interrupt
+use other
+interrupt fn irq() { }
+fn main() { }
+@ other
+interrupt fn irq() { }
+= 7
+use clock
+fn main() {
+ clock.start()
+ while clock.now() < 7 {}
+ print("7") }
+@ clock
+atomic var n: u16
+interrupt fn irq() {
+ unsafe { (0xFFDD as *u8).* = 0x82 }
+ n += 1 }
+pub fn start() { unsafe { (0xFFDD as *u8).* = 2 } }
+pub fn now() -> u16 { return atomic { n } }
+# 印がなければ、ふつうの関数
+= 5
+fn irq() -> u8 { return 5 }
+fn main() { print("{irq()}") }
+# 29.2 割り込みの関数の中は、全体が `atomic { }` の中と同じ
+= 2
+atomic var n: u8
+fn twice() { atomic { n += 1
+ atomic { n += 1 } } }
+fn main() { twice()
+ print("{atomic { n }}") }
+# 29.3 `atomic var` は、`atomic { }` の中でだけ使う
+! 4 atomic
+atomic var n: u8
+fn main() {
+ atomic { n = 1 }
+ n = 2 }
+! 3 atomic
+atomic var n: u8
+fn main() {
+ print("{n}") }
+! 3 atomic
+atomic var n: [4]u8
+fn main() {
+ for x in n { } }
+! 3 atomic
+atomic var n: u8
+interrupt fn up() {
+ n += 1 }
+fn main() { up() }
+= 1
+atomic var n: u8
+interrupt fn up() { atomic { n += 1 } }
+fn main() { up()
+ print("{atomic { n }}") }
+= 6
+use other
+fn main() { atomic { other.n = 6 }
+ print("{atomic { other.n }}") }
+@ other
+pub atomic var n: u8
+! 3 atomic
+use other
+fn main() {
+ other.n = 6 }
+@ other
+pub atomic var n: u8
+# 抜け方によらず、割り込みは元に戻る
+= 4
+atomic var n: u8
+const TIMER = 0xFFDD as *u8
+interrupt fn irq() { unsafe { TIMER.* = 0x82 }
+ n += 1 }
+fn first() -> u8 { atomic { if n == 200 { return 1 } }
+ atomic { return 2 } }
+fn second() -> Option<u8> { let x = atomic { maybe()? }
+ return Some(x) }
+fn maybe() -> Option<u8> { return None }
+fn main() {
+ unsafe { TIMER.* = 2 }
+ var turns: u8 = first()
+ if let None = second() { turns += 1 }
+ loop { atomic { if turns == 3 { break } } }
+ while true { atomic { if turns == 4 { break }
+  turns += 1
+  continue } }
+ let now = atomic { n }
+ while atomic { n } == now {}
+ print("{turns}") }
+# 値になる。式の途中では、値1つだけ
+= 3 1 7
+atomic var n: u8 = 3
+fn one(a: u8, b: u8) -> u8 { return a - b }
+fn main() {
+ let a = atomic { n }
+ let b = one(atomic { n }, 2)
+ let c = atomic { let x = n * 2
+  x + 1 }
+ print("{a} {b} {c}") }
+! 4 part
+atomic var n: u8 = 3
+fn one(a: u8, b: u8) -> u8 { return a - b }
+fn main() {
+ let b = one(atomic { n += 1
+  n }, 2) }
+# クロージャは、貸すだけならブロックの中と同じ
+= 6
+atomic var n: u8
+fn each(s: []u8, f: &fn(u8)) { for c in s { f(c) } }
+fn main() {
+ atomic { each("abc", |c| { n += c - 'a' + 1 }) }
+ print("{atomic { n }}") }
+! 4 atomic
+atomic var n: u8
+fn each(s: []u8, f: &fn(u8)) { for c in s { f(c) } }
+fn main() {
+ each("abc", |c| { n += 1 }) }
+! 4 atomic
+atomic var n: u8
+fn main() {
+ var f: fn() -> u8 = zero
+ atomic { f = || n }
+ f() }
+fn zero() -> u8 { return 0 }
+# 29.4 そこを指すビューは、`atomic { }` の外に出せない
+! 4 escape
+atomic var a: [4]u8
+fn main() {
+ var p: []u8 = "x"
+ atomic { p = a[1..] }
+ print("{p[0]}") }
+! 3 escape
+atomic var a: [4]u8
+fn main() {
+ let p = atomic { &a[1] }
+ print("{p.*}") }
+! 3 escape
+atomic var a: [4]u8
+fn all() -> []u8 {
+ atomic { return a[..] } }
+fn main() { print("{all().len}") }
+! 4 escape
+atomic var a: [4]u8
+var kept: []u8
+fn main() {
+ atomic { kept = a[..] } }
+! 3 escape
+atomic var a: [4]u8
+struct S { s: []u8 }
+fn keep(x: &mut S) { atomic { x.s = a[..] } }
+fn main() { var x = S("")
+ keep(&mut x) }
+= 10 4
+atomic var a: [4]u8
+fn fill(s: []mut u8) -> usize { for p in &mut s { p.* = 2 }
+ return s.len }
+fn main() {
+ let n = atomic { let p = &mut a[1]
+  p.* = 3
+  fill(&mut a) }
+ var all: u8 = 2
+ atomic { for x in &a { all += x.* } }
+ print("{all} {n}") }
+# enumの中身への `ref` は、グローバル変数と同じで作れない（規則3）
+! 5 inside
+enum E { A(bool), B(u8, u8) }
+atomic var e: E
+fn main() {
+ atomic {
+  if let A(ref mut x) = e { x.* = true } } }
+# 29.5 ほかを指すものは入れられない
+! 1 atomic
+atomic var s: []u8
+fn main() { }
+! 2 atomic
+struct S { n: u8, f: Option<fn()> }
+atomic var s: S
+fn main() { }
+! 2 atomic
+var g: u8
+atomic var s: Option<&u8>
+fn main() { }
+= 0 2
+atomic var p: Option<*u8>
+enum E { A, B(u16, [..3]u8) }
+atomic var l: [2]E
+fn main() { let at = atomic { p == None }
+ atomic { l[1] = B(2, []) }
+ if let B(n, _) = atomic { l[1] } { print("{if at { 0 } else { 1 }} {n}") } }
+! 1 syntax
+atomic let n: u8 = 1
+fn main() { }
+# 29.6 `interrupt fn` の中で使えるのは、`atomic var` と `let` と `const`、ほかの `interrupt fn`
+! 3 interrupt
+var n: u8
+interrupt fn up() {
+ n += 1 }
+fn main() { up() }
+= 8
+let t: [2]u8 = [3, 5]
+const C = 1
+interrupt fn get(i: usize) -> u8 { return t[i * C] }
+fn main() { print("{get(0) + get(1)}") }
+! 3 interrupt
+fn other() { }
+interrupt fn up() {
+ other() }
+fn main() { up() }
+! 4 interrupt
+fn other() { }
+fn run(f: fn()) { f() }
+interrupt fn up() {
+ run(other) }
+fn main() { up() }
+! 3 interrupt
+interrupt fn put() { }
+interrupt fn up(f: fn()) {
+ f() }
+fn main() { up(put) }
+! 4 interrupt
+interrupt fn put() { }
+interrupt fn lent(f: &fn()) { f() }
+interrupt fn up(f: fn()) {
+ lent(&f) }
+fn main() { up(put) }
+= ab
+use con
+interrupt fn each(s: []u8, f: &fn(u8)) { for c in s { f(c) } }
+interrupt fn show(s: []u8) { each(s, &con.putc) }
+fn main() { show("ab") }
+! 2 interrupt
+interrupt fn up(n: u8) {
+ print("{n}") }
+fn main() { up(1) }
+! 3 interrupt
+var room: [8]u8
+interrupt fn up(b: []mut u8, n: u8) {
+ let _ = format(b, "{n}") }
+fn main() { up(&mut room, 1) }
+# ノードは作れない
+! 6 interrupt
+use arena
+var trees: arena.Arena
+struct Node { n: u8 } new trees
+interrupt fn read(n: Shared<Node>) -> u8 { return n.n }
+interrupt fn up() -> Shared<Node> {
+ return new Node(1) }
+fn main() { }
+! 3 node
+use arena
+atomic var trees: arena.Arena
+struct Node { n: u8 } new trees
+fn main() { }
+# 片付ける関数にも要る
+! 4 interrupt
+own struct F { n: u8 } drop close
+fn close(f: F) { let F(_) = f }
+interrupt fn up() {
+ let f = F(1) }
+fn main() { up() }
+= 1
+own struct F { n: u8 } drop close
+atomic var n: u8
+interrupt fn close(f: F) { let F(_) = f
+ atomic { n += 1 } }
+interrupt fn up() { let f = F(1) }
+fn main() { up()
+ print("{atomic { n }}") }
+# 自作のイテレータの `next` にも要る
+! 4 interrupt
+struct Up { n: u8 } next more
+fn more(u: &mut Up) -> Option<u8> { return None }
+interrupt fn up() {
+ for x in Up(1) { } }
+fn main() { up() }
+# 29.7 `interrupt fn` は、本体からもふつうに呼べる
+= 9
+interrupt fn twice(n: u8) -> u8 { return n * 2 }
+fn main() { let f = twice
+ print("{f(4) + 1}") }
+# 印は `fn` のすぐ前に書く
+! 1 syntax
+interrupt var n: u8
+fn main() { }
+# `atomic` と `interrupt` は、ほかの所ではふつうの名前
+= 3
+fn interrupt(atomic: u8) -> u8 { return atomic + 1 }
+fn main() { let interrupt = 2
+ print("{interrupt + 1}") }

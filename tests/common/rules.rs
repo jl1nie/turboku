@@ -33,6 +33,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("drop", &["what drops it"]),
     ("escape", &["outlive", "gone", "long", "ends before", "cannot put a view"]),
     ("inside", &["would lead into an enum"]),
+    ("atomic", &["write atomic { }", "an atomic var cannot hold"]),
     ("arena", &["has to be an arena", "there is no var"]),
     ("goeson", &["goes on with the line before"]),
     ("main", &["main is written", "only called by the system"]),
@@ -40,6 +41,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("from", &["has to say", "from"]),
     ("iterator", &["what gives the next one", "goes from an Option", "fn(&mut", "drop or next"]),
     ("large", &["larger than the address space"]),
+    ("interrupt", &["interrupt fn", "by the interrupt"]),
     ("lent", &["lent", "place of its own", "with an owner cannot be kept"]),
     ("lend", &["replace changes this", "write & and", "write &mut and", "write &mut in front", "write & alone"]),
     ("letgo", &["lets go of"]),
@@ -57,7 +59,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("pointer", &["Option<", "is 0"]),
     ("private", &["not pub", "which is not", "only the file"]),
     ("range", &["is outside the", "is more than the", "runs backwards", "ends behind the last"]),
-    ("syntax", &["expected", "needs a type", "belong in a loop", "do not chain"]),
+    ("syntax", &["goes before var", "goes right before fn", "expected", "needs a type", "belong in a loop", "do not chain"]),
     ("twice", &["matched twice", "must stand alone", "is never used"]),
     ("type", &["usize only", "expected", "must be bool", "differ", "cannot be used here", "u8", "?"]),
     ("unnamed", &["has no name here", "without a name"]),
@@ -69,6 +71,11 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("zeros", &["out of nothing"]),
 ];
 
+/// It has a function that an interrupt calls: that is for a board without a system.
+#[allow(dead_code)]
+pub fn bare(files: &[(String, String)]) -> bool {
+    files.iter().any(|f| f.1.contains("interrupt fn irq(") || f.1.contains("interrupt fn firq("))
+}
 pub fn all() -> Vec<Case> {
     // Those of the proofs are in the same form.
     let from = std::env::var("RULES").unwrap_or("tests/rules".into());

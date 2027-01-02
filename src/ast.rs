@@ -146,11 +146,15 @@ pub enum SK {
     Block(Block),
     /// unsafe { ... }: where pointers are followed and what is marked `unsafe` is used.
     Unsafe(Block),
+    /// atomic { ... }: no interrupt comes in between. Only there an `atomic var` is used.
+    Atomic(Block),
 }
 #[derive(Debug, Clone)]
 pub struct Func {
     /// Written `unsafe fn`: only `unsafe { }` may use it.
     pub bare: bool,
+    /// Written `interrupt fn`: an interrupt may call it, or is what calls it (`handler`).
+    pub interrupt: bool,
     /// What the program starts with: `main`, and what is around it when that gives a `Result`. Only the
     /// system calls it, so what it gets is there until the end.
     pub root: bool,
@@ -168,6 +172,15 @@ pub struct Func {
     pub line: u32,
     pub end_line: u32,
 }
+impl Func {
+    /// The interrupt that calls this one: then it is called by nobody else.
+    pub fn handler(&self) -> Option<&str> {
+        let n = self.name.rsplit('.').next().unwrap();
+        (self.interrupt && HANDLERS.contains(&n)).then_some(n)
+    }
+}
+/// The names of those that an interrupt calls.
+pub const HANDLERS: [&str; 2] = ["irq", "firq"];
 /// An item of a file.
 #[derive(Debug, Clone)]
 pub struct Top {
@@ -190,7 +203,8 @@ pub struct Room {
 #[derive(Debug, Clone)]
 pub enum Item {
     Func(Func),
-    Global { name: String, mutable: bool, ty: Option<TyE>, init: Option<Expr>, line: u32 },
+    /// `atomic`: shared with interrupts.
+    Global { name: String, mutable: bool, atomic: bool, ty: Option<TyE>, init: Option<Expr>, line: u32 },
     Const { name: String, ty: Option<TyE>, val: Expr, line: u32 },
     Struct { name: String, own: bool, params: Vec<String>, fields: Vec<(String, TyE)>, drop: Option<(String, u32)>, next: Option<(String, u32)>, room: Option<Room>, line: u32 },
     /// `common`: fields that all variants have, before their own values. `room`: what gives the

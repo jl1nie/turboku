@@ -10,13 +10,15 @@
 //!   of it holds (`goal`).
 //! - A loop that cleans up only if it ends by itself does that where it ends by itself: so no variable has to remember
 //!   whether something was given away.
+//! - An `atomic { }` is a variable that is there as long as it is, and an `atomic var` what a function gives that looks
+//!   at this variable (`atomic`): so no view of it stays longer, by the rules that are there anyway.
 //! - A closure is a function that gets the variables from outside first.
 //! - A change of a list that is none of `push`, `pop` and `clear` is `last`, which changes all of it.
 use super::lang::{BITS, SIZE, Block, Exp, Fn, Node, Op, Place, Prog, Sig, Stmt, Ty, Var, X};
 use super::uses::{Changes, Uses};
 use crate::ast::{BinOp, Lend, UnOp};
 use crate::ir::V;
-use crate::sema::{FnCx, FnTy, Kind, TE, TEK, TS, Ty as T, subst};
+use crate::sema::{HELD, FnCx, FnTy, Kind, TE, TEK, TS, Ty as T, subst};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -33,6 +35,8 @@ enum Key {
     /// What cleans up all elements of an array of this type.
     Ends(Ty),
     Global(usize),
+    /// What gives an `atomic var`, by the type of the variable that stands for the `atomic { }`.
+    Atomic(usize, Ty),
     /// A text of this length.
     Text(u32),
     Node(bool, usize),
@@ -93,6 +97,8 @@ struct Unfold<'a, 'b, 'c> {
     at: HashMap<V, Place>,
     /// A pointer of the compiler to elements is all of them, and this says where among them it is.
     off: HashMap<V, X>,
+    /// The `atomic { }` around.
+    held: Option<X>,
     /// What is read only says how far something goes that has begun.
     counts: bool,
     /// See `still`.
@@ -125,7 +131,7 @@ pub(crate) fn all(f: &FnCx, body: &[TS], me: usize, flags: &HashSet<V>, c: &mut 
     let sig = &f.cx.sigs[me];
     let params: Vec<V> = (0..f.vars.len()).filter(|v| f.vars[*v].param && f.vars[*v].level == 0).collect();
     let mut u = Unfold {
-        f, c, me, who: &who, later: &later, idle: &idle, flags, uses: Uses::default(), vars: vec![], at: HashMap::new(), off: HashMap::new(), counts: false, quiet: false, alias: HashMap::new(), halves: HashMap::new(), named: HashSet::new(), out: vec![], line: 0, brk: &brk, ret: Ty::Unit,
+        f, c, me, who: &who, later: &later, idle: &idle, flags, uses: Uses::default(), vars: vec![], at: HashMap::new(), off: HashMap::new(), held: None, counts: false, quiet: false, alias: HashMap::new(), halves: HashMap::new(), named: HashSet::new(), out: vec![], line: 0, brk: &brk, ret: Ty::Unit,
         after: vec![], made: vec![],
     };
     u.uses = u.who.of(body);
@@ -258,7 +264,7 @@ fn conditions(c: &TE) -> Option<Vec<&TE>> {
     go(c, &mut out).then_some(out)
 }
 /// All expressions and blocks right inside of a statement.
-pub(super) fn inside(s: &TS) -> (Vec<&TE>, Vec<&[TS]>) {
+pub(crate) fn inside(s: &TS) -> (Vec<&TE>, Vec<&[TS]>) {
     match s {
         TS::Update(a, b) | TS::Init(a, b) | TS::Set(a, b) => (vec![a, b], vec![]),
         TS::Expr(a) | TS::Take(a, _) => (vec![a], vec![]),
@@ -275,7 +281,7 @@ pub(super) fn inside(s: &TS) -> (Vec<&TE>, Vec<&[TS]>) {
     }
 }
 /// The expressions right inside of one.
-pub(super) fn parts(e: &TE) -> Vec<&TE> {
+pub(crate) fn parts(e: &TE) -> Vec<&TE> {
     match &e.k {
         TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) | TEK::Func(_) | TEK::Closure(_) | TEK::At(_) | TEK::Is(..) | TEK::Empty => vec![],
         TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a, _) | TEK::Plain(a) | TEK::Half(a, _) | TEK::Panic(a) | TEK::Do(_, a) => vec![a],
@@ -510,6 +516,25 @@ impl<'a> Unfold<'a, '_, '_> {
         }))
     }
 
+    /// `fn(&Held) -> &mut T from` it, and where that leads.
+    fn atomic(&mut self, n: usize) -> Place {
+        let h = self.held.expect("an atomic var is used in atomic { } only");
+        let to = Ty::Ref(false, Rc::new(self.vars[h].ty.clone()));
+        let g = self.global(n);
+        let ret = Ty::Ref(true, Rc::new(self.pty(&g)));
+        let f = self.id(Key::Atomic(n, to.clone()), |u| {
+            let sig = Sig { params: vec![to.clone()], ret: ret.clone(), src: vec![0] };
+            let var = |ty: &Ty| Var { ty: ty.clone(), name: None, stands: false, line: 0 };
+            let body = vec![(0, Stmt::Decl(1)), (0, Stmt::Set(Place::Var(1), Exp::Lend(true, g))), (0, Stmt::Ret(1))];
+            let id = u.new_fn(sig);
+            u.made.push((id, Fn { params: vec![0], ret: ret.clone(), src: vec![0], body, vars: vec![var(&to), var(&ret)], around: 0 }));
+            id
+        });
+        let h = self.tmp(to, Exp::Lend(false, Place::Var(h)));
+        let p = self.tmp(ret, Exp::Call(f, vec![h]));
+        Place::Deref(Box::new(Place::Var(p)))
+    }
+
     // ---- Variables ----
 
     fn var(&mut self, ty: Ty, v: Option<V>) -> X {
@@ -553,6 +578,9 @@ impl<'a> Unfold<'a, '_, '_> {
         self.named.insert(x);
         self.push(Stmt::Decl(x));
         self.at.insert(v, Place::Var(x));
+        if self.f.vars[v].name == HELD {
+            self.held = Some(x)
+        }
         x
     }
     /// What `f` unfolds, as a block of its own.
@@ -618,6 +646,7 @@ impl<'a> Unfold<'a, '_, '_> {
                     Place::Var(x)
                 }
             },
+            TEK::Global(n) if self.f.cx.atomic.contains(n) => self.atomic(*n),
             TEK::Global(n) => self.global(*n),
             TEK::Field(a, n) => {
                 let t = self.f.res(&a.ty);
@@ -1381,7 +1410,7 @@ impl<'a> Unfold<'a, '_, '_> {
         let params = inner.iter().map(|x| x.ty.clone()).chain(s.params.iter().cloned()).collect();
         let f = self.id(Key::Closure(self.me, n), |u| {
             let id = u.new_fn(Sig { params, ret: s.ret.clone(), src: src.clone() });
-            let mut v = Unfold { vars: inner, at, off: HashMap::new(), counts: false, quiet: false, alias: HashMap::new(), halves: HashMap::new(), uses, ret: s.ret.clone(), out: vec![], after: vec![], made: vec![], named: HashSet::new(), f: u.f, c: &mut *u.c, me: u.me, who: u.who, later: u.later, idle: u.idle, flags: u.flags, line: u.line, brk: u.brk };
+            let mut v = Unfold { vars: inner, at, off: HashMap::new(), held: None, counts: false, quiet: false, alias: HashMap::new(), halves: HashMap::new(), uses, ret: s.ret.clone(), out: vec![], after: vec![], made: vec![], named: HashSet::new(), f: u.f, c: &mut *u.c, me: u.me, who: u.who, later: u.later, idle: u.idle, flags: u.flags, line: u.line, brk: u.brk };
             let mut ps: Vec<X> = (0..m).collect();
             for (p, t) in u.f.clos[n].params.iter().zip(&s.params) {
                 let x = v.var(t.clone(), Some(*p));
@@ -1474,7 +1503,7 @@ impl<'a> Unfold<'a, '_, '_> {
                 self.line = self.f.vars[*v].line;
                 let t = self.vty(*v);
                 let x = self.decl(*v, t.clone());
-                if arrays(&t) && t.starts() {
+                if (arrays(&t) || self.f.vars[*v].name == HELD) && t.starts() {
                     self.push(Stmt::Set(Place::Var(x), Exp::Start(t)))
                 }
             }
