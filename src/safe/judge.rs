@@ -112,13 +112,24 @@ enum At {
 }
 /// Where a reference may lead. `deep`: to something with references in it, or that is not known. Without it, it leads
 /// to something without references; to a global variable it may lead to any thing then, but nobody writes references
-/// by way of it.
+/// by way of it. `w`: references may be written by way of it. Without it there is an `&` on the way, or it leads to
+/// something without references: what lies there is looked at, and stays.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct Root {
     at: At,
     deep: bool,
+    w: bool,
 }
-const STAT: Root = Root { at: At::Stat, deep: false };
+const STAT: Root = Root { at: At::Stat, deep: false, w: false };
+impl Root {
+    fn new(at: At) -> Root {
+        Root { at, deep: true, w: true }
+    }
+    /// It is only looked at by that way.
+    fn calm(self) -> Root {
+        if self.at == At::Stat { STAT } else { Root { w: false, ..self } }
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Step {
@@ -152,7 +163,7 @@ type Ctx = BTreeMap<X, St>;
 
 /// All of them lead to something without references.
 fn flat(rs: &[Root]) -> Vec<Root> {
-    union(rs.iter().map(|r| Root { deep: false, ..*r }), vec![])
+    union(rs.iter().map(|r| Root { deep: false, w: false, ..*r }), vec![])
 }
 /// The roots of a value of this type.
 fn of_val(t: &Ty, rs: Vec<Root>) -> Vec<Root> {
@@ -163,7 +174,7 @@ fn of_val(t: &Ty, rs: Vec<Root>) -> Vec<Root> {
     } else if t.stores() {
         rs
     } else {
-        union(rs.into_iter().map(|r| if r.at == At::Stat { STAT } else { r }), vec![])
+        union(rs.into_iter().map(Root::calm), vec![])
     }
 }
 /// The roots of a place of this type.
@@ -224,7 +235,7 @@ impl Pi {
 }
 /// Any place in global variables or nodes.
 fn stat_pi(t: &Ty, w: bool) -> Pi {
-    Pi { ty: t.clone(), rs: of_place(t, &[Root { at: At::Stat, deep: true }]), w, x: None, way: vec![], ls: vec![], free: true, shut: false }
+    Pi { ty: t.clone(), rs: of_place(t, &[Root::new(At::Stat)]), w, x: None, way: vec![], ls: vec![], free: true, shut: false }
 }
 impl Place {
     /// The variables that say which element, and which node.
@@ -387,11 +398,13 @@ impl Judge<'_> {
     fn conts(&self, a: &Ctx, rs: &[Root]) -> Vec<Root> {
         let mut out = vec![];
         for r in rs.iter().filter(|r| r.deep || r.at == At::Stat) {
-            out = match r.at {
-                At::Loc(y) => union(self.has(a, y).0, out),
-                At::Par(p) | At::Past(p) => union([Root { at: At::Past(p), deep: true }, STAT], out),
-                At::Stat => union([*r], out),
-            }
+            let there = match r.at {
+                At::Loc(y) => self.has(a, y).0,
+                At::Par(p) | At::Past(p) => vec![Root::new(At::Past(p)), STAT],
+                At::Stat => vec![*r],
+            };
+            // Behind an `&` nothing can be written.
+            out = union(there.into_iter().map(|s| if r.w { s } else { s.calm() }), out)
         }
         out
     }
@@ -410,7 +423,7 @@ impl Judge<'_> {
         match p {
             Place::Var(x) => {
                 let t = self.ty(*x);
-                Pi { ty: t.clone(), rs: of_place(t, &[Root { at: At::Loc(*x), deep: true }]), w: true, x: Some(*x), way: vec![], ls: vec![], free: false, shut: false }
+                Pi { ty: t.clone(), rs: of_place(t, &[Root::new(At::Loc(*x))]), w: true, x: Some(*x), way: vec![], ls: vec![], free: false, shut: false }
             }
             Place::Glob(g) => stat_pi(&self.p.globs[*g].0, self.p.globs[*g].1),
             Place::Fld(p, b) => {
@@ -536,9 +549,17 @@ impl Judge<'_> {
     }
     /// The value of a variable: a copy, or the variable is gone.
     fn take(&self, a: &mut Ctx, x: X) -> Given {
-        let (rs, ls) = self.has(a, x);
+        let (mut rs, ls) = self.has(a, x);
         let t = self.ty(x).clone();
+        if self.ends.get() && self.owned(x) {
+            self.line.set(self.f.vars[x].line)
+        }
         self.lost(&ls, x);
+        if self.owned(x) && rs.iter().any(|r| r.at == At::Loc(x)) {
+            rs.retain(|r| r.at != At::Loc(x));
+            // A function that got a `&mut` of a `&mut` of it can have put that there.
+            self.wrong(1, format!("{} is given away, and what goes with it may look at it", self.name(x)))
+        }
         if t.again() { self.touch(a, Some(x), &[], false, true) } else { self.give(a, x) }
         Given { rs: of_val(&t, rs), ls, ty: t }
     }
@@ -578,12 +599,12 @@ impl Judge<'_> {
     }
     /// These roots can be kept in such a place: `Par` and `Past` only what was there already, and what stays anyway.
     fn can_keep(&self, rs: &[Root], r: &Root, node: bool) {
-        if !r.deep {
+        if !r.deep || !r.w {
             return;
         }
         let fits = |s: &Root| match r.at {
             At::Loc(_) => true,
-            At::Par(p) | At::Past(p) => *s == STAT || s.at == At::Past(p) && self.stores(p),
+            At::Par(p) | At::Past(p) => self.stores(p) && (*s == STAT || s.at == At::Past(p)),
             At::Stat => s.at == At::Stat,
         };
         for s in rs.iter().filter(|s| !fits(s)) {
@@ -596,7 +617,7 @@ impl Judge<'_> {
         }
     }
     fn add_to(&self, a: &mut Ctx, rs: &[Root], ls: &[Loan], to: &[Root]) {
-        for r in to.iter().filter(|r| r.deep) {
+        for r in to.iter().filter(|r| r.deep && r.w) {
             if let At::Loc(y) = r.at && let Some(St::Has(qs, ks)) = a.get_mut(&y) {
                 *qs = union(rs.iter().copied(), std::mem::take(qs));
                 *ks = union(ls.iter().cloned(), std::mem::take(ks))
@@ -667,7 +688,7 @@ impl Judge<'_> {
         let args: Vec<Arg> = l.iter().map(|g| self.arg_of(a, &g.ty, &g.rs, &g.ls)).collect();
         // What `Par` and the global variables lead to was seen to when that was given.
         let more: Vec<Arg> = l.iter().filter(|g| g.ty.is_fn()).flat_map(|g| {
-            let each: Vec<Root> = g.rs.iter().copied().filter(|r| r.deep && matches!(r.at, At::Loc(_) | At::Past(_))).collect();
+            let each: Vec<Root> = g.rs.iter().copied().filter(|r| r.deep && r.w && matches!(r.at, At::Loc(_) | At::Past(_))).collect();
             each.into_iter().map(|r| self.arg_of(a, &Ty::Ref(true, Rc::new(g.ty.clone())), &[r], &g.ls)).collect::<Vec<_>>()
         }).collect();
         for x in args.iter().chain(&more).filter(|x| x.puts()) {
@@ -675,7 +696,7 @@ impl Judge<'_> {
             all.iter().for_each(|r| self.can_keep(&x.b, r, false));
             self.add_to(a, &x.b, &x.ks, &all)
         }
-        let (mut rs, mut ls) = (vec![Root { at: At::Stat, deep: true }], vec![]);
+        let (mut rs, mut ls) = (vec![Root::new(At::Stat)], vec![]);
         for x in f.src.iter().filter_map(|n| args.get(*n)) {
             rs = union(x.all(), rs);
             ls = union(x.ls.iter().cloned(), ls)
@@ -812,7 +833,7 @@ impl Judge<'_> {
                     self.odd("a node with an owner")
                 }
                 if !g.ty.plain() {
-                    self.can_keep(&g.rs, &Root { at: At::Stat, deep: true }, true)
+                    self.can_keep(&g.rs, &Root::new(At::Stat), true)
                 }
                 let Exp::New(n, ..) = e else { unreachable!() };
                 Given::plain(Ty::Node(*n))
@@ -1158,7 +1179,7 @@ fn in_node(p: &Place) -> bool {
 /// What the rules say against this function.
 pub(crate) fn judge(p: &Prog, f: &Fn) -> Vec<Mistake> {
     let j = Judge { p, f, line: Cell::new(0), ends: Cell::new(false), quiet: Cell::new(false), said: RefCell::default() };
-    let start = f.params.iter().enumerate().map(|(i, x)| (*x, St::Has(of_val(j.ty(*x), vec![Root { at: At::Par(i), deep: true }]), vec![]))).collect();
+    let start = f.params.iter().enumerate().map(|(i, x)| (*x, St::Has(of_val(j.ty(*x), vec![Root::new(At::Par(i))]), vec![]))).collect();
     let o = j.block(start, &f.body);
     if o.brk.is_some() || o.cont.is_some() {
         j.odd("a break outside of a loop")

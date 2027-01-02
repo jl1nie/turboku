@@ -578,11 +578,6 @@ impl FnCx<'_> {
         if own {
             return err(base.line, "the elements have owners and are not copied; write 'for x in &...'");
         }
-        if let Src::Items(_, t, _, 0) = &c.src
-            && (self.agg(t) && !t.pair() || matches!(**t, Ty::Struct(..)))
-        {
-            return err(base.line, "the elements are not copied; write 'for x in &...', or (&...) in front of a chain");
-        }
         Ok(Some(c))
     }
     fn other(&mut self, args: &[Expr], line: u32, out: &mut Vec<TS>) -> Res<Cursor> {

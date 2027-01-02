@@ -1,0 +1,238 @@
+# ファジング(verify/core と比べる)が見つけた形
+# 26.1 片付けも、貸した先の先をもう一度使う
+! 9 borrow
+enum E { A([]u8), B(u8, u8) }
+own struct O { f: &mut &[]u8 } drop c
+fn c(o: O) { print("{o.f.*.*}")
+ let O(_) = o }
+fn main() { var e = A("abc")
+ if let A(ref t) = e {
+ var s: &[]u8 = t
+ var x = O(&mut s)
+ e = B(1, 2) } }
+# 26.1 クロージャが外のリストを短くするのも、変更に数える
+! 6 borrow
+fn run(f: &fn()) { f() }
+fn main() {
+ var x: [2][..3][]u8
+ let _ = x[0].push("a")
+ let y = &x[0][0]
+ run(|| { x[0].clear() })
+ print("{y.*}") }
+# 26.3 リストの中への参照は、ノードの中からもグローバルの中からも作れない
+! 8 inside
+use arena
+var trees: arena.Arena
+struct N { f: [..3][]u8 } new trees
+fn main() { arena.start(&mut trees, 100)
+ var l: [..3][]u8
+ let _ = l.push("a")
+ let x = new N(l)
+ let y = &x.f[0]
+ x.f.clear()
+ print("{y.*}") }
+# 26.2 `&` や `[]` の先のリストは、添字でも変えない
+! 1 constant
+fn f(x: [][..3]u8) { x[0][0] = 57 }
+fn main() { }
+# 26.1 リストの要素の `[]mut` を通して書いても、要素を見ているものには変更
+! 5 borrow
+fn main() { var b: [2]u8
+ var x: [..3][]mut u8
+ let _ = x.push(&mut b[..])
+ let y: &[]mut u8 = &x[0]
+ x[0][1] = 70
+ print("{y[1]}") }
+# 26.2 自分のリストの全部や一部を、変えるために貸す
+= 
+fn main() { var l: [..3]u8
+ let _ = l.push(1)
+ var y: []mut u8 = &mut l[..]
+ y[0] = 2 }
+# 26.3 要素がリストのスライスを切っても、リストの中へは入らない
+= 
+fn f(x: [][..3]bool) -> usize { let y = x[1..]
+ return y.len }
+fn main() { }
+# 26.3 自分の変数からなら、リストのリストの中へも入れる
+= x
+fn main() { var l: [..3][..3]bool
+ var i: [..3]bool
+ let _ = i.push(true)
+ let _ = l.push(i)
+ var y: &bool = &l[0][0]
+ if y.* { print("x") } }
+# 26.6 読むだけの変数を2つ使うクロージャは、片方がもう片方を見ていてもよい
+= abcabc
+fn run(f: &fn()) { f() }
+fn main() { var x: []u8 = "abc"
+ let y: Option<&[]u8> = Some(&x)
+ run(|| { print("{x}")
+  if let Some(t) = y { print("{t.*}") } }) }
+# 26.2 `&` の先には何もしまえないので、`&mut &O` を渡しても持ち主は変わらない
+= 
+own struct O { f: []u8 } drop c
+fn c(o: O) { let O(_) = o }
+fn g(a: &mut &O) { }
+fn main() { var b = O("abc")
+ var r = &b
+ let y = &r.f
+ if y.len > 9 { print("{y.*}") } else { g(&mut r) } }
+# 26.5 リストの要素の要素も、自分の変数の中
+! 6 escape
+fn test() -> &mut u8 from static {
+ var x: [..3][..3]u8
+ var i: [..3]u8
+ let _ = i.push(7)
+ let _ = x.push(i)
+ return &mut x[0][0]
+}
+fn main() { let r = test()
+ print("{r.*}") }
+! 6 escape
+fn id(a: &u8) -> &u8 { return a }
+fn test(k: &mut Option<&u8>) {
+ var b: [2][..3]u8
+ let _ = b[0].push(7)
+ var x: []mut [..3]u8 = &mut b[..]
+ k.* = Some(id(&x[0][0]))
+}
+fn main() { var k: Option<&u8> = None
+ test(&mut k)
+ if let Some(r) = k { print("{r.*}") } }
+# 26.1 片付ける物の中を貸したまま返せない
+! 4 borrow
+own struct O { f: []mut u8 } drop c
+fn c(o: O) { o.f[0] = 9
+ let O(_) = o }
+fn test(x: O) -> []mut u8 from x { return &mut x.f[..1] }
+fn main() { var b: [2]u8
+ b[0] = 1
+ let r = test(O(&mut b))
+ print("{r[0]}") }
+! 4 inside
+struct S { f: [..3][]u8 }
+var g: S
+fn main() { let _ = g.f.push("a")
+ var y: &mut []u8 = &mut g.f[0]
+ y.* = "b" }
+! 3 inside
+var g: [..3][]u8
+fn main() { let _ = g.push("a")
+ var y: &mut []u8 = &mut g[0]
+ y.* = "b" }
+# 26.2 `[]mut` の中の `[]mut` は、その先へ書ける
+= 
+fn test(x: [..3][]mut []mut u8) { var y: []mut u8 = &mut x[0][0][..]
+ y[0] = 1 }
+fn main() { }
+# 26.2 クロージャの中のクロージャから、外の引数の先へ書ける
+= 
+fn run(f: &fn()) { f() }
+fn test(x: []mut []u8) { run(|| { run(|| { x[0] = "ii" }) }) }
+fn main() { }
+# 引数の参照を enum に入れる
+= 
+fn test(x: u8) { var y: Option<&u8> = { Some(&x) } }
+fn main() { var b: u8 = 1
+ test(b) }
+# 26.1 見ている元が変わった own struct は、分けるのにも使えない
+! 5 borrow
+own struct O { f: &[]u8, g: u8 } drop c
+fn c(o: O) { let O(_, _) = o }
+fn main() { var e: []u8 = "abc"
+ var o = O(&e, 5)
+ e = "z"
+ let O(_, g) = o
+ print("{g}") }
+# 18.4 `for x in xs` は、構造体、配列、enum の要素も写して渡す
+= 1
+struct S { f: u8, g: u8 }
+fn main() { var x: [3]S
+ x[0] = S(1, 2)
+ for y in x[..1] { print("{y.f}") } }
+= 1 23 4351792536450 11 32 01 13 4true
+struct S { f: u8, g: u16 }
+enum E { A(u8), B(S) }
+let t: [2][3]u8 = [[1, 2, 3], [4, 5, 6]]
+fn main() { var x: [3]S
+ x[0] = S(1, 2)
+ x[1] = S(3, 4)
+ x[2] = S(0, 0)
+ for y in x[..2] { print("{y.f} {y.g}") }
+ for y in x { var z = y
+  z.g += 1
+  print("{z.g}") }
+ var e: [2]E
+ e[0] = A(7)
+ e[1] = B(S(8, 9))
+ for v in e { match v { A(n) => print("{n}"), B(s) => print("{s.g}") } }
+ for r in t { print("{r[1]}") }
+ for r in t.map(|r| r[2]) { print("{r}") }
+ for s in x.filter(|s| s.f > 1) { print("{s.g}") }
+ var l: [..3]S
+ let _ = l.push(S(5, 6))
+ for s in l { print("{s.f}") }
+ for (i, s) in x.enumerate() { print("{i} {s.f}") }
+ for (a, b) in x.zip(t) { print("{a.f} {b[0]}") }
+ print("{x.any(|s| s.f == 3)}") }
+= 019,119,219,0119,1219,1;2;3;4;5;6;210 24
+struct S { f: u8, g: u16, h: [3]u8 }
+enum E { A(u8), B(S) }
+let t: [2][3]u8 = [[1, 2, 3], [4, 5, 6]]
+fn sum(s: &S) -> u16 { return s.g + u16(s.h[2]) }
+fn run(f: &fn()) { f() }
+fn main() { var x: [3]S
+ var h: [3]u8
+ h[1] = 8
+ h[2] = 9
+ for i in 0..3 { x[i] = S(u8(i), 10, h) }
+ for y in x { run(|| { print("{y.f}{sum(&y)},") }) }
+ for (i, y) in x[1..].enumerate() { run(|| { print("{i}{y.f}{sum(&y)},") }) }
+ for r in t { for c in r { print("{c};") } }
+ for y in x.rev() { print("{y.f}") }
+ let m = x.map(|s| s.h).fold(0, |a, h| a + h[1])
+ print(" {m}") }
+# 26.2 写した `&S` の変数を `&mut` で渡しても、元の先は変わらない
+= 33
+struct S { v: u8 }
+fn g(x: &mut &S) { x.* = x.* }
+fn h(p: &S) { var r = p
+ g(&mut r)
+ print("{r.v}") }
+fn k(p: &mut S) { var r: &S = &p.*
+ g(&mut r)
+ print("{r.v}") }
+fn main() { var s = S(3)
+ h(&s)
+ k(&mut s) }
+= 
+own struct O { a: [2]u8, v: []u8 } drop end
+fn end(o: O) { let O(a, v) = o
+ if v.len > 0 { print("{v[0]}") } }
+fn g(x: &mut &O) { x.* = x.* }
+fn main() { var a: [2]u8
+ var b = O(a, "")
+ var r = &b
+ g(&mut r) }
+# 26.1 `&mut &mut` を渡した先は、持ち主を自分の中を見る形にできる。片付けられない
+! 6 moved
+own struct O { a: [2]u8, v: []u8 } drop end
+fn end(o: O) { let O(a, v) = o
+ if v.len > 0 { print("{v[0]}") } }
+fn g(x: &mut &mut O) { x.*.v = x.*.a[..] }
+fn main() { var a: [2]u8
+ var b = O(a, "")
+ var r = &mut b
+ g(&mut r) }
+# 26.5 `&mut &mut` を通しても、なくなる変数の中は外へ出ない
+! 1 escape
+fn g(x: &mut &mut []u8, y: &mut []u8) { x.*.* = y.* }
+fn f(p: &mut []u8) { var q = p
+ var a: [3]u8
+ a[0] = 7
+ var s: []u8 = a[..]
+ g(&mut q, &mut s) }
+fn main() { var t: []u8 = "abc"
+ f(&mut t)
+ print("{t[0]}") }

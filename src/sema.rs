@@ -2886,8 +2886,9 @@ impl<'a> FnCx<'a> {
                     }
                     (self.declare(var, Ty::Lent(t.clone(), *by_ref == Lend::Write), false, line), None)
                 } else {
-                    if self.agg(&t) && !t.pair() || matches!(*t, Ty::Struct(..)) {
-                        return err(line, format!("the elements are not copied; write 'for {var} in &...'"));
+                    let x = self.res(&t);
+                    if self.cx.own(&x) || self.cx.solo(&x) {
+                        return err(line, format!("the elements have owners and are not copied; write 'for {var} in &...'"));
                     }
                     let p = self.declare(&format!("{var}$p"), Ty::Ptr(t.clone()), false, line);
                     (p, Some(self.declare(var, (*t).clone(), false, line)))
@@ -3376,7 +3377,7 @@ impl<'a> FnCx<'a> {
                         _ => te(TEK::Index(Box::new(a), Box::new(i), false), (*t).clone()),
                     },
                     Ty::List(..) => self.item(a, i),
-                    Ty::Slice(t, _) => {
+                    Ty::Slice(t, m) => {
                         if let Some(v) = self.sure(&i)
                             && !(0..65535).contains(&if matches!(i.k, TEK::Int(_)) { v } else { Ty::U16.cut(v) })
                         {
@@ -3385,7 +3386,7 @@ impl<'a> FnCx<'a> {
                         // Its address and its length belong together, whatever the index does.
                         let (a, again) = if !a.calls() && !i.calls() || matches!(a.k, TEK::Local(v) if !self.moves_on(v, &[&i])) { (a.clone(), a) } else {
                             let mut first = vec![];
-                            let v = self.fresh_var(a, Ty::Slice(t.clone(), false), line, &mut first);
+                            let v = self.fresh_var(a, Ty::Slice(t.clone(), m), line, &mut first);
                             (after(first, v.clone()), v)
                         };
                         let i = below(i, made(TEK::Half(Box::new(again), false), Ty::U16, line), false);
@@ -4846,11 +4847,15 @@ impl<'a> FnCx<'a> {
                         let start = self.pre.len();
                         self.part(*v, me.clone(), a.line)?;
                         body = self.pre.split_off(start)
+                    } else if self.agg(&t) {
+                        let te = |k, ty| TE { k, ty, line: a.line };
+                        let from = te(TEK::Deref(Box::new(te(TEK::Local(*p), Ty::Ptr(t.clone())))), (*t).clone());
+                        body = self.low_block(&[TS::Init(te(TEK::Local(*v), (*t).clone()), from)])?
                     } else {
                         body.push(S::Set(*v, Ex::load(tw, me.clone())))
                     }
                 }
-                for v in [Some(*p), *v].into_iter().flatten().filter(|v| self.caught[*v].is_some() && !self.vars[*v].ty.pair()) {
+                for v in [Some(*p), *v].into_iter().flatten().filter(|v| self.caught[*v].is_some() && !self.agg(&self.vars[*v].ty)) {
                     body.push(self.keep(v))
                 }
                 body.extend(self.low_block(b)?);
