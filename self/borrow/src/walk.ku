@@ -60,6 +60,7 @@ const SLICE: u8 = 9
 const MEMORY: u8 = 11
 const TO_READ: u8 = 32          // of a slice: it is a function that is lent
 const VIEWS: u8 = 64
+const BIG: u8 = 14               // of MEMORY, and of an enum of three bytes
 const HALF: u8 = 64             // of a PTR: where a slice begins; and 32 when that may change
 const TURNS: u8 = 16            // what it leads to has values that may become of another kind
 const OWNS: u8 = 128
@@ -274,7 +275,7 @@ fn holds(v: Shared<event.Var>) {
 }
 
 // A slice, a reference, or what has one in it.
-fn views(t: u8) -> bool { return t & KIND == SLICE || t & (KIND | VIEWS) == MEMORY | VIEWS || t & (KIND | HALF) == PTR | HALF }
+fn views(t: u8) -> bool { return t & KIND == SLICE || t & (BIG | VIEWS) == 10 | VIEWS || t & (KIND | HALF) == PTR | HALF }
 fn pointer(t: u8) -> bool { return t & KIND == PTR }
 fn ref(t: u8) -> bool { return t & LED == LED }
 // Where a Shared of this type leads: to some node, and nobody knows which.
@@ -644,6 +645,8 @@ fn drop(op: u8) {
     ex(op)
     top = was
 }
+// A `&mut T`: who gets it changes what is there.
+fn to_change(t: u8) -> u8 { return u8(t & (KIND | HALF | 32) == PTR | HALF | 32) }
 // An address as a value: who has it looks at what is there.
 var lent_in: Option<Shared<event.Var>> // what was lent last is in this one, or behind it
 fn lend(t: u8) -> u8 {
@@ -676,7 +679,7 @@ fn lend(t: u8) -> u8 {
         Solid(_) => solid = true
         _ => {}
     }
-    if made { push(it.of, it.part, event.LOOKS) }
+    if made { push(it.of, it.part, to_change(t)) }
     return t
 }
 fn through(p: &Place, how_: u8) {
@@ -991,7 +994,7 @@ fn one(first: Option<Shared<Arg>>, what: u16, done: bool) {
 var last_call: u16             // which function
 // The function gets an address.
 fn lent_to_it(a: Shared<Arg>, u: u8) {
-    a.how = u8(u & (HALF | 32) == 32)
+    a.how = u8(u & 32 != 0)
     if a.how != 0 && source == LEND && let Some(v) = lent_in { foreign(v, true) }
     a.leads = made || a.how != 0 || source == LEND && a.from != a.to
     let Local(v) = it.of else { return }
@@ -1020,8 +1023,8 @@ fn argument() -> Shared<Arg> {
     if is_closure(u) && passed == 0xffff { passed = whom() }
     let a = new Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed, None)
     if pointer(u) { lent_to_it(a, u) }
-    // Of what is lent only the address was taken: it counts from the call on.
-    if a.from != top && !(pointer(u) && made) {
+    // Of a large value only the address was taken: it counts from the call on.
+    if a.from != top && !(pointer(u) && u & HALF == 0 && made) {
         let v = named(was, a.how)
         if led(u) { v.ty = u }
         a.v = Some(v)
@@ -1200,8 +1203,8 @@ fn begins(v: Shared<event.Var>, from: u8, whole: bool) {
     }
     if v.how & event.TRACKED != 0 {
         var h = how(v.ty)
-        // What is done through a pointer counts where it is done.
-        if pointer(v.ty) { h = event.LOOKS }
+        // What is done through a pointer counts where it is done, unless somebody has it by name.
+        if pointer(v.ty) { h = if v.name == names.NOBODY { event.LOOKS } else { to_change(v.ty) } }
         if reading && h == event.WRITES && v.name == names.NOBODY { h = event.LOOKS }
         // A parameter goes to where closures find it: it is still the same one.
         if v.off != names.NOBODY && top != from && let Value(w) = stack[from].of { v.no = w.no }

@@ -1436,6 +1436,7 @@ fn gets_one(s: Shared<fr.St>) {
 // How many are in a list changes: one more, which was put there just now, one less, or none.
 fn length(e: Shared<fr.Node>) {
     if e.op == fr.ADD { return }
+    if it.how & MAY == 0 { wrong(TO_READ) }
     if e.op == fr.SUB {
         // The last one is taken out: what it has must not look at the list.
         it.ty = sy.to(it.ty)

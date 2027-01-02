@@ -256,7 +256,7 @@ fn type(ty: u8) {
     match sy.width(t) {
         1 => b(sy.U8 | o)
         2 => b(sy.U16 | o)
-        3 => b(SMALL | o)
+        3 => b(SMALL | o | (if views(t) { 64 | turns(t) } else { 0 }))
         4 => if k == sy.CLO { b(SLICE | 32) } else { b(SLICE | (if sy.n(t) == 2 { 96 } else { u8(sy.n(t)) << 6 }) | turns(t)) }
         _ => {
             if views(t) { o |= 64 | turns(t) }

@@ -417,7 +417,7 @@ pub fn passes(x: Shared<fr.Node>, t: u8) -> Shared<fr.Node> {
 // The address of `e` for a parameter.
 pub fn goes_to(e: Shared<fr.Node>, how: u8) -> Shared<fr.Node> {
     let a = make.address(e)
-    a.ty = sy.make(sy.PTR, e.ty, 0, u16(how == sy.READ) * 3 + 1)
+    a.ty = sy.make(sy.PTR, e.ty, 0, u16(how == sy.READ) * 5 + 1)
     return a
 }
 // A reference goes where another is wanted: `&` in front has to say how.

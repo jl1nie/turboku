@@ -386,10 +386,7 @@ fn is_global(of: event.Root) -> bool {
 var mask: u8                    // of `mine`
 // Function f is called while v is alive.
 fn looks_at(f: u16, line_: u16, v: Shared<event.Var>) {
-    // One that somebody has to change what it leads to.
-    let alone = v.name != names.NOBODY && v.ty & (15 | 32) == 8 | 32
     for k in 0..mine.n {
-        if alone { mine.all[k].how |= event.WRITES }
         look(&mine.all[k], f, line_, v.name)
     }
 }
@@ -590,7 +587,10 @@ fn each(judge: bool) {
                 if e.mask == 0 { continue }
                 sum(i, &mut mine)
                 mask = e.mask
-                if quiet(v, d.how & event.CHANGES != 0) { continue }
+                // Who has one to change what it leads to is the only one who looks there.
+                let alone = v.name != names.NOBODY && v.ty & (15 | 32) == 8 | 32
+                if alone { for l in &mut there(&mut mine) { l.how |= event.WRITES } }
+                if quiet(v, alone || d.how & event.CHANGES != 0) { continue }
             }
             if !ready {
                 backward(v)
