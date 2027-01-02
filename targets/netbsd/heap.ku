@@ -1,0 +1,8 @@
+// More memory from the system, for `arena.start`.
+use os
+
+// Where n bytes begin that nobody has.
+pub fn more(n: usize) -> usize {
+    if let Ok(p) = os.grow(n) { return p }
+    panic("out of memory")
+}

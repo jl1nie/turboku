@@ -449,6 +449,10 @@ fn stub() -> Vec<u8> {
 pub fn qemu() -> String {
     std::env::var("QEMU_M68K").unwrap_or_else(|_| "qemu-m68k".into())
 }
+/// The processor: `m68040`, or what the environment variable QEMU_M68K_CPU says, such as `m68030`.
+pub fn cpu() -> String {
+    std::env::var("QEMU_M68K_CPU").unwrap_or_else(|_| "m68040".into())
+}
 /// Whether programs can be run here.
 pub fn available() -> bool {
     Command::new(qemu()).arg("-version").stdout(Stdio::null()).status().is_ok_and(|s| s.success())
@@ -470,7 +474,7 @@ impl Gdb {
         // QEMU loads only what may be executed.
         std::fs::set_permissions(&elf, std::os::unix::fs::PermissionsExt::from_mode(0o700)).map_err(|e| e.to_string())?;
         // Guest addresses from 4 GiB up in QEMU, so that page 2 of the guest can be mapped.
-        let mut child = Command::new(qemu()).args(["-cpu", "m68040", "-B", "0x100000000", "-g"]).arg(&sock).arg(&elf)
+        let mut child = Command::new(qemu()).args(["-cpu", &cpu(), "-B", "0x100000000", "-g"]).arg(&sock).arg(&elf)
             .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
             .map_err(|e| { let _ = std::fs::remove_dir_all(&dir); format!("{}: {e} (running m68k programs needs QEMU's user mode: package qemu-user, or QEMU_M68K)", qemu()) })?;
         let s = loop {

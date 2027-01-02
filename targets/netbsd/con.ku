@@ -1,0 +1,42 @@
+// The same names as on the bare board, on the standard output and input of NetBSD.
+use os
+
+pub fn write(s: []u8) { if s.len != 0 { let _ = unsafe { os.sys(os.SYS_WRITE, 1, (&s[0]) as usize, s.len) } } }
+pub fn putc(c: u8) { let _ = unsafe { os.sys(os.SYS_WRITE, 1, (&c) as usize, 1) } }
+// Waits for a byte. None is the end of the input.
+pub fn getc() -> Option<u8> {
+    var c: u8 = 0
+    if let Ok(n) = unsafe { os.sys(os.SYS_READ, 0, (&c) as usize, 1) } { if n == 1 { return Some(c) } }
+    return None
+}
+pub fn putn(n: u16) { putsize(usize(n)) }
+// What print writes of a `usize`.
+pub fn putsize(n: usize) {
+    var text: [10]u8
+    var at: usize = 10
+    var rest = n
+    while at > 0 {
+        at -= 1
+        text[at] = u8(rest % 10) + '0'
+        rest /= 10
+        if rest == 0 { break }
+    }
+    write(text[at..])
+}
+let hexes: [16]u8 = "0123456789ABCDEF"
+pub fn puthex(n: u16) {
+    var text: [4]u8
+    for i in 0..4 { text[i] = hexes[(n >> (12 - i * 4)) & 15] }
+    write(&text)
+}
+// What a program says when its main gives an Error back; not for programs.
+pub fn failed(text: []u8, code: u16) -> u8 {
+    write(text)
+    if code != 0 {
+        write(" (")
+        putn(code)
+        putc(')')
+    }
+    putc('\n')
+    return 1
+}

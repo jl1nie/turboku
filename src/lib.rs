@@ -106,6 +106,10 @@ pub fn judged(mods: &[modules::Module]) -> safe::asked::Judged {
     safe::asked::judged(|| check(mods))
 }
 pub fn check_with(mods: &[modules::Module], range: codegen::Range) -> Res<ir::Program> {
+    Ok(check_for(mods, range, &machine::M6809)?.0)
+}
+/// For one of the processors: see `sema::check`.
+pub fn check_for(mods: &[modules::Module], range: codegen::Range, machine: &'static machine::Machine) -> Res<(ir::Program, Vec<m68k::code::Func>)> {
     let mut prog = modules::join(mods)?;
     let own: Vec<&str> = prog.iter().filter_map(|t| match &t.item {
         ast::Item::Enum { name, .. } | ast::Item::Struct { name, .. } => Some(name.as_str()),
@@ -127,11 +131,11 @@ pub fn check_with(mods: &[modules::Module], range: codegen::Range) -> Res<ir::Pr
     }
     std.retain(|t| !matches!(&t.item, ast::Item::Enum { name, .. } | ast::Item::Struct { name, .. } if own.contains(&name.as_str())));
     prog.append(&mut std);
-    sema::check(&prog, range).or_else(|e| {
+    sema::check(&prog, range, machine).or_else(|e| {
         // Not when it is only in what comes with ku and is not used: the ku version does not read that.
         let n = prog.len();
         prog.retain(|t| !t.idle);
-        if prog.len() == n { Err(e) } else { sema::check(&prog, range) }
+        if prog.len() == n { Err(e) } else { sema::check(&prog, range, machine) }
     })
 }
 /// Parse and check a source text of one file, with the files of the board.

@@ -7,8 +7,9 @@
 //!   gfx = "../gfx"          a folder that is a project too; only folders, nothing is fetched
 use crate::codegen::Options;
 use crate::link::{self, Image, Start};
+use crate::machine::{self, Machine};
 use crate::modules::{self, Module, Places};
-use crate::{ast, check_with, fuzix};
+use crate::{ast, fuzix, m68k};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -36,6 +37,13 @@ pub enum Kind {
     Board,
     /// On a 6809 with 64 KB, its system calls answered by `fuzix.rs`.
     Fuzix,
+    /// On an m68k that QEMU imitates, its system calls answered by `m68k/run.rs`.
+    Netbsd,
+}
+impl Target {
+    pub fn machine(&self) -> &'static Machine {
+        if self.kind == Kind::Netbsd { &machine::M68K } else { &machine::M6809 }
+    }
 }
 pub const TARGETS: &[Target] = &[Target {
     name: "multicomp",
@@ -70,6 +78,25 @@ pub const TARGETS: &[Target] = &[Target {
         ("tty", include_str!("../targets/fuzix/tty.ku")),
         ("term", include_str!("../targets/fuzix/term.ku")),
         ("os.s", include_str!("../targets/fuzix/os.s")),
+    ],
+}, Target {
+    // What has to do with addresses is in `m68k/elf.rs`.
+    name: "netbsd",
+    org: 0,
+    top: 0,
+    least: 0,
+    ending: "",
+    kind: Kind::Netbsd,
+    start: include_str!("../targets/netbsd/start.s"),
+    panic: include_str!("../targets/netbsd/panic.s"),
+    files: &[
+        ("con", include_str!("../targets/netbsd/con.ku")),
+        ("os", include_str!("../targets/netbsd/os.ku")),
+        ("heap", include_str!("../targets/netbsd/heap.ku")),
+        ("proc", include_str!("../targets/netbsd/proc.ku")),
+        ("tty", include_str!("../targets/netbsd/tty.ku")),
+        ("term", include_str!("../targets/fuzix/term.ku")),
+        ("os.s", include_str!("../targets/netbsd/os.s")),
     ],
 }];
 /// Where a panic ends when nothing was started.
@@ -157,14 +184,15 @@ impl Project {
         modules::load(&short, &src, &self.places).map_err(|e| e.to_string())
     }
     /// Looks for mistakes in all functions, whether they are used or not.
-    pub fn check(&self, o: &Options) -> R<crate::ir::Program> {
-        let m = self.load(&self.dir.join("src/main.ku"))?;
-        let p = check_with(&m, o.range).map_err(|e| e.to_string())?;
-        show_notes(&p, &mut vec![]);
-        Ok(p)
+    pub fn check(&self, o: &Options) -> R<Checked> {
+        checked(&self.load(&self.dir.join("src/main.ku"))?, o, self.target)
+    }
+    /// For the target that the project says.
+    pub fn made(&self, o: &Options) -> R<Built> {
+        make(&self.check(o)?, o, self.target)
     }
     pub fn build(&self, o: &Options) -> R<Image> {
-        let p = self.check(o)?;
+        let p = self.check(o)?.0;
         let main = p.funcs.iter().any(|f| f.name == "main");
         if !main {
             return Err("src/main.ku has no fn main()".into());
@@ -206,24 +234,76 @@ impl Project {
             if names.is_empty() {
                 continue;
             }
-            let p = check_with(&m, o.range).map_err(|e| e.to_string())?;
+            let (p, code) = crate::check_for(&m, o.range, self.target.machine()).map_err(|e| e.to_string())?;
             show_notes(&p, &mut said);
+            let file = r.strip_prefix(self.dir.join("tests")).ok().map(|f| format!("{}: ", f.display())).unwrap_or_default();
+            if self.target.kind == Kind::Netbsd {
+                for n in names {
+                    let i = m68k::build::build(&p, &code, self.target, &n).map_err(|e| e.to_string())?;
+                    let mut w = m68k::run::World::new(m68k::run::Disk::Memory(Default::default()), b"");
+                    let end = w.run(&i.elf, &[&n], &[])?;
+                    let said = String::from_utf8_lossy(&[w.out, w.err].concat()).into_owned();
+                    out.push((format!("{file}{n}"), end == m68k::run::End::Exit(1), said))
+                }
+                continue;
+            }
             let i = link::build_for(&p, o, &Start { target: self.target, code: STOP, roots: &names }).map_err(|e| e.to_string())?;
             for n in names {
                 let end = match self.target.kind {
                     Kind::Board => crate::run::machine_at(&i, Some(&n), 50_000_000),
                     // Each with a disk of its own, empty and only in memory.
-                    Kind::Fuzix => fuzix::World::default().run(&i, Some(&n), &[], 50_000_000),
+                    _ => fuzix::World::default().run(&i, Some(&n), &[], 50_000_000),
                 };
                 let (ok, said) = match end {
                     Ok(e) => (e.b != 0 && !e.halted, String::from_utf8_lossy(&e.said).into_owned()),
                     Err(e) => (false, e),
                 };
-                let file = r.strip_prefix(self.dir.join("tests")).ok().map(|f| format!("{}: ", f.display())).unwrap_or_default();
                 out.push((format!("{file}{n}"), ok, said))
             }
         }
         Ok(out)
+    }
+}
+/// What the compiler knows of a program without mistakes: see `sema::check`.
+pub type Checked = (crate::ir::Program, Vec<m68k::code::Func>);
+pub fn checked(m: &[Module], o: &Options, t: &Target) -> R<Checked> {
+    let p = crate::check_for(m, o.range, t.machine()).map_err(|e| e.to_string())?;
+    show_notes(&p.0, &mut vec![]);
+    Ok(p)
+}
+/// A finished program, or only its functions where there is no main and the target can show them.
+pub enum Built {
+    Flat(Image),
+    Elf(m68k::build::Image),
+}
+pub fn make(p: &Checked, o: &Options, t: &'static Target) -> R<Built> {
+    match t.kind {
+        Kind::Netbsd => m68k::build::build(&p.0, &p.1, t, "main").map(Built::Elf),
+        _ => link::build(&p.0, o, t).map(Built::Flat),
+    }.map_err(|e| e.to_string())
+}
+impl Built {
+    /// The file.
+    pub fn bytes(&self) -> &[u8] {
+        match self { Built::Flat(i) => &i.code, Built::Elf(i) => &i.elf }
+    }
+    pub fn list(&self) -> String {
+        match self { Built::Flat(i) => i.list(), Built::Elf(i) => i.listing.clone() }
+    }
+    /// Bytes of each function.
+    pub fn sizes(&self) -> &[(String, usize)] {
+        match self { Built::Flat(i) => &i.sizes, Built::Elf(i) => &i.sizes }
+    }
+}
+impl std::fmt::Display for Built {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Built::Flat(i) => write!(f, "{} bytes at ${:04x}, then {} bytes of variables", i.code.len(), i.org, i.bss.1),
+            Built::Elf(i) => {
+                let [c, d, b] = i.data;
+                write!(f, "{} bytes of code, {} of constants and variables, then {b} bytes of variables", i.sizes.iter().map(|s| s.1).sum::<usize>(), c + d)
+            }
+        }
     }
 }
 /// Notes about the program, each once.

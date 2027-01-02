@@ -1,25 +1,28 @@
 use ku::codegen::{Inline, Options, Range};
 use ku::fuzix::{Disk, World};
 use ku::project::{self, Kind, Project, Target};
+use ku::m68k::run as netbsd;
+use ku::project::{Built, Checked};
 use ku::{check, link, modules};
 use std::path::Path;
 use std::process::exit;
-const USAGE: &str = "ku (working name): a small typed language for the 6809
+const USAGE: &str = "ku (working name): a small typed language for the 6809 and the m68k
 
   ku new NAME              make a project: NAME/ku.toml and NAME/src/main.ku
   ku build [FILE] [-o OUT] write the image (a project's goes to build/)
   ku check [FILE]          only look for mistakes, in all functions
   ku judge FILE [--core]   what the eight rules say of it, for programs to read; --core: and it in the form they see
   ku run [FILE] [-- ARGS]  compile and run here (or run a finished program for fuzix): for multicomp on rs6809's Multicomp machine,
-                           for fuzix with its system calls imitated; files are those of
-                           this folder
+                           for fuzix and netbsd with their system calls imitated; files are
+                           those of this folder. netbsd needs QEMU's qemu-m68k
   ku test                  run every fn test_...() -> bool of the project
   ku list [FILE]           print the generated code
   ku kit FOLDER            write the compiler for fuzix and all it needs into a folder
   ku os9 FOLDER            write the modules that run ku, tku and other programs for fuzix
                            under NitrOS-9 Level 2
 Without FILE the command is for the project this folder is in.
-Options: --target NAME (multicomp or fuzix; a project says it in ku.toml), --size (prefer small
+Options: --target NAME (multicomp, fuzix or netbsd, which is for the 68020 and up; a project says it
+in ku.toml), --size (prefer small
 code), --plain (no search), --no-inline, --no-range-checks
 (an index outside no longer stops the program), --org HEX, --max CYCLES";
 fn main() {
@@ -68,7 +71,7 @@ fn main() {
         None if target.is_some() => Err("a project says its target in ku.toml".into()),
         None => {
             let p = here();
-            p.build(&o).map(|i| (i, p.target, p.set.name.clone()))
+            p.made(&o).map(|i| (i, p.target, p.set.name.clone()))
         }
     }.unwrap_or_else(|e| fail(&e));
     match &words[..] {
@@ -107,17 +110,34 @@ fn main() {
                 std::fs::create_dir_all(&d).unwrap_or_else(|e| fail(&format!("{}: {e}", d.display())));
                 d.join(format!("{name}{}", t.ending))
             });
-            std::fs::write(&out, &img.code).unwrap_or_else(|e| fail(&format!("{}: {e}", out.display())));
-            eprintln!("{}: {} bytes at ${:04x}, then {} bytes of variables", out.display(), img.code.len(), img.org, img.bss.1)
+            std::fs::write(&out, img.bytes()).unwrap_or_else(|e| fail(&format!("{}: {e}", out.display())));
+            #[cfg(unix)]
+            if let Built::Elf(_) = img {
+                let how = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+                std::fs::set_permissions(&out, how).unwrap_or_else(|e| fail(&format!("{}: {e}", out.display())))
+            }
+            eprintln!("{}: {img}", out.display())
         }
         ["run", f @ ..] if f.len() < 2 => {
             let (img, t, name) = match f.first() {
                 // A finished program for FUZIX.
                 Some(p) if !p.ends_with(".ku") => {
                     let b = std::fs::read(p).unwrap_or_else(|e| fail(&format!("{p}: {e}")));
-                    (link::Image::fuzix(b), project::target("fuzix").unwrap(), p.to_string())
+                    (Built::Flat(link::Image::fuzix(b)), project::target("fuzix").unwrap(), p.to_string())
                 }
                 p => image(p),
+            };
+            let img = match img {
+                Built::Flat(i) => i,
+                Built::Elf(i) => {
+                    let mut w = netbsd::World::new(netbsd::Disk::Folder(".".into()), b"");
+                    (w.echo, w.stdin) = (true, Box::new(std::io::stdin()));
+                    args.insert(0, &name);
+                    match w.run(&i.elf, &args, &[]).unwrap_or_else(|e| fail(&e)) {
+                        netbsd::End::Exit(n) => exit(n as i32),
+                        netbsd::End::Signal { signal, pc } => fail(&format!("ended by signal {signal} at ${pc:08x}")),
+                    }
+                }
             };
             match t.kind {
                 Kind::Board if !args.is_empty() => fail("a program for the bare board gets no arguments"),
@@ -126,7 +146,7 @@ fn main() {
                     print!("{}", String::from_utf8_lossy(&t));
                     eprintln!("[{} bytes, {c} cycles]", img.code.len())
                 }
-                Kind::Fuzix => {
+                _ => {
                     let mut w = World::default();
                     (w.disk, w.live) = (Disk::Folder(".".into()), true);
                     args.insert(0, &name);
@@ -139,7 +159,7 @@ fn main() {
         ["list", f @ ..] if f.len() < 2 => {
             let (img, ..) = image(f.first());
             print!("{}", img.list());
-            eprintln!("{:?}", img.sizes)
+            eprintln!("{:?}", img.sizes())
         }
         ["test"] => {
             let r = here().test(&o).unwrap_or_else(|e| fail(&e));
@@ -180,16 +200,13 @@ fn main() {
     }
 }
 /// A single file, with the files next to it and those of the target.
-fn one(file: &str, o: &Options, t: &'static Target) -> Result<link::Image, String> {
-    link::build(&checked(file, o, t)?, o, t).map_err(|e| e.to_string())
+fn one(file: &str, o: &Options, t: &'static Target) -> Result<Built, String> {
+    project::make(&checked(file, o, t)?, o, t)
 }
-fn checked(file: &str, o: &Options, t: &'static Target) -> Result<ku::ir::Program, String> {
+fn checked(file: &str, o: &Options, t: &'static Target) -> Result<Checked, String> {
     let src = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
     let places = modules::Places { dirs: vec![modules::folder(file)], target: t.files, ..Default::default() };
-    let m = modules::load(file, &src, &places).map_err(|e| e.to_string())?;
-    let p = ku::check_with(&m, o.range).map_err(|e| e.to_string())?;
-    project::show_notes(&p, &mut vec![]);
-    Ok(p)
+    project::checked(&modules::load(file, &src, &places).map_err(|e| e.to_string())?, o, t)
 }
 fn fail(m: &str) -> ! {
     eprintln!("{m}");

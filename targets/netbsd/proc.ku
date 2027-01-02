@@ -1,0 +1,100 @@
+// Other programs. `args` has the name of the program first; see os.execv for how much there may be.
+use os
+
+const INT: usize = 2              // control-C
+const NOTHING: u8 = 255
+
+// A program that runs. wait() is its end, also where nobody calls it.
+pub own struct Child { id: u16, from: u8, to: u8 } drop wait
+// code: what its main gives; signal: 0, or what has stopped it.
+pub struct End { code: u8, signal: u8 }
+fn close(fd: u32) { let _ = unsafe { os.sys(os.SYS_CLOSE, usize(fd), 0, 0) } }
+// Starts one that uses the screen and the keys of this one.
+pub fn start(args: [][]u8) -> Result<Child, u8> { return begin(args, false, false) }
+// Starts one whose output comes to read().
+pub fn listen(args: [][]u8) -> Result<Child, u8> { return begin(args, true, false) }
+// Starts one that also gets at 3 what tell() writes. Its end comes when nobody can tell any more.
+pub fn guide(args: [][]u8) -> Result<Child, u8> { return begin(args, true, true) }
+fn begin(args: [][]u8, listens: bool, tells: bool) -> Result<Child, u8> {
+    if args.len == 0 { return Err(os.EINVAL) }
+    var ends: [2]u32
+    if listens { if let Err(e) = unsafe { os.pipe(&ends) } { return Err(e) } }
+    var more: [2]u32
+    if tells {
+        if let Err(e) = unsafe { os.pipe(&more) } {
+            close(ends[0])
+            close(ends[1])
+            return Err(e)
+        }
+    }
+    var id: u16 = 0
+    match unsafe { os.sys(os.SYS_FORK, 0, 0, 0) } {
+        Ok(n) => id = u16(n)
+        Err(e) => {
+            if listens {
+                close(ends[0])
+                close(ends[1])
+            }
+            if tells {
+                close(more[0])
+                close(more[1])
+            }
+            return Err(e)
+        }
+    }
+    if id == 0 {
+        // Here is the new one.
+        signal(0)
+        if listens {
+            let _ = unsafe { os.sys(os.SYS_DUP2, usize(ends[1]), 1, 0) }
+            let _ = unsafe { os.sys(os.SYS_DUP2, usize(ends[1]), 2, 0) }
+            close(ends[0])
+            close(ends[1])
+        }
+        // Behind that, as one of the others may be 3.
+        if tells {
+            close(more[1])
+            if more[0] != 3 {
+                let _ = unsafe { os.sys(os.SYS_DUP2, usize(more[0]), 3, 0) }
+                close(more[0])
+            }
+        }
+        let _ = os.execv(args[0], args)
+        let e = os.stderr()
+        let _ = os.write(&e, "cannot start it\n")
+        let _ = os.close(e)
+        os.exit(127)
+    }
+    if !listens { return Ok(Child(id, NOTHING, NOTHING)) }
+    close(ends[1])
+    var to = NOTHING
+    if tells {
+        close(more[0])
+        to = u8(more[1])
+    }
+    return Ok(Child(id, u8(ends[0]), to))
+}
+// Waits for output; 0 bytes mean its end.
+pub fn read(c: &Child, to: []mut u8) -> Result<usize, u8> {
+    if c.from == NOTHING { return Ok(0) }
+    if to.len == 0 { return Ok(0) }
+    return unsafe { os.sys(os.SYS_READ, usize(c.from), (&to[0]) as usize, to.len) }
+}
+pub fn tell(c: &Child, s: []u8) { if c.to != NOTHING && s.len != 0 { let _ = unsafe { os.sys(os.SYS_WRITE, usize(c.to), (&s[0]) as usize, s.len) } } }
+pub fn wait(c: Child) -> End {
+    let Child(id, from, to) = c
+    if to != NOTHING { close(u32(to)) }
+    if from != NOTHING { close(u32(from)) }
+    var how: u32 = 0
+    let _ = unsafe { os.wait(usize(id), &how) }
+    return End(u8(how >> 8), u8(how) & 127)
+}
+// Whether control-C ends this program too. One that is started hears it always.
+pub fn stops(yes: bool) { signal(u32(!yes)) }
+// What control-C does: 0 it ends the program, 1 nothing. Behind that is which others wait meanwhile, and how.
+fn signal(how: u32) {
+    var act: [6]u32
+    for i in 0..6 { act[i] = 0 }
+    act[0] = how
+    let _ = unsafe { os.sys(os.SYS_SIGACTION, INT, (&act) as usize, 0) }
+}

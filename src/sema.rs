@@ -298,12 +298,12 @@ pub(crate) struct LVar {
     number: Option<u16>,
 }
 pub(crate) struct Clo {
-    parent: usize,
+    pub parent: usize,
     pub params: Vec<V>,
     pub body: Vec<TS>,
-    ty: Rc<FnTy>,
+    pub ty: Rc<FnTy>,
     /// The variable that holds the place of the outer variables.
-    env: V,
+    pub env: V,
     /// Outer variables it uses, with the line.
     pub caught: Vec<(V, u32)>,
     /// The first one that it names, also when only for the length of an array.
@@ -357,16 +357,19 @@ pub(crate) struct Cx {
     pub(crate) safe: std::cell::RefCell<crate::safe::calls::Flows>,
     /// The program as the rules see it.
     pub(crate) core: std::cell::RefCell<crate::safe::unfold::Core>,
+    /// The functions of a program for the m68k.
+    made: Vec<crate::m68k::code::Func>,
     /// Nesting of layouts, to stop at types that contain themselves.
     depth: std::cell::Cell<u32>,
 }
 
-pub fn check(items: &[Top], range: crate::codegen::Range) -> Res<ir::Program> {
+/// For the m68k the functions are in the second part, and the first has only what they are called.
+pub fn check(items: &[Top], range: crate::codegen::Range, machine: &'static Machine) -> Res<(ir::Program, Vec<crate::m68k::code::Func>)> {
     crate::safe::trees::begin();
-    let mut cx = Cx { range, ..Cx::default() };
+    let mut cx = Cx { range, machine, ..Cx::default() };
     let mut file: Rc<str> = "".into();
     let r = all(&mut cx, items, &mut file);
-    r.map_err(|e| e.in_file(&file))
+    r.map(|p| (p, cx.made)).map_err(|e| e.in_file(&file))
 }
 /// The names that a constant or the size of a type is worked out from. `whole`: only behind an
 /// address, where nothing but the lengths of arrays matters, it is not asked for.
@@ -746,14 +749,14 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         }
     }
     let reach = match cx.range {
-        crate::codegen::Range::Open if wrong.is_empty() => reach(cx, &mut read, &globals),
+        crate::codegen::Range::Open if wrong.is_empty() && cx.machine.word == 2 => reach(cx, &mut read, &globals),
         _ => Default::default(),
     };
     for (top, f, mut c, body) in read {
         cx.module = top.module;
         cx.file = top.file.clone();
         std::mem::swap(cx, c.cx);
-        let g = c.finish(f, body, &reach);
+        let g = if c.cx.machine.word == 2 { c.finish(f, body, &reach) } else { c.finish_m68k(f, body) };
         std::mem::swap(cx, c.cx);
         match g {
             Ok(mut g) => {
@@ -1768,7 +1771,9 @@ impl<'a> FnCx<'a> {
         }
         let me = c.cx.fn_ids[&f.name];
         crate::safe::trees::body(c, me, &body, "Y");
-        c.plain_words(&mut body);
+        if c.cx.machine.word == 2 {
+            c.plain_words(&mut body)
+        }
         let whole = crate::moves::check(c, &mut body, me)?;
         for v in 0..f.params.len() {
             let t = c.res(&c.vars[v].ty);
@@ -1881,6 +1886,26 @@ impl<'a> FnCx<'a> {
             c.cx.closures.push(g)
         }
         Ok(me)
+    }
+    /// The same for the m68k: instructions, which are put with those of the program. What is given
+    /// back tells only how it is called.
+    fn finish_m68k(&mut self, f: &ast::Func, mut body: Vec<TS>) -> Res<ir::Func> {
+        let sig = self.cx.sigs[self.cx.fn_ids[&f.name]].clone();
+        // Every other check stays: this compiler says what is right.
+        if self.cx.range == crate::codegen::Range::None {
+            let mut clos = std::mem::take(&mut self.clos);
+            clos.iter_mut().for_each(|k| crate::bounds::clear(self, &mut k.body, crate::codegen::Range::None, &[]));
+            self.clos = clos;
+            crate::bounds::clear(self, &mut body, crate::codegen::Range::None, &[])
+        }
+        if f.text.is_none() {
+            let made = crate::m68k::code::function(self, &f.name, sig.params.len(), &sig.ret, &body)?;
+            self.cx.made.extend(made)
+        }
+        Ok(ir::Func {
+            name: f.name.clone(), params: (0..sig.params.len()).collect(), vars: vec![], ret_w: (sig.ret != Ty::Void) as u8, ret_ptr: false,
+            env: false, body: vec![], text: None,
+        })
     }
     /// Types and checks for what is still unknown at the end.
     fn defaults(&mut self) -> Res<()> {
@@ -3568,7 +3593,7 @@ impl<'a> FnCx<'a> {
                 let fw = if matches!(from, Ty::Var(_)) { 2 } else { width(&from) };
                 let some = |t: &Ty| self.cx.niche(t).is_some();
                 let plain = |t: &Ty, w: u8| !matches!(t, Ty::Struct(..)) && (!matches!(t, Ty::Enum(..)) || w == 1 || some(t));
-                if !matches!(width(&t), 1 | 2) || !matches!(fw, 1 | 2) || !plain(&from, fw) || matches!(t, Ty::Enum(..) | Ty::Struct(..)) && t != from && !some(&t) {
+                if !matches!(width(&t), 1 | 2 | 4) || !matches!(fw, 1 | 2 | 4) || !plain(&from, fw) || matches!(t, Ty::Enum(..) | Ty::Struct(..)) && t != from && !some(&t) {
                     return err(line, "only integers, bool, pointers and enums without values convert with 'as'");
                 }
                 if some(&from) && matches!(t, Ty::Ptr(_) | Ty::Fn(_)) {
@@ -4108,7 +4133,7 @@ impl<'a> FnCx<'a> {
         Ok(te(TEK::Do(b, Box::new(te(TEK::Call(end, to), r.clone()))), r))
     }
     /// The call that writes a value, now that its type is known.
-    fn shown(&self, x: &TE, how: Option<i64>, to: &[TE]) -> Res<TE> {
+    pub(crate) fn shown(&self, x: &TE, how: Option<i64>, to: &[TE]) -> Res<TE> {
         let line = x.line;
         let ty = self.res(&x.ty);
         let call = |n: &str, args: Vec<TE>| -> Res<TE> {

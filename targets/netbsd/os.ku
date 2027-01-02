@@ -1,0 +1,273 @@
+// The calls of NetBSD, under the names that UNIX has for them.
+// Errors are its numbers too; `strerror` has words for the common ones.
+pub const ENOENT: u8 = 2
+pub const E2BIG: u8 = 7
+pub const ENOMEM: u8 = 12
+pub const EACCES: u8 = 13
+pub const EEXIST: u8 = 17
+pub const EINVAL: u8 = 22
+pub const EMFILE: u8 = 24
+pub const ENOSPC: u8 = 28
+pub const ENAMETOOLONG: u8 = 63
+
+// Their numbers.
+pub const SYS_EXIT: u16 = 1
+pub const SYS_FORK: u16 = 2
+pub const SYS_READ: u16 = 3
+pub const SYS_WRITE: u16 = 4
+const SYS_OPEN: u16 = 5
+pub const SYS_CLOSE: u16 = 6
+const SYS_UNLINK: u16 = 10
+const SYS_CHMOD: u16 = 15
+const SYS_BREAK: u16 = 17
+const SYS_GETPID: u16 = 20
+const SYS_DUP: u16 = 41
+pub const SYS_IOCTL: u16 = 54
+const SYS_EXECVE: u16 = 59
+pub const SYS_DUP2: u16 = 90
+const SYS_GETRUSAGE: u16 = 117
+const SYS_RENAME: u16 = 128
+const SYS_MKDIR: u16 = 136
+const SYS_GETDENTS: u16 = 272
+const SYS_STAT: u16 = 278
+pub const SYS_SIGACTION: u16 = 291
+
+// Any call with up to three values that are words.
+pub unsafe extern fn sys(call: u16, a: usize, b: usize, c: usize) -> Result<usize, u8>
+unsafe extern fn seek(fd: usize, high: usize, low: usize, base: usize) -> Result<usize, u8>
+pub unsafe extern fn pipe(ends: *[2]u32) -> Result<usize, u8>
+// Waits for the end of that program, or of any for 0xffffffff.
+pub unsafe extern fn wait(id: usize, how: *u32) -> Result<usize, u8>
+unsafe extern fn brk0() -> usize
+
+// Closed where its variable ends, unless it was given away.
+pub own struct File { fd: u8 } drop close
+
+// A call that gets a name first: the system wants a 0 at its end.
+fn named(call: u16, name: []u8, b: usize, c: usize) -> Result<usize, u8> {
+    var text: [1024]u8
+    if name.len >= 1024 { return Err(ENAMETOOLONG) }
+    for i in 0..name.len { text[i] = name[i] }
+    text[name.len] = 0
+    return unsafe { sys(call, (&text) as usize, b, c) }
+}
+// How a file is opened.
+pub const READ: u16 = 0
+pub const WRITE: u16 = 1        // into what is there: see lseek
+pub const APPEND: u16 = 0x209   // behind what is there; a new one when there is none
+pub fn open(name: []u8, how: u16) -> Result<File, u8> {
+    let fd = named(SYS_OPEN, name, usize(how), 0x1b6)?
+    if fd > 255 {
+        let _ = unsafe { sys(SYS_CLOSE, fd, 0, 0) }
+        return Err(EMFILE)
+    }
+    return Ok(File(u8(fd)))
+}
+// To write. Empty, whether it was there or not.
+pub fn creat(name: []u8) -> Result<File, u8> { return open(name, 0x601) }
+// What is open there, also in a variable of the whole program. No memory breaks when that
+// changes, as a File is a number and nothing else.
+pub fn at(file: &Option<File>) -> Option<&File> {
+    if let None = file.* { return None }
+    return Some(unsafe { &((file as usize + 1) as *File).* })
+}
+// What every program starts with. Closing these does nothing.
+pub fn stdin() -> File { return File(0) }
+pub fn stdout() -> File { return File(1) }
+pub fn stderr() -> File { return File(2) }
+
+// Fills `to` from the start, as far as there is something; 0 bytes mean the end.
+pub fn read(f: &File, to: []mut u8) -> Result<usize, u8> {
+    if to.len == 0 { return Ok(0) }
+    return unsafe { sys(SYS_READ, usize(f.fd), (&to[0]) as usize, to.len) }
+}
+// How many bytes went.
+pub fn write(f: &File, from: []u8) -> Result<usize, u8> {
+    if from.len == 0 { return Ok(0) }
+    return unsafe { sys(SYS_WRITE, usize(f.fd), (&from[0]) as usize, from.len) }
+}
+// The next read or write is `at` bytes behind the start, this place, or the end. Gives how far
+// that is from the start.
+pub const SEEK_SET: u16 = 0
+pub const SEEK_CUR: u16 = 1
+pub const SEEK_END: u16 = 2
+pub fn lseek(f: &File, at: i32, base: u16) -> Result<u32, u8> {
+    let high: usize = if at < 0 { 0xffffffff } else { 0 }
+    return Ok(u32(unsafe { seek(usize(f.fd), high, usize(at), usize(base))? }))
+}
+// The same file once more.
+pub fn dup(f: &File) -> Result<File, u8> {
+    let fd = unsafe { sys(SYS_DUP, usize(f.fd), 0, 0)? }
+    return Ok(File(u8(fd)))
+}
+// `to` is that file from now on.
+pub fn dup2(f: &File, to: &File) -> Result<usize, u8> { return unsafe { sys(SYS_DUP2, usize(f.fd), usize(to.fd), 0) } }
+// What this program writes on the screen goes there from now on, and so does that of those
+// it starts. Gives back where it went before.
+pub fn redirect(f: &File) -> Result<File, u8> {
+    let screen = stdout()
+    let was = dup(&screen)?
+    dup2(f, &screen)?
+    return Ok(was)
+}
+// Only a call of it can tell that the last bytes did not go.
+pub fn close(f: File) -> Result<usize, u8> {
+    let File(fd) = f
+    for l in &mut lists { if l.fd == fd { l.fd = 0 } }
+    if fd > 2 { return unsafe { sys(SYS_CLOSE, usize(fd), 0, 0) } }
+    return Ok(0)
+}
+pub fn unlink(name: []u8) -> Result<usize, u8> { return named(SYS_UNLINK, name, 0, 0) }
+// What was called `to` before is gone.
+pub fn rename(from: []u8, to: []u8) -> Result<usize, u8> {
+    var text: [1024]u8
+    if to.len >= 1024 { return Err(ENAMETOOLONG) }
+    for i in 0..to.len { text[i] = to[i] }
+    text[to.len] = 0
+    return named(SYS_RENAME, from, (&text) as usize, 0)
+}
+// Who may do what: 0x100 the owner reads, 0x80 writes, 0x40 starts it; the next three bits
+// are for the group, the last three for all others. 0x1ed is usual for a program.
+pub fn chmod(name: []u8, mode: u16) -> Result<usize, u8> { return named(SYS_CHMOD, name, usize(mode), 0) }
+// What the system knows of a file or a folder. Times are seconds since 1970.
+pub struct Stat {
+    dev: u16
+    ino: u16
+    mode: u16                   // who may do what, and above that what it is: see is_folder
+    nlink: u16
+    uid: u16
+    gid: u16
+    rdev: u16
+    size: u32
+    atime: u32                  // when it was read
+    mtime: u32                  // when it was written
+    ctime: u32
+    high: u32                   // of the times
+}
+// As NetBSD tells it: 26 words, of which these matter.
+fn told(name: []u8, s: &mut [26]u32) -> Result<usize, u8> { return named(SYS_STAT, name, s as usize, 0) }
+pub fn stat(name: []u8, s: &mut Stat) -> Result<usize, u8> {
+    var t: [26]u32
+    told(name, &mut t)?
+    s.* = Stat(u16(t[0]), u16(t[1]), u16(t[2]), u16(t[3]), u16(t[4]), u16(t[5]), u16(t[6]), t[15], t[7], t[9], t[11], 0)
+    return Ok(0)
+}
+// The short form for the two questions that are asked most: what it is, or 0 when it is not there.
+fn kind(name: []u8) -> u16 {
+    var t: [26]u32
+    if let Ok(_) = told(name, &mut t) { return u16(t[2]) & 0xf000 }
+    return 0
+}
+pub fn is_there(name: []u8) -> bool { return kind(name) != 0 }
+pub fn is_folder(name: []u8) -> bool { return kind(name) == 0x4000 }
+// ---- folders ----
+// 0x1ff is usual for `mode`: see chmod.
+pub fn mkdir(name: []u8, mode: u16) -> Result<usize, u8> { return named(SYS_MKDIR, name, usize(mode), 0) }
+// The system gives many names at once, each with the number of its file (4 bytes, 0 when it was
+// removed), how many bytes all of this takes (2), a kind, and how long the name is. They wait here,
+// for up to four folders at a time, until they are asked for or the folder is closed.
+struct List { fd: u8, at: usize, end: usize, room: [1024]u8 }
+var lists: [4]List
+// The next name in a folder that was opened like a file; "." and ".." are there too. An empty
+// one is the end. It is put into `to`, and what is left of that is 0.
+pub const NAME: usize = 256
+pub fn readdir(d: &File, to: &mut [NAME]u8) -> Result<[]u8, u8> from to {
+    var k: usize = 4
+    for i in 0..4 { if lists[i].fd == d.fd { k = i } }
+    if k == 4 {
+        for i in 0..4 { if lists[i].fd == 0 { k = i } }
+        if k == 4 { return Err(EMFILE) }
+        lists[k].fd = d.fd
+        lists[k].at = 0
+        lists[k].end = 0
+    }
+    let l = &mut lists[k]
+    loop {
+        if l.at >= l.end {
+            l.at = 0
+            l.end = unsafe { sys(SYS_GETDENTS, usize(d.fd), (&l.room) as usize, 1024)? }
+            if l.end == 0 { return Ok(to[..0]) }
+        }
+        let e = l.at
+        l.at = e + (usize(l.room[e + 4]) << 8 | usize(l.room[e + 5]))
+        if l.room[e] | l.room[e + 1] | l.room[e + 2] | l.room[e + 3] == 0 { continue }
+        let n = usize(l.room[e + 7])
+        for i in 0..NAME { to[i] = if i < n { l.room[e + 8 + i] } else { 0 } }
+        if n != 0 { return Ok(to[..n]) }
+    }
+}
+// ---- memory ----
+var top: usize                  // where the memory of this program ends; 0: as it came
+// n bytes more, from there on.
+pub fn grow(n: usize) -> Result<usize, u8> {
+    if top == 0 { top = (unsafe { brk0() } + 3) & ~3 }
+    let p = top
+    let more = (n + 3) & ~3
+    if more < n || more > 0x7fffffff - p { return Err(ENOMEM) }
+    unsafe { sys(SYS_BREAK, p + more, 0, 0)? }
+    top = p + more
+    return Ok(p)
+}
+// Memory for a program that wants to have all at once: as much as the system gives, and no more than
+// 16 MB. The stack is somewhere else, so nothing has to be kept for it.
+pub fn memory(keep: usize) -> []mut u8 {
+    let _ = keep
+    var n: usize = 0x1000000
+    while n >= 0x10000 {
+        if let Ok(p) = grow(n) { return unsafe { &mut (p as *u8)[0..n] } }
+        n /= 2
+    }
+    return ""
+}
+// ---- programs ----
+// How long this program has used the processor, in 1/50 s, and the system for it.
+pub fn ticks() -> u32 {
+    var t: [18]u32
+    if let Ok(_) = unsafe { sys(SYS_GETRUSAGE, 0, (&t) as usize, 0) } { return (t[0] + t[2]) * 50 + (t[1] + t[3]) / 20000 }
+    return 0
+}
+pub fn getpid() -> u16 {
+    if let Ok(n) = unsafe { sys(SYS_GETPID, 0, 0, 0) } { return u16(n) }
+    return 0
+}
+// Puts another program in the place of this one: `args` has what it is called first. It only comes
+// back when that cannot be done: E2BIG when there are more than 256, or more than 8,192 bytes with one
+// more for each; EINVAL when there is a 0 in one, which is where the other program would see its end.
+const ARGS: usize = 256
+const ROOM: usize = 8192
+pub fn execv(name: []u8, args: [][]u8) -> Result<usize, u8> {
+    // Their addresses with a 0 behind them, and their texts, each with a 0.
+    var list: [ARGS + 1]usize
+    var room: [ROOM]u8
+    if args.len > ARGS { return Err(E2BIG) }
+    var k: usize = 0
+    for (i, a) in args.enumerate() {
+        if a.len >= ROOM - k { return Err(E2BIG) }
+        list[i] = (&room[k]) as usize
+        for c in a {
+            if c == 0 { return Err(EINVAL) }
+            room[k] = c
+            k += 1
+        }
+        room[k] = 0
+        k += 1
+    }
+    list[args.len] = 0
+    return named(SYS_EXECVE, name, (&list) as usize, (&list[args.len]) as usize)
+}
+// Ends the program here. From main, returning the number is enough.
+pub fn exit(code: u8) -> ! {
+    loop { let _ = unsafe { sys(SYS_EXIT, usize(code), 0, 0) } }
+}
+pub fn strerror(e: u8) -> []u8 {
+    match e {
+        ENOENT => return "no such file"
+        E2BIG => return "that is too much to give to a program"
+        ENOMEM => return "out of memory"
+        EACCES => return "not allowed"
+        EEXIST => return "it is there already"
+        ENOSPC => return "the disk is full"
+        ENAMETOOLONG => return "the name is too long"
+        _ => return "input or output failed"
+    }
+}
