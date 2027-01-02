@@ -21,8 +21,8 @@ const USAGE: &str = "ku (working name): a small typed language for the 6809 and 
   ku os9 FOLDER            write the modules that run ku, tku and other programs for fuzix
                            under NitrOS-9 Level 2
 Without FILE the command is for the project this folder is in.
-Options: --target NAME (multicomp, fuzix or netbsd, which is for the 68020 and up; a project says it
-in ku.toml), --size (prefer small
+Options: --target NAME (multicomp, fuzix or netbsd, which is for the 68020 and up; a project says
+which in ku.toml, and this is for another one), --size (prefer small
 code), --plain (no search), --no-inline, --no-range-checks
 (an index outside no longer stops the program), --org HEX, --max CYCLES";
 fn main() {
@@ -60,7 +60,7 @@ fn main() {
         i += 1
     }
     let words: Vec<&str> = words.iter().map(|w| w.as_str()).collect();
-    let here = || Project::find(Path::new(".")).unwrap_or_else(|e| fail(&e));
+    let here = || Project::find(Path::new("."), target).unwrap_or_else(|e| fail(&e));
     // The image, its target and its name.
     let image = |file: Option<&&str>| match file {
         Some(f) => {
@@ -68,7 +68,6 @@ fn main() {
             let n = Path::new(f).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
             one(f, &o, t).map(|i| (i, t, n))
         }
-        None if target.is_some() => Err("a project says its target in ku.toml".into()),
         None => {
             let p = here();
             p.made(&o).map(|i| (i, p.target, p.set.name.clone()))
