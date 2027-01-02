@@ -90,3 +90,7 @@ cargo test --release --test selfhost what_the_spec_says   # 規則のテスト�
 ## 28. ノード
 
 `tests/common/nodes.rs` に、ノードで木やリストを作るプログラムと、約45個の誤った例がある。どちらの版でも実行し（`tests/nodes.rs`、`tests/selfhost.rs` の `trees_with_nodes` と `mistakes_with_nodes`）、エラーは同じ行に出る。`tests/common/marks.rs` では、メモリを捨てた後の `Shared` について、正しいプログラム約30個と、誤ったプログラム約35個を試す（`tests/marks.rs`、`marks_of_arenas`）。こちらは、メッセージも両方の版で同じになる。作るときには、乱数で作った約6,000個のプログラムも両方に通し、見つかった違いをすべてなくした。
+
+## 29. 割り込み
+
+規則の1つずつは `tests/rules/29-interrupts.txt` にある。`tests/interrupts.rs` は、エミュレータで割り込みを起こす。割り込みと物を分け合う小さなプログラムでは、割り込みが入り得るすべての所で1回ずつ、次に続けて何度も起こし、組になる値が半分だけ新しく見えないこと、数え落としがないこと、所有型の値が1回だけ閉じられることを確かめる。`tests/rules` の、割り込みを知らない例およそ520本では、全レジスタを使う関数を割り込みで何度も動かし、出力が変わらないことを確かめる。

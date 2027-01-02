@@ -1,15 +1,15 @@
 // The same names as on the bare board, on the standard output and input of FUZIX.
 use os
 
-pub fn write(s: []u8) { if s.len != 0 { let _ = unsafe { os.sys(8, 1, (&s[0]) as usize, s.len) } } }
-pub fn putc(c: u8) { let _ = unsafe { os.sys(8, 1, (&c) as usize, 1) } }
+pub interrupt fn write(s: []u8) { if s.len != 0 { let _ = unsafe { os.sys(8, 1, (&s[0]) as usize, s.len) } } }
+pub interrupt fn putc(c: u8) { let _ = unsafe { os.sys(8, 1, (&c) as usize, 1) } }
 // Waits for a byte. None is the end of the input.
-pub fn getc() -> Option<u8> {
+pub interrupt fn getc() -> Option<u8> {
     var c: u8 = 0
     if let Ok(n) = unsafe { os.sys(7, 0, (&c) as usize, 1) } { if n == 1 { return Some(c) } }
     return None
 }
-pub fn putn(n: u16) {
+pub interrupt fn putn(n: u16) {
     var text: [5]u8
     var at: u16 = 5
     var rest = n
@@ -24,7 +24,7 @@ pub fn putn(n: u16) {
     write(text[at..])
 }
 let hexes: [16]u8 = "0123456789ABCDEF"
-pub fn puthex(n: u16) {
+pub interrupt fn puthex(n: u16) {
     var text: [4]u8
     for i in 0..4 { text[i] = hexes[(n >> (12 - i * 4)) & 15] }
     write(&text)

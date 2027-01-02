@@ -90,3 +90,7 @@ Random sets of functions that return failures to each other, and `print` and `fo
 ## 28. Nodes
 
 `tests/common/nodes.rs` has programs with trees and lists of nodes, and about 45 examples of wrong use. Both versions run them (`tests/nodes.rs`, `trees_with_nodes` and `mistakes_with_nodes` in `tests/selfhost.rs`), and both point at the same line. `tests/common/marks.rs` does the same for a `Shared` whose memory went, with about 30 programs that are right and 35 that are wrong (`tests/marks.rs`, `marks_of_arenas`); there both use the same words, too. While that was written, some 6,000 programs made at random went through both, and all differences were taken out.
+
+## 29. Interrupts
+
+`tests/rules/29-interrupts.txt` has the rules one by one. `tests/interrupts.rs` lets interrupts come in the emulator. Small programs that share something with them get one at each place where one can come, once each, and then again and again; what belongs together is never seen half written, no step is lost, and what has an owner is closed once. Some 520 examples from `tests/rules`, which know nothing of interrupts, have to write the same while a function that uses all registers comes again and again.

@@ -35,7 +35,7 @@ pub fn parse(toks: Vec<Tok>) -> Res<File> {
             Err(e) => {
                 // On with what comes behind this function, if there is an end of it.
                 wrong.push(e);
-                if !p.toks[start..].iter().find(|t| !matches!(&t.t, T::Id(s) if s == "unsafe")).is_some_and(|t| t.t == T::P("fn")) || !p.skip(start) {
+                if !p.toks[start..].iter().find(|t| !matches!(&t.t, T::Id(s) if s == "unsafe" || s == "interrupt")).is_some_and(|t| t.t == T::P("fn")) || !p.skip(start) {
                     return crate::Error::all(wrong).map(|_| (uses, out));
                 }
             }
@@ -134,7 +134,7 @@ impl P {
     fn item(&mut self) -> Res<Item> {
         let line = self.line();
         let mut bare = self.word("unsafe");
-        if bare && !self.is("fn") && !self.is("extern") {
+        if bare && !self.is("fn") && !self.is("extern") && !matches!(self.peek(), T::Id(s) if s == "interrupt") {
             return err(line, "'unsafe' goes before fn, or before { } around what needs it");
         }
         let outside = self.eat("extern");
@@ -143,6 +143,10 @@ impl P {
         }
         if outside && self.word("safe") {
             bare = false
+        }
+        let interrupt = self.word("interrupt");
+        if interrupt && !self.is("fn") {
+            return err(line, "'interrupt' goes right before fn: a function that an interrupt may call");
         }
         if outside && !self.is("fn") {
             return err(line, "'extern' goes before fn: a function written in assembly");
@@ -196,11 +200,15 @@ impl P {
                 self.end()?;
                 // As for anything seen from outside only: a body that says nothing.
                 let body = vec![Stmt { k: SK::Loop(vec![]), line, on: None }];
-                return Ok(Item::Func(Func { bare, root: false, name, params, ret, from, never, body, text: Some("".into()), line, end_line: line }));
+                return Ok(Item::Func(Func { bare, interrupt, root: false, name, params, ret, from, never, body, text: Some("".into()), line, end_line: line }));
             }
             let body = self.block()?;
             let end_line = self.toks[self.i - 1].line;
-            return Ok(Item::Func(Func { bare, root: false, name, params, ret, from, never, body, text: None, line, end_line }));
+            return Ok(Item::Func(Func { bare, interrupt, root: false, name, params, ret, from, never, body, text: None, line, end_line }));
+        }
+        let atomic = self.word("atomic");
+        if atomic && !self.is("var") {
+            return err(line, "'atomic' goes before var, for what is shared with interrupts, or before { } around what uses that");
         }
         if self.is("var") || self.is("let") {
             let mutable = self.binding();
@@ -212,7 +220,7 @@ impl P {
                 None
             };
             self.end()?;
-            return Ok(Item::Global { name, mutable, ty, init, line });
+            return Ok(Item::Global { name, mutable, atomic, ty, init, line });
         }
         if self.eat("const") {
             let name = self.id()?;
@@ -596,6 +604,10 @@ impl P {
                 self.next();
                 SK::Unsafe(self.block()?)
             }
+            T::Id(s) if s == "atomic" && self.toks[self.i + 1].t == T::P("{") => {
+                self.next();
+                SK::Atomic(self.block()?)
+            }
             _ => {
                 let e = self.expr()?;
                 let op = match self.peek() {
@@ -929,6 +941,10 @@ impl P {
                     }
                     _ => EK::Stmt(Box::new(Stmt { k: SK::Unsafe(b), line, on: None })),
                 }
+            }
+            T::Id(n) if n == "atomic" && self.toks[self.i + 1].t == T::P("{") => {
+                self.next();
+                EK::Stmt(Box::new(Stmt { k: SK::Atomic(self.block()?), line, on: None }))
             }
             T::Id(n) => {
                 self.next();

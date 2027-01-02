@@ -10,7 +10,8 @@ mod rules;
 
 /// What a program writes, or its first mistake.
 fn ours(k: usize, files: &[(String, String)], o: &Options) -> Result<(u8, String), String> {
-    let t = project::target("fuzix").unwrap();
+    let bare = rules::bare(files);
+    let t = project::target(if bare { "multicomp" } else { "fuzix" }).unwrap();
     let dir = std::env::temp_dir().join(format!("ku-rules-{}-{k}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     for (n, t) in &files[1..] {
@@ -24,6 +25,9 @@ fn ours(k: usize, files: &[(String, String)], o: &Options) -> Result<(u8, String
     let p = modules::load("main.ku", &files[0].1, &Places { dirs: vec![dir.clone()], target: t.files, ..Default::default() }).and_then(|m| ku::check(&m)).map_err(name);
     std::fs::remove_dir_all(&dir).unwrap();
     let i = ku::link::build(&p?, o, t).map_err(|e| e.to_string())?;
+    if bare {
+        return ku::run::machine_at(&i, None, 5_000_000).map(|e| (0, String::from_utf8_lossy(&e.said).into_owned()));
+    }
     World::default().run(&i, None, &["x"], 5_000_000).map(|e| (e.b, String::from_utf8_lossy(&e.said).into_owned()))
 }
 fn sets() -> [Options; 5] {

@@ -268,6 +268,8 @@ pub struct Program {
     pub sigs: Vec<Sig>,
     pub globals: Vec<Global>,
     pub strs: Vec<Vec<u8>>,
+    /// The functions that an interrupt calls: the word for it, and the full name.
+    pub handlers: Vec<(String, String)>,
     /// What is allowed but may not be meant.
     pub notes: Vec<crate::Error>,
 }

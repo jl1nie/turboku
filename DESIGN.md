@@ -425,3 +425,18 @@ This is what it costs:
 | Memory left now | 4,794 | 5,204 | 6,096 | 5,731 | 26,079 | 5,558 |
 
 An index is checked now where a pointer was not, and compiling the same programs takes 6% more cycles, 2% of them for looking at the stack. 4KB is what every stage has to have left. Stages made with `-O0` have become too large to compile the compiler. A function may be as large as before or larger. With the compiler that `ku kit` makes, and `-O0`, 215 statements like `a[1] = a[2] + 3` go into one, where it was 137, and 69 variables with an owner, where it was 62; an `if` may be 34 deep, where it was 28. Before, some that were too large even broke the memory of a stage; now each of them is told. The checks also found two places that read or wrote outside of an array. Splitting the largest functions gave more memory than anything else, as the tree of one function has to be there as a whole.
+
+## 29. Interrupts (decided)
+
+When a function for interrupts and the program use the same global variable without any rule, memory breaks even without `unsafe`. In an example where the program writes an enum with a `[]mut u8` in it, and the interrupt uses that, 10 of the 118 places where an interrupt can come made it write to an address that had nothing to do with it.
+
+An `atomic var` is what in Rust is a `Mutex<T>` that is opened by the token of a `critical_section`. Chapter 26 gets no new rule. The compiler takes an `atomic { }` for a variable that is there as long as it is, and an `atomic var` for a function that borrows this variable and gives a `&mut T`, and asks the rules that are there (`atomic` in `src/safe/unfold.rs`). That no view stays behind comes out of that.
+
+Only an `atomic var` is used by both, and no interrupt comes while the program uses it. So an interrupt is the same as a call of a function without parameters somewhere outside of an `atomic { }`. To the rules, such a call changes nothing: wherever it is put in, a program that they take stays one that they take. The rules and the theorem of the proof (`verify/core`) can stay as they are. To say it for interrupts as well takes one more theorem: what the interrupt and the program use does not overlap, so one in the middle of an expression is the same as a call before or behind it. That is not proven yet.
+
+What it was compared with:
+
+- **No word on the functions that an interrupt calls; the compiler follows the calls.** Less to write, but a change inside a function makes an error somewhere else. That leaves the rule that a call is judged by its type alone.
+- **A value that keeps interrupts off (`let h = irq.off()`).** With two of them, letting go of the older one first turns interrupts on too early. Blocks always end in the reverse order.
+- **Sharing only variables of 1 or 2 bytes, without turning anything off.** The fastest, but there is no `+=`, and nothing that belongs together.
+- **NMI.** It cannot be turned off, so `atomic { }` would not hold. It is left out.
