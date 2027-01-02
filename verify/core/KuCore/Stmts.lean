@@ -9,7 +9,9 @@ def Ends (P : Prog) (W : World) (E : Env) (G : Tys) (F : Fn) (o : Out) : Flow �
     | .next => ∃ B, o.next = some B ∧ Vars W G' σ' E B
     | .brk => ∃ B, o.brk = some B ∧ Vars W G' σ' E B
     | .cont => ∃ B, o.cont = some B ∧ Vars W G' σ' E B
-    | .ret v => Fits G' v F.ret ∧ v.full = true ∧ ∀ m r, v.has m r → (∃ p, p ∈ F.src ∧ (W.D p m r ∨ W.B p m r)) ∨ (r.obj < W.ng ∧ SolidA W.G₀ r)
+    | .ret v => (Fits G' v F.ret ∧ v.full = true ∧ ∀ m r, v.has m r → (∃ p, p ∈ F.src ∧ (W.D p m r ∨ W.B p m r)) ∨ (r.obj < W.ng ∧ SolidA W.G₀ r)) ∧
+      -- Nobody is left who has to clean up something here.
+      ∀ (x q : Nat) (u : Val), E[x]? = some q → σ'.cell q = some u → u.owns = false
 
 /-! ## Contexts -/
 
@@ -23,13 +25,14 @@ theorem leCtx_le : ∀ {A B : Ctx}, leCtx A B = true → LeCtx A B := by
     | nil => simp [leCtx] at h
     | cons b B =>
       simp only [leCtx, Bool.and_eq_true, beq_iff_eq] at h
-      obtain ⟨⟨t, s⟩, r⟩ := h
+      obtain ⟨⟨⟨t, s⟩, d⟩, r⟩ := h
       have k := ih r
       refine ⟨by simp [k.1], fun x u q m => ?_⟩
       cases x with
       | zero =>
         simp at m; subst m
-        refine ⟨a.2, by simp only [List.getElem?_cons_zero, Option.some.injEq]; exact Prod.ext t rfl, ?_⟩
+        refine ⟨a.2, by simp only [List.getElem?_cons_zero, Option.some.injEq]; exact Prod.ext t rfl, ?_, fun z e => by subst e; rw [← show a.1 = u from t] at z; simpa [done, z] using d⟩
+        clear d
         obtain ⟨at', as⟩ := a
         simp only at s ⊢
         cases as <;> cases q <;> simp_all [leSt, LeSt, sub] <;> exact fun q m _ => s.2 q m
@@ -79,7 +82,7 @@ theorem vars_pop (gd : W.Good P) {o : Nat} {B : Ctx} (vs : Vars W G σ (E ++ [o]
         simp at h; obtain ⟨rfl, rfl⟩ := h
         exact ⟨ks, rfl, rfl, fun q m e => n (List.any_eq_true.2 ⟨q, m, by simp [e]⟩)⟩
     | _ => simp [popSt] at h
-  refine ⟨by simp [pop, ← len], fun x y p a b => vs.inj x y p ?_ ?_, fun x t s m => ?_, ?_⟩
+  refine ⟨by simp [pop, ← len], fun x y p a b => vs.inj x y p ?_ ?_, fun x t s m => ?_, fun x t p v m z ep c => ?_, ?_⟩
   · rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 a).1]; exact a
   · rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 b).1]; exact b
   · obtain ⟨s', m, es, lt⟩ := get m
@@ -122,6 +125,16 @@ theorem vars_pop (gd : W.Good P) {o : Nat} {B : Ctx} (vs : Vars W G σ (E ++ [o]
         simp at lt
         have ne : l.x ≠ E.length := fun h => by rw [h] at el; simp at el; exact ro el.symm
         exact ⟨l, U, List.mem_filter.2 ⟨mem, by simpa using ne⟩, by rwa [List.getElem?_append_left (by omega)] at el, k⟩
+  · obtain ⟨s', m, es, lt⟩ := get m
+    have ne := other lt ep
+    have : s' = .empty := by
+      cases s' with
+      | empty => rfl
+      | gone => simp [popSt] at es
+      | has => simp only [popSt] at es; split at es <;> simp at es
+    subst this
+    rw [e] at c; dsimp only at c; rw [ite_eq_right (by omega)] at c
+    exact vs.done x t p v m z (by rw [List.getElem?_append_left lt]; exact ep) c
   · refine vs.calm.mono ?_
     rintro m r ⟨x, t, rs, ls, p, v, a, ep, c, k⟩
     obtain ⟨s', a, es, lt⟩ := get a
@@ -192,6 +205,10 @@ theorem alloc_heap (gd : W.Good P) (hp : Heap P W G σ) {ws : List Val} {ts : Li
       obtain ⟨v, e⟩ := hp.live o (gd.keep o h)
       rw [(hp.none o l).2] at e; simp at e
     · exact hp.keep o v h e
+  · intro o v h e
+    have : ¬ σ.next ≤ o := by have := hp.base; have := (gd.bare o h).2; omega
+    simp only [this, ite_false] at e
+    exact hp.bare o v h e
   · intro o v m r h e k
     have : ¬ σ.next ≤ o := by have := hp.base; omega
     simp only [this, ite_false] at e
@@ -234,6 +251,11 @@ theorem free_heap (hp : Heap P W G σ) {o n : Nat} (gd : W.Good P) (new : W.base
     split at e
     · simp at e
     · exact hp.keep p v h e
+  · intro p v h e
+    dsimp only at e
+    split at e
+    · simp at e
+    · exact hp.bare p v h e
   · intro p v m r h e k
     dsimp only at e
     split at e
@@ -248,7 +270,13 @@ theorem free_heap (hp : Heap P W G σ) {o n : Nat} (gd : W.Good P) (new : W.base
 theorem vars_old (hp : Heap P W G σ) (vs : Vars W G σ E A) {σ' : Mem} {G' : Tys} (ex : Ext G G') (e : ∀ o, o < σ.next → σ'.cell o = σ.cell o) :
     Vars W G' σ' E A := by
   have lt : ∀ {o : Nat} {v : Val}, σ.cell o = some v → o < σ.next := fun d => Nat.lt_of_not_le fun l => by rw [(hp.none _ l).2] at d; simp at d
-  refine ⟨vs.len, vs.inj, fun x t s m => ?_, ?_⟩
+  refine ⟨vs.len, vs.inj, fun x t s m => ?_, fun x t o v m z a k => ?_, ?_⟩
+  rotate_left
+  · obtain ⟨o', v', a', b, c, d, _⟩ := vs.var x t _ m
+    rw [a] at a'; cases a'
+    rw [e o (lt d)] at k
+    exact vs.done x t o v m z a k
+  rotate_right
   · obtain ⟨o, v, a, b, c, d, k⟩ := vs.var x t s m
     refine ⟨o, v, a, b, ex _ _ c, by rw [e o (lt d), d], ?_⟩
     cases s with
@@ -265,7 +293,8 @@ theorem vars_old (hp : Heap P W G σ) (vs : Vars W G σ E A) {σ' : Mem} {G' : T
     exact vs.calm b m r (back _ _ hb) (back _ _ hr) (hu.back ex ⟨U, g, s⟩)
 
 /-- A new variable with this value, of which that is known. -/
-theorem vars_push (hp : Heap P W G σ) (vs : Vars W G σ E A) (t : Ty) (v : Val) (s : St) (ok : W.stOk E G σ v s) (cal : Calm G fun m r => ((∃ rs ls, s = .has rs ls) ∧ v.has m r) ∨ Held σ E A m r) :
+theorem vars_push (hp : Heap P W G σ) (vs : Vars W G σ E A) (t : Ty) (v : Val) (s : St) (ok : W.stOk E G σ v s) (cal : Calm G fun m r => ((∃ rs ls, s = .has rs ls) ∧ v.has m r) ∨ Held σ E A m r)
+    (dn : s = .empty → v.owns = false) :
     Vars W (withTys G σ.next [t]) { σ with cell := fun o => if σ.next ≤ o then [v][o - σ.next]? else σ.cell o, next := σ.next + [v].length } (E ++ [σ.next]) (A ++ [(t, s)]) := by
   have ex := withTys_ext hp [t]
   have same : ∀ o, o < σ.next → (if σ.next ≤ o then [v][o - σ.next]? else σ.cell o) = σ.cell o := fun o l => by simp [Nat.not_le.2 l]
@@ -286,7 +315,13 @@ theorem vars_push (hp : Heap P W G σ) (vs : Vars W G σ E A) (t : Ty) (v : Val)
       subst this; simp at e; exact .inr ⟨rfl, e.symm⟩
   have up : ∀ (x o : Nat), E[x]? = some o → (E ++ [σ.next])[x]? = some o := fun x o e => by
     rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 e).1]; exact e
-  refine ⟨by simp [vs.len], fun x y o a b => ?_, fun x u s' m => ?_, ?_⟩
+  refine ⟨by simp [vs.len], fun x y o a b => ?_, fun x u s' m => ?_, fun x u o w m z a c => ?_, ?_⟩
+  rotate_left 2
+  · rcases at' a with ⟨l, a⟩ | ⟨rfl, rfl⟩
+    · rw [List.getElem?_append_left (by have := vs.len; omega)] at m
+      exact vs1.done x u o w m z a c
+    · rw [vs.len] at m; simp at m; simp at c; subst c; exact dn m.2
+  rotate_right 2
   · rcases at' a with ⟨_, a⟩ | ⟨a, a'⟩ <;> rcases at' b with ⟨_, b⟩ | ⟨b, b'⟩
     · exact vs.inj x y o a b
     · have := lt a; omega
@@ -342,7 +377,7 @@ theorem vars_start (gd : W.Good P) {F : Fn} {ws : List Val} (en : Entry P W G σ
     obtain ⟨t', m, e⟩ := m
     simp at e; obtain ⟨rfl, rfl⟩ := e
     exact ⟨m, rfl, by have := (List.getElem?_eq_some_iff.1 m).1; have := en.len; omega, trivial⟩
-  refine ⟨by simp [Fn.start, en.len], fun x y o a b => by have := at' a; have := at' b; omega, fun x t s m => ?_, ?_⟩
+  refine ⟨by simp [Fn.start, en.len], fun x y o a b => by have := at' a; have := at' b; omega, fun x t s m => ?_, fun x t o v m _ _ _ => by have := (get m).2.1; simp at this, ?_⟩
   · obtain ⟨m1, rfl, l, _⟩ := get m
     clear m
     have m := m1
@@ -383,16 +418,35 @@ theorem alt_of_variant {t u : Ty} {j : Nat} (h : t.variant j = some u) : ∃ a b
   | alt a b => exact ⟨a, b, rfl⟩
   | _ => cases j <;> simp [Ty.variant] at h
 
+theorem variant_owns : ∀ {t u : Ty} {j : Nat} {v x : Val}, t.variant j = some u → Fits G v t → v.get (elem j) = some x → v.owns = x.owns := by
+  intro t u j
+  fun_induction Ty.variant t j
+  · intro v x _ f g
+    cases v <;> simp [Fits] at f
+    · simp [elem, Val.get] at g; rw [← g.2]; rfl
+    · simp [elem, Val.get] at g
+  · rename_i ih
+    intro v x h f g
+    cases v <;> simp only [Fits] at f
+    · rename_i a b c v
+      simp [elem, List.replicate_succ, Val.get] at g
+      rw [g.1] at f
+      exact ih (v := v) h (by simpa using f.2.2) (by simpa [elem] using g.2)
+    · simp [elem, List.replicate_succ, Val.get] at g
+  · intro v x h; simp at h
+
 /-- The variant is there: then the name is what the rules say. -/
 theorem held_ok (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {i : PI} {a : Addr} (pl : PlaceOk W E G σ A i a) {u : Ty} {j : Nat} (vr : i.ty.variant j = some u) {how : Option Bool} {xs : List Nat}
     {g : Given} (h : held true A i u how (nums true A xs) (touch true (nums true A xs) i.x i.way false true) = some g) {V v x : Val} (e : σ.cell a.obj = some V) (gv : V.get a.way = some v)
-    (fv : Fits G v i.ty) (full : v.full = true) (gx : v.get (elem j) = some x) : GivenOk P W E G g (named how (a.to (elem j)) x) σ := by
+    (fv : Fits G v i.ty) (full : v.full = true) (gx : v.get (elem j) = some x) :
+    Sat (out how a v x) σ fun _ σ' => GivenOk P W E G g (named how (a.to (elem j)) x) σ' := by
   have sb := variant_sub vr
   have ty := pl.1
   have fx := fv.part sb gx
   unfold held at h
   cases how with
   | some m =>
+    show GivenOk P W E G g _ σ
     change (if m && !i.w || !(i.ty.loose && !i.shut || i.own) then none else _) = _ at h
     split at h
     · simp at h
@@ -429,12 +483,13 @@ theorem held_ok (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {i :
     · simp at h
     simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨rs, vo, h⟩ := h
+    generalize hl : (if u.plain = true then [] else loansAt A i.rs) = ls at h
     have cw : u.copy = true ∨ i.w = true := by
       split at h
-      · exact .inl ‹_›
+      · rename_i c; simp only [Bool.and_eq_true] at c; exact .inl c.1
       · split at h
         · split at h
-          · rename_i c; simp only [Bool.and_eq_true] at c; exact .inr c.1
+          · rename_i c; simp only [Bool.and_eq_true] at c; exact .inr c.1.1.1
           · simp at h
         · simp at h
     have r : ∀ m q, x.has m q → W.near E G σ rs (if u.plain then [] else loansAt A i.rs) m q ∧ W.or (Held σ E A) m q := by
@@ -457,14 +512,47 @@ theorem held_ok (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {i :
         · simp [c]
       rw [e] at n1 n2
       exact ⟨by rw [ite_eq_right (by simp [np])]; exact near_ofVal fx k n1, n2⟩
-    have fin : ∀ {B : Ctx}, LeCtx A B → GivenOk P W E G ⟨u, rs, if u.plain then [] else loansAt A i.rs, B⟩ x σ := fun le =>
-      .here hp (vs.le le) fx (get_full gx full) (fun m q k => (r m q k).1) ((held_calm gd hp vs).mono fun m q k => k.elim (fun k => (r m q k).2) fun k => .inl ⟨m, id, k.le le⟩)
+    rw [hl] at r
+    have here : ∀ {B : Ctx}, x.owns = false → LeCtx A B → Sat (out none a v x) σ fun _ σ' => GivenOk P W E G ⟨u, rs, ls, B⟩ x σ' := fun no le => by
+      simp only [out, wipe, no, Option.isNone_none, Bool.false_eq_true, ite_false, ite_true]
+      exact .here hp (vs.le le) fx (get_full gx full) (fun m q k => (r m q k).1) ((held_calm gd hp vs).mono fun m q k => k.elim (fun k => (r m q k).2) fun k => .inl ⟨m, id, k.le le⟩)
     split at h
-    · simp at h; subst h; exact fin (place_le ..)
+    · rename_i c
+      simp only [Bool.and_eq_true] at c
+      simp at h; subst h; exact here (fx.owns (copy_owns c.1)) (place_le ..)
     · split at h
-      · split at h
-        · simp at h; subst h
-          exact fin (((nums_le ..).trans (touch_le ..)).trans (setSt_le _ _ _ fun _ _ _ => by trivial))
+      · rename_i y iy
+        split at h
+        · rename_i c
+          simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at c
+          obtain ⟨⟨⟨iw, _⟩, c⟩, nl⟩ := c
+          simp only [Option.some.injEq] at h; subst h
+          by_cases wy : i.way = []
+          · -- all of the variable
+            obtain ⟨y', U, iy', ey, g, wa, _⟩ := pl.2.2.2.1.resolve_right fun k => by rcases k.1 with n | n <;> simp [wy, iy] at n
+            rw [iy] at iy'; cases iy'
+            have aw : a.way = [] := by simpa [wy, Way] using wa
+            have lt : y < A.length := by have := (List.getElem?_eq_some_iff.1 ey).1; have := vs.len; omega
+            have ay : A[y]? = some (A[y].1, A[y].2) := by simp [lt]
+            have eV : σ.cell a.obj = some v := by rw [aw] at gv; simp [Val.get] at gv; rw [e, gv]
+            obtain ⟨o, way⟩ := a
+            simp only at aw ey eV; subst aw
+            simp only [out, Option.isNone_none, ite_true]
+            rw [iy, wy]
+            refine (wipe_sat gd hp vs (nums_le true xs A) ay ey eV (variant_owns vr fv gx).symm).mono fun _ σ' k => ?_
+            obtain ⟨hp', vs', live, back⟩ := k
+            refine .here hp' vs' fx (get_full gx full) (fun m q k => ?_) ((held_calm gd hp vs).mono fun m q k => k.elim (fun k => (r m q k).2) fun k => .inl ⟨m, id, back m q k⟩)
+            obtain ⟨⟨n1, n2, n3⟩, _⟩ := r m q k
+            exact ⟨n1, live q n2 (not_lost vs ay ey nl n3), n3⟩
+          · obtain ⟨c1, c2⟩ := c.resolve_left (by simpa using wy)
+            refine here (fx.owns c2) (((nums_le ..).trans (touch_le ..)).trans (setSt_le _ _ _ fun t s m => ⟨by trivial, fun z => ?_⟩))
+            have := owned_has m
+            have same : ∀ (ys : List Nat) (B : Ctx), owned (nums true B ys) y = owned B y := by
+              intro ys
+              induction ys with
+              | nil => intro B; rfl
+              | cons z ys ih => intro B; simp only [nums, List.foldl_cons]; exact (ih _).trans (touch_owned ..)
+            rw [touch_owned, same, c1, z] at this; simp at this
         · simp at h
       · simp at h
 
@@ -480,6 +568,7 @@ theorem held_slot {i : PI} {u : Ty} {how : Option Bool} {N B : Ctx} {g : Given} 
     rename_i n
     simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨_, _, h⟩ := h
+    generalize (if u.plain = true then [] else loansAt A i.rs) = ls at h
     split at h
     · simp at h; subst h; simpa using n
     · split at h

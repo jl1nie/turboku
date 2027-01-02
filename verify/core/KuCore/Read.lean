@@ -22,6 +22,7 @@ partial def ty : S → R Ty
   | .l [.w "arr", n, t] => return .arr (← nat n) (← ty t)
   | .l [.w "node", n] => return .node (← nat n)
   | .l [.w "ref", m, t] => return .ref (← flag m) (← ty t)
+  | .l [.w "own", n, t] => return .own (← nat n) (← ty t)
   | .l [.w "slice", m, t] => return .slice (← flag m) (← ty t)
   | _ => .error "type"
 partial def value : S → R Val
@@ -51,6 +52,8 @@ def xp : S → R Exp
   | .l [.w "cutL", m, p, l, h] => return .cutL (← flag m) (← plc p) (← nat l) (← nat h)
   | .l [.w "count", p] => return .count (← plc p) | .l [.w "push", p, x] => return .push (← plc p) (← nat x) | .l [.w "last", p] => return .last (← plc p)
   | .l [.w "len", p] => return .len (← plc p) | .l [.w "mk", x, y] => return .mk (← nat x) (← nat y)
+  | .l [.w "is", p, j] => return .is (← plc p) (← nat j)
+  | .l [.w "own", n, x] => return .own (← nat n) (← nat x) | .l [.w "apart", n, x] => return .apart (← nat n) (← nat x)
   | .l [.w "inj", t, j, x] => return .inj (← ty t) (← nat j) (← nat x)
   | .l [.w "new", n, j, x] => return .new (← nat n) (← nat j) (← nat x) | .l [.w "same", x, y] => return .same (← nat x) (← nat y)
   | .l [.w "call", f, .l xs] => return .call (← nat f) (← xs.mapM nat)
@@ -61,6 +64,7 @@ partial def st : S → R Stmt
   | .l [.w "set", p, e] => return .set (← plc p) (← xp e) | .l [.w "ite", x, a, b] => return .ite (← nat x) (← st a) (← st b) | .l [.w "loop", b] => return .loop (← st b)
   | .l [.w "case", p, j, h, a, b] => return .case (← plc p) (← nat j) (← how h) (← st a) (← st b)
   | .l [.w "look", p, j, h, a, b] => return .look (← plc p) (← nat j) (← how h) (← st a) (← st b)
+  | .l [.w "split", x, b] => return .split (← nat x) (← st b)
   | .l [.w "brk"] => .ok .brk | .l [.w "cont"] => .ok .cont | .l [.w "ret", x] => return .ret (← nat x) | .l [.w "stop"] => .ok .stop
   | _ => .error "statement"
 def prog : S → R Prog
@@ -101,6 +105,12 @@ partial def why (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) (s : Stmt) : Optio
     match d with
     | none => some (.look p j how .skip .skip, A)
     | some (g, B) => ((why strict P F (g.A ++ [(g.ty, .has g.rs g.ls)]) a).orElse fun _ => why strict P F B b).orElse fun _ => some (.look p j how .skip .skip, A)
+  | .split x b => match (do
+      let .pair s t := (← A[x]?).1 | none
+      let (A, u, v) ← halve strict A x s t
+      some (A ++ [(s, u)] ++ [(t, v)])) with
+    | none => some (.split x .skip, A)
+    | some B => (why strict P F B b).orElse fun _ => some (.split x .skip, B)
   | .loop b => (why strict P F A b).orElse fun _ =>
       -- The state that the turns come to.
       let rec go : Nat → Ctx → Option (Stmt × Ctx)
@@ -120,12 +130,12 @@ def turn (P : Prog) (m : Nat) : Nat → Nat × Nat → Nat :=
   let l := (places P m).toArray
   fun t k => P.globs.length + (l.findIdx? (· == k)).getD 0 + t % m
 /-- With these places, this fuel: how it ends. -/
-def ends (P : Prog) (m n : Nat) : String :=
+def went (P : Prog) (m n : Nat) : String :=
   match P.run (fun n => (n * 7919 : Nat) % 23) (fun t a k => (t * 31 + a.way.length * 7 + k * 5 + 3 : Nat) % 251) (places P m) (turn P m) n with
-  | .ok .. => "done" | .stop => "stop" | .broken => "BROKEN" | .fuel => "fuel"
+  | .ok _ σ => "done" ++ (if P.nodes.isEmpty then String.join ((List.range P.globs.length).filterMap fun o => match σ.cell o with | some (.num n) => some s!" {n}" | _ => none) else "") | .stop => "stop" | .broken => "BROKEN" | .fuel => "fuel"
 /-- And with one or two places for each kind, as far as it comes: a tree may lead back to itself then. -/
 def tries (P : Prog) : String :=
-  if P.nodes.isEmpty then ends P 1 3000 else if ends P 1 60 == "BROKEN" || ends P 2 60 == "BROKEN" then "BROKEN" else ends P 97 400
+  if P.nodes.isEmpty then went P 1 3000 else if went P 1 60 == "BROKEN" || went P 2 60 == "BROKEN" then "BROKEN" else went P 97 400
 end KuCore
 open KuCore
 def main (args : List String) : IO Unit := do

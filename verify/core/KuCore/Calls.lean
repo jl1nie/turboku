@@ -132,6 +132,7 @@ def World.inner (W : World) (E : Env) (G : Tys) (σ : Mem) (args : List Arg) (A 
   ok o m r := (o < W.base → W.ok o m r) ∧ ∀ (x : Nat) (t : Ty) (rs : List Root) (ls : List Loan), E[x]? = some o → A[x]? = some (t, .has rs ls) →
     W.dens E (W.view G) rs m r ∧ R m r ∧ Lives G σ r ∧ Cover W E (W.view G) ls m r
   keep o := W.keep o ∨ ∃ (x : Nat) (t : Ty) (s : St), E[x]? = some o ∧ A[x]? = some (t, s) ∧ s ≠ .empty
+  bare o := W.bare o ∨ ∃ (x : Nat) (t : Ty), E[x]? = some o ∧ A[x]? = some (t, .empty) ∧ t.owns = true
   live o := W.live o ∨ ∃ x : Nat, E[x]? = some o
   S := F.stores
   K r := W.K r ∨ ∃ m, R m r ∧ Lives G σ r
@@ -156,7 +157,7 @@ theorem after_mem (args : List Arg) : ∀ (A : Ctx) (x : Arg), x ∈ args → x.
     intro A x m st y t rs ls lm h
     rcases List.mem_cons.1 m with rfl | m
     · simp only [after, List.foldl_cons, st, ite_true] at h
-      obtain ⟨s', h', l⟩ := (after_le zs _).2 _ _ _ h
+      obtain ⟨s', h', l, _⟩ := (after_le zs _).2 _ _ _ h
       cases s' with
       | has qs ks =>
         obtain ⟨_, _, q⟩ := getElem?_addTo h'
@@ -187,6 +188,7 @@ theorem stores_deep : ∀ {t : Ty}, t.stores = true → t.deep = true := by
   | ref m t => simp [Ty.stores, Ty.deep]
   | slice m t => simp [Ty.stores, Ty.deep]
   | slot n j t ih => exact ih
+  | own n t ih => exact ih
   | _ => simp [Ty.stores]
 
 theorem Checked.ty {F : Fn} {args : List Arg} (c : Checked W A F args) {p : Nat} {x : Arg} (h : args[p]? = some x) : F.params[p]? = some x.ty := by
@@ -287,6 +289,14 @@ theorem inner_good (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {
     by_cases k : o < W.ng
     · rw [view_stat k] at h; exact gd.slots _ _ _ _ h
     · rw [view_new (by omega)] at h; exact absurd (hp.slots _ _ _ _ h) k
+  · rintro o (h | ⟨x, t, e, _⟩)
+    · exact ⟨(gd.bare _ h).1, Nat.lt_of_lt_of_le (gd.bare _ h).2 hp.base⟩
+    · exact ⟨Nat.le_trans gd.ngb (new e).1, (new e).2⟩
+  · rintro o (h | ⟨x, t, s, e, a, n⟩) (k | ⟨y, t', e', a', _⟩)
+    · exact gd.away _ h k
+    · have := gd.live _ (gd.keep _ h); have := (new e').1; omega
+    · have := (gd.bare _ k).2; have := (new e).1; omega
+    · have := vs.inj _ _ _ e e'; subst this; rw [a] at a'; cases a'; exact n rfl
   · rintro p m a z ⟨x, e, d, f, r, cv⟩ pt
     refine ⟨x, e, part d pt, fun q => ?_, ri.part _ _ _ r pt, cv.part pt⟩
     obtain ⟨w, U, t, u, rfl, g, s, _, e⟩ := pt
@@ -411,6 +421,9 @@ theorem inner_heap (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) (
       | empty => exact absurd rfl n
       | gone => exact k
       | has => exact k.1
+  · rintro o v (h | ⟨x, t, e, a, z⟩) c
+    · exact hp.bare o v h c
+    · exact vs.done x t o v a z e c
   · intro o v m r _ c h
     refine ⟨fun l => hp.ok o v m r l c h, fun x t rs ls e a => ?_⟩
     obtain ⟨o', v', e', _, _, c', k⟩ := vs.var x t _ a
@@ -470,13 +483,14 @@ theorem inner_back {G' : Tys} {σ' : Mem} (gd : W.Good P) (hp : Heap P W G σ) (
     · exact Nat.le_trans hp.base h.base
     · exact fun o k => h.live o (.inl k)
     · exact fun o v k => h.keep o v (.inl k)
+    · exact fun o v k => h.bare o v (.inl k)
     · exact fun o v m r l c k => (h.ok o v m r (Nat.lt_of_lt_of_le l hp.base) c k).1 l
     · exact fun r U k => h.valid r U (.inl k)
   have cal : Calm G' R := fun b m r hb hr hu => by
     obtain ⟨t, ty⟩ := ri.typed _ _ hb
     obtain ⟨w, U, t, u, e, g, s⟩ := hu
     exact ri.calm b m r hb hr (Hurts.back (view_mono x) ty ⟨w, U, t, u, e, view_ext gd hp' _ _ g, s⟩)
-  refine ⟨hp', ⟨vs.len, vs.inj, fun y t s m => ?_, cal.mono held⟩, held, cal, lv⟩
+  refine ⟨hp', ⟨vs.len, vs.inj, fun y t s m => ?_, fun y t o v m z e c => h.bare o v (.inr ⟨y, t, e, m, z⟩) c, cal.mono held⟩, held, cal, lv⟩
   obtain ⟨o, v, e, b, g, c, k⟩ := vs.var y t s m
   obtain ⟨v', c'⟩ := h.live o (.inr ⟨y, e⟩)
   refine ⟨o, v', e, b, x _ _ g, c', ?_⟩

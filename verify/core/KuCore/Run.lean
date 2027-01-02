@@ -2,7 +2,9 @@ import KuCore.Lang
 /-! # What a program of the core does
 
 `broken` is what must never happen: something is read or written that is gone, that lies outside, or that has another shape than it is
-taken for; or a value is used that was never put there. Of another variant of an enum than the one that is there, and behind the end of
+taken for; or a value is used that was never put there, or that was given away.
+A value with an owner (`Val.owns`) is never copied: it goes from place to place, and where it was nothing is left. So there is only one of it,
+and it is broken too if that one is lost: its variable ends, or something else is put over it, before it was taken apart. Of another variant of an enum than the one that is there, and behind the end of
 a list, only integers over integers can be read and written (`Val.lax`). `stop` is a check of a range that fails, or `panic`: that is no damage.
 `fuel` says that it is not done yet. The machine does not look at types.
 
@@ -46,8 +48,8 @@ instance : Monad M where
 def broken : M α := fun _ => .broken
 def halt : M α := fun _ => .stop
 
-/-- What is there, which has to be a value as a whole. -/
-def load (a : Addr) : M Val := fun σ =>
+/-- What is there, which has to be a value as a whole: to look at, not to have. -/
+def peek (a : Addr) : M Val := fun σ =>
   match σ.cell a.obj with
   | none => .broken
   | some v => match v.get a.way with
@@ -56,7 +58,13 @@ def load (a : Addr) : M Val := fun σ =>
       | some t => .ok (startV (σ.fog σ.time a) t 0).1 σ
       | none => .broken
 
-def store (a : Addr) (x : Val) : M Unit := fun σ =>
+/-- A copy of what is there. -/
+def load (a : Addr) : M Val := do
+  let v ← peek a
+  if v.owns then broken else pure v
+
+/-- `x` is there now. Whatever was there, somebody has it. -/
+def trade (a : Addr) (x : Val) : M Unit := fun σ =>
   match σ.cell a.obj with
   | none => .broken
   | some v => match v.get a.way, v.set a.way x with
@@ -65,6 +73,19 @@ def store (a : Addr) (x : Val) : M Unit := fun σ =>
       | some t => if (startV (σ.fog σ.time a) t 0).1.like x then
           .ok () { σ with cell := fun o => if o = a.obj then some (v.smudge (σ.fog σ.time a) a.way) else σ.cell o, time := σ.time + 1 } else .broken
       | none => .broken
+
+/-- `x` is put there: nothing with an owner is there now. -/
+def store (a : Addr) (x : Val) : M Unit := fun σ =>
+  if ((σ.cell a.obj).bind (·.get a.way)).any Val.owns then .broken else trade a x σ
+
+/-- Who has the value now took it from there. -/
+def wipe (a : Addr) (v x : Val) : M Unit := if x.owns then trade a v.hollow else pure ()
+
+/-- The value, and if it has an owner, that is somebody else now. -/
+def grab (a : Addr) : M Val := do
+  let v ← peek a
+  wipe a v v
+  pure v
 
 /-- A node, somewhere: also where there was one before, if that was the same variant of the same type. -/
 def make (n j : Nat) (v : Val) : M Val := fun σ =>
@@ -76,15 +97,20 @@ def make (n j : Nat) (v : Val) : M Val := fun σ =>
 def alloc (vs : List Val) : M Nat := fun σ =>
   .ok σ.next { σ with cell := fun o => if σ.next ≤ o then vs[o - σ.next]? else σ.cell o, next := σ.next + vs.length }
 
-/-- These are gone. Their numbers are never used again. -/
+/-- These are gone, and nobody had to clean up what was there. Their numbers are never used again. -/
 def free (o n : Nat) : M Unit := fun σ =>
-  .ok () { σ with cell := fun p => if o ≤ p ∧ p < o + n then none else σ.cell p }
+  if (List.range n).any (fun i => (σ.cell (o + i)).any Val.owns) then .broken else .ok () { σ with cell := fun p => if o ≤ p ∧ p < o + n then none else σ.cell p }
 
 abbrev Env := List Nat
 
 def var (E : Env) (x : Nat) : M Val :=
   match E[x]? with
   | some o => load ⟨o, []⟩
+  | none => broken
+
+def move (E : Env) (x : Nat) : M Val :=
+  match E[x]? with
+  | some o => grab ⟨o, []⟩
   | none => broken
 
 def num (E : Env) (x : Nat) : M Int := do
@@ -110,7 +136,7 @@ def addr (E : Env) : Place → M Addr
     if 0 ≤ i ∧ i < n then pure (a.to (elem i.toNat)) else halt
   | .ent p x => do
     let a ← addr E p
-    let v ← load a
+    let v ← peek a
     let i ← num E x
     match v.list with
     | some (c, _, _) => if 0 ≤ i ∧ i < c then pure (a.to (elem i.toNat)) else halt
@@ -135,7 +161,7 @@ def cut (m : Bool) (a : Addr) (n : Nat) (lo hi : Int) : M Val :=
 def vars (E : Env) : List Nat → M (List Val)
   | [] => pure []
   | x :: xs => do
-    let v ← var E x
+    let v ← move E x
     let vs ← vars E xs
     pure (v :: vs)
 
@@ -155,12 +181,14 @@ def eval (inp : Nat → Int) (call : Nat → List Val → M Val) (E : Env) : Exp
     match t with
     | .int s b => pure (.num (wrap s b n))
     | _ => broken
-  | .get p => do load (← addr E p)
+  | .get p => match p with
+    | .var x => move E x
+    | p => do load (← addr E p)
   | .swap p x => do
-    let v ← var E x
+    let v ← move E x
     let a ← addr E p
-    let old ← load a
-    store a v
+    let old ← peek a
+    trade a v
     pure old
   | .lend m p => do pure (.ref m (← addr E p))
   | .cutA m p n lo hi => do
@@ -178,20 +206,21 @@ def eval (inp : Nat → Int) (call : Nat → List Val → M Val) (E : Env) : Exp
     | _ => broken
   | .cutL m p lo hi => do
     let a ← addr E p
-    let v ← load a
+    let v ← peek a
     let l ← num E lo
     let h ← num E hi
     match v.list with
     | some (c, _, _) => cut m a c l h
     | none => broken
   | .count p => do
-    match (← load (← addr E p)).list with
+    match (← peek (← addr E p)).list with
     | some (c, _, _) => pure (.num c)
     | none => broken
   | .push p x => do
-    let v ← var E x
+    let v ← move E x
+    if v.owns then broken
     let a ← addr E p
-    match (← load a).list with
+    match (← peek a).list with
     | some (c, n + 1, t) => do
       store (a.to (List.replicate c true)) (.pair v (.gap n t true))
       pure (.num 1)
@@ -199,11 +228,12 @@ def eval (inp : Nat → Int) (call : Nat → List Val → M Val) (E : Env) : Exp
     | none => broken
   | .last p => do
     let a ← addr E p
-    let v ← load a
+    let v ← peek a
     match v.list with
     | some (c + 1, n, t) => match v.get (elem c) with
       | some x => do
-        store (a.to (List.replicate c true)) (.gap (n + 1) t true)
+        if x.owns then broken
+        trade (a.to (List.replicate c true)) (.gap (n + 1) t true)
         pure x
       | none => broken
     | some (0, _, _) => halt
@@ -214,18 +244,29 @@ def eval (inp : Nat → Int) (call : Nat → List Val → M Val) (E : Env) : Exp
     | .nil => pure (.num 0)
     | _ => broken
   | .mk x y => do
-    let a ← var E x
-    let b ← var E y
+    let a ← move E x
+    let b ← move E y
     pure (.pair a b)
-  | .inj t j x => do pure (t.inj j (← var E x))
+  | .inj t j x => do pure (t.inj j (← move E x))
   | .call f xs => do
     let vs ← vars E xs
     call f vs
-  | .new n j x => do make n j (← var E x)
+  | .new n j x => do
+    let v ← move E x
+    if v.owns then broken else make n j v
   | .same x y => do
     match ← var E x, ← var E y with
     | .node o, .node p => pure (.num (if o = p then 1 else 0))
     | _, _ => broken
+  | .is p j => do
+    match ← peek (← addr E p) with
+    | .tag a b c v => pure (.num (if ((Val.tag a b c v).get (elem j)).isSome then 1 else 0))
+    | _ => broken
+  | .own n x => do pure (.pair (.mark n) (← move E x))
+  | .apart n x => do
+    match ← move E x with
+    | .pair (.mark m) v => if m = n then pure v else broken
+    | _ => broken
 
 inductive Flow | next | brk | cont | ret (v : Val)
 
@@ -234,6 +275,9 @@ def named (how : Option Bool) (a : Addr) (x : Val) : Val :=
   match how with
   | some m => .ref m a
   | none => x
+
+/-- Who gets a name for the value itself has it from now on. -/
+def out (how : Option Bool) (a : Addr) (v x : Val) : M Unit := if how.isNone then wipe a v x else pure ()
 
 /-- A call, when `ex` runs the body: the parameters are new objects, which are gone when it is over. -/
 def callBy (P : Prog) (ex : Env → Stmt → M Flow) (f : Nat) (vs : List Val) : M Val :=
@@ -273,9 +317,10 @@ def exec (inp : Nat → Int) (P : Prog) : Nat → Env → Stmt → M Flow
       exec inp P n E (if c ≠ 0 then a else b)
     | .case p j how a b => do
       let q ← addr E p
-      match ← load q with
+      match ← peek q with
       | .tag c d e v => match (Val.tag c d e v).get (elem j) with
         | some x => do
+          out how q (.tag c d e v) x
           let o ← alloc [named how (q.to (elem j)) x]
           let r ← exec inp P n (E ++ [o]) a
           free o 1
@@ -284,15 +329,26 @@ def exec (inp : Nat → Int) (P : Prog) : Nat → Env → Stmt → M Flow
       | _ => broken
     | .look p j how a b => do
       match ← load (← addr E p) with
-      | .node q => match ← load ⟨q, []⟩ with
+      | .node q => match ← peek ⟨q, []⟩ with
         | .pair (.kind _ i) (.pair _ x) =>
-          if i = j then do
+          if i = j then
+            if how.isNone && x.owns then broken else do
             let o ← alloc [named how ⟨q, [true, true]⟩ x]
             let r ← exec inp P n (E ++ [o]) a
             free o 1
             pure r
           else exec inp P n E b
         | _ => broken
+      | _ => broken
+    | .split x b => do
+      match ← move E x with
+      | .pair y z => do
+        let o ← alloc [y]
+        let q ← alloc [z]
+        let r ← exec inp P n (E ++ [o] ++ [q]) b
+        free q 1
+        free o 1
+        pure r
       | _ => broken
     | .loop b => do
       match ← exec inp P n E b with
@@ -301,7 +357,7 @@ def exec (inp : Nat → Int) (P : Prog) : Nat → Env → Stmt → M Flow
       | .ret v => pure (.ret v)
     | .brk => pure .brk
     | .cont => pure .cont
-    | .ret x => do pure (.ret (← var E x))
+    | .ret x => do pure (.ret (← move E x))
     | .stop => halt
 
 /-- The global variables are the first objects, then come the places for nodes: nothing lies there yet. -/

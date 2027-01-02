@@ -192,15 +192,62 @@ if let S(ref t) = s.e { s.e = N(1, 2)  t.len }` -/
 def inside : Prog := ⟨[], [⟨[], .unit, [], .decl E (.decl .unit (.decl (.pair E .unit) (.decl (.node 0) (all [text 4 (.var 0), .set (.var 1) .unit, .set (.var 2) (.mk 0 1),
   .set (.var 3) (.new 0 0 2), .case (.com (.var 3)) 0 (some false) (.seq (turn 5 (.com (.var 3))) (.decl u16 (.set (.var 5) (.len (.deref (.var 4)))))) .skip]))))⟩], 0, [⟨E, [.unit]⟩]⟩
 
+/-! Values with an owner. `own struct File { id: u8, pos: u16 } drop close` -/
+
+abbrev File : Ty := .own 0 (.pair u8 u16)
+/-- `Option<File>` -/
+abbrev Opt : Ty := .alt .unit (.alt File .unit)
+/-- `fn close(f: File) { let File(id, _) = f }` -/
+def close : Fn := ⟨[File], .unit, [], .decl (.pair u8 u16) (.set (.var 1) (.apart 0 0))⟩
+/-- `fn open(n: u8) -> File { return File(n, 0) }` -/
+def «open» : Fn := ⟨[u8], File, [], .decl u16 (.decl (.pair u8 u16) (.decl File (all [.set (.var 1) (.lit u16 0), .set (.var 2) (.mk 0 1), .set (.var 3) (.own 0 2), .ret 3])))⟩
+/-- `fn size(f: &File) -> u16 { return f.pos }` -/
+def size : Fn := ⟨[.ref false File], u16, [], .decl u16 (.seq (.set (.var 1) (.get (.fld (.fld (.deref (.var 0)) true) true))) (.ret 1))⟩
+/-- `var f = open(1)` and the rest: `f` is 1, and the variables from 2 on are free -/
+def having (l : List Stmt) : Stmt := .decl u8 (.decl File (all (.set (.var 0) (.lit u8 1) :: .set (.var 1) (.call 1 [0]) :: l)))
+/-- `close(x)` -/
+def shut (d x : Nat) : Stmt := .decl .unit (.set (.var d) (.call 0 [x]))
+/-- cleans up an `Option<File>` -/
+def clean (d x : Nat) : Stmt := .case (.var x) 0 none .skip (.case (.var x) 1 none (shut (d + 1) d) .stop)
+
+/-- Made, lent, put into a global variable and taken out of it again: `var f = open(1)  size(&f)  let o = replace(&mut g, Some(f))  let p = replace(&mut g, None)` -/
+def files : Prog := ⟨[⟨Opt, true, .tag .unit (.alt File .unit) false .unit⟩], [close, «open», size, ⟨[], .unit, [], having [
+  .decl (.ref false File) (.seq (.set (.var 2) (.lend false (.var 1))) (.decl u16 (.set (.var 3) (.call 2 [2])))),
+  .decl Opt (.decl Opt (all [.set (.var 2) (.inj Opt 1 1), .set (.var 3) (.swap (.glob 0) 2), clean 4 3])),
+  .decl .unit (.decl Opt (.decl Opt (all [.set (.var 2) .unit, .set (.var 3) (.inj Opt 0 2), .set (.var 4) (.swap (.glob 0) 3), clean 5 4])))]⟩], 3, []⟩
+
+/-- Two at once, taken apart, one of them given another value: `var f = open(1)  let g = open(1)  let p = (f, g)  let (a, b) = p  close(b)  f = a  close(f)` -/
+def apart : Prog := ⟨[], [close, «open», size, ⟨[], .unit, [], having [.decl File (.decl (.pair File File) (all [.set (.var 2) (.call 1 [0]), .set (.var 3) (.mk 1 2),
+  .split 3 (all [shut 6 5, .set (.var 1) (.get (.var 4)), shut 6 1])]))]⟩], 3, []⟩
+
+/-- Rule 2: `close(f)  close(f)` -/
+def again : Prog := ⟨[], [close, «open», size, ⟨[], .unit, [], having [shut 2 1, shut 2 1]⟩], 3, []⟩
+/-- Nobody cleans it up: the compiler writes that, so that it never looks like this. -/
+def forgot : Prog := ⟨[], [close, «open», size, ⟨[], .unit, [], having []⟩], 3, []⟩
+/-- On one way only: `if x { close(f) }` -/
+def half : Prog := ⟨[], [close, «open», size, ⟨[], .unit, [], having [.decl .bool (.seq (.set (.var 2) (.lit .bool 0)) (.ite 2 (shut 3 1) .skip))]⟩], 3, []⟩
+/-- Rules 1 and 2: `let r = &f  close(f)  size(r)` -/
+def after : Prog := ⟨[], [close, «open», size, ⟨[], .unit, [], having [.decl (.ref false File) (all [.set (.var 2) (.lend false (.var 1)), shut 3 1, .decl u16 (.set (.var 3) (.call 2 [2]))])]⟩], 3, []⟩
+/-- Overwritten, and what was there is lost: `f = open(1)` without the cleaning that the compiler writes in front -/
+def over : Prog := ⟨[], [close, «open», size, ⟨[], .unit, [], having [.set (.var 1) (.call 1 [0]), shut 2 1]⟩], 3, []⟩
+/-- Rule 3: what has an owner is not integers. `enum K { A(File), B(u8) }  var g: K  if let A(ref f) = g { let o = replace(&mut g, B(1))  size(f) }` -/
+def opened : Prog := ⟨[⟨.alt u8 (.alt File .unit), true, .tag u8 (.alt File .unit) false (.num 1)⟩], [close, «open», size, ⟨[], .unit, [], having [
+  let K : Ty := .alt u8 (.alt File .unit)
+  let drop (d x : Nat) : Stmt := .case (.var x) 0 none .skip (.case (.var x) 1 none (shut (d + 1) d) .stop)
+  .seq (.decl K (.decl K (all [.set (.var 2) (.inj K 1 1), .set (.var 3) (.swap (.glob 0) 2), drop 4 3])))
+    (.case (.glob 0) 1 (some false) (.decl K (.decl K (all [.set (.var 3) (.inj K 0 0), .set (.var 4) (.swap (.glob 0) 3), drop 5 4, .decl u16 (.set (.var 5) (.call 2 [2]))]))) .skip)]⟩], 3, []⟩
+
 /-- An index outside stops the program. -/
 def outside : Prog := ⟨[⟨.arr 2 u8, true, .pair (.num 1) (.pair (.num 2) .unit)⟩], [⟨[], .unit, [], .decl u8 (.seq (.set (.var 0) (.lit u8 2)) (.decl u8 (.set (.var 1) (.get (.idx (.glob 0) 2 0)))))⟩], 0, []⟩
 
-theorem goods : (good sum && good cut && good words && good names && good shelf && good grove && good torn) = true := by decide +kernel
-theorem bads : (bad longer && bad own && bad keep && bad other && bad into && bad unset && bad shared && bad borrowed && bad truth && bad sliced && bad kept && bad inside) = true := by decide +kernel
+theorem goods : (good sum && good cut && good words && good names && good shelf && good grove && good torn && good files && good apart) = true := by decide +kernel
+theorem bads : (bad longer && bad own && bad keep && bad other && bad into && bad unset && bad shared && bad borrowed && bad truth && bad sliced && bad kept && bad inside && bad again && bad forgot && bad half && bad after && bad over && bad opened) = true := by decide +kernel
 theorem only_strict : (!twice.taken && twice.takenBy false && says twice 200 == "done") = true := by decide +kernel
 /-- What the strict rules are for: refused only by them, and it breaks. -/
 theorem needed : (!turned.taken && turned.takenBy false && says turned 200 == "broken" && !both.taken && both.takenBy false && says both 200 == "broken"
   && !popped.taken && popped.takenBy false && says popped 200 == "broken") = true := by decide +kernel
+/-- Each of these really breaks: the machine copies no value with an owner, and loses none. -/
+theorem owners : ([again, forgot, half, after, over, opened].all fun P => !P.taken && says P 200 == "broken") = true := by decide +kernel
 theorem stops : (outside.taken && says outside 200 == "stop") = true := by decide +kernel
 
 /-- So the theorem says something of them. -/
@@ -209,5 +256,7 @@ theorem words_safe : words.Safe := taken_safe words (by decide +kernel)
 theorem names_safe : names.Safe := taken_safe names (by decide +kernel)
 theorem shelf_safe : shelf.Safe := taken_safe shelf (by decide +kernel)
 theorem grove_safe : grove.Safe := taken_safe grove (by decide +kernel)
+theorem files_safe : files.Safe := taken_safe files (by decide +kernel)
+theorem apart_safe : apart.Safe := taken_safe apart (by decide +kernel)
 theorem cut_safe : cut.Safe := taken_safe cut (by decide +kernel)
 end KuCore.Examples

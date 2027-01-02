@@ -8,3 +8,5 @@ import KuCore.Examples
 #print axioms KuCore.Examples.shelf_safe
 #print axioms KuCore.Examples.cut_safe
 #print axioms KuCore.Examples.grove_safe
+#print axioms KuCore.Examples.owners
+#print axioms KuCore.Examples.files_safe

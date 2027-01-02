@@ -1,6 +1,6 @@
 /-! # The small core of ku: types, values, programs
 
-Integers and `bool`, structs, enums, arrays, lists and slices, references, functions, global variables, nodes. A struct is pairs of pairs, an array is
+Integers and `bool`, structs, enums, arrays, lists and slices, references, functions, global variables, nodes, and types with an owner. A struct is pairs of pairs, an array is
 its first element and the rest, an enum its first variant or one of the rest: so a place is a way of `first` / `second` and every proof
 about places is about one list.
 
@@ -27,6 +27,8 @@ inductive Ty
   | node (n : Nat)
   /-- a node as it lies there: variant `j` of node type `n`, with this in it. Only the place of a node has it, never a variable -/
   | slot (n j : Nat) (t : Ty)
+  /-- `own struct` number `n`, with this in it: each value has one owner, who passes it on or takes it apart -/
+  | own (n : Nat) (t : Ty)
   deriving Repr, DecidableEq, Inhabited
 
 /-- An object, and the way to the part of it: `false` the first of a pair, the first element or what the first variant
@@ -55,6 +57,8 @@ inductive Val
   | node (o : Nat)
   /-- what a node begins with: which variant of which type it is -/
   | kind (n j : Nat)
+  /-- what a value of an `own struct` begins with: while it is there, somebody has to clean it up -/
+  | mark (n : Nat)
   /-- no value has been put here -/
   | junk
   deriving Repr, DecidableEq, Inhabited
@@ -119,6 +123,12 @@ inductive Exp
   | new (n j x : Nat)
   /-- do two `Shared` lead to the same node? -/
   | same (x y : Nat)
+  /-- whether this variant is there -/
+  | is (p : Place) (j : Nat)
+  /-- a value of `own struct` number `n`, which holds `x` -/
+  | own (n x : Nat)
+  /-- takes it apart, which is how it ends: gives what it held -/
+  | apart (n x : Nat)
   deriving Repr, Inhabited
 
 inductive Stmt
@@ -132,6 +142,8 @@ inductive Stmt
   | case (p : Place) (j : Nat) (how : Option Bool) (a b : Stmt)
   /-- the same for the node that the `Shared` in `p` leads to, and the fields of its variant `j` -/
   | look (p : Place) (j : Nat) (how : Option Bool) (a b : Stmt)
+  /-- the pair in variable `x` is taken apart: two new variables have its parts for `b` -/
+  | split (x : Nat) (b : Stmt)
   | loop (b : Stmt)
   | brk
   | cont
@@ -229,7 +241,7 @@ def Ty.sub : Ty → List Bool → Option Ty
   | .list (n + 1) t, true :: w => (Ty.list n t).sub w
   | .alt a _, false :: w => a.sub w
   | .alt _ b, true :: w => b.sub w
-  | .slot _ _ t, true :: w => t.sub w
+  | .slot _ _ t, true :: w | .own _ t, true :: w => t.sub w
   | _, _ :: _ => none
 
 /-- What variant `j` holds. -/
@@ -243,7 +255,15 @@ def Ty.isSlot : Ty → Bool
   | .slot .. => true
   | _ => false
 
-/-- Nothing but integers: whatever bits lie there, they are a value of it. A `bool` is none, and another enum is none. -/
+/-- There may be a value in it that somebody has to clean up. -/
+def Ty.owns : Ty → Bool
+  | .own .. => true
+  | .pair a b | .alt a b => a.owns || b.owns
+  | .arr _ t | .list _ t | .slot _ _ t => t.owns
+  | _ => false
+
+/-- Nothing but integers: whatever bits lie there, they are a value of it. A `bool` is none, and another enum is none. Nor is what has
+an owner, even if it holds only integers: whoever wrote it counts on them. -/
 def Ty.nums : Ty → Bool
   | .int .. | .unit => true
   | .pair a b => a.nums && b.nums
@@ -263,7 +283,7 @@ def Ty.solid : Ty → List Bool → Bool
   | .pair _ b, true :: w => b.solid w
   | .arr (_ + 1) t, false :: w => t.solid w
   | .arr (n + 1) t, true :: w => (Ty.arr n t).solid w
-  | .slot _ _ t, true :: w => t.solid w
+  | .slot _ _ t, true :: w | .own _ t, true :: w => t.solid w
   | .alt a b, d :: w => (Ty.alt a b).loose && ((Ty.alt a b).sub (d :: w)).any Ty.nums
   | .list n t, d :: w => t.nums && ((Ty.list n t).sub (d :: w)).any Ty.nums
   | _, _ => false
@@ -292,6 +312,21 @@ def Val.full : Val → Bool
   | .gap _ _ c => c
   | _ => true
 
+/-- Somebody has to clean up something in it. -/
+def Val.owns : Val → Bool
+  | .mark _ => true
+  | .pair a b => a.owns || b.owns
+  | .tag _ _ _ v => v.owns
+  | _ => false
+
+/-- What is left where a value was that somebody else has now: its room. -/
+def Val.hollow : Val → Val
+  | .pair a b => .pair a.hollow b.hollow
+  | .unit => .unit
+  | .gap n t _ => .gap n t false
+  | .kind n j => .kind n j
+  | _ => .junk
+
 /-- It has the shape of a value of this type. -/
 def Val.shape : Val → Ty → Bool
   | .num _, .int .. | .junk, .int .. | .num _, .bool | .junk, .bool | .unit, .unit | .unit, .arr 0 _ => true
@@ -302,6 +337,7 @@ def Val.shape : Val → Ty → Bool
   | .tag c d _ _, .alt a b => a = c ∧ b = d
   | .node _, .node _ | .junk, .node _ => true
   | .pair a b, .slot n j t => a = .kind n j && b.shape t
+  | .pair a b, .own n t => (a = .mark n || a = .junk) && b.shape t
   | .junk, .alt .. | .ref .., .ref .. | .junk, .ref .. | .slice .., .slice .. | .nil, .slice .. | .junk, .slice .. => true
   | _, _ => false
 
@@ -315,7 +351,7 @@ def Val.like : Val → Val → Bool
   | .slice .., .slice .. | .slice .., .nil | .nil, .slice .. | .nil, .nil | .slice .., .junk | .nil, .junk | .junk, .slice .. | .junk, .nil => true
   | .tag a b _ _, .tag c d _ _ => a = c ∧ b = d
   | .tag .., .junk | .junk, .tag .. => true
-  | .node _, .node _ | .node _, .junk | .junk, .node _ | .kind .., .kind .. => true
+  | .node _, .node _ | .node _, .junk | .junk, .node _ | .kind .., .kind .. | .mark _, .mark _ | .mark _, .junk | .junk, .mark _ => true
   | .junk, .junk => true
   | _, _ => false
 
@@ -348,7 +384,7 @@ def startV (inp : Nat → Int) : Ty → Nat → Val × Nat
     (.tag a b false x, k)
   | .ref .., k => (.junk, k)
   | .slice .., k => (.nil, k)
-  | .node _, k | .slot .., k => (.junk, k)
+  | .node _, k | .slot .., k | .own .., k => (.junk, k)
 
 /-- A variable that has no value yet: it has its room. -/
 def junkV : Ty → Val
@@ -357,6 +393,7 @@ def junkV : Ty → Val
   | .list n t => .gap n t false
   | .unit => .unit
   | .slot n j t => .pair (.kind n j) (junkV t)
+  | .own _ t => .pair .junk (junkV t)
   | _ => .junk
 
 /-- Variant `j` of `t`, which holds `v`. -/

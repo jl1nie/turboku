@@ -18,6 +18,8 @@ structure World where
   ok : Nat → Bool → Addr → Prop
   /-- these have a value as a whole -/
   keep : Nat → Prop
+  /-- variables of somebody who called that nobody has to clean up: that stays so -/
+  bare : Nat → Prop
   /-- these are there -/
   live : Nat → Prop
   /-- references can be put where the parameter leads -/
@@ -54,6 +56,7 @@ def Pre : Ty → List Step → List Bool → Prop
   | _, [], _ => True
   | .pair a _, .fld false :: l, false :: w => Pre a l w
   | .pair _ b, .fld true :: l, true :: w => Pre b l w
+  | .own _ t, .fld true :: l, true :: w => Pre t l w
   | .arr _ t, .elem :: l, w | .list _ t, .elem :: l, w => ∃ i w', w = elem i ++ w' ∧ Pre t l w'
   | _, _, _ => False
 
@@ -67,6 +70,8 @@ structure World.Good (W : World) (P : Prog) : Prop where
   keep : ∀ o, W.keep o → W.live o
   live : ∀ o, W.live o → o < W.base
   slots : ∀ o n j t, W.G₀ o = some (.slot n j t) → o < W.ng ∧ P.content n j = some t
+  bare : ∀ o, W.bare o → W.ng ≤ o ∧ o < W.base
+  away : ∀ o, W.keep o → ¬ W.bare o
   /-- a part of what the parameter leads to is that, too -/
   extD : ∀ p m a c, W.D p m a → Part W.G₀ a c → W.D p m c
   extB : ∀ p m a c, W.B p m a → Part W.G₀ a c → W.B p m c
@@ -101,6 +106,7 @@ structure Heap (P : Prog) (W : World) (G : Tys) (σ : Mem) : Prop where
   base : W.base ≤ σ.next
   live : ∀ o, W.live o → ∃ v, σ.cell o = some v
   keep : ∀ o v, W.keep o → σ.cell o = some v → v.full = true
+  bare : ∀ o v, W.bare o → σ.cell o = some v → v.owns = false
   ok : ∀ o v m r, o < W.base → σ.cell o = some v → v.has m r → W.ok o m r
   valid : ∀ r U, W.K r → G r.obj = some U → Live G σ r
 
@@ -160,6 +166,8 @@ structure Vars (W : World) (G : Tys) (σ : Mem) (E : Env) (A : Ctx) : Prop where
   len : E.length = A.length
   inj : ∀ (x y o : Nat), E[x]? = some o → E[y]? = some o → x = y
   var : ∀ (x : Nat) (t : Ty) (s : St), A[x]? = some (t, s) → ∃ o v, E[x]? = some o ∧ W.base ≤ o ∧ G o = some t ∧ σ.cell o = some v ∧ W.stOk E G σ v s
+  /-- what had an owner there has another one now -/
+  done : ∀ (x : Nat) (t : Ty) (o : Nat) (v : Val), A[x]? = some (t, .empty) → t.owns = true → E[x]? = some o → σ.cell o = some v → v.owns = false
   calm : Calm G (Held σ E A)
 
 /-! ## They hold on -/
@@ -207,6 +215,7 @@ theorem Pre.flat {U : Ty} {l : List Step} {w : List Bool} (h : Pre U l w) : l.co
   · rfl
   · rename_i ih; simpa using ih h
   · rename_i ih; simpa using ih h
+  · rename_i ih; simpa using ih h
   · rename_i ih; obtain ⟨_, _, _, h⟩ := h; simpa using ih _ h
   · rename_i ih; obtain ⟨_, _, _, h⟩ := h; simpa using ih _ h
   · exact h.elim
@@ -235,19 +244,19 @@ theorem World.stOk.le {W : World} {E : Env} {G : Tys} {σ : Mem} {v : Val} {s s'
     | _ => exact l.elim
 
 /-- The second context knows no more than the first, variable by variable. -/
-def LeCtx (A B : Ctx) : Prop := A.length = B.length ∧ ∀ (x : Nat) (t : Ty) (s : St), B[x]? = some (t, s) → ∃ s', A[x]? = some (t, s') ∧ LeSt s' s
+def LeCtx (A B : Ctx) : Prop := A.length = B.length ∧ ∀ (x : Nat) (t : Ty) (s : St), B[x]? = some (t, s) → ∃ s', A[x]? = some (t, s') ∧ LeSt s' s ∧ (t.owns = true → s = .empty → s' = .empty)
 
-theorem LeCtx.refl (A : Ctx) : LeCtx A A := ⟨rfl, fun _ _ s h => ⟨s, h, .refl s⟩⟩
+theorem LeCtx.refl (A : Ctx) : LeCtx A A := ⟨rfl, fun _ _ s h => ⟨s, h, .refl s, fun _ => id⟩⟩
 
 theorem LeCtx.trans {A B C : Ctx} (h : LeCtx A B) (k : LeCtx B C) : LeCtx A C :=
   ⟨h.1.trans k.1, fun x t s m => by
-    obtain ⟨s', m', l⟩ := k.2 x t s m
-    obtain ⟨s'', m'', l'⟩ := h.2 x t s' m'
-    exact ⟨s'', m'', l'.trans l⟩⟩
+    obtain ⟨s', m', l, o⟩ := k.2 x t s m
+    obtain ⟨s'', m'', l', o'⟩ := h.2 x t s' m'
+    exact ⟨s'', m'', l'.trans l, fun z e => o' z (o z e)⟩⟩
 
 theorem Held.le {σ : Mem} {E : Env} {A B : Ctx} (l : LeCtx A B) {m : Bool} {r : Addr} (h : Held σ E B m r) : Held σ E A m r := by
   obtain ⟨x, t, rs, ls, o, v, a, b⟩ := h
-  obtain ⟨s', a', k⟩ := l.2 x t _ a
+  obtain ⟨s', a', k, _⟩ := l.2 x t _ a
   cases s' with
   | has rs' ls' => exact ⟨x, t, rs', ls', o, v, a', b⟩
   | _ => exact k.elim
@@ -256,18 +265,22 @@ theorem Vars.le {W : World} {G : Tys} {σ : Mem} {E : Env} {A B : Ctx} (h : Vars
   len := h.len.trans l.1
   inj := h.inj
   var x t s m := by
-    obtain ⟨s', m', k⟩ := l.2 x t s m
+    obtain ⟨s', m', k, _⟩ := l.2 x t s m
     obtain ⟨o, v, a, b, c, d, e⟩ := h.var x t s' m'
     exact ⟨o, v, a, b, c, d, e.le k⟩
+  done x t o v m z e c := by
+    obtain ⟨s', m', _, k⟩ := l.2 x t _ m
+    rw [k z rfl] at m'
+    exact h.done x t o v m' z e c
   calm := h.calm.mono fun _ _ => Held.le l
 
 /-- A map that changes only what is known. -/
-theorem LeCtx.map (A : Ctx) (f : Ty × St → St) (h : ∀ (x : Nat) (t : Ty) (s : St), A[x]? = some (t, s) → LeSt s (f (t, s))) : LeCtx A (A.map fun p => (p.1, f p)) := by
+theorem LeCtx.map (A : Ctx) (f : Ty × St → St) (h : ∀ (x : Nat) (t : Ty) (s : St), A[x]? = some (t, s) → LeSt s (f (t, s)) ∧ (f (t, s) = .empty → s = .empty)) : LeCtx A (A.map fun p => (p.1, f p)) := by
   refine ⟨by simp, fun x t s m => ?_⟩
   simp only [List.getElem?_map, Option.map_eq_some_iff] at m
   obtain ⟨⟨t', s'⟩, m, e⟩ := m
   simp at e; obtain ⟨rfl, rfl⟩ := e
-  exact ⟨s', m, h x _ _ m⟩
+  exact ⟨s', m, (h x _ _ m).1, fun _ => (h x _ _ m).2⟩
 
 theorem LeSt.gone_of_has {rs ls} : LeSt (.has rs ls) .gone := trivial
 
@@ -275,15 +288,15 @@ theorem touch_le (strict : Bool) (A : Ctx) (x : Option Nat) (way : List Step) (w
   refine LeCtx.map A _ fun x t s _ => ?_
   cases s with
   | has rs ls => dsimp only; split
-                 · trivial
-                 · exact LeSt.refl _
-  | _ => exact LeSt.refl _
+                 · exact ⟨trivial, by simp⟩
+                 · exact ⟨LeSt.refl _, id⟩
+  | _ => exact ⟨LeSt.refl _, id⟩
 
 theorem forget_le (A : Ctx) (x : Option Nat) (way : List Step) : LeCtx A (forget A x way) := by
   refine LeCtx.map A _ fun x t s _ => ?_
   cases s with
   | has rs ls =>
-    refine ⟨fun _ h => h, fun q h n => ?_⟩
+    refine ⟨⟨fun _ h => h, fun q h n => ?_⟩, by simp⟩
     unfold over; split
     · exact h
     · refine List.mem_filter.2 ⟨h, ?_⟩
@@ -291,7 +304,7 @@ theorem forget_le (A : Ctx) (x : Option Nat) (way : List Step) : LeCtx A (forget
         simp only [List.contains_eq_mem, decide_eq_false_iff_not] at n ⊢
         exact fun h => n (List.mem_of_mem_drop h)
       simp only [this, Bool.and_false, Bool.not_false]
-  | _ => exact LeSt.refl _
+  | _ => exact ⟨LeSt.refl _, id⟩
 
 theorem nums_le (strict : Bool) (xs : List Nat) : ∀ A : Ctx, LeCtx A (nums strict A xs) := by
   induction xs with
@@ -306,11 +319,11 @@ theorem addTo_le (rs : List Root) (ls : List Loan) (to : List Root) (A : Ctx) : 
   refine ⟨s', m, ?_⟩
   cases s' with
   | has qs ks => dsimp only; split
-                 · exact ⟨fun r h => List.mem_append_left _ h, fun r h _ => List.mem_append_left _ h⟩
-                 · exact LeSt.refl _
-  | _ => exact LeSt.refl _
+                 · exact ⟨⟨fun r h => List.mem_append_left _ h, fun r h _ => List.mem_append_left _ h⟩, by simp⟩
+                 · exact ⟨LeSt.refl _, fun _ => id⟩
+  | _ => exact ⟨LeSt.refl _, fun _ => id⟩
 
-theorem setSt_le (A : Ctx) (x : Nat) (s : St) (h : ∀ t s', A[x]? = some (t, s') → LeSt s' s) : LeCtx A (setSt A x s) := by
+theorem setSt_le (A : Ctx) (x : Nat) (s : St) (h : ∀ t s', A[x]? = some (t, s') → LeSt s' s ∧ (t.owns = true → s = .empty → s' = .empty)) : LeCtx A (setSt A x s) := by
   unfold setSt
   split
   · rename_i t s' e
@@ -321,7 +334,7 @@ theorem setSt_le (A : Ctx) (x : Nat) (s : St) (h : ∀ t s', A[x]? = some (t, s'
       simp [this] at m
       obtain ⟨rfl, rfl⟩ := m
       exact ⟨s', e, h _ _ e⟩
-    · rw [List.getElem?_set_ne k] at m; exact ⟨q, m, .refl q⟩
+    · rw [List.getElem?_set_ne k] at m; exact ⟨q, m, .refl q, fun _ => id⟩
   · exact .refl A
 
 /-! ## Roots -/
@@ -400,6 +413,10 @@ theorem FlatA.old {a : Addr} (gd : W.Good P) (hp : Old W G) (o : a.obj < W.base)
 
 theorem Good.obj (gd : W.Good P) {p : Nat} {m : Bool} {a : Addr} (h : W.D p m a ∨ W.B p m a) : a.obj < W.base :=
   (gd.old _ _ _ h).elim (fun k => gd.live _ (gd.keep _ k)) fun k => Nat.lt_of_lt_of_le k gd.ngb
+
+/-- No parameter leads to a variable of the caller that is empty. -/
+theorem Good.nobare (gd : W.Good P) {p : Nat} {m : Bool} {a : Addr} (h : W.D p m a ∨ W.B p m a) : ¬ W.bare a.obj :=
+  (gd.old _ _ _ h).elim (gd.away _) fun k b => by have := (gd.bare _ b).1; omega
 
 /-- What can be written can be read only, too. -/
 theorem dens_down (gd : W.Good P) {rs : List Root} {m : Bool} (w : Bool) {a : Addr} (d : W.dens E G rs m a) : W.dens E G rs (w && m) a := by
@@ -666,6 +683,7 @@ theorem Pre.to : ∀ {U : Ty} {l : List Step} {v : List Bool} (w : List Bool), P
   · simp only [Pre]
   · rename_i ih; exact ih h
   · rename_i ih; exact ih h
+  · rename_i ih; exact ih h
   · rename_i ih; obtain ⟨i, w', rfl, h⟩ := h; exact ⟨i, w' ++ w, by simp, ih _ h⟩
   · rename_i ih; obtain ⟨i, w', rfl, h⟩ := h; exact ⟨i, w' ++ w, by simp, ih _ h⟩
   · exact h.elim
@@ -701,6 +719,9 @@ theorem pre_meets {deep : Bool} : ∀ {U : Ty} {l k : List Step} {w : List Bool}
         rcases w with _ | ⟨_ | _, w⟩ <;> rcases s with (_ | _) | _ | _ <;> simp only [Pre] at a <;> rcases s' with (_ | _) | _ | _ <;> simp only [Pre] at b
         · simpa [meets] using ih a b
         · simpa [meets] using ih a b
+      | own n t =>
+        rcases w with _ | ⟨_ | _, w⟩ <;> rcases s with (_ | _) | _ | _ <;> simp only [Pre] at a <;> rcases s' with (_ | _) | _ | _ <;> simp only [Pre] at b
+        simpa [meets] using ih a b
       | arr n t =>
         cases s <;> simp only [Pre] at a
         cases s' <;> simp only [Pre] at b

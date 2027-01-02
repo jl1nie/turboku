@@ -20,7 +20,7 @@ def Ty.plain : Ty → Bool
   | .list _ t => t.plain
   | .alt a b => a.plain && b.plain
   | .node _ => true
-  | .slot _ _ t => t.plain
+  | .slot _ _ t | .own _ t => t.plain
   | .ref .. | .slice .. => false
 
 /-- Behind a reference in it there are references. -/
@@ -31,10 +31,10 @@ def Ty.deep : Ty → Bool
   | .list _ t => t.deep
   | .alt a b => a.deep || b.deep
   | .node _ => false
-  | .slot _ _ t => t.deep
+  | .slot _ _ t | .own _ t => t.deep
   | .ref _ t | .slice _ t => !t.plain
 
-/-- It can be copied: there is no `&mut` and no `[]mut` in it. -/
+/-- It can be copied: there is no `&mut` and no `[]mut` in it, and nothing with an owner. -/
 def Ty.copy : Ty → Bool
   | .int .. | .bool | .unit => true
   | .pair a b => a.copy && b.copy
@@ -43,6 +43,7 @@ def Ty.copy : Ty → Bool
   | .alt a b => a.copy && b.copy
   | .node _ => true
   | .slot _ _ t => t.copy
+  | .own .. => false
   | .ref m _ | .slice m _ => !m
 
 /-- Whoever has it can put references where it leads. -/
@@ -53,7 +54,7 @@ def Ty.stores : Ty → Bool
   | .list _ t => t.stores
   | .alt a b => a.stores || b.stores
   | .node _ => false
-  | .slot _ _ t => t.stores
+  | .slot _ _ t | .own _ t => t.stores
   | .ref m t | .slice m t => m && !t.plain
 
 /-- A variable of this type may be without a first value. -/
@@ -63,7 +64,7 @@ def Ty.starts : Ty → Bool
   | .arr _ t => t.starts
   | .list .. => true
   | .alt a _ => a.starts
-  | .ref .. | .node _ | .slot .. => false
+  | .ref .. | .node _ | .slot .. | .own .. => false
 
 /-! ## What is known -/
 
@@ -201,6 +202,7 @@ def place (P : Prog) (A : Ctx) : Place → Option PI
     let i ← place P A p
     match i.ty with
     | .pair s t => let u := if b then t else s; some { i with ty := u, rs := ofPlace u i.rs, way := i.way ++ [.fld b] }
+    | .own _ t => if b then some { i with ty := t, rs := ofPlace t i.rs, way := i.way ++ [.fld b] } else none
     | _ => none
   | .idx p n x => do
     let i ← place P A p
@@ -294,19 +296,45 @@ def setSt (A : Ctx) (x : Nat) (s : St) : Ctx :=
   | some (t, _) => A.set x (t, s)
   | none => A
 
+/-- Nobody has to clean up this variable when it ends. -/
+def done (p : Ty × St) : Bool := !p.1.owns || p.2 == .empty
+
+/-- The variable is of a type with an owner. -/
+def owned (A : Ctx) (x : Nat) : Bool := (A[x]?).any (·.1.owns)
+
+/-- It is given away, and one of these looks into it: that one would look where nothing is any more. -/
+def lost (A : Ctx) (ls : List Loan) (x : Nat) : Bool := owned A x && ls.any fun l => l.x == x && !l.way.contains .deref
+
 /-- The value of a variable: a copy, or the variable is gone. -/
 def take (strict : Bool) (A : Ctx) (x : Nat) : Option Given := do
   let (t, s) ← A[x]?
   match s with
-  | .has rs ls => some ⟨t, ofVal t rs, ls,
+  | .has rs ls => if lost A ls x then none else some ⟨t, ofVal t rs, ls,
       if t.copy then touch strict A (some x) [] false true
       else if strict then setSt (touch strict A (some x) [] true true) x .empty else A⟩
   | _ => none
+
+/-- What is known of a part of type `t`, when that is known of the whole. A part with no references in it can be used in any case. -/
+def St.part (t : Ty) : St → St
+  | .has rs ls => if t.plain then .has [] [] else .has (ofVal t rs) ls
+  | .gone => if t.plain then .has [] [] else .gone
+  | .empty => .empty
+
+/-- A variable is given away to be taken apart: that can be done also when what it looks at is gone. -/
+def halve (strict : Bool) (A : Ctx) (x : Nat) (s t : Ty) : Option (Ctx × St × St) := do
+  let (_, q) ← A[x]?
+  match q with
+  | .has .. => do
+    let g ← take strict A x
+    some (g.A, (St.has g.rs g.ls).part s, (St.has g.rs g.ls).part t)
+  | .gone => some (setSt (touch strict A (some x) [] true true) x .empty, St.gone.part s, St.gone.part t)
+  | .empty => none
 
 def takes (strict : Bool) (A : Ctx) : List Nat → Option (List (Ty × List Root × List Loan) × Ctx)
   | [] => some ([], A)
   | x :: xs => do
     let g ← take strict A x
+    if xs.any (lost A g.ls) then none else
     let (l, A) ← takes strict g.A xs
     some ((g.ty, g.rs, g.ls) :: l, A)
 
@@ -438,10 +466,10 @@ def exp (strict : Bool) (stores : Nat → Bool) (P : Prog) (A : Ctx) : Exp → O
       let i ← place P A p
       let rs ← valueOf A i
       let ls := if i.ty.plain then [] else loansAt A i.rs
-      if i.ty.copy || i.w && !strict then some ⟨i.ty, rs, ls, touch strict (nums strict A p.nums) i.x i.way false true⟩ else
+      if i.ty.copy || i.w && !strict && !i.ty.owns then some ⟨i.ty, rs, ls, touch strict (nums strict A p.nums) i.x i.way false true⟩ else
       -- A field of a variable: then the rest of it is gone too.
       match i.x with
-      | some x => if i.w && i.way.all Step.isFld then some ⟨i.ty, rs, ls, setSt (touch strict A i.x i.way true true) x .empty⟩ else none
+      | some x => if i.w && i.way.all Step.isFld && !owned A x && !i.ty.owns then some ⟨i.ty, rs, ls, setSt (touch strict A i.x i.way true true) x .empty⟩ else none
       | none => none
   | .swap p x => do
     let g ← take strict A x
@@ -481,7 +509,7 @@ def exp (strict : Bool) (stores : Nat → Bool) (P : Prog) (A : Ctx) : Exp → O
     let i ← place P g.A p
     if !filled g.A i.rs then none else
     match i.ty with
-    | .list _ t => do
+    | .list _ t => if t.owns then none else do
       let A ← put strict stores (nums strict g.A p.nums) { i with ty := t } (.ent p x) g false true
       some ⟨.bool, [], [], A⟩
     | _ => none
@@ -489,7 +517,7 @@ def exp (strict : Bool) (stores : Nat → Bool) (P : Prog) (A : Ctx) : Exp → O
     let i ← place P A p
     if !i.w || !filled A i.rs then none else
     match i.ty with
-    | .list _ t => do
+    | .list _ t => if t.owns then none else do
       let rs ← valueOf A { i with ty := t, rs := ofPlace t i.rs }
       let ls := if t.plain then [] else loansAt A (ofPlace t i.rs)
       if strict && ls.any (fun l => some l.x == i.x && meets true l.way i.way) then none else
@@ -504,8 +532,8 @@ def exp (strict : Bool) (stores : Nat → Bool) (P : Prog) (A : Ctx) : Exp → O
   | .new n j x => do
     let g ← take strict A x
     let t ← P.content n j
-    -- Nodes stay: so what is kept there has to.
-    if g.ty = t ∧ (t.plain ∨ g.rs.all (·.at_ == .stat)) then some ⟨.node n, [], [], g.A⟩ else none
+    -- Nodes stay: so what is kept there has to. And nobody cleans them up.
+    if g.ty = t ∧ (t.plain ∨ g.rs.all (·.at_ == .stat)) ∧ !t.owns then some ⟨.node n, [], [], g.A⟩ else none
   | .same x y => do
     let t ← tyAt A x
     let u ← tyAt A y
@@ -515,10 +543,23 @@ def exp (strict : Bool) (stores : Nat → Bool) (P : Prog) (A : Ctx) : Exp → O
   | .mk x y => do
     let a ← take strict A x
     let b ← take strict a.A y
+    if lost A a.ls y then none else
     some ⟨.pair a.ty b.ty, ofVal (.pair a.ty b.ty) (a.rs ++ b.rs), a.ls ++ b.ls, b.A⟩
   | .inj t j x => do
     let g ← take strict A x
     if t.variant j = some g.ty then some ⟨t, ofVal t g.rs, g.ls, g.A⟩ else none
+  | .is p j => do
+    let i ← place P A p
+    let _ ← i.ty.variant j
+    if filled A i.rs then some ⟨.bool, [], [], touch strict (nums strict A p.nums) i.x i.way false false⟩ else none
+  | .own n x => do
+    let g ← take strict A x
+    some ⟨.own n g.ty, g.rs, g.ls, g.A⟩
+  | .apart n x => do
+    let g ← take strict A x
+    match g.ty with
+    | .own m t => if m = n then some ⟨t, g.rs, g.ls, g.A⟩ else none
+    | _ => none
   | .call f xs => do
     let F ← P.fns[f]?
     let (l, A) ← takes strict A xs
@@ -544,8 +585,11 @@ def popSt (k : Nat) : St → St
   | .has rs ls => if rs.any (·.at_ == .loc k) then .gone else .has rs (ls.filter (·.x != k))
   | s => s
 
-/-- The last variable ends: who looks at it is gone. -/
+/-- The last variable ends: who looks at it is gone. What has an owner was given away before, as cleaning it up is a use of it. -/
 def pop (A : Ctx) : Ctx := (A.take (A.length - 1)).map fun p => (p.1, popSt (A.length - 1) p.2)
+
+/-- Nobody has to clean up the last variable. -/
+def ends (A : Ctx) : Bool := (A.drop (A.length - 1)).all done
 
 def joinSt : St → St → St
   | .empty, _ | _, .empty => .empty
@@ -559,7 +603,7 @@ def joinO : Option Ctx → Option Ctx → Option Ctx
   | a, none => a
   | some a, some b => some (joinCtx a b)
 
-/-- What the second knows is right wherever the first is. -/
+/-- What the second knows is right wherever the first is. (`leCtx`: what has an owner is not forgotten.) -/
 def leSt : St → St → Bool
   | _, .empty => true
   | .empty, _ => false
@@ -569,7 +613,7 @@ def leSt : St → St → Bool
 
 def leCtx : Ctx → Ctx → Bool
   | [], [] => true
-  | a :: A, b :: B => a.1 == b.1 && leSt a.2 b.2 && leCtx A B
+  | a :: A, b :: B => a.1 == b.1 && leSt a.2 b.2 && (b.2 != .empty || done a) && leCtx A B
   | _, _ => false
 
 def leO (a : Option Ctx) (B : Ctx) : Bool := match a with | none => true | some A => leCtx A B
@@ -586,6 +630,10 @@ def Out.join (a b : Out) (next : Option Ctx) : Option Out :=
   let r : Out := ⟨next, joinO a.brk b.brk, joinO a.cont b.cont⟩
   if covers a.brk r.brk && covers b.brk r.brk && covers a.cont r.cont && covers b.cont r.cont then some r else none
 
+/-- The last variable ends, on every way out. -/
+def Out.pop (o : Out) : Option Out :=
+  if o.next.all ends && o.brk.all ends && o.cont.all ends then some ⟨o.next.map KuCore.pop, o.brk.map KuCore.pop, o.cont.map KuCore.pop⟩ else none
+
 /-- What holds at the head of a loop in every turn. -/
 def turns (body : Ctx → Option Out) : Nat → Ctx → Option (Ctx × Out)
   | 0, _ => none
@@ -599,6 +647,11 @@ def turns (body : Ctx → Option Out) : Nat → Ctx → Option (Ctx × Out)
 /-- Parameter `p` leads to where references can be put. -/
 def Fn.stores (F : Fn) (p : Nat) : Bool := ((F.params[p]?).map Ty.stores).getD false
 
+/-- It is a variable, and nothing is there. -/
+def vacant (A : Ctx) : Place → Bool
+  | .var x => (A[x]?).any (·.2 == .empty)
+  | _ => false
+
 /-- What a name for what the variant holds is, which has type `u`. `N`: before the enum is looked at, `B`: after that. Rule 3 holds
 here, too. -/
 def held (strict : Bool) (A : Ctx) (i : PI) (u : Ty) (how : Option Bool) (N B : Ctx) : Option Given :=
@@ -610,9 +663,11 @@ def held (strict : Bool) (A : Ctx) (i : PI) (u : Ty) (how : Option Bool) (N B : 
     if u.isSlot then none else
     let vs ← valueOf A { i with ty := u }
     let ls := if u.plain then [] else loansAt A i.rs
-    if u.copy then some ⟨u, vs, ls, B⟩ else
+    let whole := i.w && i.way.isEmpty
+    -- Who takes the variant out of a variable with an owner has all of it, also where this variant has nothing to clean up.
+    if u.copy && !(whole && i.ty.owns) then some ⟨u, vs, ls, B⟩ else
     match i.x with
-    | some x => if i.w && i.way.all Step.isFld then some ⟨u, vs, ls, setSt (touch strict N i.x i.way true true) x .empty⟩ else none
+    | some x => if i.w && i.way.all Step.isFld && (i.way.isEmpty || !owned A x && !u.owns) && !lost A ls x then some ⟨u, vs, ls, setSt (touch strict N i.x i.way true true) x .empty⟩ else none
     | none => none
 
 /-- The same for the fields of a node: it stays the variant that it is, so a reference can be made whatever they hold (rule 4). -/
@@ -635,10 +690,11 @@ def stmt (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) : Stmt → Option Out
   | .decl t b => do
     if t.isSlot then none else
     let o ← stmt strict P F (A ++ [(t, .empty)]) b
-    some ⟨o.next.map pop, o.brk.map pop, o.cont.map pop⟩
+    o.pop
   | .set p e => do
     let g ← exp strict F.stores P A e
     let i ← place P g.A p
+    if i.ty.owns && !vacant g.A p then none else
     let A ← put strict F.stores (nums strict g.A p.nums) i p g false false
     some ⟨some A, none, none⟩
   | .ite x a b => do
@@ -656,7 +712,7 @@ def stmt (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) : Stmt → Option Out
     let B := touch strict N i.x i.way false true
     let g ← held strict A i u how N B
     let o ← stmt strict P F (g.A ++ [(g.ty, .has g.rs g.ls)]) a
-    let o : Out := ⟨o.next.map pop, o.brk.map pop, o.cont.map pop⟩
+    let o ← o.pop
     let q ← stmt strict P F B b
     let n := joinO o.next q.next
     if covers o.next n && covers q.next n then o.join q n else none
@@ -670,10 +726,19 @@ def stmt (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) : Stmt → Option Out
       let B := touch strict (nums strict A p.nums) i.x i.way false true
       let g ← seen A u how B
       let o ← stmt strict P F (g.A ++ [(g.ty, .has g.rs g.ls)]) a
-      let o : Out := ⟨o.next.map pop, o.brk.map pop, o.cont.map pop⟩
+      let o ← o.pop
       let q ← stmt strict P F B b
       let n := joinO o.next q.next
       if covers o.next n && covers q.next n then o.join q n else none
+    | _ => none
+  | .split x b => do
+    let (q, _) ← A[x]?
+    match q with
+    | .pair s t =>
+      if s.isSlot || t.isSlot then none else do
+      let (A, u, v) ← halve strict A x s t
+      let o ← stmt strict P F (A ++ [(s, u)] ++ [(t, v)]) b
+      (← o.pop).pop
     | _ => none
   | .loop b => do
     let (I, o) ← turns (fun I => stmt strict P F I b) 64 A
@@ -682,7 +747,7 @@ def stmt (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) : Stmt → Option Out
   | .cont => some ⟨none, none, some A⟩
   | .ret x => do
     let g ← take strict A x
-    if g.ty = F.ret ∧ g.rs.all (fun r => match r.at_ with | .par p | .past p => F.src.contains p | .stat => true | .loc _ => false) then some ⟨none, none, none⟩ else none
+    if g.ty = F.ret ∧ g.rs.all (fun r => match r.at_ with | .par p | .past p => F.src.contains p | .stat => true | .loc _ => false) ∧ g.A.all done then some ⟨none, none, none⟩ else none
   | .stop => some ⟨none, none, none⟩
 
 /-! ## The program -/
@@ -694,7 +759,7 @@ def Fn.start (F : Fn) : Ctx := F.params.mapIdx fun i t => (t, .has (ofVal t [⟨
 def fnOk (strict : Bool) (P : Prog) (F : Fn) : Bool :=
   F.params.all (!·.isSlot) &&
   match stmt strict P F F.start F.body with
-  | some o => o.brk.isNone && o.cont.isNone && (o.next.isNone || F.ret == .unit)
+  | some o => o.brk.isNone && o.cont.isNone && o.next.all (·.all done) && (o.next.isNone || F.ret == .unit)
   | none => false
 
 /-- A first value of a global variable. -/

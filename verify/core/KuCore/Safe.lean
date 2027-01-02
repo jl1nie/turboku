@@ -11,6 +11,72 @@ def ExecOk (P : Prog) (strict : Bool) (ex : Env → Stmt → M Flow) : Prop :=
   ∀ (W : World) (E : Env) (G : Tys) (σ : Mem) (A : Ctx) (F : Fn) (s : Stmt) (o : Out), W.Good P → Heap P W G σ → Vars W G σ E A → W.S = F.stores →
     stmt true P F A s = some o → Sat (ex E s) σ (Ends P W E G F o)
 
+/-! ## Nobody has to clean up what ends -/
+
+theorem free_sat {o n : Nat} (h : ∀ i, i < n → ∀ v, σ.cell (o + i) = some v → v.owns = false) :
+    free o n σ = .ok () { σ with cell := fun p => if o ≤ p ∧ p < o + n then none else σ.cell p } := by
+  have : (List.range n).any (fun i => (σ.cell (o + i)).any Val.owns) = false := by
+    rw [List.any_eq_false]
+    intro i m
+    cases e : σ.cell (o + i) with
+    | none => simp
+    | some v => simp [h i (List.mem_range.1 m) v e]
+  simp [free, this]
+
+theorem done_owns (hp : Heap P W G σ) (vs : Vars W G σ E A) {x o : Nat} {p : Ty × St} {v : Val} (a : A[x]? = some p) (d : done p = true) (e : E[x]? = some o) (c : σ.cell o = some v) : v.owns = false := by
+  obtain ⟨t, s⟩ := p
+  obtain ⟨o', v', e', _, g, c', _⟩ := vs.var x t s a
+  rw [e] at e'; cases e'; rw [c] at c'; cases c'
+  obtain ⟨U, g', f⟩ := hp.fits _ _ c
+  rw [g] at g'; cases g'
+  cases z : t.owns
+  · exact f.owns z
+  · simp only [done, z, Bool.not_true, Bool.false_or, beq_iff_eq] at d
+    subst d; exact vs.done x t o v a z e c
+
+theorem all_owns (hp : Heap P W G σ) (vs : Vars W G σ E A) (d : A.all done = true) (x o : Nat) (v : Val) (e : E[x]? = some o) (c : σ.cell o = some v) : v.owns = false := by
+  have l : x < A.length := by have := (List.getElem?_eq_some_iff.1 e).1; have := vs.len; omega
+  exact done_owns hp vs (List.getElem?_eq_getElem l) (List.all_eq_true.1 d _ (List.getElem_mem l)) e c
+
+theorem ends_owns (hp : Heap P W G σ) {o : Nat} (vs : Vars W G σ (E ++ [o]) A) (d : ends A = true) {v : Val} (c : σ.cell o = some v) : v.owns = false := by
+  have len := vs.len
+  simp at len
+  have l : E.length < A.length := by omega
+  refine done_owns hp vs (x := E.length) (List.getElem?_eq_getElem l) (List.all_eq_true.1 d _ ?_) (by simp) c
+  rw [← len, Nat.add_sub_cancel, List.drop_eq_getElem_cons l]; exact List.mem_cons_self
+
+/-- The last variable ends. -/
+theorem leave_sat (gd : W.Good P) {F : Fn} {o : Nat} (b : W.base ≤ o) {p q : Out} (h : p.pop = some q) {r : Flow} (k : Ends P W (E ++ [o]) G F p r σ) :
+    Sat (free o 1) σ fun _ σ' => Ends P W E G F q r σ' := by
+  unfold Out.pop at h
+  split at h
+  case isFalse => simp at h
+  rename_i c
+  simp only [Bool.and_eq_true] at c
+  simp at h; subst h
+  obtain ⟨G', ex, hp, k⟩ := k
+  have fin : ∀ {m : Option Ctx}, m.all ends = true → (∃ B, m = some B ∧ Vars W G' σ (E ++ [o]) B) →
+      free o 1 σ = .ok () { σ with cell := fun p => if o ≤ p ∧ p < o + 1 then none else σ.cell p } ∧ ∃ B, m.map pop = some B ∧ Vars W G' { σ with cell := fun p => if o ≤ p ∧ p < o + 1 then none else σ.cell p } E B := by
+    rintro m e ⟨B, rfl, v⟩
+    refine ⟨free_sat fun i l w c => ?_, pop B, rfl, vars_pop gd v rfl⟩
+    have : i = 0 := by omega
+    subst this; exact ends_owns hp v e c
+  have hp' := free_heap hp (o := o) (n := 1) gd b
+  cases r with
+  | next => obtain ⟨f, v⟩ := fin c.1.1 k; simp only [Sat, f]; exact ⟨G', ex, hp', v⟩
+  | brk => obtain ⟨f, v⟩ := fin c.1.2 k; simp only [Sat, f]; exact ⟨G', ex, hp', v⟩
+  | cont => obtain ⟨f, v⟩ := fin c.2 k; simp only [Sat, f]; exact ⟨G', ex, hp', v⟩
+  | ret v =>
+    have f := free_sat (σ := σ) (o := o) (n := 1) fun i l w c => by
+      have : i = 0 := by omega
+      subst this; exact k.2 E.length o w (by simp) c
+    simp only [Sat, f]
+    refine ⟨G', ex, hp', k.1, fun x q u e c => ?_⟩
+    dsimp only at c
+    split at c
+    · simp at c
+    · exact k.2 x q u (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 e).1]; exact e) c
+
 theorem call_ok (tk : Taken true P) {ex : Env → Stmt → M Flow} (h : ExecOk P true ex) : CallOk P (callBy P ex) := by
   intro f F W G σ ws hf gd en
   have ok := tk f F hf
@@ -31,18 +97,20 @@ theorem call_ok (tk : Taken true P) {ex : Env → Stmt → M Flow} (h : ExecOk P
     have ext : Ext G G' := fun o U g => ex' _ _ (withTys_ext en.heap _ _ _ g)
     refine sat_bind.2 ?_
     show Sat (free _ _) σ' _
-    simp only [Sat, free]
+    have fr : (∀ (x q : Nat) (u : Val), (List.range' σ.next ws.length)[x]? = some q → σ'.cell q = some u → u.owns = false) → free σ.next ws.length σ' = _ := fun h =>
+      free_sat fun i l v c => h i (σ.next + i) v (by rw [List.getElem?_range' l]; simp) c
     simp only [Bool.and_eq_true, Option.isNone_iff_eq_none, Bool.or_eq_true, beq_iff_eq] at ok
     cases r with
     | next =>
-      obtain ⟨B, e, _⟩ := k
+      obtain ⟨B, e, v⟩ := k
+      simp only [Sat, fr (all_owns hp' v (by simpa [e] using ok.1.2))]
       have : F.ret = .unit := by rcases ok.2 with q | q
                                  · rw [q] at e; simp at e
                                  · exact q
       exact ⟨G', ext, hp2, by rw [this]; simp [Fits], rfl, by simp [Val.has]⟩
-    | brk => obtain ⟨B, e, _⟩ := k; rw [ok.1.1] at e; simp at e
-    | cont => obtain ⟨B, e, _⟩ := k; rw [ok.1.2] at e; simp at e
-    | ret v => exact ⟨G', ext, hp2, k⟩
+    | brk => obtain ⟨B, e, _⟩ := k; rw [ok.1.1.1] at e; simp at e
+    | cont => obtain ⟨B, e, _⟩ := k; rw [ok.1.1.2] at e; simp at e
+    | ret v => simp only [Sat, fr k.2]; exact ⟨G', ext, hp2, k.1⟩
   · simp at ok
 
 theorem Ends.mono {F : Fn} {o o' : Out} {r : Flow} {σ' : Mem} {G₁ : Tys} (x : Ext G G₁) (h : Ends P W E G₁ F o r σ')
@@ -93,7 +161,9 @@ theorem leCtx_refl : ∀ A : Ctx, leCtx A A = true
   | [] => rfl
   | a :: A => by
     have : leSt a.2 a.2 = true := by cases a.2 <;> simp [leSt, sub]
-    simp [leCtx, leCtx_refl A, this]
+    have d : (a.2 != .empty || done a) = true := by
+      unfold done; cases h : a.2 <;> simp [h]
+    simp [leCtx, leCtx_refl A, this, -Bool.or_eq_true, d]
 
 theorem exec_ok (tk : Taken true P) (inp : Nat → Int) : ∀ n, ExecOk P true (exec inp P n) := by
   intro n
@@ -138,27 +208,23 @@ theorem exec_ok (tk : Taken true P) (inp : Nat → Int) : ∀ n, ExecOk P true (
       rename_i nsl
       simp only [Option.bind_eq_some_iff] at h
       obtain ⟨p, hb, h⟩ := h
-      simp at h; subst h
       unfold exec
       have hp1 := alloc_heap gd hp (ws := [junkV t]) (ts := [t]) rfl (fun i v u a b => by cases i <;> simp at a b; subst a; subst b; exact junkV_ok t) (fun u m => by rw [List.mem_singleton.1 m]; simpa using nsl)
-      have vs1 := vars_push hp vs t (junkV t) .empty trivial (vs.calm.mono fun m r k => k.elim (fun ⟨⟨_, _, h⟩, _⟩ => by simp at h) id)
+      have vs1 := vars_push hp vs t (junkV t) .empty trivial (vs.calm.mono fun m r k => k.elim (fun ⟨⟨_, _, h⟩, _⟩ => by simp at h) id) (fun _ => junkV_owns t)
       refine sat_bind.2 ?_
       show Sat (alloc _) σ _
       simp only [Sat, alloc]
       refine sat_bind.2 ((ih W _ _ _ _ F b p gd hp1 vs1 hS hb).mono fun r σ' k => ?_)
-      obtain ⟨G', ex, hp', k⟩ := k
-      refine sat_bind.2 ?_
-      show Sat (free _ _) σ' _
-      simp only [Sat, free]
-      refine ⟨G', fun o U g => ex _ _ (withTys_ext hp _ _ _ g), free_heap hp' gd hp.base, ?_⟩
-      cases r with
-      | next => obtain ⟨B, e, v⟩ := k; exact ⟨pop B, by simp [e], vars_pop gd v rfl⟩
-      | brk => obtain ⟨B, e, v⟩ := k; exact ⟨pop B, by simp [e], vars_pop gd v rfl⟩
-      | cont => obtain ⟨B, e, v⟩ := k; exact ⟨pop B, by simp [e], vars_pop gd v rfl⟩
-      | ret v => exact k
+      refine sat_bind.2 ((leave_sat gd hp.base h k).mono fun _ σ'' k => ?_)
+      exact k.mono (withTys_ext hp _) (fun _ B e => ⟨B, e, .refl B⟩) (fun _ B e => ⟨B, e, .refl B⟩) (fun _ B e => ⟨B, e, .refl B⟩)
     | set p e =>
       simp only [stmt, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-      obtain ⟨g, he, i, pi, B, pu, h⟩ := h
+      obtain ⟨g, he, i, pi, h⟩ := h
+      split at h
+      · simp at h
+      rename_i nv
+      simp only [Option.bind_eq_some_iff] at h
+      obtain ⟨B, pu, h⟩ := h
       simp at h; subst h
       unfold exec
       rw [← hS] at he pu
@@ -167,8 +233,38 @@ theorem exec_ok (tk : Taken true P) (inp : Nat → Int) : ∀ n, ExecOk P true (
       have pl := addr_sat gd hp' vs' p i pi
       refine sat_bind.2 ((pl.and (isVar_sat vs' p pi (pl.mono fun _ _ _ => trivial))).mono fun a σ'' k => ?_)
       obtain ⟨⟨rfl, pl⟩, iv⟩ := k
-      refine sat_bind.2 ((put_here gd hp' vs' (nums_le true p.nums _) pu pl iv f full r cal).mono fun _ σ'' k => ?_)
-      exact ⟨G', ex, k.1, B, rfl, k.2.1⟩
+      have te : g.ty = i.ty := by
+        by_cases z : g.ty = i.ty
+        · exact z
+        · simp [put, z] at pu
+      have vac : i.ty.owns = true → ∃ x, p = .var x ∧ ∃ t, g.A[x]? = some (t, .empty) := fun z => by
+        simp only [z, Bool.true_and, Bool.not_eq_true', Bool.not_eq_false] at nv
+        cases p with
+        | var x =>
+          refine ⟨x, rfl, ?_⟩
+          simp only [vacant] at nv
+          cases a : g.A[x]? with
+          | none => simp [a] at nv
+          | some q => obtain ⟨t, s⟩ := q; simp [a] at nv; exact ⟨t, by rw [nv]⟩
+        | _ => simp [vacant] at nv
+      refine sat_bind.2 ((store_of (put_here gd hp' vs' (nums_le true p.nums _) pu pl iv f full r cal ?_) ?_).mono fun _ σ'' k => ?_)
+      · cases z : i.ty.owns
+        · exact .inl (f.owns (te ▸ z))
+        · obtain ⟨x, e, _⟩ := vac z; exact .inr (.inr ⟨x, e⟩)
+      · intro V y eV gy
+        obtain ⟨U, gU, fU⟩ := hp'.fits _ _ eV
+        obtain ⟨U', gU', s⟩ := pl.1
+        rw [gU] at gU'; cases gU'
+        cases z : i.ty.owns
+        · exact (fU.part s gy).owns z
+        · obtain ⟨x, e, t, a⟩ := vac z
+          obtain ⟨ex, wy⟩ := iv x e
+          obtain ⟨o', v', e', _, g', _, _⟩ := vs'.var x t _ a
+          rw [ex] at e'; cases e'; rw [gU] at g'; cases g'
+          rw [wy] at s gy
+          simp [Ty.sub] at s; simp [Val.get] at gy; subst gy
+          exact vs'.done x _ _ _ a (by rw [s]; exact z) ex eV
+      · exact ⟨G', ex, k.1, B, rfl, k.2.1⟩
     | case p j how a b =>
       simp only [stmt, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨i, pi, u, vr, h⟩ := h
@@ -176,7 +272,7 @@ theorem exec_ok (tk : Taken true P) (inp : Nat → Int) : ∀ n, ExecOk P true (
       · simp at h
       rename_i fl
       simp only [Option.bind_eq_some_iff] at h
-      obtain ⟨g, hg, o1, ha, o2, hb, h⟩ := h
+      obtain ⟨g, hg, o1, ha, o1', po, o2, hb, h⟩ := h
       split at h
       · rename_i cv
         simp only [Bool.and_eq_true] at cv
@@ -185,7 +281,7 @@ theorem exec_ok (tk : Taken true P) (inp : Nat → Int) : ∀ n, ExecOk P true (
         unfold exec
         refine sat_bind.2 ((addr_sat gd hp vs p i pi).mono fun q σ' k => ?_)
         obtain ⟨rfl, pl⟩ := k
-        refine sat_bind.2 ((load_fill gd hp vs pl.1 pl.2.2.1 pl.2.1 (by simpa using fl)).mono fun v σ1 k => ?_)
+        refine sat_bind.2 ((peek_fill gd hp vs pl.1 pl.2.2.1 pl.2.1 (by simpa using fl)).mono fun v σ1 k => ?_)
         obtain ⟨rfl, fv, full, wh⟩ := k
         obtain ⟨V, e, gv⟩ := wh (by rw [et]; rfl)
         rw [et] at fv
@@ -195,26 +291,17 @@ theorem exec_ok (tk : Taken true P) (inp : Nat → Int) : ∀ n, ExecOk P true (
         simp only
         split
         · rename_i x gx
-          obtain ⟨G1, ex1, hp1, vs1, f1, l1, r1, c1⟩ := held_ok gd hp vs pl vr hg e gv fv' (by simpa [Val.full] using full) gx
+          refine sat_bind.2 ((held_ok gd hp vs pl vr hg e gv fv' (by simpa [Val.full] using full) gx).mono fun _ σ1 k => ?_)
+          obtain ⟨G1, ex1, hp1, vs1, f1, l1, r1, c1⟩ := k
           generalize named how (q.to (elem j)) x = y at *
           have hp2 := alloc_heap gd hp1 (ws := [y]) (ts := [g.ty]) rfl (fun i v u a b => by cases i <;> simp at a b; subst a; subst b; exact f1) (fun u m => by rw [List.mem_singleton.1 m]; exact held_slot hg)
-          have vs2 := vars_push hp1 vs1 g.ty y (.has g.rs g.ls) ⟨l1, r1⟩ (c1.mono fun m r k => k.imp (·.2) id)
+          have vs2 := vars_push hp1 vs1 g.ty y (.has g.rs g.ls) ⟨l1, r1⟩ (c1.mono fun m r k => k.imp (·.2) id) (by simp)
           refine sat_bind.2 ?_
           show Sat (alloc _) _ _
           simp only [Sat, alloc]
           refine sat_bind.2 ((ih W _ _ _ _ F a o1 gd hp2 vs2 hS ha).mono fun r σ'' k => ?_)
-          obtain ⟨G', ex, hp', k⟩ := k
-          refine sat_bind.2 ?_
-          show Sat (free _ _) σ'' _
-          simp only [Sat, free]
-          have out : Ends P W E G F ⟨o1.next.map pop, o1.brk.map pop, o1.cont.map pop⟩ r { σ'' with cell := fun p => if σ1.next ≤ p ∧ p < σ1.next + 1 then none else σ''.cell p } := by
-            refine ⟨G', fun o U g => ex _ _ (withTys_ext hp1 _ _ _ (ex1 _ _ g)), free_heap hp' gd hp1.base, ?_⟩
-            cases r with
-            | next => obtain ⟨B, e, v⟩ := k; exact ⟨pop B, by simp [e], vars_pop gd v rfl⟩
-            | brk => obtain ⟨B, e, v⟩ := k; exact ⟨pop B, by simp [e], vars_pop gd v rfl⟩
-            | cont => obtain ⟨B, e, v⟩ := k; exact ⟨pop B, by simp [e], vars_pop gd v rfl⟩
-            | ret v => exact k
-          exact out.mono (o' := o) (fun _ _ => id) (fun _ B e => by rw [j0]; exact covers_le cv.1 e) (fun _ => j1) (fun _ => j3)
+          refine sat_bind.2 ((leave_sat gd hp1.base po k).mono fun _ σ3 out => ?_)
+          exact out.mono (o' := o) (fun _ _ g => withTys_ext hp1 _ _ _ (ex1 _ _ g)) (fun _ B e => by rw [j0]; exact covers_le cv.1 e) (fun _ => j1) (fun _ => j3)
         · refine (ih W E G _ _ F b o2 gd hp (vs.le (place_le ..)) hS hb).mono fun r σ'' k => ?_
           exact k.mono (fun _ _ => id) (fun _ B e => by rw [j0]; exact covers_le cv.2 e) (fun _ => j2) (fun _ => j4)
       · simp at h
@@ -231,7 +318,7 @@ theorem exec_ok (tk : Taken true P) (inp : Nat → Int) : ∀ n, ExecOk P true (
       rename_i fl
       simp only [Bool.or_eq_true, not_or, Bool.not_eq_true', Bool.not_eq_false, Bool.not_eq_true] at fl
       simp only [Option.bind_eq_some_iff] at h
-      obtain ⟨g, hg, o1, ha, o2, hb, h⟩ := h
+      obtain ⟨g, hg, o1, ha, o1', po, o2, hb, h⟩ := h
       split at h
       · rename_i cv
         simp only [Bool.and_eq_true] at cv
@@ -239,7 +326,7 @@ theorem exec_ok (tk : Taken true P) (inp : Nat → Int) : ∀ n, ExecOk P true (
         unfold exec
         refine sat_bind.2 ((addr_sat gd hp vs p i pi).mono fun q' σ' k => ?_)
         obtain ⟨rfl, pl⟩ := k
-        refine sat_bind.2 ((load_fill gd hp vs pl.1 pl.2.2.1 pl.2.1 fl.1).mono fun v σ1 k => ?_)
+        refine sat_bind.2 ((load_fill gd hp vs (by rw [q]; rfl) pl.1 pl.2.2.1 pl.2.1 fl.1).mono fun v σ1 k => ?_)
         obtain ⟨rfl, fv, full, _⟩ := k
         rw [q] at fv
         cases v with
@@ -256,9 +343,9 @@ theorem exec_ok (tk : Taken true P) (inp : Nat → Int) : ∀ n, ExecOk P true (
         obtain ⟨rfl, fc⟩ := fw
         cases c <;> simp [Fits] at fc
         rename_i d x
-        have ld : load ⟨w, []⟩ σ1 = .ok (.pair (.kind n i') (.pair d x)) σ1 := by simp [load, eV, Val.get, fV]
+        have ld : peek ⟨w, []⟩ σ1 = .ok (.pair (.kind n i') (.pair d x)) σ1 := by simp [peek, eV, Val.get, fV]
         refine sat_bind.2 ?_
-        show Sat (load _) _ _
+        show Sat (peek _) _ _
         simp only [Sat, ld]
         by_cases ij : i' = j
         · subst ij
@@ -266,29 +353,101 @@ theorem exec_ok (tk : Taken true P) (inp : Nat → Int) : ∀ n, ExecOk P true (
           simp only [ite_true]
           obtain ⟨G1, ex1, hp1, vs1, f1, l1, r1, c1⟩ := seen_ok gd hp vs gw eV (place_le true A p.nums i.x i.way false true) hg
           have nsl := seen_slot fl.2 hg
+          have no : (how.isNone && x.owns) = false := by
+            cases how with
+            | some _ => rfl
+            | none =>
+              simp only [seen, Option.bind_eq_bind, Option.bind_eq_some_iff] at hg
+              obtain ⟨_, _, hg⟩ := hg
+              split at hg
+              · exact fc.2.owns (copy_owns ‹_›)
+              · simp at hg
+          simp only [no, Bool.false_eq_true, ite_false]
           generalize named how ⟨w, [true, true]⟩ x = y at *
           have hp2 := alloc_heap gd hp1 (ws := [y]) (ts := [g.ty]) rfl (fun i v u a b => by cases i <;> simp at a b; subst a; subst b; exact f1) (fun u m => by rw [List.mem_singleton.1 m]; exact nsl)
-          have vs2 := vars_push hp1 vs1 g.ty y (.has g.rs g.ls) ⟨l1, r1⟩ (c1.mono fun m r k => k.imp (·.2) id)
+          have vs2 := vars_push hp1 vs1 g.ty y (.has g.rs g.ls) ⟨l1, r1⟩ (c1.mono fun m r k => k.imp (·.2) id) (by simp)
           refine sat_bind.2 ?_
           show Sat (alloc _) _ _
           simp only [Sat, alloc]
           refine sat_bind.2 ((ih W _ _ _ _ F a o1 gd hp2 vs2 hS ha).mono fun r σ'' k => ?_)
-          obtain ⟨G', ex, hp', k⟩ := k
-          refine sat_bind.2 ?_
-          show Sat (free _ _) σ'' _
-          simp only [Sat, free]
-          have out : Ends P W E G F ⟨o1.next.map pop, o1.brk.map pop, o1.cont.map pop⟩ r { σ'' with cell := fun p => if σ1.next ≤ p ∧ p < σ1.next + 1 then none else σ''.cell p } := by
-            refine ⟨G', fun o U g => ex _ _ (withTys_ext hp1 _ _ _ (ex1 _ _ g)), free_heap hp' gd hp1.base, ?_⟩
-            cases r with
-            | next => obtain ⟨B, e, v⟩ := k; exact ⟨pop B, by simp [e], vars_pop gd v rfl⟩
-            | brk => obtain ⟨B, e, v⟩ := k; exact ⟨pop B, by simp [e], vars_pop gd v rfl⟩
-            | cont => obtain ⟨B, e, v⟩ := k; exact ⟨pop B, by simp [e], vars_pop gd v rfl⟩
-            | ret v => exact k
-          exact out.mono (o' := o) (fun _ _ => id) (fun _ B e => by rw [j0]; exact covers_le cv.1 e) (fun _ => j1) (fun _ => j3)
+          refine sat_bind.2 ((leave_sat gd hp1.base po k).mono fun _ σ3 out => ?_)
+          exact out.mono (o' := o) (fun _ _ g => withTys_ext hp1 _ _ _ (ex1 _ _ g)) (fun _ B e => by rw [j0]; exact covers_le cv.1 e) (fun _ => j1) (fun _ => j3)
         · simp only [ij, ite_false]
           refine (ih W E G _ _ F b o2 gd hp (vs.le (place_le ..)) hS hb).mono fun r σ'' k => ?_
           exact k.mono (fun _ _ => id) (fun _ B e => by rw [j0]; exact covers_le cv.2 e) (fun _ => j2) (fun _ => j4)
       · simp at h
+    | split x b =>
+      simp only [stmt, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+      obtain ⟨⟨pt, q⟩, ax, h⟩ := h
+      simp only at h
+      split at h
+      case h_2 => simp at h
+      rename_i s t
+      split at h
+      · simp at h
+      rename_i nsl
+      simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at nsl
+      simp only [Option.bind_eq_some_iff] at h
+      obtain ⟨⟨B, u, w⟩, hv, p, hb, p1, po1, po⟩ := h
+      unfold exec
+      refine sat_bind.2 ((halve_sat gd hp vs ax hv).mono fun v σ1 k => ?_)
+      obtain ⟨hp1, vs1, y, z, rfl, fy, fz, oy, oz, nu, nw, cal⟩ := k
+      simp only
+      have hp2 := alloc_heap gd hp1 (ws := [y]) (ts := [s]) rfl (fun i v u a b => by cases i <;> simp at a b; subst a; subst b; exact fy) (fun u m => by rw [List.mem_singleton.1 m]; exact nsl.1)
+      have vs2 := vars_push hp1 vs1 s y u oy (cal.mono fun m r k => k.imp id .inr) (fun h => absurd h nu)
+      refine sat_bind.2 ?_
+      show Sat (alloc _) _ _
+      simp only [Sat, alloc]
+      have ex1 := withTys_ext hp1 [s]
+      have same : ∀ o, o < σ1.next → (if σ1.next ≤ o then [y][o - σ1.next]? else σ1.cell o) = σ1.cell o := fun o l => by simp [Nat.not_le.2 l]
+      have up : ∀ (x o : Nat), E[x]? = some o → (E ++ [σ1.next])[x]? = some o := fun x o e => by
+        rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 e).1]; exact e
+      generalize hσ : ({ σ1 with cell := fun o => if σ1.next ≤ o then [y][o - σ1.next]? else σ1.cell o, next := σ1.next + [y].length } : Mem) = σ2 at *
+      have same : ∀ o, o < σ1.next → σ2.cell o = σ1.cell o := by subst hσ; exact same
+      have oz2 : W.stOk (E ++ [σ1.next]) (withTys G σ1.next [s]) σ2 z w := by
+        cases w with
+        | has rs ls => exact ⟨oz.1, fun m q k => by
+            obtain ⟨n1, n2, n3⟩ := oz.2 m q k
+            exact ⟨n1.mono up ex1 fun _ => id, n2.same hp1 ex1 same, n3.mono up ex1 fun _ h _ => h⟩⟩
+        | _ => exact oz
+      have cal2 : Calm (withTys G σ1.next [s]) fun m r => ((∃ rs ls, w = .has rs ls) ∧ z.has m r) ∨ Held σ2 (E ++ [σ1.next]) (B ++ [(s, u)]) m r := by
+        have back2 : ∀ m r, Held σ2 (E ++ [σ1.next]) (B ++ [(s, u)]) m r → ((∃ rs ls, u = .has rs ls) ∧ y.has m r) ∨ Held σ1 E B m r := by
+          rintro m q ⟨x', t', rs, ls, o, w', a, e, c, k⟩
+          have l := (List.getElem?_eq_some_iff.1 e).1
+          simp at l
+          by_cases lt : x' < E.length
+          · rw [List.getElem?_append_left lt] at e
+            rw [List.getElem?_append_left (by have := vs1.len; omega)] at a
+            obtain ⟨o', v', e', _, _, c', _⟩ := vs1.var x' t' _ a
+            rw [e] at e'; cases e'
+            have lo : o < σ1.next := Nat.lt_of_not_le fun l => by rw [(hp1.none o l).2] at c'; simp at c'
+            rw [same o lo] at c
+            exact .inr ⟨x', t', rs, ls, o, w', a, e, c, k⟩
+          · have : x' = E.length := by omega
+            subst this; simp at e; subst e; subst hσ; simp at c; subst c
+            rw [vs1.len] at a; simp at a
+            exact .inl ⟨⟨rs, ls, a.2⟩, k⟩
+        have ty : ∀ m b, ((∃ rs ls, u = .has rs ls) ∧ y.has m b) ∨ ((∃ rs ls, w = .has rs ls) ∧ z.has m b) ∨ Held σ1 E B m b → ∃ t, Typed G b t := by
+          rintro m b (⟨⟨rs, ls, rfl⟩, h⟩ | ⟨⟨rs, ls, rfl⟩, h⟩ | h)
+          · obtain ⟨_, U, t, _, g, s, _⟩ := (oy.2 _ _ h).2.1; exact ⟨t, U, g, s⟩
+          · obtain ⟨_, U, t, _, g, s, _⟩ := (oz.2 _ _ h).2.1; exact ⟨t, U, g, s⟩
+          · obtain ⟨_, U, t, _, g, s, _⟩ := (h.near vs1).1; exact ⟨t, U, g, s⟩
+        intro b m q hb hq hu
+        have hb : ((∃ rs ls, u = .has rs ls) ∧ y.has true b) ∨ ((∃ rs ls, w = .has rs ls) ∧ z.has true b) ∨ Held σ1 E B true b := hb.elim (fun k => .inr (.inl k)) fun k => (back2 _ _ k).imp id .inr
+        have hq : ((∃ rs ls, u = .has rs ls) ∧ y.has m q) ∨ ((∃ rs ls, w = .has rs ls) ∧ z.has m q) ∨ Held σ1 E B m q := hq.elim (fun k => .inr (.inl k)) fun k => (back2 _ _ k).imp id .inr
+        obtain ⟨_, ty⟩ := ty _ _ hb
+        exact cal b m q hb hq (hu.back ex1 ty)
+      have fz := fz.mono ex1
+      have hp3 := alloc_heap gd hp2 (ws := [z]) (ts := [t]) rfl (fun i v u a b => by cases i <;> simp at a b; subst a; subst b; exact fz) (fun u m => by rw [List.mem_singleton.1 m]; exact nsl.2)
+      have vs3 := vars_push hp2 vs2 t z w oz2 cal2 (fun h => absurd h nw)
+      refine sat_bind.2 ?_
+      show Sat (alloc _) _ _
+      simp only [Sat, alloc]
+      refine sat_bind.2 ((ih W _ _ _ _ F b p gd hp3 vs3 hS hb).mono fun r σ'' k => ?_)
+      refine sat_bind.2 ((leave_sat gd hp2.base po1 k).mono fun _ σ3 k => ?_)
+      have k : Ends P W (E ++ [σ1.next]) (withTys G σ1.next [s]) F p1 r σ3 := k.mono (withTys_ext hp2 _) (fun _ B e => ⟨B, e, .refl B⟩) (fun _ B e => ⟨B, e, .refl B⟩) (fun _ B e => ⟨B, e, .refl B⟩)
+      refine sat_bind.2 ((leave_sat gd hp1.base po k).mono fun _ σ4 k => ?_)
+      exact k.mono ex1 (fun _ B e => ⟨B, e, .refl B⟩) (fun _ B e => ⟨B, e, .refl B⟩) (fun _ B e => ⟨B, e, .refl B⟩)
     | ite x a b =>
       simp only [stmt, Option.bind_eq_bind] at h
       split at h
@@ -340,11 +499,11 @@ theorem exec_ok (tk : Taken true P) (inp : Nat → Int) : ∀ n, ExecOk P true (
       split at h
       · rename_i c
         unfold exec
-        refine sat_bind.2 ((take_sat hp vs tk').mono fun v σ' k => ?_)
-        obtain ⟨rfl, _, f, full, r, _⟩ := k
-        refine ⟨G, fun _ _ => id, hp, c.1 ▸ f, full, fun md q k => ?_⟩
+        refine sat_bind.2 ((take_sat gd hp vs tk').mono fun v σ' k => ?_)
+        obtain ⟨hp, vs, f, full, r, _⟩ := k
+        refine ⟨G, fun _ _ => id, hp, ⟨c.1 ▸ f, full, fun md q k => ?_⟩, all_owns hp vs c.2.2⟩
         obtain ⟨z, m, at_, _⟩ := (r md q k).1.1
-        have := List.all_eq_true.1 c.2 z m
+        have := List.all_eq_true.1 c.2.1 z m
         unfold World.at_ at at_
         split at at_ <;> rename_i e <;> simp only [e] at this
         · simp at this
@@ -422,7 +581,7 @@ theorem start_ok (hi : P.globs.all (fun Q => initOk P Q.ty Q.init) = true) (ns :
   let N := P.globs.length + slots.length
   let G : Tys := fun g => (P.globs[g]?).map (·.ty)
   let G₀ : Tys := fun g => if g < P.globs.length then G g else (slots[g - P.globs.length]?).map kind
-  let W : World := ⟨N, N, G₀, fun _ _ _ => False, fun _ _ _ => False, fun _ _ r => r.obj < N ∧ SolidA G₀ r, (· < P.globs.length), (· < P.globs.length), F.stores, fun _ => False⟩
+  let W : World := ⟨N, N, G₀, fun _ _ _ => False, fun _ _ _ => False, fun _ _ r => r.obj < N ∧ SolidA G₀ r, (· < P.globs.length), fun _ => False, (· < P.globs.length), F.stores, fun _ => False⟩
   have hG : ∀ g Q, P.globs[g]? = some Q → G g = some Q.ty := fun g Q e => by simp [G, e]
   have inG : ∀ {g U}, G g = some U → g < P.globs.length := fun {g U} e => by
     refine Nat.lt_of_not_le fun l => ?_
@@ -501,11 +660,12 @@ theorem start_ok (hi : P.globs.all (fun Q => initOk P Q.ty Q.init) = true) (ns :
       have : o < P.globs.length := h
       exact ⟨P.globs[o].init, by simp [Prog.mem, this]⟩
     · intro o v _ e; obtain ⟨_, _, _, _, l, _⟩ := cell o v e; exact l
+    · exact fun o v h => h.elim
     · intro o v m r _ e k
       obtain ⟨_, _, _, _, _, h⟩ := cell o v e
       exact ⟨Nat.lt_of_lt_of_le (h m r k).1 (Nat.le_add_right _ _), (h m r k).2.mono ext⟩
     · exact fun _ _ h => h.elim
-  · refine ⟨by simp [Fn.start, hF], by simp, fun x t s m => by simp [Fn.start, hF] at m, ?_⟩
+  · refine ⟨by simp [Fn.start, hF], by simp, fun x t s m => by simp [Fn.start, hF] at m, fun x t o v m => by simp [Fn.start, hF] at m, ?_⟩
     rintro b m r ⟨x, _, _, _, _, _, a, _⟩; simp [Fn.start, hF] at a
 
 /-- **What the rules take never breaks memory**: whatever comes in, whatever numbers lie in the room of an enum, wherever there is room for

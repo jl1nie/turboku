@@ -41,6 +41,7 @@ def Fits (G : Tys) : Val → Ty → Prop
   | .junk, .node _ => True
   | .node o, .node n => ∃ j t, G o = some (.slot n j t)
   | .pair a b, .slot n j t => a = .kind n j ∧ Fits G b t
+  | .pair a b, .own n t => (a = .mark n ∨ a = .junk) ∧ Fits G b t
   | _, _ => False
 
 /-- It leads to something without references. -/
@@ -117,7 +118,7 @@ def Ty.still : Ty → List Bool → Bool
   | .pair _ b, true :: w => b.still w
   | .arr (_ + 1) t, false :: w => t.still w
   | .arr (n + 1) t, true :: w => (Ty.arr n t).still w
-  | .slot _ _ t, true :: w => t.still w
+  | .slot _ _ t, true :: w | .own _ t, true :: w => t.still w
   | _, _ => false
 
 theorem still_solid {t : Ty} {w : List Bool} (h : t.still w = true) : t.solid w = true := by
@@ -227,6 +228,12 @@ theorem Fits.like {G : Tys} {t : Ty} : ∀ {v x : Val}, Fits G v t → Fits G x 
       cases x <;> simp [Fits] at g
       obtain ⟨rfl, g⟩ := g
       simp [Val.like, ihb f g]
+    | own n u =>
+      simp only [Fits] at f
+      obtain ⟨e, f⟩ := f
+      cases x <;> simp [Fits] at g
+      obtain ⟨e', g⟩ := g
+      rcases e with rfl | rfl <;> rcases e' with rfl | rfl <;> simp [Val.like, ihb f g]
     | _ => simp [Fits] at f
   | tag a b c v ih =>
     intro x f g; cases t <;> simp [Fits] at f
@@ -249,6 +256,7 @@ theorem Fits.typed {G : Tys} {t : Ty} {v : Val} {m : Bool} {r : Addr} (f : Fits 
     | (rename_i iha ihb; obtain ⟨m, rfl, a, b⟩ := f; exact h.elim (iha a) (ihb _ b))
     | (rename_i ih; exact ih f.2.2 h)
     | (rename_i ih; obtain ⟨rfl, f⟩ := f; exact h.elim (fun h => h.elim) (ih f))
+    | (rename_i ih; obtain ⟨rfl | rfl, f⟩ := f <;> exact h.elim (fun h => h.elim) (ih f))
 
 theorem Fits.plain {G : Tys} {t : Ty} {v : Val} {m : Bool} {r : Addr} (f : Fits G v t) (p : t.plain = true) : ¬ v.has m r := by
   induction v generalizing t with
@@ -258,6 +266,7 @@ theorem Fits.plain {G : Tys} {t : Ty} {v : Val} {m : Bool} {r : Addr} (f : Fits 
     all_goals first
       | (obtain ⟨m, _, a, b⟩ := f; exact ⟨iha a p, ihb b (by simpa [Ty.plain] using p)⟩)
       | (obtain ⟨rfl, f⟩ := f; exact ⟨id, ihb f p⟩)
+      | (obtain ⟨rfl | rfl, f⟩ := f <;> exact ⟨id, ihb f p⟩)
   | tag a b c v ih =>
     cases t <;> simp [Fits] at f; simp [Ty.plain] at p; simp only [Val.has]
     exact ih f.2.2 (by split <;> simp [p])
@@ -279,6 +288,8 @@ theorem Fits.flat {G : Tys} {t : Ty} {v : Val} {m : Bool} {r : Addr} (f : Fits G
          rcases h with h | h
          · exact h.elim
          · exact ihb f d h)
+      | (obtain ⟨rfl | rfl, f⟩ := f <;>
+         exact h.elim (fun h => h.elim) (ihb f d))
   | tag a b c v ih =>
     cases t <;> simp [Fits] at f; simp [Ty.deep] at d
     exact ih f.2.2 (by split <;> simp [d]) h
@@ -308,6 +319,8 @@ theorem Fits.calm {G : Tys} {t : Ty} {v : Val} {m : Bool} {r : Addr} (f : Fits G
          rcases h with h | h
          · exact h.elim
          · exact ihb f d h)
+      | (obtain ⟨rfl | rfl, f⟩ := f <;>
+         exact h.elim (fun h => h.elim) (ihb f d))
   | tag a b c v ih =>
     cases t <;> simp [Fits] at f; simp [Ty.stores] at d
     exact ih f.2.2 (by split <;> simp [d]) h
@@ -342,6 +355,8 @@ theorem Fits.copied {G : Tys} {t : Ty} {v : Val} {m : Bool} {r : Addr} (f : Fits
          rcases h with h | h
          · exact h.elim
          · exact ihb f d h)
+      | (obtain ⟨rfl | rfl, f⟩ := f <;>
+         exact h.elim (fun h => h.elim) (ihb f d))
   | tag a b c v ih =>
     cases t <;> simp [Fits] at f; simp [Ty.copy] at d
     exact ih f.2.2 (by split <;> simp [d]) h
@@ -399,6 +414,7 @@ theorem startV_ok {G : Tys} (inp : Nat → Int) : ∀ (t : Ty) (k : Nat), t.star
   | slice m t => intro k _; simp [startV, Fits, Val.full, Val.has]
   | node n => intro k h; simp [Ty.starts] at h
   | slot n j t => intro k h; simp [Ty.starts] at h
+  | own n t => intro k h; simp [Ty.starts] at h
 
 theorem junkV_ok {G : Tys} : ∀ (t : Ty), Fits G (junkV t) t := by
   intro t
@@ -408,6 +424,7 @@ theorem junkV_ok {G : Tys} : ∀ (t : Ty), Fits G (junkV t) t := by
     have := rep_ok (G := G) (t := t) (f := fun k => (junkV t, k)) (q := fun _ => True) trivial (fun _ _ _ _ => trivial) (fun k => ⟨ih, trivial⟩) n 0
     simpa [junkV] using this.1
   | slot n j t ih => exact ⟨rfl, ih⟩
+  | own n t ih => exact ⟨.inr rfl, ih⟩
   | _ => simp [junkV, Fits]
 
 /-! ## Other variants than the one that is there -/
@@ -480,12 +497,21 @@ theorem smudge_ok {G : Tys} (inp : Nat → Int) {q : Ty} {v : Val} : ∀ {t : Ty
       · cases w <;> simp [Val.lax] at g
       · obtain ⟨x, y, z⟩ := ihb f g
         exact ⟨⟨rfl, x⟩, fun l => by simp only [Val.smudge, Val.full, Bool.and_eq_true] at l ⊢; exact ⟨l.1, y l.2⟩, fun m r => Or.imp id (z m r)⟩
+    by_cases so : ∃ n q, t = .own n q
+    · obtain ⟨n, q, rfl⟩ := so
+      obtain ⟨e, f⟩ := f
+      rcases w with _ | ⟨_ | _, w⟩ <;> simp only [Val.lax] at g
+      · simp at g
+      · rcases e with rfl | rfl <;> cases w <;> simp [Val.lax] at g
+      · obtain ⟨x, y, z⟩ := ihb f g
+        exact ⟨⟨e, x⟩, fun l => by simp only [Val.smudge, Val.full, Bool.and_eq_true] at l ⊢; exact ⟨l.1, y l.2⟩, fun m r => Or.imp id (z m r)⟩
     have both : ∃ s u, Fits G a s ∧ Fits G b u ∧ ∀ x y, Fits G x s → Fits G y u → Fits G (.pair x y) t := by
       cases t <;> simp [Fits] at f
       · exact ⟨_, _, f.1, f.2, fun x y h k => ⟨h, k⟩⟩
       all_goals first
         | (obtain ⟨n, e, h, k⟩ := f; exact ⟨_, _, h, k, fun x y h k => ⟨n, e, h, k⟩⟩)
         | exact absurd ⟨_, _, _, rfl⟩ sl
+        | exact absurd ⟨_, _, rfl⟩ so
     obtain ⟨s, u, fa, fb, mk⟩ := both
     rcases w with _ | ⟨_ | _, w⟩ <;> simp only [Val.lax] at g
     · simp at g
@@ -712,10 +738,19 @@ theorem smudge_goes {G : Tys} (inp : Nat → Int) {q z : Ty} {v : Val} : ∀ {t 
       · cases d
         · simp [Ty.sub] at k
         · exact goes_snd.2 (ihb f g k (goes_snd.1 go))
+    by_cases so : ∃ n q, t = .own n q
+    · obtain ⟨n, q, rfl⟩ := so
+      obtain ⟨e', f⟩ := f
+      cases e <;> simp only [Val.lax] at g
+      · rcases e' with rfl | rfl <;> cases w <;> simp [Val.lax] at g
+      · cases d
+        · simp [Ty.sub] at k
+        · exact goes_snd.2 (ihb f g k (goes_snd.1 go))
     have both : ∃ s u, Fits G a s ∧ Fits G b u ∧ (d = false → s.sub r = some q) ∧ (d = true → u.sub r = some q) := by
       cases t <;> simp [Fits] at f
       · exact ⟨_, _, f.1, f.2, fun e => by subst e; simpa [Ty.sub] using k, fun e => by subst e; simpa [Ty.sub] using k⟩
       all_goals try exact absurd ⟨_, _, _, rfl⟩ sl
+      all_goals try exact absurd ⟨_, _, rfl⟩ so
       all_goals obtain ⟨n, rfl, h, k'⟩ := f; exact ⟨_, _, h, k', fun e => by subst e; simpa [Ty.sub] using k, fun e => by subst e; simpa [Ty.sub] using k⟩
     obtain ⟨s, u, fa, fb, ka, kb⟩ := both
     cases e <;> cases d <;> simp only [Val.smudge] <;> simp only [Val.lax] at g
@@ -772,7 +807,7 @@ theorem list_sub {t u : Ty} (h : t.nums = true) : ∀ {n : Nat} {w : List Bool},
 theorem solid_tail {t u q : Ty} {v w : List Bool} (h : t.solid (v ++ w) = true) (k : t.sub v = some u) (e : u.sub w = some q) : u.solid w = true := by
   fun_induction Ty.solid t v
   · simp [Ty.sub] at k; subst k; exact h
-  iterate 5
+  iterate 6
     · rename_i ih
       simp only [List.cons_append, Ty.solid] at h
       exact ih h (by simpa [Ty.sub] using k)
@@ -790,7 +825,7 @@ theorem solid_tail {t u q : Ty} {v w : List Bool} (h : t.solid (v ++ w) = true) 
     · exact still_solid (nums_sub l e).2
     · rcases w with _ | ⟨_, w⟩ <;> simp [Ty.solid, e, h.1, h.2]
   · unfold Ty.sub at k; split at k <;> simp_all
-    rename_i x; exact (x _ _ _ _ rfl rfl rfl rfl).elim
+    rename_i x; first | exact (x _ _ _ _ rfl rfl rfl rfl).elim | (rename_i x _; exact (x _ _ _ _ rfl rfl rfl rfl).elim) | exact (x _ _ _ rfl rfl rfl).elim
 
 theorem get_append (v : Val) (a b : List Bool) : v.get (a ++ b) = (v.get a).bind (·.get b) := by
   fun_induction Val.get v a
@@ -814,5 +849,81 @@ theorem list_ok {G : Tys} {t : Ty} {v : Val} : ∀ {k : Nat}, Fits G v (.list k 
     obtain ⟨rfl, rfl⟩ := f
     exact ⟨0, n, rfl, by omega, fun i h => absurd h (by omega), b, by simp [Val.get]⟩
   | _ => intro k f; simp [Fits] at f
+
+/-! ## What has an owner -/
+
+theorem copy_owns {t : Ty} (h : t.copy = true) : t.owns = false := by
+  induction t <;> simp_all [Ty.copy, Ty.owns]
+
+theorem nums_owns {t : Ty} (h : t.nums = true) : t.owns = false := by
+  induction t <;> simp_all [Ty.nums, Ty.owns]
+
+/-- There is nothing with an owner where the type has none. -/
+theorem Fits.owns {G : Tys} {t : Ty} {v : Val} (f : Fits G v t) (h : t.owns = false) : v.owns = false := by
+  fun_induction Fits G v t
+  all_goals first
+    | exact f.elim
+    | rfl
+    | (rename_i iha ihb; simp [Ty.owns] at h; simp [Val.owns, iha f.1 h.1, ihb f.2 h.2])
+    | (rename_i iha ihb; obtain ⟨m, rfl, a, b⟩ := f; simp only [Ty.owns] at h; simp [Val.owns, iha a h, ihb m b (by simpa [Ty.owns] using h)])
+    | (simp [Ty.owns] at h; done)
+    | (rename_i ih; obtain ⟨rfl, f⟩ := f; simp only [Ty.owns] at h; simp [Val.owns, ih f h])
+    | (rename_i ih; obtain ⟨rfl, rfl, f⟩ := f; simp only [Ty.owns, Bool.or_eq_false_iff] at h; exact ih f (by split <;> simp [h.1, h.2]))
+
+theorem rep_owns {f : Nat → Val × Nat} (h : ∀ k, (f k).1.owns = false) : ∀ n k, (rep f n k).1.owns = false
+  | 0, k => rfl
+  | n + 1, k => by simp [rep, Val.owns, h k, rep_owns h n (f k).2]
+
+theorem startV_owns (inp : Nat → Int) : ∀ (t : Ty) (k : Nat), (startV inp t k).1.owns = false := by
+  intro t
+  induction t with
+  | pair a b iha ihb => intro k; simp [startV, Val.owns, iha, ihb]
+  | arr n t ih => intro k; exact rep_owns ih n k
+  | alt a b iha _ => intro k; simp [startV, Val.owns, iha]
+  | _ => intro k; rfl
+
+theorem junkV_owns : ∀ (t : Ty), (junkV t).owns = false := by
+  intro t
+  induction t with
+  | pair a b iha ihb => simp [junkV, Val.owns, iha, ihb]
+  | arr n t ih => exact rep_owns (fun _ => ih) n 0
+  | slot n j t ih => simp [junkV, Val.owns, ih]
+  | own n t ih => simp [junkV, Val.owns, ih]
+  | _ => rfl
+
+theorem get_owns {v x : Val} {w : List Bool} (h : v.get w = some x) (k : v.owns = false) : x.owns = false := by
+  fun_induction Val.get v w <;> simp_all [Val.owns]
+
+theorem set_owns {v x u : Val} {w : List Bool} (h : v.set w x = some u) (k : v.owns = false) (l : x.owns = false) : u.owns = false := by
+  fun_induction Val.set v w x generalizing u
+  · simp at h; subst h; exact l
+  all_goals try (simp at h; done)
+  all_goals
+    rename_i ih
+    simp only [Option.map_eq_some_iff] at h
+    obtain ⟨y, e, rfl⟩ := h
+    simp_all [Val.owns]
+
+theorem blur_owns (inp : Nat → Int) {v : Val} (k : v.owns = false) : (v.blur inp).owns = false := by
+  fun_induction Val.blur inp v <;> simp_all [Val.owns, startV_owns]
+
+theorem smudge_owns (inp : Nat → Int) {v : Val} {w : List Bool} (k : v.owns = false) : (v.smudge inp w).owns = false := by
+  fun_induction Val.smudge inp v w <;> simp_all [Val.owns]
+  exact blur_owns inp (by simpa [Val.owns] using k)
+
+/-- Where a value was there is its room, and nothing in it. -/
+theorem hollow_ok {G : Tys} {t : Ty} {v : Val} (f : Fits G v t) : Fits G v.hollow t ∧ v.hollow.owns = false ∧ ∀ m r, ¬ v.hollow.has m r := by
+  refine ⟨?_, ?_, ?_⟩
+  · fun_induction Fits G v t
+    all_goals first
+      | exact f.elim
+      | trivial
+      | (rename_i iha ihb; exact ⟨iha f.1, ihb f.2⟩)
+      | (rename_i iha ihb; obtain ⟨m, rfl, a, b⟩ := f; exact ⟨m, rfl, iha a, ihb m b⟩)
+      | (rename_i ih; obtain ⟨rfl, f⟩ := f; exact ⟨rfl, ih f⟩)
+      | (rename_i ih; obtain ⟨_, f⟩ := f; exact ⟨.inr (by rcases ‹_ ∨ _› with rfl | rfl <;> rfl), ih f⟩)
+      | exact f
+  · clear f; fun_induction Val.hollow v <;> simp_all [Val.owns]
+  · clear f; intro m r; fun_induction Val.hollow v <;> simp_all [Val.has]
 
 end KuCore

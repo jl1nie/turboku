@@ -15,9 +15,10 @@ def seq(a, b):
     if a == ('skip',): return b
     if b == ('skip',): return a
     return ('seq', a, b)
-def has_arr(t): return t[0] in ('arr', 'list') or t[0] == 'pair' and (has_arr(t[1]) or has_arr(t[2]))
-def copies(t): return not (t[0] in ('ref', 'slice') and t[1]) and (t[0] in ('ref', 'slice') or all(copies(x) for x in t[1:] if isinstance(x, tuple)))
-def starts(t): return starts(t[1]) if t[0] == 'alt' else t[0] not in ('ref', 'node') and all(starts(x) for x in t[1:] if isinstance(x, tuple) and t[0] in ('pair', 'arr'))
+def has_arr(t): return t[0] in ('arr', 'list') or t[0] == 'own' and has_arr(t[2]) or t[0] == 'pair' and (has_arr(t[1]) or has_arr(t[2]))
+def owns(t): return t[0] == 'own' or t[0] in ('pair', 'alt', 'arr', 'list') and any(owns(x) for x in t[1:] if isinstance(x, tuple))
+def copies(t): return t[0] != 'own' and not (t[0] in ('ref', 'slice') and t[1]) and (t[0] in ('ref', 'slice') or all(copies(x) for x in t[1:] if isinstance(x, tuple)))
+def starts(t): return starts(t[1]) if t[0] == 'alt' else t[0] not in ('ref', 'node', 'own') and all(starts(x) for x in t[1:] if isinstance(x, tuple) and t[0] in ('pair', 'arr'))
 def product(fs):
     if not fs: return UNIT
     r = fs[-1]
@@ -43,22 +44,36 @@ def listop(l, r):
     if name(K(y[1][0])) == 'Index' and inlist(args(K(y[1][0]))[0], 1) is not None: return l[:-2], 'push', L, y[1][1]
     if inlist(y[1][0], 0) is not None: return l[:-2], 'pop', L, None
     return None
+def strip(x, acts):
+    """Without the points where nothing is done."""
+    if isinstance(x, tuple): return (x[0], strip(x[1], acts))
+    if isinstance(x, dict): return {k: strip(v, acts) for k, v in x.items()}
+    if isinstance(x, list): return [strip(y, acts) for y in x if not (isinstance(y, tuple) and y[0] == 'Point' and not acts.get(int(y[1][0])))]
+    return x
 class Env:
     def __init__(s, m, d): s.m, s.d = m, d
     def new(s, v=None):
         m = s.m
         if v is not None: m = dict(m); m[v] = s.d
         return Env(m, s.d + 1)
+    def also(s, v, x):
+        m = dict(s.m); m[v] = x; return Env(m, s.d)
 class Case:
     def __init__(s, ls):
         s.structs = [read(l[3:])[1] for l in ls if l.startswith('YS ')]
         s.enums = [read(l[3:])[1] for l in ls if l.startswith('YE ')]
         s.globals = [read(l[3:]) for l in ls if l.startswith('YG ')]
         s.sigs = [read(l[3:]) for l in ls if l.startswith('YF ')]
-        s.trees = {}
+        s.trees = {}; s.acts = {}
         for l in ls:
             if l.startswith('Y '):
                 f = read(l[2:]); s.trees[int(f[0])] = f
+        # Where there are values with an owner: the tree with the points where something is cleaned up, and what.
+        if any(d['own'] == 'true' and d['room'] == 'None' for d in s.structs):
+            for l in ls:
+                if l.startswith('Z '): f = read(l[2:]); s.trees[int(f[0])] = f
+                if l.startswith('YA '): f = read(l[3:]); s.acts[int(f[0])] = {int(n): a for n, a in f[1]}
+            s.trees = {i: strip(f, s.acts.get(i, {})) for i, f in s.trees.items()}
         s.stubs = 0; s.globs = []; s.where = {}; s.fns = {}; s.order = []; s.nodes = []
     # types
     def ty(s, t, sub=(), ptr=None):
@@ -75,10 +90,9 @@ class Case:
         if n == 'Struct':
             d = s.structs[int(a[0])]
             if d['own'] == 'true' and d['room'] != 'None': return UNIT  # a mark: what it does is in how `new` takes a place
-            if d['own'] == 'true': raise Out('owner')
             if d['node'] == 'true': raise Out('node as a value')
             fs = [s.ty(f[1], [s.ty(x, sub) for x in a[1]]) for f in d['fields']]
-            return product(fs)
+            return ('own', int(a[0]), product(fs)) if d['own'] == 'true' else product(fs)
         if n == 'Enum':
             d = s.enums[int(a[0])]
             if d['node'] == 'true': raise Out('node as a value')
@@ -169,7 +183,7 @@ class Case:
 class Fn:
     def __init__(s, c, i):
         s.c, s.i = c, i; f = c.trees[i]
-        s.vars = f[2]; s.body = f[3]; s.texts = f[5]; s.ptr = {}; s.written = set(); s.writing = False
+        s.vars = f[2]; s.body = f[3]; s.texts = f[5]; s.ptr = {}; s.written = set(); s.writing = False; s.early_ = set()
         if f[4]: raise Out('closure')
         s.look(f[3])
     def look(s, x):
@@ -195,7 +209,7 @@ class Fn:
         if name(K(e)) == 'Field' and s.c.is_node(T(args(K(e))[0])): return s.c.common(T(args(K(e))[0]))[int(args(K(e))[1])]
         if name(K(e)) == 'Field' and name(T(args(K(e))[0])) == 'Struct':
             # As it is declared: behind an `&` the tree says `[]T` of a `[]mut T`.
-            a = args(K(e)); t = s.ety(a[0]); i, m = int(a[1]), s.c.fields(T(a[0]))
+            a = args(K(e)); t = s.ety(a[0]); t = t[2] if t[0] == 'own' else t; i, m = int(a[1]), s.c.fields(T(a[0]))
             for _ in range(i): t = t[2]
             return t[1] if i < m - 1 else t
         if name(K(e)) == 'Local': return s.vty(int(args(K(e))[0]))
@@ -228,7 +242,9 @@ class Fn:
         if n == 'Field':
             i, m = int(a[1]), s.c.fields(T(a[0])) if name(T(a[0])) == 'Struct' or s.c.is_node(T(a[0])) else 0
             if not m: raise Out('field behind a pointer')
+            own = not s.c.is_node(T(a[0])) and s.ety(a[0])[0] == 'own'
             def f(p, env):
+                if own: p = ('fld', p, 1)
                 for _ in range(i): p = ('fld', p, 1)
                 if i < m - 1: p = ('fld', p, 0)
                 return k(p, env)
@@ -373,6 +389,10 @@ class Fn:
                 j = int(a[0][1][0]); u = variant(t, j); k0 = k
                 k = lambda x, env: s.tmp(env, t, ('inj', t, j, x), k0)
                 if not a[1]: return s.tmp(env, UNIT, ('unit',), k)
+            if t[0] == 'own':
+                u = t[2]; k1 = k
+                k = lambda x, env: s.tmp(env, t, ('own', t[1], x), k1)
+                if not a[1]: return s.tmp(env, UNIT, ('unit',), k)
             for i in range(len(a[1]) - 1): ts.append(u[1]); u = u[2]
             ts.append(u)
             def more(i, xs, env):
@@ -434,16 +454,103 @@ class Fn:
             if a[2]: raise Out('text with a place')
             return s.val(a[0], env, lambda x, env: s.tmp(env, UNIT, ('unit',), k), lend=True)
         raise Out({'CallP': 'function value', 'Func': 'function value', 'Closure': 'closure', 'Plain': 'closure'}.get(n, n))
+    # owners
+    def mentions(s, x, v):
+        if isinstance(x, tuple):
+            if x[0] == 'Local' and isinstance(x[1], list) and int(x[1][0]) == v: return True
+            if x[0] == 'Point': return any(int(args(a)[-1 if name(a) != 'Flag' else 1]) == v for a in s.c.acts.get(s.i, {}).get(int(x[1][0]), []))
+            return s.mentions(x[1], v)
+        if isinstance(x, dict): return any(s.mentions(y, v) for y in x.values())
+        return isinstance(x, list) and any(s.mentions(y, v) for y in x)
+    def unpack(s, y, t, m, env, k):
+        """The `m` values that variable `y` has, each in a variable of its own."""
+        def go(y, j, xs, env):
+            if j == m - 1: return k(xs + [y], env)
+            e2 = env.new().new()
+            return ('split', y, go(env.d + 1, j + 1, xs + [env.d], e2))
+        return go(y, 0, [], env)
+    def count(s, t):
+        n, a = name(t), args(t)
+        return len(s.c.structs[int(a[0])]['fields'])
+    def drop(s, x, tt, env, k):
+        """Cleans up what variable `x` has, of this type of the compiler."""
+        t = s.c.ty(tt)
+        if not owns(t): return k(env)
+        n, a = name(tt), args(tt)
+        if t[0] == 'own':
+            f = int(s.c.structs[int(a[0])]['drop'][1][0]); ret = s.c.sig(f)[1]
+            return s.tmp(env, ret, ('call', s.c.fn(f), [x]), lambda _, env: k(env))
+        if n == 'Struct':
+            fs = [f[1] for f in s.c.structs[int(a[0])]['fields']]
+            if a[1]: raise Out('type with parameters and an owner')
+            def each(l, env): return s.drop(l[0][0], l[0][1], env, lambda env: each(l[1:], env)) if l else k(env)
+            return s.unpack(x, t, len(fs), env, lambda xs, env: each(list(zip(xs, fs)), env))
+        if n == 'Enum':
+            vs = s.c.enums[int(a[0])]['variants']
+            def sub(t): return a[1][int(args(t)[0])] if name(t) == 'Param' else t
+            def arm(j):
+                if j == len(vs): return ('stop',)
+                fs = [sub(f) for f in vs[j][1]]; y = env.d; e2 = env.new()
+                def each(l, env): return s.drop(l[0][0], l[0][1], env, lambda env: each(l[1:], env)) if l else ('skip',)
+                body = s.unpack(y, variant(t, j), len(fs), e2, lambda xs, env: each(list(zip(xs, fs)), env)) if owns(variant(t, j)) else ('skip',)
+                return ('case', ('var', x), j, 'none', body, arm(j + 1))
+            return seq(arm(0), k(env))
+        raise Out('array of owners')
+    def drops(s, acts, env, k):
+        if not acts: return k(env)
+        a = acts[0]
+        if name(a) != 'Drop': raise Out('cleaned up by a flag')
+        v = int(args(a)[0])
+        if v not in env.m: raise Out('a variable from elsewhere')
+        return s.drop(env.m[v], s.vars[v][2], env, lambda env: s.drops(acts[1:], env, k))
+    def early(s, x, rest):
+        """Variables with an owner that get their value inside of an expression of `x` and are still there behind that."""
+        out = []
+        def go(y):
+            if isinstance(y, tuple):
+                if y[0] == 'Do':
+                    for z in y[1][0]:
+                        if name(z) == 'Init' and name(K(args(z)[0])) == 'Local':
+                            v = int(args(K(args(z)[0]))[0])
+                            if v not in s.early_ and owns(s.vty(v)) and s.times([x] + rest, v) > s.times(y, v): out.append(v)
+                go(y[1])
+            elif isinstance(y, dict):
+                for z in y.values(): go(z)
+            elif isinstance(y, list):
+                for z in y: go(z)
+        b = args(x); go(b[:1] if name(x) in ('If', 'While', 'Match', 'MatchE') else [b] if name(x) not in ('Loop', 'For', 'Each') else [])
+        return out
+    def times(s, x, v):
+        if isinstance(x, tuple):
+            if x[0] == 'Local' and isinstance(x[1], list) and int(x[1][0]) == v: return 1
+            if x[0] == 'Point': return int(s.mentions(x, v))
+            return s.times(x[1], v)
+        if isinstance(x, dict): return sum(s.times(y, v) for y in x.values())
+        return sum(s.times(y, v) for y in x) if isinstance(x, list) else 0
     # statements
     def block(s, l, env, k):
         """`k` is what comes behind the last one, with its variables."""
         if not l: return k(env)
         x, rest = l[0], l[1:]; n, a = name(x), args(x)
+        if n in ('Expr', 'Init', 'Set', 'Update', 'Return', 'If', 'Match', 'MatchE', 'Take') and (vs := s.early(x, rest)):
+            s.early_ |= set(vs); v = vs[0]
+            def all_(vs, env): return ('decl', s.vty(vs[0]), all_(vs[1:], env.new(vs[0]))) if vs else s.block(l, env, k)
+            return all_(vs, env)
+        if n == 'Point':
+            acts = s.c.acts.get(s.i, {}).get(int(a[0]), [])
+            if acts and rest and name(rest[0]) == 'Return' and args(rest[0])[0] != 'None':
+                # The value is worked out before anything is cleaned up.
+                return s.val(args(rest[0])[0][1][0], env, lambda x, env: s.drops(acts, env, lambda env: ('ret', x)), want=s.ret)
+            if acts and rest and name(rest[0]) == 'Set':
+                b = args(rest[0]); t = s.ety(b[0])
+                return s.val(b[1], env, lambda x, env: s.drops(acts, env, lambda env: seq(s.place(b[0], env, lambda p, env: ('set', p, ('get', ('var', x)))), s.block(rest[1:], env, k))), want=t)
+            return s.drops(acts, env, lambda env: s.block(rest, env, k))
         if n in ('Decl', 'Init', 'Take'):
             # Where a block inside of this list ends, its variables do.
             v = a[0] if n == 'Decl' else a[1][0][0] if n == 'Take' and a[1] else args(K(a[0]))[0] if n == 'Init' and name(K(a[0])) == 'Local' else None
             for j, y in enumerate(rest):
                 if name(y) == 'End' and v in args(y)[0]:
+                    if any(s.mentions(z, int(v)) for z in rest[j + 1:]): continue
                     if j + 1 < len(rest): return seq(s.block([x] + rest[:j], env, lambda env: ('skip',)), s.block(rest[j + 1:], env, k))
                     break
         more = lambda env: s.block(rest, env, k)
@@ -454,6 +561,7 @@ class Fn:
         if n == 'Init':
             if name(K(a[0])) != 'Local': raise Out('node as a value')
             v = int(args(K(a[0]))[0]); t = s.vty(v); d = env.d
+            if v in s.early_: return seq(s.val(a[1], env, lambda y, env: ('set', ('var', env.m[v]), ('get', ('var', y))), want=t), more(env))
             if t[0] == 'node' and name(K(a[1])) == 'Cast' and name(T(args(K(a[1]))[0])) == 'Ptr':
                 y = rest[0]; rest = rest[1:]
                 return ('decl', t, seq(s.new_node(T(y[1][0]), y[1][1], env.new(), lambda e, env: ('set', ('var', d), e)), s.block(rest, env.new(v), k)))
@@ -463,6 +571,14 @@ class Fn:
             tt = T(a[0]); m = s.c.fields(tt); t = s.ety(a[0])
             a = [a[0], sorted(a[1], key=lambda b: 1 if "('slice', 1" in str(s.vty(int(b[0]))) or "('ref', 1" in str(s.vty(int(b[0]))) else 0)]
             def apart(y, env2):
+                if t[0] == 'own': return s.tmp(env2, t[2], ('apart', t[1], y), lambda y, env2: fields(y, t[2], env2))
+                return fields(y, t, env2)
+            def fields(y, t, env2):
+                if owns(t):
+                    def have(xs, env2):
+                        for v, i in a[1]: env2 = env2.also(int(v), xs[int(i)])
+                        return s.block(rest, env2, k)
+                    return s.unpack(y, t, m, env2, have)
                 def each(bs, env2):
                     if not bs: return s.block(rest, env2, k)
                     v, i = int(bs[0][0]), int(bs[0][1]); p = ('var', y)
@@ -536,27 +652,45 @@ class Fn:
         if n == 'MatchE':
             nt = T(a[0]) if s.c.is_node(T(a[0])) else None
             t = None if nt else s.ety(a[0])
+            # If a way takes what is in a variable with an owner, the variable is over in the other ways too, where nothing is to be cleaned up.
+            gone = t is not None and owns(t) and (name(K(a[0])) == 'Local' or not s.is_place(a[0])) and any(owns(s.vty(int(v))) for z in a[1] for v, _ in z[1])
+            me = int(args(K(a[0]))[0]) if gone and name(K(a[0])) == 'Local' else None
             def arms(p, env):
+                def rest(env):
+                    if not gone or s.mentions(a[2], me): return s.sub(a[2], env)
+                    b = s.sub(a[2], env); taken = {int(x) for z in a[1] for x in z[0]}
+                    def over(j):
+                        if j == len(s.c.enums[int(args(T(a[0]))[0])]['variants']): return ('stop',)
+                        return over(j + 1) if j in taken or owns(variant(t, j)) else ('case', p, j, 'none', ('skip',), over(j + 1))
+                    return seq(over(0), b)
                 def go(l, env):
-                    if not l: return ('stop',) if a[3] == 'true' else s.sub(a[2], env)
+                    if not l: return ('stop',) if a[3] == 'true' else rest(env)
                     def keys(ks, env):
                         if not ks: return go(l[1:], env)
                         j = int(ks[0])
+                        if t is not None and l[0][1] and any(variant(t, int(x)) != variant(t, j) for x in ks): raise Out('ways with other fields')
                         if nt:
                             fs = s.c.only(nt, j); c = len(s.c.common(nt))
                             how, body = s.named(product(fs), [(v, int(i) - c) for v, i in l[0][1]], l[0][2], env, len(fs))
                             return ('look', p, j, how, body, keys(ks[1:], env))
-                        u = variant(t, j); how, body = s.named(u, l[0][1], l[0][2], env, len(s.c.enums[int(args(T(a[0]))[0])]['variants'][j][1]))
+                        if not l[0][1] and not (gone and not s.mentions(l[0][2], me)): return s.tmp(env, BOOL, ('is', p, j), lambda c, env: ('ite', c, s.sub(l[0][2], env), keys(ks[1:], env)))
+                        u = variant(t, j); how, body = s.named(u, l[0][1], l[0][2], env, len(s.c.enums[int(args(T(a[0]))[0])]['variants'][j][1]), p[0] == 'var' and owns(t) and not (gone and not s.mentions(l[0][2], me)))
                         return ('case', p, j, how, body, keys(ks[1:], env))
                     return keys(l[0][0], env)
                 return go(a[1], env)
             return s.shared(a[0], env, arms) if nt else s.place(a[0], env, arms)
         raise Out({'Steps': 'chain'}.get(n, n))
-    def named(s, u, binds, body, env, fs):
+    def named(s, u, binds, body, env, fs, whole=False):
         """How a variant of `fs` values is looked at, and the arm with its names; the new variable has what it holds, or where that is."""
         y = env.d; env = env.new(); bs = [(int(v), int(i)) for v, i in binds]
         by = [s.vty(v) for v, _ in bs]; lent = [name(s.vars[v][2]) == 'Lent' for v, _ in bs]
-        ref = any(lent) or not bs and not copies(u)
+        # A variable with an owner that gives none of it away keeps it.
+        ref = any(lent) or not bs and not copies(u) or whole and not any(owns(t) for t in by)
+        if owns(u) and not ref:
+            def have(xs, env):
+                for v, i in bs: env = env.also(v, xs[i])
+                return s.sub(body, env)
+            return 'none', s.unpack(y, u, fs, env, have)
         how = int(any(l and b[1] for l, b in zip(lent, by))) if ref else 'none'
         base = ('deref', ('var', y)) if ref else ('var', y)
         order = sorted(range(len(bs)), key=lambda i: 0 if lent[i] or copies(by[i]) else 1)
