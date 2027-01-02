@@ -244,6 +244,11 @@ fn lost(s: Option<Shared<Set>>) -> bool {
     let Some(x) = s else { return false }
     return kind(x.item) == LOST
 }
+// It was given away as a whole.
+fn gave(s: Option<Shared<Set>>) -> bool {
+    let Some(x) = s else { return false }
+    return kind(x.item) == LOST && as_lost(x.item).text == GAVE
+}
 fn known(s: Option<Shared<Set>>) -> bool {
     let Some(x) = s else { return true }
     return kind(x.item) < LOST
@@ -502,7 +507,7 @@ fn joins(to: Shared<Snap>) {
 fn meet(a: Option<Shared<Set>>, b: Option<Shared<Set>>) -> Option<Shared<Set>> {
     if a == b { return a }
     if a == nothing || b == nothing { return nothing }
-    if !known(a) { return a }
+    if !known(a) && (gave(a) || !gave(b)) { return a }
     if !known(b) { return b }
     return both(a, b)
 }
@@ -662,12 +667,13 @@ fn reaches(x: u8, from: u16, want: u8) -> bool {
     return false
 }
 // Where the reference in this place leads, or the slice that it is half of. p: the type it has in the tree.
+// Who goes to a node looks at all of the variable that leads there.
 fn follow(p: u8) {
     let slice = sy.k(it.ty) == sy.SLICE
     let to = sy.to(if slice { it.ty } else { p })
     let how = if slice { sy.READ + u8(sy.n(sy.res(it.ty)) == 1) } else { lent(it.ty) }
     if !slice && sy.n(sy.res(p)) & sy.REF != 0 {
-        touch(it.x, it.way, false, true)
+        touch(it.x, None, false, true)
         anywhere(to, MAY | NODE)
         return
     }
@@ -937,6 +943,11 @@ fn all_waiting(id: u16) -> Option<Shared<Set>> {
     for i in (0..count).rev() { if i < count && who[i] == None && began[i] == id { r = both(r, takes(i)) } }
     return r
 }
+// A number in something that was given away as a whole is not there either.
+fn whole(v: Shared<fr.Var>) {
+    let i = slot(v)
+    if i != NO && half != Some(v) && gave(state[i]) { now(v) }
+}
 // What is only looked at, in a condition or to work with a number.
 fn asked(e: Shared<fr.Node>) {
     if !fr.is_place(e) {
@@ -945,6 +956,7 @@ fn asked(e: Shared<fr.Node>) {
     }
     place(e)
     touch(it.x, it.way, false, it.how & ASKS == 0 && sy.k(it.ty) != sy.ENUM)
+    if let Some(v) = it.x { whole(v) }
     // Where somebody goes over something, and whether that is the end.
     if lent(it.ty) != 0 && let Some(v) = it.x { now(v) }
 }
@@ -976,6 +988,7 @@ fn taken(want: u8, lend: bool) -> Option<Shared<Set>> {
     }
     if !moves {
         touch(it.x, it.way, false, true)
+        whole(v)
         return s
     }
     let whole = it.way == None && it.how & PART == 0
@@ -1375,10 +1388,9 @@ fn apart(v: Shared<fr.Var>) {
     if sy.k(t) != sy.STRUCT { return }
     let i = slot(v)
     if i == NO { return }
-    var asks = sy.sym(sy.res(t)).flags & sy.OWN != 0
-    // What it looks at may be gone, but not itself.
-    if lost(state[i]) && let Some(x) = state[i] && as_lost(x.item).text == GAVE { asks = true }
-    if asks { now(v) }
+    let asks = sy.sym(sy.res(t)).flags & sy.OWN != 0
+    // What it looks at may be gone, but not itself. Then nobody has all of it from here on.
+    if asks || gave(state[i]) { now(v) } else if lost(state[i]) { state[i] = Some(of_why(GAVE, Some(v), None, None, spot.line)) }
     if slot_is_known(v) { stays(v, state[slot(v)]) }
     if has(t) & (SOLO | OWNER) != 0 { give(v, false) } else { touch(Some(v), None, false, true) }
 }
@@ -1408,7 +1420,7 @@ fn gets_one(s: Shared<fr.St>) {
         } else {
             calm_ = is_calm(v) || lent(v.ty) == sy.READ || sy.k(v.ty) == sy.SLICE && sy.n(sy.res(v.ty)) != 1
             stays_on = s.op == fr.INIT && s.val == 1
-            g = value(s.b, is_made(v))
+            g = value(s.b, is_made(v) && s.val != 2)
             calm_ = false
             stays_on = false
         }

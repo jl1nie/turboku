@@ -376,7 +376,7 @@ fn replaced(a: Shared<fr.Node>, l: &mut make.List) -> Shared<fr.Node> {
     lex.comma()
     // The new value is there before its place is looked for.
     var b = given(a.ty)
-    if b.op == fr.LOCAL && !sy.moves(a.ty) { b = make.once(b, l) } else if b.op != fr.CONST && (b.op != fr.MAKE || fr.as_call(b).args != None) { b = make.given(b, l) }
+    if b.op == fr.LOCAL && !sy.moves(a.ty) { b = make.once(b, l) } else if b.op != fr.CONST && (b.op != fr.MAKE || fr.as_call(b).args != None) { b = make.keep(b, l, 2) }
     let p = make.place_once(a, l)
     let r = make.temp(p.ty)
     make.bind(l, r, p)
@@ -657,7 +657,7 @@ pub fn list_call(a: Shared<fr.Node>, what: u16) -> Shared<fr.Node> {
             end = sy.n(t)
             var x = given(of)
             // One that moves is given away in any case.
-            x = if sy.has(of, sy.SOLO) { make.given(x, &mut l) } else { make.once(x, &mut l) }
+            x = if sy.has(of, sy.SOLO) { make.keep(x, &mut l, 2) } else { make.once(x, &mut l) }
             r = make.temp(sy.BOOL)
             make.starts(&mut l, r, make.truth(false))
             make.sets(&mut do, there, x)

@@ -338,8 +338,14 @@ fn later(a: Shared<fr.Node>, end: Shared<fr.Node>, i: Shared<fr.Node>, l: &mut m
     }
     return make.after(l, pair(p, n))
 }
-// The elements of it are gone over with `&mut`.
-pub fn changes(e: Shared<fr.Node>) { if make.kind(e) == sy.SLICE { make.through(e) } else { make.writable(e) } }
+// The elements of it are gone over, with `&` or with `&mut`.
+pub fn gone_over(e: Shared<fr.Node>, reads: bool) -> Shared<fr.Node> {
+    if make.kind(e) == sy.SLICE {
+        if reads { return make.viewed(sy.make(sy.SLICE, sy.to(e.ty), 0, 0), e) }
+        make.through(e)
+    } else if !reads { make.writable(e) }
+    return e
+}
 // `n` where a `want` belongs: texts and arrays become slices, arrays pointers.
 pub fn fit(e: Shared<fr.Node>, want: u8) -> Shared<fr.Node> {
     mem.deep()

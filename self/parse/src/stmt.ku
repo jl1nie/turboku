@@ -316,9 +316,8 @@ fn for_(l: &mut make.List) {
         // The elements themselves.
         let a = make.there(expr.unary())
         if make.kind(a) == sy.STRUCT { spot.bad(why.THIS_GIVES_ITS) }
-        if how == sy.WRITE { ops.changes(a) }
         lex.want(token.IN)
-        let p = chain.walk(lex.id(), chain.slice_of(a, l), how, r, l)
+        let p = chain.walk(lex.id(), chain.slice_of(ops.gone_over(a, how == sy.READ), l), how, r, l)
         if how == sy.READ { fr.as_var(p.a).flags |= fr.VREAD }
         r.ty = fr.NEW
         r.body = turn()

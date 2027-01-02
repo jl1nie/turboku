@@ -676,7 +676,7 @@ fn stmt(s: Shared<fr.St>) {
     b(if s.op == fr.PUTS { fr.SET } else { s.op })
     match s.op {
         fr.SET | fr.INIT | fr.PUTS => {
-            more(u8(s.op == fr.PUTS || s.op == fr.INIT && s.val != 0))
+            more(u8(s.op == fr.PUTS || s.op == fr.INIT && s.val == 1))
             ex(s.a)
             ex(s.b)
         }
