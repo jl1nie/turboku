@@ -17,6 +17,7 @@ partial def ty : S → R Ty
   | .l (.w "int" :: s :: b :: _) => return .int (← flag s) (← nat b)
   | .l [.w "bool"] => .ok .bool | .l [.w "unit"] => .ok .unit
   | .l [.w "pair", a, b] => return .pair (← ty a) (← ty b)
+  | .l [.w "alt", a, b] => return .alt (← ty a) (← ty b)
   | .l [.w "arr", n, t] => return .arr (← nat n) (← ty t)
   | .l [.w "ref", m, t] => return .ref (← flag m) (← ty t)
   | .l [.w "slice", m, t] => return .slice (← flag m) (← ty t)
@@ -24,6 +25,7 @@ partial def ty : S → R Ty
 partial def value : S → R Val
   | .l [.w "num", n] => return .num (← int n) | .l [.w "unit"] => .ok .unit | .l [.w "nil"] => .ok .nil
   | .l [.w "pair", a, b] => return .pair (← value a) (← value b)
+  | .l [.w "tag", a, b, c, v] => return .tag (← ty a) (← ty b) (← flag c) (← value v)
   | .l [.w "many", n, v] => do let v ← value v; return (← nat n).fold (fun _ _ r => Val.pair v r) .unit
   | _ => .error "value"
 def op : S → R Op
@@ -43,11 +45,14 @@ def xp : S → R Exp
   | .l [.w "cutA", m, p, n, l, h] => return .cutA (← flag m) (← plc p) (← nat n) (← nat l) (← nat h)
   | .l [.w "cutS", m, p, l, h] => return .cutS (← flag m) (← plc p) (← nat l) (← nat h)
   | .l [.w "len", p] => return .len (← plc p) | .l [.w "mk", x, y] => return .mk (← nat x) (← nat y)
+  | .l [.w "inj", t, j, x] => return .inj (← ty t) (← nat j) (← nat x)
   | .l [.w "call", f, .l xs] => return .call (← nat f) (← xs.mapM nat)
   | _ => .error "expression"
+def how : S → R (Option Bool) | .w "none" => .ok none | h => return some (← flag h)
 partial def st : S → R Stmt
   | .l [.w "skip"] => .ok .skip | .l [.w "seq", a, b] => return .seq (← st a) (← st b) | .l [.w "decl", t, b] => return .decl (← ty t) (← st b)
   | .l [.w "set", p, e] => return .set (← plc p) (← xp e) | .l [.w "ite", x, a, b] => return .ite (← nat x) (← st a) (← st b) | .l [.w "loop", b] => return .loop (← st b)
+  | .l [.w "case", p, j, h, a, b] => return .case (← plc p) (← nat j) (← how h) (← st a) (← st b)
   | .l [.w "brk"] => .ok .brk | .l [.w "cont"] => .ok .cont | .l [.w "ret", x] => return .ret (← nat x) | .l [.w "stop"] => .ok .stop
   | _ => .error "statement"
 def prog : S → R Prog
@@ -64,6 +69,18 @@ partial def why (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) (s : Stmt) : Optio
     | some o => o.next.bind fun B => why strict P F B b
   | .decl t b => why strict P F (A ++ [(t, .empty)]) b
   | .ite x a b => (if tyAt A x = some .bool then (why strict P F (nums strict A [x]) a).orElse fun _ => why strict P F (nums strict A [x]) b else none).orElse fun _ => some (.ite x .skip .skip, A)
+  | .case p j how a b =>
+    let d := (do
+      let i ← place P A p
+      let u ← i.ty.variant j
+      if !filled A i.rs then none else
+      let N := nums strict A p.nums
+      let B := touch strict N i.x i.way false true
+      let g ← held strict A i u how N B
+      some (g, B))
+    match d with
+    | none => some (.case p j how .skip .skip, A)
+    | some (g, B) => ((why strict P F (g.A ++ [(g.ty, .has g.rs g.ls)]) a).orElse fun _ => why strict P F B b).orElse fun _ => some (.case p j how .skip .skip, A)
   | .loop b => (why strict P F A b).orElse fun _ =>
       -- The state that the turns come to.
       let rec go : Nat → Ctx → Option (Stmt × Ctx)
@@ -85,14 +102,14 @@ def main (args : List String) : IO Unit := do
     if l.isEmpty then break
     match (l.trimAsciiEnd.toString.splitOn "\t") with
     | [n, w, said, p] =>
-      if p.startsWith "outside" then IO.println s!"{n}\t{w}\t{said.take 60}\t{p}" else
+      if p.startsWith "outside" then IO.println s!"{n}\t{w}\t{said}\t{p}" else
       match readProg p with
-      | .error e => IO.println s!"{n}\t{w}\t{said.take 60}\tunread {e}"
+      | .error e => IO.println s!"{n}\t{w}\t{said}\tunread {e}"
       | .ok P =>
         let a := P.takenBy true; let b := P.takenBy false
         let bad := (P.fns.zipIdx.filter fun f => !fnOk true P f.1).map (·.2)
-        let r := if !a && !b then "-" else match P.run (fun n => (n * 7919 : Nat) % 23) 3000 with | .ok .. => "done" | .stop => "stop" | .broken => "BROKEN" | .fuel => "fuel"
+        let r := if !a && !b then "-" else match P.run (fun n => (n * 7919 : Nat) % 23) (fun t a k => (t * 31 + a.way.length * 7 + k * 5 + 3 : Nat) % 251) 3000 with | .ok .. => "done" | .stop => "stop" | .broken => "BROKEN" | .fuel => "fuel"
         if args.length > 1 then
           for (f, i) in P.fns.zipIdx do if !fnOk true P f then IO.println s!"   fn {i}: {whyFn true P f}"
-        IO.println s!"{n}\t{w}\t{said.take 60}\t{if a then "takes" else s!"refuses {bad}"}\t{if b then "takes" else "refuses"}\t{r}"
+        IO.println s!"{n}\t{w}\t{said}\t{if a then "takes" else s!"refuses {bad}"}\t{if b then "takes" else "refuses"}\t{r}"
     | l => IO.println s!"? {l.length}"

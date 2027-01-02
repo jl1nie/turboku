@@ -2,7 +2,8 @@ import KuCore.Lang
 /-! # What a program of the core does
 
 `broken` is what must never happen: something is read or written that is gone, that lies outside, or that has another shape than it is
-taken for; or a value is used that was never put there. `stop` is a check of a range that fails, or `panic`: that is no damage.
+taken for; or a value is used that was never put there. Of another variant of an enum that is there than the way goes into, only
+integers over integers can be read and written (`Val.lax`). `stop` is a check of a range that fails, or `panic`: that is no damage.
 `fuel` says that it is not done yet. The machine does not look at types. -/
 namespace KuCore
 
@@ -12,6 +13,10 @@ structure Mem where
   next : Nat
   /-- how many numbers came from outside -/
   tick : Nat
+  /-- how often something was written -/
+  time : Nat
+  /-- what numbers lie there then, for who looks at another variant -/
+  fog : Nat → Addr → Nat → Int
 
 inductive Res (α : Type)
   | ok (a : α) (σ : Mem)
@@ -37,15 +42,20 @@ def load (a : Addr) : M Val := fun σ =>
   match σ.cell a.obj with
   | none => .broken
   | some v => match v.get a.way with
-    | none => .broken
     | some x => if x.full then .ok x σ else .broken
+    | none => match v.lax a.way with
+      | some t => .ok (startV (σ.fog σ.time a) t 0).1 σ
+      | none => .broken
 
 def store (a : Addr) (x : Val) : M Unit := fun σ =>
   match σ.cell a.obj with
   | none => .broken
   | some v => match v.get a.way, v.set a.way x with
-    | some old, some w => if old.like x then .ok () { σ with cell := fun o => if o = a.obj then some w else σ.cell o } else .broken
-    | _, _ => .broken
+    | some old, some w => if old.like x then .ok () { σ with cell := fun o => if o = a.obj then some w else σ.cell o, time := σ.time + 1 } else .broken
+    | _, _ => match v.lax a.way with
+      | some t => if (startV (σ.fog σ.time a) t 0).1.like x then
+          .ok () { σ with cell := fun o => if o = a.obj then some (v.smudge (σ.fog σ.time a) a.way) else σ.cell o, time := σ.time + 1 } else .broken
+      | none => .broken
 
 /-- New objects, one for each value: the first is `next`. -/
 def alloc (vs : List Val) : M Nat := fun σ =>
@@ -146,11 +156,18 @@ def eval (inp : Nat → Int) (call : Nat → List Val → M Val) (E : Env) : Exp
     let a ← var E x
     let b ← var E y
     pure (.pair a b)
+  | .inj t j x => do pure (t.inj j (← var E x))
   | .call f xs => do
     let vs ← vars E xs
     call f vs
 
 inductive Flow | next | brk | cont | ret (v : Val)
+
+/-- What the new variable of a `case` has: `x` is what the variant holds, `a` where that is. -/
+def named (how : Option Bool) (a : Addr) (x : Val) : Val :=
+  match how with
+  | some m => .ref m a
+  | none => x
 
 /-- A call, when `ex` runs the body: the parameters are new objects, which are gone when it is over. -/
 def callBy (P : Prog) (ex : Env → Stmt → M Flow) (f : Nat) (vs : List Val) : M Val :=
@@ -188,6 +205,17 @@ def exec (inp : Nat → Int) (P : Prog) : Nat → Env → Stmt → M Flow
     | .ite x a b => do
       let c ← num E x
       exec inp P n E (if c ≠ 0 then a else b)
+    | .case p j how a b => do
+      let q ← addr E p
+      match ← load q with
+      | .tag c d e v => match (Val.tag c d e v).get (elem j) with
+        | some x => do
+          let o ← alloc [named how (q.to (elem j)) x]
+          let r ← exec inp P n (E ++ [o]) a
+          free o 1
+          pure r
+        | none => exec inp P n E b
+      | _ => broken
     | .loop b => do
       match ← exec inp P n E b with
       | .next | .cont => exec inp P n E (.loop b)
@@ -199,15 +227,15 @@ def exec (inp : Nat → Int) (P : Prog) : Nat → Env → Stmt → M Flow
     | .stop => halt
 
 /-- The global variables are the first objects. -/
-def Prog.mem (P : Prog) : Mem := { cell := fun o => (P.globs[o]?).map (·.init), next := P.globs.length, tick := 0 }
+def Prog.mem (P : Prog) (fog : Nat → Addr → Nat → Int) : Mem := { cell := fun o => (P.globs[o]?).map (·.init), next := P.globs.length, tick := 0, time := 0, fog := fog }
 
-/-- The program with this much fuel, and these numbers from outside. -/
-def Prog.run (P : Prog) (inp : Nat → Int) (n : Nat) : Res Flow :=
+/-- The program with this much fuel, and these numbers from outside and in the fog. -/
+def Prog.run (P : Prog) (inp : Nat → Int) (fog : Nat → Addr → Nat → Int) (n : Nat) : Res Flow :=
   match P.fns[P.main]? with
   | none => .broken
-  | some F => exec inp P n [] F.body P.mem
+  | some F => exec inp P n [] F.body (P.mem fog)
 
 /-- It never touches what is gone, what lies outside, or what has another shape: whatever comes in, however long it runs. -/
-def Prog.Safe (P : Prog) : Prop := ∀ inp n, P.run inp n ≠ .broken
+def Prog.Safe (P : Prog) : Prop := ∀ inp fog n, P.run inp fog n ≠ .broken
 
 end KuCore

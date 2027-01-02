@@ -30,5 +30,5 @@ def lines(path):
             if l.startswith('### '):
                 if name is not None: yield name, said, keep
                 name, said, keep = l[4:], next(f).rstrip('\n'), []
-            elif l[:2] in ('YS', 'YG', 'YF', 'Y '): keep.append(l)
+            elif l[:2] in ('YS', 'YE', 'YG', 'YF', 'Y '): keep.append(l)
     if name is not None: yield name, said, keep

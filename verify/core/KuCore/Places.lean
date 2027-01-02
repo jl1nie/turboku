@@ -87,7 +87,7 @@ theorem conts_ok (gd : W.Good P) (hp : Heap W G σ) {rs cs : List Root} {w m : B
     have ob := Good.obj (a := a) gd (.inr b)
     exact world _ _ _ (gd.closed _ w a m q (.inr b) (dp.old gd hp ob) (kw ob))
   · cases h1
-    refine ⟨_, List.mem_singleton.2 rfl, (gd.globs _ m q b).1 (kw (Nat.lt_of_lt_of_le b gd.ngb)), fun z => .inr ⟨rfl, ?_⟩⟩
+    refine ⟨_, List.mem_singleton.2 rfl, (gd.globs _ m q b.1).1 (kw (Nat.lt_of_lt_of_le b.1 gd.ngb)), fun z => .inr ⟨rfl, ?_⟩⟩
     rcases fl z with f | ⟨_, f⟩
     · exact absurd f dp.not_flat
     · simp [f]
@@ -109,48 +109,63 @@ theorem filled_keep (gd : W.Good P) {rs : List Root} {m : Bool} {a : Addr} (f : 
       rintro rfl; simp [q] at this
   · exact .inl (gd.old _ _ _ (.inl b))
   · exact .inl (gd.old _ _ _ (.inr b))
-  · exact .inl (gd.stat _ b)
+  · exact .inl (gd.stat _ b.1)
 
-/-- What the references in a place with references lead to. -/
+/-- What the references in a place with references lead to, who else has them, and the loans by which they are there. -/
 theorem conts_sat (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {rs cs : List Root} {w : Bool} {a : Addr} (dp : DeepA G a) (d : W.dens E G rs w a)
-    (h : conts A rs = some cs) {v : Val} (e : σ.cell a.obj = some v) : v.full = true ∧ ∀ m r, v.has m r → W.dens E G cs (w && m) r := by
-  refine ⟨?_, fun m r k => conts_ok gd hp dp d h (fun o => hp.ok _ _ _ _ o e k) fun x t rs ls ex ax => ?_⟩
-  · obtain ⟨r, mem, b, fl⟩ := d
-    have rd : (r.deep || r.at_ == .stat) = true := by
-      cases q : r.deep
-      · rcases fl q with f | ⟨f, _⟩
-        · exact absurd f dp.not_flat
-        · simp [f]
-      · rfl
-    obtain ⟨c, h1, _⟩ := conts_mem rd rs cs mem h
-    unfold World.at_ at b
-    split at b <;> rename_i z <;> simp only [conts1, z] at h1
-    · split at h1
-      · rename_i q'
-        obtain ⟨o, v', e', _, _, c', k⟩ := vs.var _ _ _ q'
-        rw [b] at e'; cases e'; rw [e] at c'; cases c'; exact k.1
-      · simp at h1
-    · exact hp.keep _ _ (gd.old _ _ _ (.inl b)) e
-    · exact hp.keep _ _ (gd.old _ _ _ (.inr b)) e
-    · exact hp.keep _ _ (gd.stat _ b) e
-  · obtain ⟨o, v', e', _, _, c', k'⟩ := vs.var _ _ _ ax
-    rw [ex] at e'; cases e'; rw [e] at c'; cases c'; exact k'.2 m r k
+    (h : conts A rs = some cs) {v : Val} (e : σ.cell a.obj = some v) :
+    v.full = true ∧ ∀ m r, v.has m r → W.near E G σ cs (loansAt A rs) (w && m) r ∧ W.or (Held σ E A) (w && m) r := by
+  have den : ∀ m r, v.has m r → W.dens E G cs (w && m) r := fun m r k => conts_ok gd hp dp d h (fun o => hp.ok _ _ _ _ o e k) fun x t rs ls ex ax => by
+    obtain ⟨o, v', e', _, _, c', k'⟩ := vs.var _ _ _ ax
+    rw [ex] at e'; cases e'; rw [e] at c'; cases c'; exact (k'.2 m r k).1
+  obtain ⟨r, mem, b, fl⟩ := d
+  have rd : (r.deep || r.at_ == .stat) = true := by
+    cases q : r.deep
+    · rcases fl q with f | ⟨f, _⟩
+      · exact absurd f dp.not_flat
+      · simp [f]
+    · rfl
+  obtain ⟨c, h1, _⟩ := conts_mem rd rs cs mem h
+  have world : a.obj < W.base → (∀ m q, W.ok a.obj m q → W.sees (w && m) q) → ∀ m q, v.has m q → W.near E G σ cs (loansAt A rs) (w && m) q ∧ W.or (Held σ E A) (w && m) q := by
+    intro l k m q z
+    have := k m q (hp.ok _ _ _ _ l e z)
+    exact ⟨⟨den m q z, sees_live gd hp this, .old (this.old gd)⟩, .inr this⟩
+  have clo : ∀ p, W.D p w a ∨ W.B p w a → ∀ m q, W.ok a.obj m q → W.sees (w && m) q := fun p k m q o =>
+    (gd.closed p w a m q k (dp.old gd hp (Good.obj gd k)) o).elim (fun k => .inl ⟨p, .inr k⟩) fun k => .inr k.1
+  unfold World.at_ at b
+  split at b <;> rename_i z <;> simp only [conts1, z] at h1
+  · split at h1
+    · rename_i y _ t rs' ls' q'
+      obtain ⟨o, v', e', _, _, c', k⟩ := vs.var _ _ _ q'
+      rw [b] at e'; cases e'; rw [e] at c'; cases c'
+      refine ⟨k.1, fun m q z' => ⟨⟨den m q z', (k.2 m q z').2.1, ((k.2 m q z').2.2.mono (fun _ _ => id) (fun _ _ => id) fun l lm _ => ?_).down w⟩,
+        .inl ⟨m, fun k => by simp at k; exact k.2, y, t, rs', ls', a.obj, v, q', b, e, z'⟩⟩⟩
+      exact List.mem_flatMap.2 ⟨r, mem, by simp [z, q', St.loans, lm]⟩
+    · simp at h1
+  · exact ⟨hp.keep _ _ (gd.old _ _ _ (.inl b)) e, world (Good.obj gd (.inl b)) (clo _ (.inl b))⟩
+  · exact ⟨hp.keep _ _ (gd.old _ _ _ (.inr b)) e, world (Good.obj gd (.inr b)) (clo _ (.inr b))⟩
+  · exact ⟨hp.keep _ _ (gd.stat _ b.1) e, world (Nat.lt_of_lt_of_le b.1 gd.ngb) fun m q o => .inr ((gd.globs _ m q b.1).1 o)⟩
 
 /-- The value in a place. -/
-theorem load_sat (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {i : PI} {w : Bool} {a : Addr} (ty : Typed G a i.ty) (d : W.dens E G i.rs w a) {rs : List Root}
-    (np : i.ty.plain = false) (h : conts A i.rs = some rs) : Sat (load a) σ (Here σ fun v => Fits G v i.ty ∧ v.full = true ∧ ∀ m r, v.has m r → W.dens E G rs (w && m) r) := by
-  obtain ⟨v, e⟩ := dens_live gd hp vs d
-  obtain ⟨U, g, f⟩ := hp.fits _ _ e
-  obtain ⟨U', g', s⟩ := ty
+theorem load_sat (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {i : PI} {w : Bool} {a : Addr} (ty : Typed G a i.ty) (lv : Live G σ a) (d : W.dens E G i.rs w a) {rs : List Root}
+    (np : i.ty.plain = false) (h : conts A i.rs = some rs) : Sat (load a) σ (Here σ fun v => Fits G v i.ty ∧ v.full = true ∧
+      ∀ m r, v.has m r → W.near E G σ rs (loansAt A i.rs) (w && m) r ∧ W.or (Held σ E A) (w && m) r) := by
+  obtain ⟨v, U, t, e, g, s, go⟩ := lv
+  obtain ⟨U', g', s'⟩ := ty
+  rw [g] at g'; cases g'; rw [s] at s'; cases s'
+  obtain ⟨U', g', f⟩ := hp.fits _ _ e
   rw [g] at g'; cases g'
-  obtain ⟨x, gx, fx⟩ := f.get s
-  have key := conts_sat gd hp vs ⟨U, _, g, s, np⟩ d h e
-  simp only [Sat, load, e, gx, get_full gx key.1, ite_true]
-  exact ⟨rfl, fx, get_full gx key.1, fun m r k => key.2 m r (get_has gx k)⟩
+  rcases go with ⟨x, gx⟩ | ⟨q, lx⟩
+  · have fx := f.part s gx
+    have key := conts_sat gd hp vs ⟨U, _, g, s, np⟩ d h e
+    simp only [Sat, load, e, gx, get_full gx key.1, ite_true]
+    exact ⟨rfl, fx, get_full gx key.1, fun m r k => key.2 m r (get_has gx k)⟩
+  · have := (nums_ok (lax_ty f s lx).2).2
+    rw [np] at this; simp at this
 
 /-- A variable whose type and state are known. -/
 theorem var_sat (hp : Heap W G σ) (vs : Vars W G σ E A) {x : Nat} {t : Ty} {s : St} (h : A[x]? = some (t, s)) (n : s ≠ .empty) :
-    Sat (var E x) σ (Here σ fun v => Fits G v t ∧ v.full = true ∧ W.stOk E G v s) := by
+    Sat (var E x) σ (Here σ fun v => Fits G v t ∧ v.full = true ∧ W.stOk E G σ v s ∧ ∀ m r, (∃ rs ls, s = .has rs ls) → v.has m r → Held σ E A m r) := by
   obtain ⟨o, v, e, _, g, c, k⟩ := vs.var x t s h
   have full : v.full = true := by
     cases s with
@@ -160,7 +175,7 @@ theorem var_sat (hp : Heap W G σ) (vs : Vars W G σ E A) {x : Nat} {t : Ty} {s 
   simp only [Sat, var, e, load, c, Val.get, full, ite_true]
   obtain ⟨U, g', f⟩ := hp.fits _ _ c
   rw [g] at g'; cases g'
-  exact ⟨rfl, f, full, k⟩
+  exact ⟨rfl, f, full, k, fun m r ⟨rs, ls, q⟩ z => ⟨x, t, rs, ls, o, v, q ▸ h, e, c, z⟩⟩
 
 theorem num_sat (hp : Heap W G σ) (vs : Vars W G σ E A) {x : Nat} {t : Ty} {rs : List Root} {ls : List Loan} (h : A[x]? = some (t, .has rs ls)) (i : t = .bool ∨ ∃ s b, t = .int s b) :
     Sat (num E x) σ (Here σ fun n => Fits G (.num n) t) := by
@@ -175,8 +190,93 @@ theorem isInt_sat (hp : Heap W G σ) (vs : Vars W G σ E A) {x : Nat} (h : isInt
     exact (num_sat hp vs e (.inr ⟨_, _, rfl⟩)).mono fun _ _ k => ⟨k.1, trivial⟩
   · simp at h
 
-theorem addr_sat (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) : ∀ (p : Place) (i : PI), place P A p = some i →
-    Sat (addr E p) σ (Here σ fun a => Typed G a i.ty ∧ W.dens E G i.rs i.w a) := by
+/-! ## Places -/
+
+theorem still_elem (t : Ty) : ∀ (i n : Nat), i < n → (Ty.arr n t).still (elem i) = true
+  | 0, n + 1, _ => by simp [elem, Ty.still]
+  | i + 1, n + 1, h => by
+    have := still_elem t i n (by omega)
+    simpa [elem, Ty.still, List.replicate_succ] using this
+
+theorem still_skip (t : Ty) : ∀ (i n : Nat), i ≤ n → (Ty.arr n t).still (List.replicate i true) = true
+  | 0, n, _ => by simp [Ty.still]
+  | i + 1, n + 1, h => by
+    have := still_skip t i n (by omega)
+    simpa [Ty.still, List.replicate_succ] using this
+
+/-- The steps are the whole way. -/
+def Way : Ty → List Step → List Bool → Prop
+  | _, [], w => w = []
+  | .pair a _, .fld false :: l, false :: w => Way a l w
+  | .pair _ b, .fld true :: l, true :: w => Way b l w
+  | .arr _ t, .elem :: l, w => ∃ i w', w = elem i ++ w' ∧ Way t l w'
+  | _, _, _ => False
+
+theorem Way.pre {U : Ty} {l : List Step} {v : List Bool} (h : Way U l v) : Pre U l v := by
+  fun_induction Way U l v
+  · simp only [Pre]
+  · rename_i ih; exact ih h
+  · rename_i ih; exact ih h
+  · rename_i ih; obtain ⟨i, w', e, h⟩ := h; exact ⟨i, w', e, ih _ h⟩
+  · exact h.elim
+
+theorem sub_elem' {n : Nat} {t : Ty} : ∀ {i : Nat} {w : List Bool} {u : Ty} {n : Nat}, (Ty.arr n t).sub (elem i ++ w) = some u → t.sub w = some u := by
+  intro i
+  induction i with
+  | zero => intro w u n h; cases n <;> simp [elem, Ty.sub] at h; exact h
+  | succ i ih => intro w u n h; cases n <;> simp [elem, List.replicate_succ, Ty.sub] at h; exact ih (by simpa [elem] using h)
+
+theorem Way.fld {U s t : Ty} {l : List Step} {v : List Bool} (b : Bool) (h : Way U l v) (k : U.sub v = some (.pair s t)) : Way U (l ++ [.fld b]) (v ++ [b]) := by
+  fun_induction Way U l v
+  · subst h; simp [Ty.sub] at k; subst k; cases b <;> simp [Way]
+  · rename_i ih; exact ih h (by simpa [Ty.sub] using k)
+  · rename_i ih; exact ih h (by simpa [Ty.sub] using k)
+  · rename_i ih; obtain ⟨i, w', rfl, h⟩ := h; exact ⟨i, w' ++ [b], by simp, ih _ h (sub_elem' (n := 0) k)⟩
+  · exact h.elim
+
+theorem Way.elem {U t : Ty} {n : Nat} {l : List Step} {v : List Bool} (i : Nat) (h : Way U l v) (k : U.sub v = some (.arr n t)) : Way U (l ++ [.elem]) (v ++ KuCore.elem i) := by
+  fun_induction Way U l v
+  · subst h; simp [Ty.sub] at k; subst k; exact ⟨i, [], by simp, by simp [Way]⟩
+  · rename_i ih; exact ih h (by simpa [Ty.sub] using k)
+  · rename_i ih; exact ih h (by simpa [Ty.sub] using k)
+  · rename_i ih; obtain ⟨j, w', rfl, h⟩ := h; exact ⟨j, w' ++ KuCore.elem i, by simp, ih _ h (sub_elem' (n := 0) k)⟩
+  · exact h.elim
+
+/-- How one came to a place: all the way in an own variable, or from a reference that somebody has, with no enum that matters since. -/
+def Back (W : World) (E : Env) (G : Tys) (σ : Mem) (A : Ctx) (i : PI) (a : Addr) : Prop :=
+  (∃ x U, i.x = some x ∧ E[x]? = some a.obj ∧ G a.obj = some U ∧ Way U i.way a.way ∧ i.w = true ∧ i.free = false)
+    ∨ (i.way.contains .deref = true ∨ i.x = none) ∧ ∃ b, W.or (Held σ E A) i.w b ∧ Part G b a ∧ Cover W E G i.ls i.w b
+
+/-- What holds of a place. -/
+def PlaceOk (W : World) (E : Env) (G : Tys) (σ : Mem) (A : Ctx) (i : PI) (a : Addr) : Prop :=
+  Typed G a i.ty ∧ W.dens E G i.rs i.w a ∧ Live G σ a ∧ Back W E G σ A i a
+
+theorem Part.step {b a : Addr} {t u : Ty} {w : List Bool} (h : Part G b a) (ty : Typed G a t) (s : t.solid w = true) (k : t.sub w = some u) : Part G b (a.to w) := by
+  obtain ⟨v, U, t', u', rfl, g, s', so, e⟩ := h
+  obtain ⟨U', g', e'⟩ := ty
+  simp only [Addr.to] at g' e'
+  rw [g] at g'; cases g'
+  simp only [sub_append, s', Option.bind_some, e, Option.some.injEq] at e'; subst e'
+  exact ⟨v ++ w, U, t', u, to_to .., g, s', solid_append so e s k, by simp [sub_append, e, k]⟩
+
+theorem Live.step {a : Addr} {t u : Ty} {w : List Bool} (hp : Heap W G σ) (h : Live G σ a) (ty : Typed G a t) (s : t.still w = true) (k : t.sub w = some u) : Live G σ (a.to w) := by
+  obtain ⟨v, U, t', e, g, s', go⟩ := h
+  obtain ⟨U', g', e'⟩ := ty
+  rw [g] at g'; cases g'; rw [s'] at e'; cases e'
+  obtain ⟨U', g', f⟩ := hp.fits _ _ e
+  rw [g] at g'; cases g'
+  exact ⟨v, U, u, e, g, by simp [Addr.to, sub_append, s', k], goes_still f s' go s k⟩
+
+/-- On to a part. -/
+theorem PlaceOk.step (gd : W.Good P) (hp : Heap W G σ) {i : PI} {a : Addr} (h : PlaceOk W E G σ A i a) {u : Ty} {w : List Bool} {l : List Step} (s : i.ty.still w = true) (k : i.ty.sub w = some u)
+    (way : ∀ U, G a.obj = some U → Way U i.way a.way → Way U (i.way ++ l) (a.way ++ w)) : PlaceOk W E G σ A { i with ty := u, rs := ofPlace u i.rs, way := i.way ++ l } (a.to w) := by
+  obtain ⟨ty, d, lv, bk⟩ := h
+  refine ⟨ty.to k, dens_ofPlace (ty.to k) (dens_to gd hp ty k (.inr (still_solid s)) d), lv.step hp ty s k, ?_⟩
+  rcases bk with ⟨x, U, e1, e2, g, wy, r⟩ | ⟨n, b, sb, pt, cv⟩
+  · exact .inl ⟨x, U, e1, e2, g, way U g wy, r⟩
+  · exact .inr ⟨n.imp (fun n => by simpa using Or.inl (by simpa using n)) id, b, sb, pt.step ty (still_solid s) k, cv⟩
+
+theorem addr_sat (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) : ∀ (p : Place) (i : PI), place P A p = some i → Sat (addr E p) σ (Here σ (PlaceOk W E G σ A i)) := by
   intro p
   induction p with
   | var x =>
@@ -187,15 +287,17 @@ theorem addr_sat (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) : ∀
     obtain ⟨o, v, e', _, g, c, k⟩ := vs.var x t s e
     have ty : Typed G ⟨o, []⟩ t := ⟨t, g, by simp [Ty.sub]⟩
     simp only [Sat, addr, e']
-    exact ⟨rfl, ty, dens_ofPlace ty ⟨_, List.mem_singleton.2 rfl, e', by simp⟩⟩
+    exact ⟨rfl, ty, dens_ofPlace ty ⟨_, List.mem_singleton.2 rfl, e', by simp⟩, ⟨v, t, t, c, g, by simp [Ty.sub], goes_nil v⟩, .inl ⟨x, t, rfl, e', g, by simp [Way], rfl, rfl⟩⟩
   | glob g =>
     intro i h
     simp only [place, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h
     obtain ⟨Q, e, h⟩ := h
     subst h
     have ty : Typed G ⟨g, []⟩ Q.ty := ⟨Q.ty, hp.ext _ _ (gd.glob _ _ e), by simp [Ty.sub]⟩
-    have : g < W.ng := gd.ng ▸ (List.getElem?_eq_some_iff.1 e).1
-    exact ⟨rfl, ty, dens_ofPlace ty ⟨_, List.mem_singleton.2 rfl, this, by simp⟩⟩
+    have lt : g < W.ng := gd.ng ▸ (List.getElem?_eq_some_iff.1 e).1
+    have so : g < W.ng ∧ SolidA W.G₀ ⟨g, []⟩ := ⟨lt, Q.ty, Q.ty, gd.glob _ _ e, by simp [Ty.sub], by simp [Ty.solid]⟩
+    exact ⟨rfl, ty, dens_ofPlace ty ⟨_, List.mem_singleton.2 rfl, so, by simp⟩, sees_live gd hp (m := true) (.inr so),
+      .inr ⟨.inr rfl, ⟨g, []⟩, .inr (.inr so), .refl ty, .old (Nat.lt_of_lt_of_le lt gd.ngb)⟩⟩
   | fld p b ih =>
     intro i h
     simp only [place, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
@@ -204,9 +306,11 @@ theorem addr_sat (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) : ∀
     · rename_i s t q
       simp only [Option.some.injEq] at h; subst h
       refine sat_bind.2 ((ih j e).mono fun a σ' k => ?_)
-      obtain ⟨rfl, ty, d⟩ := k
+      obtain ⟨rfl, k⟩ := k
       have sb : j.ty.sub [b] = some (if b then t else s) := by rw [q]; cases b <;> simp [Ty.sub]
-      exact ⟨rfl, ty.to sb, dens_ofPlace (ty.to sb) (dens_to gd hp ty sb d)⟩
+      refine ⟨rfl, k.step gd hp (by rw [q]; cases b <;> simp [Ty.still]) sb fun U g w => ?_⟩
+      obtain ⟨⟨U', g', s'⟩, _⟩ := k
+      rw [g] at g'; cases g'; exact w.fld b (q ▸ s')
     · simp at h
   | idx p n x ih =>
     intro i h
@@ -221,14 +325,16 @@ theorem addr_sat (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) : ∀
         · rename_i kn
           simp only [Option.some.injEq] at h; subst h; subst kn
           refine sat_bind.2 ((ih j e).mono fun a σ' k => ?_)
-          obtain ⟨rfl, ty, d⟩ := k
+          obtain ⟨rfl, ok⟩ := k
           refine sat_bind.2 ((isInt_sat hp vs (by simpa using ix)).mono fun m σ' k => ?_)
           obtain ⟨rfl, _⟩ := k
           split
           · rename_i r
             have sb := sub_elem t m.toNat k (by omega)
             rw [← q] at sb
-            exact ⟨rfl, ty.to sb, dens_ofPlace (ty.to sb) (dens_to gd hp ty sb d)⟩
+            refine ⟨rfl, ok.step gd hp (by rw [q]; exact still_elem t _ _ (by omega)) sb fun U g w => ?_⟩
+            obtain ⟨⟨U', g', s'⟩, _⟩ := ok
+            rw [g] at g'; cases g'; exact w.elem _ (q ▸ s')
           · trivial
         · simp at h
       · simp at h
@@ -242,14 +348,15 @@ theorem addr_sat (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) : ∀
       obtain ⟨rs, c, h⟩ := h
       subst h
       refine sat_bind.2 ((ih j e).mono fun a σ' k => ?_)
-      obtain ⟨rfl, ty, d⟩ := k
-      refine sat_bind.2 ((load_sat gd hp vs ty d (by simp [q, Ty.plain]) c).mono fun v σ' k => ?_)
+      obtain ⟨rfl, ty, d, lv, _⟩ := k
+      refine sat_bind.2 ((load_sat gd hp vs ty lv d (by simp [q, Ty.plain]) c).mono fun v σ' k => ?_)
       obtain ⟨rfl, f, full, h⟩ := k
       rw [q] at f
       cases v <;> simp [Fits, Val.full] at f full
       rename_i k b
       obtain ⟨rfl, U, g, s⟩ := f
-      exact ⟨rfl, ⟨U, g, s⟩, dens_ofPlace ⟨U, g, s⟩ (h _ b ⟨rfl, rfl⟩)⟩
+      obtain ⟨⟨d', lv', cv⟩, sb⟩ := h _ b ⟨rfl, rfl⟩
+      exact ⟨rfl, ⟨U, g, s⟩, dens_ofPlace ⟨U, g, s⟩ d', lv', .inr ⟨.inl (by simp), b, sb, .refl ⟨U, g, s⟩, cv.mono (fun _ _ => id) (fun _ _ => id) fun _ m _ => List.mem_append_right _ m⟩⟩
     · simp at h
   | «at» p x ih =>
     intro i h
@@ -264,8 +371,8 @@ theorem addr_sat (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) : ∀
         obtain ⟨rs, c, h⟩ := h
         subst h
         refine sat_bind.2 ((ih j e).mono fun a σ' k => ?_)
-        obtain ⟨rfl, ty, d⟩ := k
-        refine sat_bind.2 ((load_sat gd hp vs ty d (by simp [q, Ty.plain]) c).mono fun v σ' k => ?_)
+        obtain ⟨rfl, ty, d, lv, _⟩ := k
+        refine sat_bind.2 ((load_sat gd hp vs ty lv d (by simp [q, Ty.plain]) c).mono fun v σ' k => ?_)
         obtain ⟨rfl, f, full, h⟩ := k
         refine sat_bind.2 ((isInt_sat hp vs (by simpa using ix)).mono fun m σ' k => ?_)
         obtain ⟨rfl, _⟩ := k
@@ -276,8 +383,11 @@ theorem addr_sat (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) : ∀
           simp only
           split
           · have sb := sub_elem t m.toNat k (by omega)
+            have st := still_elem t m.toNat k (by omega)
             have ty : Typed G b (.arr k t) := ⟨U, g, s⟩
-            exact ⟨rfl, ty.to sb, dens_ofPlace (ty.to sb) (dens_to gd hp ty sb (h _ b ⟨rfl, rfl⟩))⟩
+            obtain ⟨⟨d', lv', cv⟩, see⟩ := h _ b ⟨rfl, rfl⟩
+            exact ⟨rfl, ty.to sb, dens_ofPlace (ty.to sb) (dens_to gd hp ty sb (.inr (still_solid st)) d'), lv'.step hp ty st sb,
+              .inr ⟨.inl (by simp), b, see, (Part.refl ty).step ty (still_solid st) sb, cv.mono (fun _ _ => id) (fun _ _ => id) fun _ m _ => List.mem_append_right _ m⟩⟩
           · trivial
         · trivial
       · simp at h

@@ -16,7 +16,18 @@ def seq(a, b):
     if b == ('skip',): return a
     return ('seq', a, b)
 def has_arr(t): return t[0] == 'arr' or t[0] == 'pair' and (has_arr(t[1]) or has_arr(t[2]))
-def starts(t): return t[0] not in ('ref',) and all(starts(x) for x in t[1:] if isinstance(x, tuple) and t[0] in ('pair', 'arr'))
+def copies(t): return not (t[0] in ('ref', 'slice') and t[1]) and (t[0] in ('ref', 'slice') or all(copies(x) for x in t[1:] if isinstance(x, tuple)))
+def starts(t): return starts(t[1]) if t[0] == 'alt' else t[0] not in ('ref',) and all(starts(x) for x in t[1:] if isinstance(x, tuple) and t[0] in ('pair', 'arr'))
+def product(fs):
+    if not fs: return UNIT
+    r = fs[-1]
+    for f in reversed(fs[:-1]): r = ('pair', f, r)
+    return r
+def variant(t, j): return t[1] if j == 0 else variant(t[2], j - 1)
+def part(p, i, m):
+    """Field `i` of `m` behind `p`."""
+    for _ in range(i): p = ('fld', p, 1)
+    return ('fld', p, 0) if i < m - 1 else p
 class Env:
     def __init__(s, m, d): s.m, s.d = m, d
     def new(s, v=None):
@@ -26,13 +37,14 @@ class Env:
 class Case:
     def __init__(s, ls):
         s.structs = [read(l[3:])[1] for l in ls if l.startswith('YS ')]
+        s.enums = [read(l[3:])[1] for l in ls if l.startswith('YE ')]
         s.globals = [read(l[3:]) for l in ls if l.startswith('YG ')]
         s.sigs = [read(l[3:]) for l in ls if l.startswith('YF ')]
         s.trees = {}
         for l in ls:
             if l.startswith('Y '):
                 f = read(l[2:]); s.trees[int(f[0])] = f
-        s.globs = []; s.where = {}; s.fns = {}; s.order = []
+        s.stubs = 0; s.globs = []; s.where = {}; s.fns = {}; s.order = []
     # types
     def ty(s, t, sub=(), ptr=None):
         n, a = name(t), args(t)
@@ -49,10 +61,14 @@ class Case:
             if d['own'] == 'true': raise Out('owner')
             if d['node'] == 'true': raise Out('node')
             fs = [s.ty(f[1], [s.ty(x, sub) for x in a[1]]) for f in d['fields']]
-            r = fs[-1]
-            for f in reversed(fs[:-1]): r = ('pair', f, r)
+            return product(fs)
+        if n == 'Enum':
+            d = s.enums[int(a[0])]
+            if d['node'] == 'true': raise Out('node')
+            sub2 = [s.ty(x, sub) for x in a[1]]; r = UNIT
+            for v in reversed(d['variants']): r = ('alt', product([s.ty(x, sub2) for x in v[1]]), r)
             return r
-        raise Out({'Enum': 'enum', 'List': 'list', 'Ref': 'node', 'Ptr': 'pointer', 'Fn': 'function value', 'Clo': 'closure'}.get(n, n))
+        raise Out({'List': 'list', 'Ref': 'node', 'Ptr': 'pointer', 'Fn': 'function value', 'Clo': 'closure'}.get(n, n))
     def fields(s, t):
         return len(s.structs[int(args(t)[0])]['fields'])
     def glob(s, key, t, mut):
@@ -65,6 +81,7 @@ class Case:
         if t[0] == 'pair': return ('pair', s.zero(t[1]), s.zero(t[2]))
         if t[0] == 'arr': return ('many', t[1], s.zero(t[2]))
         if t[0] == 'slice': return ('nil',)
+        if t[0] == 'alt': return ('tag', t[1], t[2], 0, s.zero(t[1]))
         raise Out('global with a reference')
     # functions
     def fn(s, i):
@@ -101,7 +118,7 @@ class Case:
         while k < len(s.order):
             i = s.order[k]; k += 1
             if i in s.trees and not s.lib(i): out.append(Fn(s, i).go())
-            elif s.lib(i) or bad: out.append(s.stub(i))
+            elif s.lib(i) or bad: out.append(s.stub(i)); s.stubs += not s.lib(i)
             else: raise Out('no tree')
         if bad and not any(i in s.trees for i in s.order if not s.lib(i)): raise Out('the compiler stopped before the trees')
         return ('prog', [('glob', t, m, s.zero(t)) for t, m in s.globs], out, main)
@@ -240,7 +257,11 @@ class Fn:
                     return ('ite', l, other(), put) if o == 'LAnd' else ('ite', l, put, other())
                 return ('decl', BOOL, seq(s.val(x, env.new(), first), k(env.d, env.new())))
             tx = s.ety(x)
-            if tx[0] not in ('int', 'bool'): raise Out('comparison of views')
+            if tx[0] == 'alt' and o in ('Eq', 'Ne') and name(K(y)) == 'Make' and copies(tx):
+                j = int(args(K(y))[0][1][0]); d = env.d
+                def say(b): return lambda env: s.lit(env, BOOL, b, lambda c, env: ('set', ('var', d), ('get', ('var', c))))
+                return ('decl', t, seq(s.place(x, env.new(), lambda p, env: ('case', p, j, 'none', say(int(o == 'Eq'))(env.new()), say(int(o == 'Ne'))(env))), k(d, env.new())))
+            if tx[0] not in ('int', 'bool'): raise Out('comparison of ' + ('enums' if tx[0] == 'alt' else 'views'))
             sb = tx[1:] if tx[0] == 'int' else (0, 1)
             return s.val(x, env, lambda l, env: s.val(y, env, lambda r, env: s.tmp(env, t, ('op', sb[0], sb[1], OPS[o], l, r), k)))
         if n == 'Un':
@@ -258,8 +279,11 @@ class Fn:
                 return s.val(a[1][i], env, lambda x, env: more(i + 1, xs + [x], env), want=ps[i], lend=True)
             return more(0, [], env)
         if n == 'Make':
-            if a[0] != 'None': raise Out('enum')
             ts = []; u = t
+            if a[0] != 'None':
+                j = int(a[0][1][0]); u = variant(t, j); k0 = k
+                k = lambda x, env: s.tmp(env, t, ('inj', t, j, x), k0)
+                if not a[1]: return s.tmp(env, UNIT, ('unit',), k)
             for i in range(len(a[1]) - 1): ts.append(u[1]); u = u[2]
             ts.append(u)
             def more(i, xs, env):
@@ -398,7 +422,33 @@ class Fn:
             if a[0] == 'None' and True: return s.tmp(env, UNIT, ('unit',), lambda x, env: ('ret', x))
             return s.val(a[0][1][0], env, lambda x, env: ('ret', x), want=s.ret)
         if n == 'Never': return ('stop',)
-        raise Out({'MatchE': 'enum', 'Steps': 'chain'}.get(n, n))
+        if n == 'MatchE':
+            t = s.ety(a[0])
+            def arms(p, env):
+                def go(l, env):
+                    if not l: return ('stop',) if a[3] == 'true' else s.sub(a[2], env)
+                    def keys(ks, env):
+                        if not ks: return go(l[1:], env)
+                        j = int(ks[0]); u = variant(t, j); how, body = s.named(u, l[0][1], l[0][2], env, len(s.c.enums[int(args(T(a[0]))[0])]['variants'][j][1]))
+                        return ('case', p, j, how, body, keys(ks[1:], env))
+                    return keys(l[0][0], env)
+                return go(a[1], env)
+            return s.place(a[0], env, arms)
+        raise Out({'Steps': 'chain'}.get(n, n))
+    def named(s, u, binds, body, env, fs):
+        """How a variant of `fs` values is looked at, and the arm with its names; the new variable has what it holds, or where that is."""
+        y = env.d; env = env.new(); bs = [(int(v), int(i)) for v, i in binds]
+        by = [s.vty(v) for v, _ in bs]; lent = [name(s.vars[v][2]) == 'Lent' for v, _ in bs]
+        ref = any(lent) or not bs and not copies(u)
+        how = int(any(l and b[1] for l, b in zip(lent, by))) if ref else 'none'
+        base = ('deref', ('var', y)) if ref else ('var', y)
+        order = sorted(range(len(bs)), key=lambda i: 0 if lent[i] or copies(by[i]) else 1)
+        def each(l, env):
+            if not l: return s.sub(body, env)
+            i = l[0]; v, f = bs[i]; p = part(base, f, fs)
+            e = ('lend', by[i][1], p) if lent[i] else ('get', p)
+            return ('decl', by[i], seq(('set', ('var', env.d), e), each(l[1:], env.new(v))))
+        return how, each(order, env)
     def each_for(s, i, h, v, t, b, env):
         def turn(c, env):
             e2 = env.new(v)
@@ -412,6 +462,8 @@ if __name__ == '__main__':
     sys.setrecursionlimit(100000)
     with open(sys.argv[2], 'w') as o:
         for name_, said, ls in lines(sys.argv[1]):
-            try: p = show(Case(ls).whole(said.startswith('!')))
+            try:
+                c = Case(ls); p = show(c.whole(said.startswith('!')))
+                if c.stubs: said += ' (without the tree of a function)'
             except Out as e: p = 'outside: ' + str(e)
             o.write(f'{name_}\t{said}\t{p}\n')

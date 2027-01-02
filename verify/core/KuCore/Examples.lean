@@ -17,7 +17,7 @@ def all : List Stmt → Stmt
   | s :: l => .seq s (all l)
 
 def says (P : Prog) (n : Nat) : String :=
-  match P.run (fun k => k) n with
+  match P.run (fun k => k) (fun t a k => 2 + t + a.way.length + k) n with
   | .ok .. => "done" | .stop => "stop" | .broken => "broken" | .fuel => "more"
 
 /-- Taken, and runs to its end. -/
@@ -82,7 +82,7 @@ def unset : Prog := ⟨[], [⟨[.ref false u8], u8, [], .decl u8 (.seq (.set (.v
   ⟨[], .unit, [], .decl u8 (.decl (.ref false u8) (.seq (.set (.var 1) (.lend false (.var 0))) (.decl u8 (.set (.var 2) (.call 0 [1])))))⟩], 1⟩
 
 /-- What two parameters share. `fn f(p: &mut P, q: &W) -> &u8 from q { p.a.* = p.x  return q.* }` with `p.a` leading to what `q` leads to: taken by
-itself, refused where it is called so. This is the one place where two ways to one thing matter to memory. -/
+itself, refused where it is called so. Without enums this is the one place where two ways to one thing matter to memory. -/
 def shared : Prog := ⟨[], [⟨[.ref true (.pair (.ref true (.ref false u8)) (.ref false u8)), .ref false (.ref false u8)], .ref false u8, [1],
     .seq (.set (.deref (.fld (.deref (.var 0)) false)) (.get (.fld (.deref (.var 0)) true))) (.decl (.ref false u8) (.seq (.set (.var 2) (.get (.deref (.var 1)))) (.ret 2)))⟩,
   ⟨[], .unit, [], .decl u8 (.seq (.set (.var 0) (.lit u8 1)) (.decl (.ref false u8) (.decl (.ref false u8) (all [
@@ -93,19 +93,67 @@ def shared : Prog := ⟨[], [⟨[.ref true (.pair (.ref true (.ref false u8)) (.
         .set (.var 8) (.lend false (.var 1)), .set (.var 2) (.call 0 [7, 8])]))))))),
     .decl u8 (.set (.var 3) (.get (.deref (.var 2))))]))))⟩], 1⟩
 
-/-- Rules 1 and 7: the value changes while it is looked at, and an `&mut` is used twice. Refused, and no memory breaks. -/
+/-- Rules 1 and 7: the value changes while it is looked at, and an `&mut` is used twice. Refused, and no memory breaks: there is no enum. -/
 def twice : Prog := ⟨[], [⟨[], .unit, [], .decl u8 (.seq (.set (.var 0) (.lit u8 1)) (.decl (.ref true u8) (.decl (.ref true u8) (.decl u8 (all [
   .set (.var 1) (.lend true (.var 0)), .set (.var 2) (.get (.var 1)), .set (.var 0) (.lit u8 2), .set (.var 3) (.get (.deref (.var 1))), .set (.deref (.var 2)) (.lit u8 3)])))))⟩], 0⟩
+
+/-! Enums. `enum E { S([]u8), N(u16, u16) }` -/
+
+abbrev E : Ty := .alt view (.alt (.pair u16 u16) .unit)
+/-- `x = N(1, 2)`, with the variables from `d` on free -/
+def turn (d : Nat) (p : Place) : Stmt := .decl u16 (.decl u16 (.decl (.pair u16 u16) (all [
+  .set (.var d) (.lit u16 1), .set (.var (d + 1)) (.lit u16 2), .set (.var (d + 2)) (.mk d (d + 1)), .decl E (.seq (.set (.var (d + 3)) (.inj E 1 (d + 2))) (.set p (.get (.var (d + 3)))))])))
+def text (d : Nat) (p : Place) : Stmt := .decl view (.seq (.set (.var d) (.start view)) (.decl E (.seq (.set (.var (d + 1)) (.inj E 0 d)) (.set p (.get (.var (d + 1)))))))
+
+/-- Rule 1: the enum changes while a name leads into it. `var e = S("")  if let S(ref s) = e { e = N(1, 2)  s.len }`. This is what the strict rules
+are for: without them it is taken, and breaks. -/
+def turned : Prog := ⟨[], [⟨[], .unit, [], .decl E (.seq (text 1 (.var 0)) (.case (.var 0) 0 (some false)
+  (.seq (turn 2 (.var 0)) (.decl u16 (.set (.var 2) (.len (.deref (.var 1)))))) .skip))⟩], 0⟩
+
+/-- Rule 1, by a call: `turn(&mut e, s)` -/
+def both : Prog := ⟨[], [⟨[.ref true E, .ref false view], u16, [], .seq (turn 2 (.deref (.var 0))) (.decl u16 (.seq (.set (.var 2) (.len (.deref (.var 1)))) (.ret 2)))⟩,
+  ⟨[], .unit, [], .decl E (.seq (text 1 (.var 0)) (.case (.var 0) 0 (some false)
+    (.decl (.ref true E) (.seq (.set (.var 2) (.lend true (.var 0))) (.decl u16 (.set (.var 3) (.call 0 [2, 1]))))) .skip))⟩], 1⟩
+
+/-- Rule 3: a name that leads into an enum which others can change. `var g: E  if let S(ref s) = g { turn()  s.len }` -/
+def borrowed : Prog := ⟨[⟨E, true, .tag view (.alt (.pair u16 u16) .unit) false .nil⟩], [⟨[], .unit, [], turn 0 (.glob 0)⟩,
+  ⟨[], .unit, [], .case (.glob 0) 0 (some false) (.seq (.decl .unit (.set (.var 1) (.call 0 []))) (.decl u16 (.set (.var 1) (.len (.deref (.var 0)))))) .skip⟩], 1⟩
+
+/-- Rule 3: a `bool` is not an integer, as not every byte is one. `enum B { T(bool), U(u8) }  var g: B  if let T(ref b) = g { g = U(7)  b.* }` -/
+def truth : Prog := ⟨[⟨.alt .bool (.alt u8 .unit), true, .tag .bool (.alt u8 .unit) false (.num 1)⟩], [
+  ⟨[], .unit, [], .case (.glob 0) 0 (some false) (.decl u8 (all [.set (.var 1) (.lit u8 7), .decl (.alt .bool (.alt u8 .unit)) (.seq (.set (.var 2) (.inj (.alt .bool (.alt u8 .unit)) 1 1))
+    (.set (.glob 0) (.get (.var 2)))), .decl .bool (.set (.var 2) (.get (.deref (.var 0))))])) .skip⟩], 0⟩
+
+/-- Rule 3: an enum of integers can be named into wherever it is, and may change: then there are other numbers.
+`enum W { A(u8, u8), L(u32) }  var g: W  var t: [2]u8  if let A(ref mut a, _) = g { a.* = 0  g = L(9)  a.* = 1  t[a.*] }` stops or not, and breaks nothing. -/
+def words : Prog := ⟨[⟨.alt (.pair u8 u8) (.alt (.int false 32) .unit), true, .tag (.pair u8 u8) (.alt (.int false 32) .unit) false (.pair (.num 1) (.num 2))⟩], [
+  ⟨[], .unit, [], .case (.glob 0) 0 (some true) (.decl u8 (.decl (.int false 32) (all [
+    .set (.var 1) (.lit u8 1), .set (.fld (.deref (.var 0)) false) (.get (.var 1)), .set (.var 2) (.lit (.int false 32) 9),
+    .decl (.alt (.pair u8 u8) (.alt (.int false 32) .unit)) (.seq (.set (.var 3) (.inj (.alt (.pair u8 u8) (.alt (.int false 32) .unit)) 1 2)) (.set (.glob 0) (.get (.var 3)))),
+    .set (.fld (.deref (.var 0)) false) (.get (.var 1)), .set (.var 1) (.get (.fld (.deref (.var 0)) true)),
+    .case (.glob 0) 1 none (.set (.var 2) (.get (.var 3))) .stop]))) .skip⟩], 0⟩
+
+/-- Own enums: a name into one over a call, a loop and a change by that name; a value taken out; the variant without a value.
+`var e = N(1, 2)  if let N(ref mut a, _) = e { loop { a.* = one(a)  break } }  if let S(s) = e { stop }  e = S("")  if let S(s) = e { s.len } else { stop }` -/
+def names : Prog := ⟨[], [⟨[.ref false u16], u16, [], .decl u16 (.seq (.set (.var 1) (.get (.deref (.var 0)))) (.ret 1))⟩,
+  ⟨[], .unit, [], .decl E (all [turn 1 (.var 0),
+    .case (.var 0) 1 (some true) (.loop (.decl (.ref false u16) (.decl u16 (all [.set (.var 2) (.lend false (.fld (.deref (.var 1)) false)), .set (.var 3) (.call 0 [2]),
+      .set (.fld (.deref (.var 1)) true) (.get (.var 3)), .brk])))) .stop,
+    .case (.var 0) 0 none .stop .skip, text 1 (.var 0), .case (.var 0) 0 none (.decl u16 (.set (.var 2) (.len (.var 1)))) .stop])⟩], 1⟩
 
 /-- An index outside stops the program. -/
 def outside : Prog := ⟨[⟨.arr 2 u8, true, .pair (.num 1) (.pair (.num 2) .unit)⟩], [⟨[], .unit, [], .decl u8 (.seq (.set (.var 0) (.lit u8 2)) (.decl u8 (.set (.var 1) (.get (.idx (.glob 0) 2 0)))))⟩], 0⟩
 
-theorem goods : (good sum && good cut) = true := by decide +kernel
-theorem bads : (bad longer && bad own && bad keep && bad other && bad into && bad unset && bad shared) = true := by decide +kernel
+theorem goods : (good sum && good cut && good words && good names) = true := by decide +kernel
+theorem bads : (bad longer && bad own && bad keep && bad other && bad into && bad unset && bad shared && bad borrowed && bad truth) = true := by decide +kernel
 theorem only_strict : (!twice.taken && twice.takenBy false && says twice 200 == "done") = true := by decide +kernel
+/-- What the strict rules are for: refused only by them, and it breaks. -/
+theorem needed : (!turned.taken && turned.takenBy false && says turned 200 == "broken" && !both.taken && both.takenBy false && says both 200 == "broken") = true := by decide +kernel
 theorem stops : (outside.taken && says outside 200 == "stop") = true := by decide +kernel
 
 /-- So the theorem says something of them. -/
 theorem sum_safe : sum.Safe := taken_safe sum (by decide +kernel)
+theorem words_safe : words.Safe := taken_safe words (by decide +kernel)
+theorem names_safe : names.Safe := taken_safe names (by decide +kernel)
 theorem cut_safe : cut.Safe := taken_safe cut (by decide +kernel)
 end KuCore.Examples

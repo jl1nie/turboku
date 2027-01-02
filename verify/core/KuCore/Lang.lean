@@ -1,7 +1,8 @@
 /-! # The small core of ku: types, values, programs
 
-Integers and `bool`, structs, arrays and slices, references, functions, global variables. A struct is pairs of pairs, an array is its
-first element and the rest: so a place is a way of `first` / `second` and every proof about places is about one list.
+Integers and `bool`, structs, enums, arrays and slices, references, functions, global variables. A struct is pairs of pairs, an array is
+its first element and the rest, an enum its first variant or one of the rest: so a place is a way of `first` / `second` and every proof
+about places is about one list.
 
 Every value that is on its way has a name: `f(a + 1, &b)` is three variables and a call. Variables are numbered from the outside in:
 `decl t b` declares the variable whose number is how many there are already. -/
@@ -14,13 +15,16 @@ inductive Ty
   | unit
   | pair (a b : Ty)
   | arr (n : Nat) (t : Ty)
+  /-- an enum: what the first variant holds, or a variant of `b`. Behind the last one is `unit` -/
+  | alt (a b : Ty)
   /-- `&T`, and `&mut T` if `m` -/
   | ref (m : Bool) (t : Ty)
   /-- `[]T`, and `[]mut T` if `m` -/
   | slice (m : Bool) (t : Ty)
   deriving Repr, DecidableEq, Inhabited
 
-/-- An object, and the way to the part of it: `false` the first of a pair or the first element, `true` the rest. -/
+/-- An object, and the way to the part of it: `false` the first of a pair, the first element or what the first variant
+holds, `true` the rest. -/
 structure Addr where
   obj : Nat
   way : List Bool
@@ -30,6 +34,9 @@ inductive Val
   | num (n : Int)
   | unit
   | pair (a b : Val)
+  /-- an enum that holds `a`, or a variant of `b` if `c`. The types say how the room is used: who still looks at another variant finds
+  numbers there, or breaks something -/
+  | tag (a b : Ty) (c : Bool) (v : Val)
   /-- `m`: made by `&mut`. Nothing that the machine does depends on it: it is a note for the proof -/
   | ref (m : Bool) (a : Addr)
   /-- `n` elements from this one on -/
@@ -80,6 +87,8 @@ inductive Exp
   | cutS (m : Bool) (p : Place) (lo hi : Nat)
   | len (p : Place)
   | mk (x y : Nat)
+  /-- variant `j` of the enum `t`, which holds `x` -/
+  | inj (t : Ty) (j x : Nat)
   | call (f : Nat) (xs : List Nat)
   deriving Repr, Inhabited
 
@@ -90,6 +99,8 @@ inductive Stmt
   | decl (t : Ty) (b : Stmt)
   | set (p : Place) (e : Exp)
   | ite (x : Nat) (a b : Stmt)
+  /-- is the enum in `p` variant `j`? Then a new variable has what it holds for `a`: the value, or `&` or `&mut` to where it is -/
+  | case (p : Place) (j : Nat) (how : Option Bool) (a b : Stmt)
   | loop (b : Stmt)
   | brk
   | cont
@@ -162,24 +173,68 @@ def Op.eval (signed : Bool) (bits : Nat) (o : Op) (x y : Int) : Int :=
 /-- How many bits a length has. -/
 def sizeBits : Nat := 16
 
+/-! ## Types by ways -/
+
+def Ty.sub : Ty → List Bool → Option Ty
+  | t, [] => some t
+  | .pair a _, false :: w => a.sub w
+  | .pair _ b, true :: w => b.sub w
+  | .arr (_ + 1) t, false :: w => t.sub w
+  | .arr (n + 1) t, true :: w => (Ty.arr n t).sub w
+  | .alt a _, false :: w => a.sub w
+  | .alt _ b, true :: w => b.sub w
+  | _, _ :: _ => none
+
+/-- What variant `j` holds. -/
+def Ty.variant : Ty → Nat → Option Ty
+  | .alt a _, 0 => some a
+  | .alt _ b, j + 1 => b.variant j
+  | _, _ => none
+
+/-- Nothing but integers: whatever bits lie there, they are a value of it. A `bool` is none, and another enum is none. -/
+def Ty.nums : Ty → Bool
+  | .int .. | .unit => true
+  | .pair a b => a.nums && b.nums
+  | .arr _ t => t.nums
+  | _ => false
+
+/-- An enum with nothing but integers in all its variants. -/
+def Ty.loose : Ty → Bool
+  | .alt a b => a.nums && b.loose
+  | .unit => true
+  | _ => false
+
+/-- On this way no other variant can come in between that matters: it goes into an enum only where all is integers, and to integers. -/
+def Ty.solid : Ty → List Bool → Bool
+  | _, [] => true
+  | .pair a _, false :: w => a.solid w
+  | .pair _ b, true :: w => b.solid w
+  | .arr (_ + 1) t, false :: w => t.solid w
+  | .arr (n + 1) t, true :: w => (Ty.arr n t).solid w
+  | .alt a b, d :: w => (Ty.alt a b).loose && ((Ty.alt a b).sub (d :: w)).any Ty.nums
+  | _, _ => false
+
 /-! ## Values by ways -/
 
 def Val.get : Val → List Bool → Option Val
   | v, [] => some v
   | .pair a _, false :: w => a.get w
   | .pair _ b, true :: w => b.get w
+  | .tag _ _ c v, d :: w => if d = c then v.get w else none
   | _, _ :: _ => none
 
 def Val.set : Val → List Bool → Val → Option Val
   | _, [], x => some x
   | .pair a b, false :: w, x => (a.set w x).map (.pair · b)
   | .pair a b, true :: w, x => (b.set w x).map (.pair a ·)
+  | .tag a b c v, d :: w, x => if d = c then (v.set w x).map (.tag a b c ·) else none
   | _, _ :: _, _ => none
 
 /-- Everything in it has a value. -/
 def Val.full : Val → Bool
   | .junk => false
   | .pair a b => a.full && b.full
+  | .tag _ _ _ v => v.full
   | _ => true
 
 /-- They have the same shape: one may stand where the other was. -/
@@ -189,6 +244,8 @@ def Val.like : Val → Val → Bool
   | .pair a b, .pair c d => a.like c && b.like d
   | .ref .., .ref .. | .ref .., .junk | .junk, .ref .. => true
   | .slice .., .slice .. | .slice .., .nil | .nil, .slice .. | .nil, .nil | .slice .., .junk | .nil, .junk | .junk, .slice .. | .junk, .nil => true
+  | .tag a b _ _, .tag c d _ _ => a = c ∧ b = d
+  | .tag .., .junk | .junk, .tag .. => true
   | .junk, .junk => true
   | _, _ => false
 
@@ -215,6 +272,9 @@ def startV (inp : Nat → Int) : Ty → Nat → Val × Nat
     let (y, k) := startV inp b k
     (.pair x y, k)
   | .arr n t, k => rep (startV inp t) n k
+  | .alt a b, k =>
+    let (x, k) := startV inp a k
+    (.tag a b false x, k)
   | .ref .., k => (.junk, k)
   | .slice .., k => (.nil, k)
 
@@ -224,5 +284,38 @@ def junkV : Ty → Val
   | .arr n t => (rep (fun k => (junkV t, k)) n 0).1
   | .unit => .unit
   | _ => .junk
+
+/-- Variant `j` of `t`, which holds `v`. -/
+def Ty.inj : Ty → Nat → Val → Val
+  | .alt a b, 0, v => .tag a b false v
+  | .alt a b, j + 1, v => .tag a b true (b.inj j v)
+  | _, _, _ => .junk
+
+/-! ## Who looks at another variant than the one that is there
+
+The variants of an enum lie in the same room. By a way into another variant an integer is read as some number, if what is there is
+integers, too; and one that is written there changes these to some numbers. All else breaks: a `bool` that is neither, a reference
+made of numbers, a tag that no variant has. -/
+
+/-- What integers the way leads to, when it goes into another variant than the one that is there, and all of them
+hold nothing but integers. -/
+def Val.lax : Val → List Bool → Option Ty
+  | .pair a _, false :: w => a.lax w
+  | .pair _ b, true :: w => b.lax w
+  | .tag a b c v, d :: w => if d = c then v.lax w else if (Ty.alt a b).loose then ((Ty.alt a b).sub (d :: w)).filter Ty.nums else none
+  | _, _ => none
+
+/-- All that the variant holds is numbers that nobody knows. -/
+def Val.blur (inp : Nat → Int) : Val → Val
+  | .tag a b false _ => .tag a b false (startV inp a 0).1
+  | .tag a b true v => .tag a b true (v.blur inp)
+  | v => v
+
+/-- Something was written by a way into another variant. -/
+def Val.smudge (inp : Nat → Int) : Val → List Bool → Val
+  | .pair a b, false :: w => .pair (a.smudge inp w) b
+  | .pair a b, true :: w => .pair a (b.smudge inp w)
+  | .tag a b c v, d :: w => if d = c then .tag a b c (v.smudge inp w) else (Val.tag a b c v).blur inp
+  | v, _ => v
 
 end KuCore

@@ -21,6 +21,8 @@ structure World where
   live : Nat → Prop
   /-- references can be put where the parameter leads -/
   S : Nat → Bool
+  /-- whoever called still looks there: no other variant may be put where that matters -/
+  K : Addr → Prop
 
 /-- It leads to something with references in it. -/
 def DeepA (G : Tys) (a : Addr) : Prop := ∃ U t, G a.obj = some U ∧ U.sub a.way = some t ∧ t.plain = false
@@ -28,8 +30,31 @@ def DeepA (G : Tys) (a : Addr) : Prop := ∃ U t, G a.obj = some U ∧ U.sub a.w
 /-- It leads to something. -/
 def Typed (G : Tys) (a : Addr) (t : Ty) : Prop := ∃ U, G a.obj = some U ∧ U.sub a.way = some t
 
+/-- On the way there is no enum that matters. -/
+def SolidA (G : Tys) (a : Addr) : Prop := ∃ U t, G a.obj = some U ∧ U.sub a.way = some t ∧ U.solid a.way = true
+
 /-- It leads to a global variable, and nobody writes references by way of it. -/
-def Stays (ng : Nat) (G : Tys) (m : Bool) (a : Addr) : Prop := a.obj < ng ∧ (m = false ∨ FlatA G a)
+def Stays (ng : Nat) (G : Tys) (m : Bool) (a : Addr) : Prop := (a.obj < ng ∧ SolidA G a) ∧ (m = false ∨ FlatA G a)
+
+/-- `c` is a part of what `a` leads to, and no enum that matters is between them. -/
+def Part (G : Tys) (a c : Addr) : Prop := ∃ w U t u, c = a.to w ∧ G a.obj = some U ∧ U.sub a.way = some t ∧ t.solid w = true ∧ t.sub w = some u
+
+/-- A value put where `b` leads can put another variant there than the one that `r` leads into. -/
+def Hurts (G : Tys) (b r : Addr) : Prop := ∃ w U t u, r = b.to w ∧ G b.obj = some U ∧ U.sub b.way = some t ∧ t.sub w = some u ∧ t.solid w = false
+
+/-- Nobody who can write by one of these ways can take away what another one leads into. -/
+def Calm (G : Tys) (S : Bool → Addr → Prop) : Prop := ∀ b m r, S true b → S m r → ¬ Hurts G b r
+
+/-- One can look there: the variants on the way are those that are there, or all is integers. -/
+def Live (G : Tys) (σ : Mem) (r : Addr) : Prop := ∃ v U t, σ.cell r.obj = some v ∧ G r.obj = some U ∧ U.sub r.way = some t ∧ v.goes r.way
+
+/-- The way of a loan begins the way in the object: `U` is the type of that. -/
+def Pre : Ty → List Step → List Bool → Prop
+  | _, [], _ => True
+  | .pair a _, .fld false :: l, false :: w => Pre a l w
+  | .pair _ b, .fld true :: l, true :: w => Pre b l w
+  | .arr _ t, .elem :: l, w => ∃ i w', w = elem i ++ w' ∧ Pre t l w'
+  | _, _, _ => False
 
 structure World.Good (W : World) (P : Prog) : Prop where
   ng : W.ng = P.globs.length
@@ -42,8 +67,8 @@ structure World.Good (W : World) (P : Prog) : Prop where
   live : ∀ o, W.live o → o < W.base
   stat : ∀ o, o < W.ng → W.keep o
   /-- a part of what the parameter leads to is that, too -/
-  extD : ∀ p m a w t, W.D p m a → Typed W.G₀ (a.to w) t → W.D p m (a.to w)
-  extB : ∀ p m a w t, W.B p m a → Typed W.G₀ (a.to w) t → W.B p m (a.to w)
+  extD : ∀ p m a c, W.D p m a → Part W.G₀ a c → W.D p m c
+  extB : ∀ p m a c, W.B p m a → Part W.G₀ a c → W.B p m c
   /-- what can be written can be read only, too -/
   downD : ∀ p m a, W.D p m a → W.D p false a
   downB : ∀ p m a, W.B p m a → W.B p false a
@@ -51,7 +76,12 @@ structure World.Good (W : World) (P : Prog) : Prop where
   closed : ∀ p w a m r, W.D p w a ∨ W.B p w a → DeepA W.G₀ a → W.ok a.obj m r → W.B p (w && m) r ∨ Stays W.ng W.G₀ (w && m) r
   /-- what lies behind it can be put there, and what stays anyway -/
   stores : ∀ p a m r, W.S p = true → W.D p true a ∨ W.B p true a → DeepA W.G₀ a → W.B p m r ∨ Stays W.ng W.G₀ m r → W.ok a.obj m r
-  globs : ∀ o m r, o < W.ng → (W.ok o m r ↔ r.obj < W.ng)
+  globs : ∀ o m r, o < W.ng → (W.ok o m r ↔ r.obj < W.ng ∧ SolidA W.G₀ r)
+  /-- nobody takes away what the parameters lead into, or what the caller still looks at -/
+  known : ∀ p m a, W.D p m a ∨ W.B p m a → W.K a
+  oldK : ∀ a, W.K a → a.obj < W.base
+  solidK : ∀ a, W.K a → a.obj < W.ng → SolidA W.G₀ a
+  apart : ∀ p b r, W.D p true b ∨ W.B p true b → W.K r → ¬ Hurts W.G₀ b r
 
 /-- The memory is right, as far as it was there before. -/
 structure Heap (W : World) (G : Tys) (σ : Mem) : Prop where
@@ -63,6 +93,7 @@ structure Heap (W : World) (G : Tys) (σ : Mem) : Prop where
   live : ∀ o, W.live o → ∃ v, σ.cell o = some v
   keep : ∀ o v, W.keep o → σ.cell o = some v → v.full = true
   ok : ∀ o v m r, o < W.base → σ.cell o = some v → v.has m r → W.ok o m r
+  valid : ∀ r, W.K r → Live G σ r
 
 /-! ## Where a reference leads -/
 
@@ -71,7 +102,7 @@ def World.at_ (W : World) (E : Env) (r : At) (m : Bool) (a : Addr) : Prop :=
   | .loc x => E[x]? = some a.obj
   | .par p => W.D p m a
   | .past p => W.B p m a
-  | .stat => a.obj < W.ng
+  | .stat => a.obj < W.ng ∧ SolidA W.G₀ a
 
 def World.root (W : World) (E : Env) (G : Tys) (r : Root) (m : Bool) (a : Addr) : Prop :=
   W.at_ E r.at_ m a ∧ (r.deep = false → FlatA G a ∨ r.at_ = .stat ∧ m = false)
@@ -79,16 +110,29 @@ def World.root (W : World) (E : Env) (G : Tys) (r : Root) (m : Bool) (a : Addr) 
 /-- One of the roots leads there; `m`: by a way that can be written. -/
 def World.dens (W : World) (E : Env) (G : Tys) (rs : List Root) (m : Bool) (a : Addr) : Prop := ∃ r, r ∈ rs ∧ W.root E G r m a
 
+/-- A reference to something in a variable of this function is there by one of the loans. -/
+def Cover (W : World) (E : Env) (G : Tys) (ls : List Loan) (m : Bool) (r : Addr) : Prop :=
+  W.base ≤ r.obj → ∃ l U, l ∈ ls ∧ E[l.x]? = some r.obj ∧ (m = true → l.m = true) ∧ G r.obj = some U ∧ Pre U l.way r.way
+
+/-- What is known of a reference that can be used. -/
+def World.near (W : World) (E : Env) (G : Tys) (σ : Mem) (rs : List Root) (ls : List Loan) (m : Bool) (r : Addr) : Prop :=
+  W.dens E G rs m r ∧ Live G σ r ∧ Cover W E G ls m r
+
 /-- The value is what is known of the variable. -/
-def World.stOk (W : World) (E : Env) (G : Tys) (v : Val) : St → Prop
+def World.stOk (W : World) (E : Env) (G : Tys) (σ : Mem) (v : Val) : St → Prop
   | .empty => True
   | .gone => v.full = true
-  | .has rs _ => v.full = true ∧ ∀ m r, v.has m r → W.dens E G rs m r
+  | .has rs ls => v.full = true ∧ ∀ m r, v.has m r → W.near E G σ rs ls m r
+
+/-- A variable that can be used has this reference. -/
+def Held (σ : Mem) (E : Env) (A : Ctx) (m : Bool) (r : Addr) : Prop :=
+  ∃ (x : Nat) (t : Ty) (rs : List Root) (ls : List Loan) (o : Nat) (v : Val), A[x]? = some (t, .has rs ls) ∧ E[x]? = some o ∧ σ.cell o = some v ∧ v.has m r
 
 structure Vars (W : World) (G : Tys) (σ : Mem) (E : Env) (A : Ctx) : Prop where
   len : E.length = A.length
   inj : ∀ (x y o : Nat), E[x]? = some o → E[y]? = some o → x = y
-  var : ∀ (x : Nat) (t : Ty) (s : St), A[x]? = some (t, s) → ∃ o v, E[x]? = some o ∧ W.base ≤ o ∧ G o = some t ∧ σ.cell o = some v ∧ W.stOk E G v s
+  var : ∀ (x : Nat) (t : Ty) (s : St), A[x]? = some (t, s) → ∃ o v, E[x]? = some o ∧ W.base ≤ o ∧ G o = some t ∧ σ.cell o = some v ∧ W.stOk E G σ v s
+  calm : Calm G (Held σ E A)
 
 /-! ## They hold on -/
 
@@ -107,12 +151,12 @@ def LeSt : St → St → Prop
   | .empty, _ => False
   | _, .gone => True
   | .gone, _ => False
-  | .has a _, .has b _ => ∀ r, r ∈ a → r ∈ b
+  | .has a k, .has b l => (∀ r, r ∈ a → r ∈ b) ∧ ∀ q, q ∈ k → q.way.contains .deref = false → q ∈ l
 
 theorem LeSt.refl : ∀ s, LeSt s s
   | .empty => trivial
   | .gone => trivial
-  | .has _ _ => fun _ h => h
+  | .has _ _ => ⟨fun _ h => h, fun _ h _ => h⟩
 
 theorem LeSt.trans : ∀ {a b c : St}, LeSt a b → LeSt b c → LeSt a c
   | a, b, .empty, _, _ => by cases a <;> trivial
@@ -127,9 +171,28 @@ theorem LeSt.trans : ∀ {a b c : St}, LeSt a b → LeSt b c → LeSt a c
   | .has .., .has .., .gone, _, _ => trivial
   | .empty, .has .., .has .., h, _ => h
   | .gone, .has .., .has .., h, _ => h
-  | .has .., .has .., .has .., h, k => fun r m => k r (h r m)
+  | .has .., .has .., .has .., h, k => ⟨fun r m => k.1 r (h.1 r m), fun q m n => k.2 q (h.2 q m n) n⟩
 
-theorem World.stOk.le {W : World} {E : Env} {G : Tys} {v : Val} {s s' : St} (h : W.stOk E G v s) (l : LeSt s s') : W.stOk E G v s' := by
+/-- A loan of a way with a reference on it says nothing of a variable. -/
+theorem Pre.flat {U : Ty} {l : List Step} {w : List Bool} (h : Pre U l w) : l.contains .deref = false := by
+  fun_induction Pre U l w
+  · rfl
+  · rename_i ih; simpa using ih h
+  · rename_i ih; simpa using ih h
+  · rename_i ih; obtain ⟨_, _, _, h⟩ := h; simpa using ih _ h
+  · exact h.elim
+
+theorem Cover.mono {W : World} {E E' : Env} {G G' : Tys} {ls ls' : List Loan} {m : Bool} {r : Addr} (hE : ∀ (x o : Nat), E[x]? = some o → E'[x]? = some o) (hG : Ext G G')
+    (hl : ∀ q, q ∈ ls → q.way.contains .deref = false → q ∈ ls') (h : Cover W E G ls m r) : Cover W E' G' ls' m r := fun o => by
+  obtain ⟨l, U, mem, e, lm, g, p⟩ := h o
+  exact ⟨l, U, hl l mem p.flat, hE _ _ e, lm, hG _ _ g, p⟩
+
+theorem Live.mono {G G' : Tys} {σ : Mem} {r : Addr} (hG : Ext G G') (h : Live G σ r) : Live G' σ r := by
+  obtain ⟨v, U, t, a, b, c⟩ := h; exact ⟨v, U, t, a, hG _ _ b, c⟩
+
+theorem Calm.mono {G : Tys} {S T : Bool → Addr → Prop} (h : Calm G S) (k : ∀ m r, T m r → S m r) : Calm G T := fun b m r x y => h b m r (k _ _ x) (k _ _ y)
+
+theorem World.stOk.le {W : World} {E : Env} {G : Tys} {σ : Mem} {v : Val} {s s' : St} (h : W.stOk E G σ v s) (l : LeSt s s') : W.stOk E G σ v s' := by
   cases s' with
   | empty => trivial
   | gone =>
@@ -139,7 +202,7 @@ theorem World.stOk.le {W : World} {E : Env} {G : Tys} {v : Val} {s s' : St} (h :
     | has => exact h.1
   | has rs' ls' =>
     cases s with
-    | has rs ls => exact ⟨h.1, fun m r k => World.dens.mono (fun _ _ => id) (fun _ _ => id) l (h.2 m r k)⟩
+    | has rs ls => exact ⟨h.1, fun m r k => ⟨World.dens.mono (fun _ _ => id) (fun _ _ => id) l.1 (h.2 m r k).1, (h.2 m r k).2.1, (h.2 m r k).2.2.mono (fun _ _ => id) (fun _ _ => id) l.2⟩⟩
     | _ => exact l.elim
 
 /-- The second context knows no more than the first, variable by variable. -/
@@ -153,6 +216,13 @@ theorem LeCtx.trans {A B C : Ctx} (h : LeCtx A B) (k : LeCtx B C) : LeCtx A C :=
     obtain ⟨s'', m'', l'⟩ := h.2 x t s' m'
     exact ⟨s'', m'', l'.trans l⟩⟩
 
+theorem Held.le {σ : Mem} {E : Env} {A B : Ctx} (l : LeCtx A B) {m : Bool} {r : Addr} (h : Held σ E B m r) : Held σ E A m r := by
+  obtain ⟨x, t, rs, ls, o, v, a, b⟩ := h
+  obtain ⟨s', a', k⟩ := l.2 x t _ a
+  cases s' with
+  | has rs' ls' => exact ⟨x, t, rs', ls', o, v, a', b⟩
+  | _ => exact k.elim
+
 theorem Vars.le {W : World} {G : Tys} {σ : Mem} {E : Env} {A B : Ctx} (h : Vars W G σ E A) (l : LeCtx A B) : Vars W G σ E B where
   len := h.len.trans l.1
   inj := h.inj
@@ -160,6 +230,7 @@ theorem Vars.le {W : World} {G : Tys} {σ : Mem} {E : Env} {A B : Ctx} (h : Vars
     obtain ⟨s', m', k⟩ := l.2 x t s m
     obtain ⟨o, v, a, b, c, d, e⟩ := h.var x t s' m'
     exact ⟨o, v, a, b, c, d, e.le k⟩
+  calm := h.calm.mono fun _ _ => Held.le l
 
 /-- A map that changes only what is known. -/
 theorem LeCtx.map (A : Ctx) (f : Ty × St → St) (h : ∀ (x : Nat) (t : Ty) (s : St), A[x]? = some (t, s) → LeSt s (f (t, s))) : LeCtx A (A.map fun p => (p.1, f p)) := by
@@ -182,7 +253,15 @@ theorem touch_le (strict : Bool) (A : Ctx) (x : Option Nat) (way : List Step) (w
 theorem forget_le (A : Ctx) (x : Option Nat) (way : List Step) : LeCtx A (forget A x way) := by
   refine LeCtx.map A _ fun x t s _ => ?_
   cases s with
-  | has rs ls => exact fun _ h => h
+  | has rs ls =>
+    refine ⟨fun _ h => h, fun q h n => ?_⟩
+    unfold over; split
+    · exact h
+    · refine List.mem_filter.2 ⟨h, ?_⟩
+      have : (q.way.drop way.length).contains .deref = false := by
+        simp only [List.contains_eq_mem, decide_eq_false_iff_not] at n ⊢
+        exact fun h => n (List.mem_of_mem_drop h)
+      simp only [this, Bool.and_false, Bool.not_false]
   | _ => exact LeSt.refl _
 
 theorem nums_le (strict : Bool) (xs : List Nat) : ∀ A : Ctx, LeCtx A (nums strict A xs) := by
@@ -198,7 +277,7 @@ theorem addTo_le (rs : List Root) (ls : List Loan) (to : List Root) (A : Ctx) : 
   refine ⟨s', m, ?_⟩
   cases s' with
   | has qs ks => dsimp only; split
-                 · exact fun r h => List.mem_append_left _ h
+                 · exact ⟨fun r h => List.mem_append_left _ h, fun r h _ => List.mem_append_left _ h⟩
                  · exact LeSt.refl _
   | _ => exact LeSt.refl _
 
@@ -309,18 +388,106 @@ theorem dens_down (gd : W.Good P) {rs : List Root} {m : Bool} (w : Bool) {a : Ad
     · exact gd.downB _ _ _ b
     · exact b
 
-/-- A part of where the roots lead: there they lead too. -/
-theorem dens_to (gd : W.Good P) (hp : Heap W G σ) {rs : List Root} {m : Bool} {a : Addr} {t u : Ty} {w : List Bool} (h : Typed G a t) (k : t.sub w = some u) (d : W.dens E G rs m a) :
-    W.dens E G rs m (a.to w) := by
+/-! ## Parts -/
+
+theorem to_to (a : Addr) (v w : List Bool) : (a.to v).to w = a.to (v ++ w) := by simp [Addr.to]
+theorem to_nil (a : Addr) : a.to [] = a := by simp [Addr.to]
+
+theorem Part.refl {a : Addr} {t : Ty} (h : Typed G a t) : Part G a a := by
+  obtain ⟨U, g, s⟩ := h; exact ⟨[], U, t, t, (to_nil a).symm, g, s, rfl, rfl⟩
+
+theorem Part.mono {G' : Tys} {a c : Addr} (hG : Ext G G') (h : Part G a c) : Part G' a c := by
+  obtain ⟨w, U, t, u, e, g, s⟩ := h; exact ⟨w, U, t, u, e, hG _ _ g, s⟩
+
+theorem Part.obj {a c : Addr} (h : Part G a c) : c.obj = a.obj := by obtain ⟨w, _, _, _, rfl, _⟩ := h; rfl
+
+/-- What is known of a type before the call is what is known of it now. -/
+theorem old_ty (gd : W.Good P) (hp : Heap W G σ) {o : Nat} {U : Ty} (l : o < W.base) (g : G o = some U) : W.G₀ o = some U := by
+  obtain ⟨V, d⟩ := gd.typed _ l
+  have := hp.ext _ _ d
+  rw [g] at this; cases this; exact d
+
+theorem Part.old (gd : W.Good P) (hp : Heap W G σ) {a c : Addr} (o : a.obj < W.base) (h : Part G a c) : Part W.G₀ a c := by
+  obtain ⟨w, U, t, u, e, g, s⟩ := h; exact ⟨w, U, t, u, e, old_ty gd hp o g, s⟩
+
+theorem Hurts.obj {b r : Addr} (h : Hurts G b r) : r.obj = b.obj := by obtain ⟨w, _, _, _, rfl, _⟩ := h; rfl
+
+theorem Hurts.old (gd : W.Good P) (hp : Heap W G σ) {b r : Addr} (o : b.obj < W.base) (h : Hurts G b r) : Hurts W.G₀ b r := by
+  obtain ⟨w, U, t, u, e, g, s⟩ := h; exact ⟨w, U, t, u, e, old_ty gd hp o g, s⟩
+
+/-- Types do not change, so nothing that is harmless comes to hurt. -/
+theorem Hurts.back {G' : Tys} (hG : Ext G G') {b r : Addr} {t : Ty} (ty : Typed G b t) (h : Hurts G' b r) : Hurts G b r := by
+  obtain ⟨U, g, _⟩ := ty
+  obtain ⟨w, U', t, u, e, g', s⟩ := h
+  rw [hG _ _ g] at g'; cases g'
+  exact ⟨w, U, t, u, e, g, s⟩
+
+/-- Who can write a part can write no more than who can write the whole. -/
+theorem Part.hurts {b c r : Addr} (h : Part G b c) (k : Hurts G c r) : Hurts G b r := by
+  obtain ⟨w, U, t, u, rfl, g, s, so, e⟩ := h
+  obtain ⟨w', U', t', u', rfl, g', s', e', so'⟩ := k
+  simp only [Addr.to] at g' s'
+  rw [g] at g'; cases g'
+  simp only [sub_append, s, Option.bind_some, e, Option.some.injEq] at s'; subst s'
+  refine ⟨w ++ w', U, t, u', to_to .., g, s, by simp [sub_append, e, e'], ?_⟩
+  cases q : t.solid (w ++ w')
+  · rfl
+  · rw [solid_tail q e e'] at so'; simp at so'
+
+theorem append_cases {a b c d : List Bool} (h : a ++ b = c ++ d) : (∃ e, c = a ++ e ∧ b = e ++ d) ∨ ∃ e, a = c ++ e ∧ d = e ++ b := by
+  rcases List.append_eq_append_iff.1 h with ⟨e, h, k⟩ | ⟨e, h, k⟩
+  · exact .inl ⟨e, h, k⟩
+  · exact .inr ⟨e, h, k⟩
+
+/-- And nobody who could not hurt the whole hurts a part. -/
+theorem Part.hurt {b r c : Addr} (h : Part G r c) (k : Hurts G b c) : Hurts G b r := by
+  obtain ⟨w, U, t, u, rfl, g, s, so, e⟩ := h
+  obtain ⟨w', U', t', u', e1, g', s', e', so'⟩ := k
+  obtain ⟨o, v⟩ := r; obtain ⟨o', v'⟩ := b
+  simp only [Addr.to, Addr.mk.injEq] at e1 g g' s s'
+  obtain ⟨rfl, e1⟩ := e1
+  rw [g] at g'; cases g'
+  rcases append_cases e1 with ⟨z, rfl, rfl⟩ | ⟨z, rfl, rfl⟩
+  · -- what is written lies inside of `r`
+    simp only [sub_append, s, Option.bind_some] at s'
+    simp only [sub_append, s', Option.bind_some, e', Option.some.injEq] at e
+    rw [solid_tail so s' e'] at so'; simp at so'
+  · simp only [sub_append, s', Option.bind_some] at s
+    refine ⟨z, U, t', t, by simp [Addr.to], g, s', s, ?_⟩
+    cases q : t'.solid z
+    · rfl
+    · rw [solid_append q s so e] at so'; simp at so'
+
+theorem SolidA.to {a c : Addr} (h : SolidA G a) (k : Part G a c) : SolidA G c := by
+  obtain ⟨w, U, t, u, rfl, g, s, so, e⟩ := k
+  obtain ⟨U', t', g', s', so'⟩ := h
+  rw [g] at g'; cases g'; rw [s] at s'; cases s'
+  exact ⟨U, u, g, by simp [Addr.to, sub_append, s, e], solid_append so' s so e⟩
+
+theorem SolidA.not_hurt {b r : Addr} (h : SolidA G r) : ¬ Hurts G b r := by
+  rintro ⟨w, U, t, u, rfl, g, s, e, so⟩
+  obtain ⟨U', t', g', s', so'⟩ := h
+  simp only [Addr.to] at g' s' so'
+  rw [g] at g'; cases g'
+  rw [solid_tail so' s e] at so; simp at so
+
+theorem SolidA.mono {G' : Tys} (hG : Ext G G') {a : Addr} (h : SolidA G a) : SolidA G' a := by
+  obtain ⟨U, t, g, s⟩ := h; exact ⟨U, t, hG _ _ g, s⟩
+
+/-- A part of where the roots lead: there they lead too. In an own variable it does not matter which enums are between. -/
+theorem dens_to (gd : W.Good P) (hp : Heap W G σ) {rs : List Root} {m : Bool} {a : Addr} {t u : Ty} {w : List Bool} (h : Typed G a t) (k : t.sub w = some u)
+    (so : W.base ≤ a.obj ∨ t.solid w = true) (d : W.dens E G rs m a) : W.dens E G rs m (a.to w) := by
   obtain ⟨r, mem, b, f⟩ := d
   refine ⟨r, mem, ?_, fun e => (f e).imp (·.to h k) id⟩
-  have ty := h.to k
+  have part : a.obj < W.base → Part W.G₀ a (a.to w) := fun l => by
+    obtain ⟨U, g, s⟩ := h
+    exact Part.old gd hp l ⟨w, U, t, u, rfl, g, s, so.resolve_left (by omega), k⟩
   unfold World.at_ at *
   split at b
   · exact b
-  · exact gd.extD _ _ _ _ _ b (ty.old gd hp (Good.obj (a := a) gd (.inl b)))
-  · exact gd.extB _ _ _ _ _ b (ty.old gd hp (Good.obj (a := a) gd (.inr b)))
-  · exact b
+  · exact gd.extD _ _ _ _ b (part (Good.obj (a := a) gd (.inl b)))
+  · exact gd.extB _ _ _ _ b (part (Good.obj (a := a) gd (.inr b)))
+  · exact ⟨b.1, b.2.to (part (Nat.lt_of_lt_of_le b.1 gd.ngb))⟩
 
 /-- Where roots lead there is something. -/
 theorem dens_live (gd : W.Good P) (hp : Heap W G σ) {A : Ctx} (vs : Vars W G σ E A) {rs : List Root} {m : Bool} {a : Addr} (d : W.dens E G rs m a) : ∃ v, σ.cell a.obj = some v := by
@@ -334,6 +501,162 @@ theorem dens_live (gd : W.Good P) (hp : Heap W G σ) {A : Ctx} (vs : Vars W G σ
     rw [b] at e; cases e; exact ⟨v, c⟩
   · exact hp.live _ (gd.keep _ (gd.old _ _ _ (.inl b)))
   · exact hp.live _ (gd.keep _ (gd.old _ _ _ (.inr b)))
-  · exact hp.live _ (gd.keep _ (gd.stat _ b))
+  · exact hp.live _ (gd.keep _ (gd.stat _ b.1))
+
+/-! ## Who sees what -/
+
+/-- It was there before the call: a parameter leads there, or it is in a global variable. -/
+def World.sees (W : World) (m : Bool) (b : Addr) : Prop := (∃ p, W.D p m b ∨ W.B p m b) ∨ (b.obj < W.ng ∧ SolidA W.G₀ b)
+
+/-- Somebody in `S` has it, or it was there before the call. -/
+def World.or (W : World) (S : Bool → Addr → Prop) (m : Bool) (b : Addr) : Prop := (∃ m', (m = true → m' = true) ∧ S m' b) ∨ W.sees m b
+
+theorem World.sees.old (gd : W.Good P) {m : Bool} {b : Addr} (h : W.sees m b) : b.obj < W.base := by
+  rcases h with ⟨p, h⟩ | h
+  · exact Good.obj gd h
+  · exact Nat.lt_of_lt_of_le h.1 gd.ngb
+
+/-- Roots say of a reference to what was there before how it is known. -/
+theorem dens_sees (gd : W.Good P) (vs : Vars W G σ E A) {rs : List Root} {m : Bool} {a : Addr} (d : W.dens E G rs m a) : W.base ≤ a.obj ∨ W.sees m a := by
+  obtain ⟨r, _, b, _⟩ := d
+  unfold World.at_ at b
+  split at b
+  · rename_i x _
+    have l := (List.getElem?_eq_some_iff.1 b).1
+    have l' : x < A.length := vs.len ▸ l
+    obtain ⟨o, v, e, k, _⟩ := vs.var x A[x].1 A[x].2 (by simp [l'])
+    rw [b] at e; cases e; exact .inl k
+  · exact .inr (.inl ⟨_, .inl b⟩)
+  · exact .inr (.inl ⟨_, .inr b⟩)
+  · exact .inr (.inr b)
+
+theorem sees_hurt (gd : W.Good P) (hp : Heap W G σ) {b r : Addr} {m : Bool} (hb : W.sees true b) (hr : W.sees m r) : ¬ Hurts G b r := fun h => by
+  have h' := h.old gd hp (hb.old gd)
+  rcases hr with ⟨p, hr⟩ | hr
+  · rcases hb with ⟨q, hb⟩ | hb
+    · exact gd.apart q b r hb (gd.known _ _ _ hr) h'
+    · have k := gd.known _ _ _ hr
+      exact (gd.solidK r k (by rw [h.obj]; exact hb.1)).not_hurt h'
+  · exact hr.2.not_hurt h'
+
+/-- If nobody in `S` can hurt another one, then nobody at all can: who called has seen to the rest. -/
+theorem calm_or (gd : W.Good P) (hp : Heap W G σ) {S : Bool → Addr → Prop} (cal : Calm G S) (cls : ∀ m r, S m r → W.base ≤ r.obj ∨ W.sees m r) : Calm G (W.or S) := by
+  rintro b m r (⟨m1, e1, sb⟩ | sb) (⟨m2, _, sr⟩ | sr) h
+  · rw [e1 rfl] at sb; exact cal _ _ _ sb sr h
+  · rw [e1 rfl] at sb
+    rcases cls _ _ sb with l | k
+    · have := sr.old gd; rw [h.obj] at this; omega
+    · exact sees_hurt gd hp k sr h
+  · rcases cls _ _ sr with l | k
+    · have := sb.old gd; rw [h.obj] at l; omega
+    · exact sees_hurt gd hp sb k h
+  · exact sees_hurt gd hp sb sr h
+
+theorem sees_live (gd : W.Good P) (hp : Heap W G σ) {m : Bool} {b : Addr} (h : W.sees m b) : Live G σ b := by
+  rcases h with ⟨p, h⟩ | ⟨l, h⟩
+  · exact hp.valid _ (gd.known _ _ _ h)
+  · obtain ⟨v, e⟩ := hp.live _ (gd.keep _ (gd.stat _ l))
+    obtain ⟨U, t, g, s, so⟩ := h.mono hp.ext
+    obtain ⟨U', g', f⟩ := hp.fits _ _ e
+    rw [g] at g'; cases g'
+    exact ⟨v, U, t, e, g, s, goes_solid f (hp.keep _ _ (gd.stat _ l) e) so s⟩
+
+/-- What a variable has is there, and its roots say what was there before. -/
+theorem Held.near (vs : Vars W G σ E A) {m : Bool} {r : Addr} (h : Held σ E A m r) : Live G σ r ∧ ∃ rs, W.dens E G rs m r := by
+  obtain ⟨x, t, rs, ls, o, v, a, e, c, k⟩ := h
+  obtain ⟨o', v', e', _, _, c', q⟩ := vs.var x t _ a
+  rw [e] at e'; cases e'; rw [c] at c'; cases c'
+  exact ⟨(q.2 m r k).2.1, rs, (q.2 m r k).1⟩
+
+theorem held_calm (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) : Calm G (W.or (Held σ E A)) :=
+  calm_or gd hp vs.calm fun _ _ h => (h.near vs).2.elim fun _ d => dens_sees gd vs d
+
+theorem or_live (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {m : Bool} {b : Addr} (h : W.or (Held σ E A) m b) : Live G σ b :=
+  h.elim (fun ⟨_, _, h⟩ => (h.near vs).1) (sees_live gd hp)
+
+theorem World.or.down (gd : W.Good P) {S : Bool → Addr → Prop} {m : Bool} (w : Bool) {b : Addr} (h : W.or S m b) : W.or S (w && m) b := by
+  rcases h with ⟨m', e, h⟩ | ⟨p, h⟩ | h
+  · exact .inl ⟨m', fun k => e (by simp at k; exact k.2), h⟩
+  · cases w
+    · exact .inr (.inl ⟨p, h.imp (gd.downD _ _ _) (gd.downB _ _ _)⟩)
+    · exact .inr (.inl ⟨p, by simpa using h⟩)
+  · exact .inr (.inr h)
+
+theorem World.or.mono {S T : Bool → Addr → Prop} (k : ∀ m r, S m r → T m r) {m : Bool} {b : Addr} (h : W.or S m b) : W.or T m b :=
+  h.imp (fun ⟨m', e, h⟩ => ⟨m', e, k _ _ h⟩) id
+
+theorem Cover.old {ls : List Loan} {m : Bool} {r : Addr} (h : r.obj < W.base) : Cover W E G ls m r := fun l => absurd l (by omega)
+
+theorem Cover.down {ls : List Loan} {m : Bool} (w : Bool) {r : Addr} (h : Cover W E G ls m r) : Cover W E G ls (w && m) r := fun o => by
+  obtain ⟨l, U, a, b, c, d⟩ := h o
+  exact ⟨l, U, a, b, fun k => c (by simp at k; exact k.2), d⟩
+
+theorem Pre.to : ∀ {U : Ty} {l : List Step} {v : List Bool} (w : List Bool), Pre U l v → Pre U l (v ++ w) := by
+  intro U l v w h
+  fun_induction Pre U l v
+  · simp only [Pre]
+  · rename_i ih; exact ih h
+  · rename_i ih; exact ih h
+  · rename_i ih; obtain ⟨i, w', rfl, h⟩ := h; exact ⟨i, w' ++ w, by simp, ih _ h⟩
+  · exact h.elim
+
+theorem Cover.part {ls : List Loan} {m : Bool} {r c : Addr} (h : Cover W E G ls m r) (k : Part G r c) : Cover W E G ls m c := fun o => by
+  obtain ⟨w, _, _, _, rfl, _⟩ := k
+  obtain ⟨l, U, a, b, d, g, p⟩ := h o
+  exact ⟨l, U, a, b, d, g, p.to w⟩
+
+theorem elem_inj : ∀ {i j : Nat} {v w : List Bool}, elem i ++ v = elem j ++ w → i = j ∧ v = w := by
+  intro i
+  induction i with
+  | zero => intro j v w h; cases j <;> simp [elem, List.replicate_succ] at h; exact ⟨rfl, h⟩
+  | succ i ih =>
+    intro j v w h
+    cases j with
+    | zero => simp [elem, List.replicate_succ] at h
+    | succ j => have := @ih j v w (by simpa [elem, List.replicate_succ] using h); exact ⟨by omega, this.2⟩
+
+/-- Two ways that begin one way in an object meet: this is what the strict rules ask. -/
+theorem pre_meets {deep : Bool} : ∀ {U : Ty} {l k : List Step} {w : List Bool}, Pre U l w → Pre U k w → meets deep l k = true := by
+  intro U l
+  induction l generalizing U with
+  | nil => intro k w _ _; cases k <;> simp [meets]
+  | cons s l ih =>
+    intro k w a b
+    have fl := a.flat
+    cases k with
+    | nil => cases s <;> simp only [meets, fl, Bool.not_false, Bool.or_true]
+    | cons s' k =>
+      cases U with
+      | pair x y =>
+        rcases w with _ | ⟨_ | _, w⟩ <;> rcases s with (_ | _) | _ | _ <;> simp only [Pre] at a <;> rcases s' with (_ | _) | _ | _ <;> simp only [Pre] at b
+        · simpa [meets] using ih a b
+        · simpa [meets] using ih a b
+      | arr n t =>
+        cases s <;> simp only [Pre] at a
+        cases s' <;> simp only [Pre] at b
+        obtain ⟨i, v, rfl, a⟩ := a
+        obtain ⟨j, v', e, b⟩ := b
+        obtain ⟨_, rfl⟩ := elem_inj e
+        simpa [meets] using ih a b
+      | _ => cases s <;> simp only [Pre] at a
+
+/-- Whoever is not gone when a variable is used has no loan that meets it. -/
+theorem touch_keeps {A : Ctx} {x : Nat} {way : List Step} {w deep : Bool} {y : Nat} {t : Ty} {rs : List Root} {ls : List Loan}
+    (h : (touch true A (some x) way w deep)[y]? = some (t, .has rs ls)) {l : Loan} (m : l ∈ ls) (e : l.x = x) (k : (w || l.m) = true) : meets deep l.way way = false := by
+  simp only [touch, List.getElem?_map, Option.map_eq_some_iff] at h
+  obtain ⟨⟨t', s⟩, _, h⟩ := h
+  cases s with
+  | has rs' ls' =>
+    simp only [Bool.true_and] at h
+    split at h
+    · simp at h
+    · rename_i n
+      simp at h; obtain ⟨_, _, rfl⟩ := h
+      simp only [List.any_eq_true, not_exists, not_and] at n
+      have := n l m
+      cases q : meets deep l.way way
+      · rfl
+      · simp [e, k, q] at this
+  | _ => simp at h
 
 end KuCore
