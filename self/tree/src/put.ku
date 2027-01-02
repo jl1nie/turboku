@@ -673,7 +673,7 @@ fn ex(all: Shared<fr.Node>) {
             _ => {
                 if o == fr.ADDR && sy.owns { b(u8(e.val)) }
                 if o >= fr.LAND || o == fr.PAIR {
-                    ex(e.a)
+                    lefts(e)
                     e = fr.as_two(e).b
                 } else { e = e.a }
                 continue
@@ -681,6 +681,19 @@ fn ex(all: Shared<fr.Node>) {
         }
         return
     }
+}
+// What is on the left side. A long sum needs no more of the stack than a short one.
+fn lefts(e: Shared<fr.Node>) {
+    var x = e
+    var n: u16 = 0
+    while fr.has_two(x) && fr.has_two(x.a) {
+        x = x.a
+        n += 1
+        if x.op <= fr.GT { compares(x) }
+        first(x, x.op)
+    }
+    ex(x.a)
+    for k in (0..n).rev() { ex(fr.as_two(fr.left(e, k + 1)).b) }
 }
 // Who takes a variable apart that has an owner has taken what is in it.
 fn apart(s: Shared<fr.St>, from: Option<Shared<fr.Node>>) -> Option<Shared<fr.Node>> {

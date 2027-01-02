@@ -121,6 +121,14 @@ pub const VPARAM: u8 = 16
 pub const VRANGE: u8 = 32       // from lo to hi in its loop
 pub const VCAUGHT: u8 = 64      // used by a closure; when all is known, hi: its place among those
 pub const VUSED: u8 = 128       // of the last parameter of a closure: where outer variables are; of others: had a name in a chain
+// It works with two numbers.
+pub fn has_two(e: Shared<Node>) -> bool { return e.op >= EQ && e.op <= SHR }
+// The one that is n deep on the left side.
+pub fn left(e: Shared<Node>, n: u16) -> Shared<Node> {
+    var x = e
+    for i in 0..n { x = x.a }
+    return x
+}
 // A closure of the function at hand.
 pub struct Clo { next: Option<Shared<Clo>>, body: Option<Shared<St>>, all: Option<Shared<Var>>, result: Option<Shared<Var>>, env: Shared<Var>, id: u16, ret: u8, line: u16 } new unsafe mem.take
 // What ku-parse writes of all of a function. first: its first line, line: the last one; follows: it follows

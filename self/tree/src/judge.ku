@@ -924,10 +924,21 @@ fn worked(e: Shared<fr.Node>, calm: bool) -> Option<Shared<Set>> {
     }
     // Where something ends that somebody goes over was looked for when that was lent.
     if (e.op == fr.ADD || e.op == fr.SUB || e.op == fr.ELEM) && lent(e.a.ty) != 0 { return None }
-    asked(e.a)
+    // A long sum needs no more of the stack than a short one.
+    var x = e
+    var n: u16 = 0
+    while fr.has_two(x) && !((x.op == fr.ADD || x.op == fr.SUB) && (lent(x.ty) != 0 || lent(x.a.ty) != 0)) {
+        x = x.a
+        n += 1
+    }
+    if n == 0 { asked(e.a) } else { asked(x) }
+    for k in (0..n).rev() { second(fr.left(e, k)) }
+    if n == 0 { second(e) }
+    return None
+}
+fn second(e: Shared<fr.Node>) {
     // The machine looks how long it is: nobody asked for that.
     if e.op >= fr.LAND && !(e.op >= fr.CHECK && fr.is_place(fr.as_two(e).b)) { asked(fr.as_two(e).b) }
-    return None
 }
 
 // Values on their way, until all of them are there. Each gets the number of what they are for.
@@ -1218,8 +1229,17 @@ fn use_calm(e: Shared<fr.Node>) {
     }
 }
 var starts: Option<Shared<Use>>
-fn use_value(e: Shared<fr.Node>, lend: bool) {
+fn use_value(all: Shared<fr.Node>, lend: bool) {
     mem.deep()
+    var e = all
+    while fr.has_two(e) {
+        use_number(fr.as_two(e).b)
+        e = e.a
+        if sy.k(e.ty) == sy.PTR {
+            use_calm(e)
+            return
+        }
+    }
     match e.op {
         fr.CONST | fr.STR | fr.HERE => {}
         fr.LOCAL | fr.GLOB | fr.DEREF => {
