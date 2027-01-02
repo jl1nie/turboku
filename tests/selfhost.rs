@@ -453,6 +453,18 @@ fn listing(name: &str, files: &[(&str, &str)], level: u8) -> String {
         assert!(there.contains(&at), "{name} -O{level}: the one before {} has another length", k.0);
         at += source_size(std::slice::from_ref(k))
     }
+    // A function that looks for the stack does that behind all of them, and is called there.
+    let mut code = code.clone();
+    let mut at = first.unwrap() - 0x100;
+    for (_, bytes, op) in &known {
+        let n = source_size(&[(String::new(), bytes.clone(), op.clone())]);
+        if n > 2 && let Ok(shown) = u16::from_str_radix(&bytes[bytes.len().saturating_sub(4)..], 16) {
+            let to = u16::from_be_bytes([code[at + n - 2], code[at + n - 1]]);
+            let asks = |k: usize| to > 0x100 && code.get(to as usize - 0x100..to as usize - 0x100 + k + 3).is_some_and(|g| g[k] == 0x7e && g[k + 1..] == shown.to_be_bytes() && (k == 2 && g[0] == 0x8d || k == 6 && g[0] == 0x11 && g[4] == 0x25));
+            if to != shown && (asks(2) || asks(6)) { code[at + n - 2..at + n].copy_from_slice(&shown.to_be_bytes()) }
+        }
+        at += n
+    }
     let mut at = first.unwrap();
     for (line, bytes, op) in &known {
         let n = source_size(&[(String::new(), bytes.clone(), op.clone())]);
