@@ -46,7 +46,11 @@ pub const TARGETS: &[Target] = &[Target {
     kind: Kind::Board,
     start: include_str!("../targets/multicomp/start.s"),
     panic: include_str!("../targets/multicomp/panic.s"),
-    files: &[("con", include_str!("../targets/multicomp/con.ku"))],
+    files: &[
+        ("con", include_str!("../targets/multicomp/con.ku")),
+        ("heap", include_str!("../targets/multicomp/heap.ku")),
+        ("heap.s", include_str!("../targets/multicomp/heap.s")),
+    ],
 }, Target {
     // FUZIX as set up for the Multicomp board: programs have $0100-$dfff, and it wants
     // to see 1 KB left for the stack.
@@ -61,6 +65,7 @@ pub const TARGETS: &[Target] = &[Target {
     files: &[
         ("con", include_str!("../targets/fuzix/con.ku")),
         ("os", include_str!("../targets/fuzix/os.ku")),
+        ("heap", include_str!("../targets/fuzix/heap.ku")),
         ("proc", include_str!("../targets/fuzix/proc.ku")),
         ("tty", include_str!("../targets/fuzix/tty.ku")),
         ("term", include_str!("../targets/fuzix/term.ku")),

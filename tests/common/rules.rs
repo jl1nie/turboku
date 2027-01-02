@@ -31,6 +31,7 @@ pub const KINDS: &[(&str, &[&str])] = &[
     ("drop", &["what drops it"]),
     ("escape", &["outlive", "gone", "long", "ends before", "cannot put a view"]),
     ("inside", &["would lead into an enum"]),
+    ("arena", &["has to be an arena", "there is no var"]),
     ("goeson", &["goes on with the line before"]),
     ("main", &["main is written", "only called by the system"]),
     ("mark", &["an own struct has no new"]),

@@ -3,7 +3,7 @@
 //! Every integer literal and every `var`/`let` without a type starts as an unknown;
 //! using it with a typed value fixes it. What is still unknown at the end of the
 //! function gets a default, so inference never crosses a function boundary.
-use crate::ast::{self, BinOp, EK, Expr, GOES_ON, Item, Lend, SK, Stmt, TK, Top, TyE, UnOp};
+use crate::ast::{Room, self, BinOp, EK, Expr, GOES_ON, Item, Lend, SK, Stmt, TK, Top, TyE, UnOp};
 use crate::ir::{self, Base, Datum, Ex, K, Op, Rel, S, V};
 use crate::{Res, err, opt};
 use std::collections::HashMap;
@@ -154,8 +154,20 @@ pub(crate) struct StructDef {
     pub node: bool,
     /// What gives the memory for them. Of an own struct: the nodes with memory from there go when
     /// a value of it goes, so it is a mark.
-    pub room: Option<usize>,
+    pub room: Option<Giver>,
     module: usize,
+}
+/// The variable with what an arena knows of a kind of node.
+fn kind_of(name: &str, variant: usize) -> String {
+    format!("{name}${variant}")
+}
+/// What gives the memory of a node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Giver {
+    /// This unsafe function.
+    Fn(usize),
+    /// The arena in this global variable.
+    Arena(usize),
 }
 /// In memory: a tag byte, then the values; the size is that of the largest variant.
 #[derive(Debug, Clone)]
@@ -167,7 +179,7 @@ pub(crate) struct EnumDef {
     pub variants: Vec<(String, Vec<Ty>)>,
     known: bool,
     pub node: bool,
-    pub room: Option<usize>,
+    pub room: Option<Giver>,
     module: usize,
 }
 #[derive(Debug, Clone)]
@@ -500,17 +512,17 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         }
         match it {
             Item::Struct { name, params, own, room, next, .. } => {
-                if let Some((_, l)) = room && !params.is_empty() {
+                if let Some(Room { line: l, .. }) = room && !params.is_empty() {
                     return err(*l, "what ends in new or from cannot have type parameters");
                 }
-                if let (Some((_, l)), Some(_), true) = (room, next, *own) {
+                if let (Some(Room { line: l, .. }), Some(_), true) = (room, next, *own) {
                     return err(*l, "an own struct that ends in from cannot have a next");
                 }
                 cx.struct_ids.insert(name.clone(), cx.structs.len());
                 cx.structs.push(StructDef { name: name.clone(), params: params.clone(), fields: vec![], known: false, own: *own, drop: None, next: None, node: room.is_some() && !own, room: None, module: top.module })
             }
             Item::Enum { name, params, common, variants, room, line } => {
-                if let Some((_, l)) = room && !params.is_empty() {
+                if let Some(Room { line: l, .. }) = room && !params.is_empty() {
                     return err(*l, "what ends in new cannot have type parameters");
                 }
                 if room.is_none() && !common.is_empty() {
@@ -589,11 +601,13 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         }
     }
     cx.funcs = cx.sigs.len();
+    // Those are known when all variables are.
+    let mut arenas = vec![];
     // `unsafe` stands in front of its name.
-    let gives = |cx: &mut Cx, r: &(String, u32)| -> Res<usize> {
-        let Some(&f) = cx.fn_ids.get(&r.0) else { return err(r.1, format!("there is no fn '{}'", r.0)) };
+    let gives = |cx: &mut Cx, r: &Room| -> Res<usize> {
+        let Some(&f) = cx.fn_ids.get(&r.name) else { return err(r.line, format!("there is no fn '{}'", r.name)) };
         cx.open += 1;
-        let y = cx.usable(f, r.1);
+        let y = cx.usable(f, r.line);
         cx.open -= 1;
         y.map(|_| f)
     };
@@ -605,28 +619,28 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             Item::Struct { name, own: true, room: Some(r), .. } => {
                 let f = gives(cx, r)?;
                 if cx.sigs[f].ret != Ty::Ptr(Rc::new(Ty::U8)) {
-                    return err(r.1, format!("'{}' has to be a fn that gives *u8, the memory that goes with a value of this", r.0));
+                    return err(r.line, format!("'{}' has to be a fn that gives *u8, the memory that goes with a value of this", r.name));
                 }
-                cx.structs[cx.struct_ids[name]].room = Some(f);
+                cx.structs[cx.struct_ids[name]].room = Some(Giver::Fn(f));
                 continue;
             }
             Item::Struct { name, room: Some(r), line, .. } => (name, r, *line, false),
             Item::Enum { name, room: Some(r), line, .. } => (name, r, *line, true),
             _ => continue,
         };
-        let f = gives(cx, r)?;
-        let s = &cx.sigs[f];
-        if s.params[..] != [Ty::Usize] || s.ret != Ty::Ptr(Rc::new(Ty::U8)) {
-            return err(r.1, format!("'{}' has to be a fn(usize) -> *u8, which gives so many bytes", r.0));
+        if r.arena {
+            arenas.push((top, name, r, is_enum));
+        } else {
+            let f = gives(cx, r)?;
+            let s = &cx.sigs[f];
+            if s.params[..] != [Ty::Usize] || s.ret != Ty::Ptr(Rc::new(Ty::U8)) {
+                return err(r.line, format!("'{}' has to be a fn(usize) -> *u8, which gives so many bytes", r.name));
+            }
+            cx.lies_in(name, is_enum, Giver::Fn(f))
         }
         let t = if is_enum { Ty::Enum(cx.enum_ids[name], Rc::default()) } else { Ty::Struct(cx.struct_ids[name], Rc::default()) };
         if cx.own(&t) {
             return err(line, "a node cannot hold what has an owner: nobody would close it when the nodes are thrown away");
-        }
-        match t {
-            Ty::Enum(i, _) => cx.enums[i].room = Some(f),
-            Ty::Struct(i, _) => cx.structs[i].room = Some(f),
-            _ => unreachable!(),
         }
     }
     for top in items {
@@ -685,6 +699,31 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             };
             cx.globals.push((name.clone(), t, *mutable, to));
             globals.push(ir::Global { name: name.clone(), size, init })
+        }
+    }
+    for (top, name, r, is_enum) in arenas {
+        *file = top.file.clone();
+        let t = if is_enum { Ty::Enum(cx.enum_ids[name], Rc::default()) } else { Ty::Struct(cx.struct_ids[name], Rc::default()) };
+        let Some(&g) = cx.global_ids.get(&r.name) else {
+            return err(r.line, match cx.fn_ids.get(&r.name) {
+                Some(_) => format!("nobody checks that the memory from '{0}' is free: write new unsafe {0}", r.name),
+                None => format!("there is no var '{}'", r.name),
+            });
+        };
+        if !matches!(cx.globals[g].1, Ty::Struct(i, _) if Some(i) == cx.comes("Arena")) || !cx.globals[g].2 {
+            return err(r.line, format!("'{}' has to be an arena: var {0}: arena.Arena", r.name));
+        }
+        cx.lies_in(name, is_enum, Giver::Arena(g));
+        // With marks each kind of node, a type and a variant, has pieces of memory of its own.
+        if cx.marks() {
+            let t2 = Ty::Struct(cx.comes("Kind").unwrap(), Rc::default());
+            let size = cx.size(&t2, r.line)?;
+            for k in 0..if let Ty::Enum(i, _) = t { cx.enums[i].variants.len() } else { 1 } {
+                let name = kind_of(name, k);
+                cx.global_ids.insert(name.clone(), cx.globals.len());
+                cx.globals.push((name.clone(), t2.clone(), true, None));
+                globals.push(ir::Global { name, size, init: None })
+            }
         }
     }
     let (mut funcs, mut wrong) = (Vec::new(), Vec::new());
@@ -1036,6 +1075,17 @@ impl Cx {
     fn error(&self) -> Option<usize> {
         self.structs.iter().position(|s| s.name == "Error" && s.module == usize::MAX)
     }
+    /// A type of the arena that comes with ku.
+    pub(crate) fn comes(&self, n: &str) -> Option<usize> {
+        self.struct_ids.get(&format!("arena.{n}")).copied()
+    }
+    /// Whether there are marks, as `arena` has it: this is the only place where that is asked.
+    fn marks(&self) -> bool {
+        matches!(self.consts.get(crate::modules::MARKS), Some(Some(CVal { v: 1, .. })))
+    }
+    fn lies_in(&mut self, name: &str, is_enum: bool, g: Giver) {
+        if is_enum { self.enums[self.enum_ids[name]].room = Some(g) } else { self.structs[self.struct_ids[name]].room = Some(g) }
+    }
     /// A function by its full name.
     fn named(&self, n: &str, line: u32) -> Res<usize> {
         match self.fn_ids.get(n) {
@@ -1124,7 +1174,8 @@ impl Cx {
     fn empty(&self, t: &Ty) -> bool {
         match t {
             Ty::Enum(i, a) => self.enums[*i].variants[0].1.iter().all(|f| self.empty(&subst(f, a))),
-            Ty::Struct(i, a) => !self.structs[*i].own && self.structs[*i].fields.iter().all(|f| self.empty(&subst(&f.1, a))),
+            // An arena without memory is one.
+            Ty::Struct(i, a) => (!self.structs[*i].own || Some(*i) == self.comes("Arena")) && self.structs[*i].fields.iter().all(|f| self.empty(&subst(&f.1, a))),
             Ty::Arr(_, t) => self.empty(t),
             Ty::Slice(..) => true,
             _ => true,
@@ -4269,7 +4320,19 @@ impl<'a> FnCx<'a> {
         let args = args.into_iter().map(|a| if !matches!(a.k, TEK::Int(_)) && (calls || !self.still(&a)) { let t = a.ty.clone(); self.fresh_var(a, t, line, &mut b) } else { a }).collect();
         let size = made(TEK::Int(self.cx.node_size(&ty, k, line)? as i64), Ty::Usize, line);
         let to = Ty::Ref(Rc::new(ty.clone()));
-        let p = made(TEK::Cast(Box::new(made(TEK::Call(room, vec![size]), Ty::Ptr(Rc::new(Ty::U8)), line))), to.clone(), line);
+        let lent = |g: usize| {
+            let t = self.cx.globals[g].1.clone();
+            made(TEK::Addr(Box::new(made(TEK::Global(g), t.clone(), line)), true), Ty::Lent(Rc::new(t), true), line)
+        };
+        let (room, size) = match room {
+            Giver::Fn(f) => (f, vec![size]),
+            Giver::Arena(g) if self.cx.marks() => {
+                let name = if let Ty::Enum(i, _) = ty { &self.cx.enums[i].name } else if let Ty::Struct(i, _) = ty { &self.cx.structs[i].name } else { unreachable!() };
+                (self.cx.named("arena.take_of", line)?, vec![lent(g), lent(self.cx.global_ids[&kind_of(name, k.unwrap_or(0))]), size])
+            }
+            Giver::Arena(g) => (self.cx.named("arena.take", line)?, vec![lent(g), size]),
+        };
+        let p = made(TEK::Cast(Box::new(made(TEK::Call(room, size), Ty::Ptr(Rc::new(Ty::U8)), line))), to.clone(), line);
         let p = self.fresh_var(p, to.clone(), line, &mut b);
         b.push(TS::Init(made(TEK::Deref(Box::new(p.clone())), ty.clone(), line), made(TEK::Make(k, args), ty, line)));
         Ok(made(TEK::Do(b, Box::new(p)), to, line))

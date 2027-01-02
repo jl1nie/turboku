@@ -1,0 +1,169 @@
+# 28.1 型の後ろに、アリーナの名前を書く
+= 6
+use arena
+var trees: arena.Arena
+struct N { v: u16, next: Option<Shared<N>> } new trees
+fn main() { arena.start(&mut trees, 500)
+ let a = new N(1, Some(new N(2, Some(new N(3, None)))))
+ var s: u16 = 0
+ for n in Some(a).follow(|n| n.next) { s += n.v }
+ print("{s}") }
+# 28.3 値を全部求めてから、場所をもらって書く
+= ba3
+use arena
+var trees: arena.Arena
+struct T { a: []u8, b: []u8, k: u8 } new trees
+fn main() { arena.start(&mut trees, 500)
+ let m = arena.mark(&mut trees)
+ var t = new T("a", "b", 2)
+ arena.stay(m)
+ t = new T(t.b, t.a, t.k + 1)
+ print("{t.a}{t.b}{t.k}") }
+# 28 印を戻すと、場所は同じ種類のノードに使い回す
+= 1000
+use arena
+var trees: arena.Arena
+struct N { v: u16 } new trees
+fn main() { arena.start(&mut trees, 200)
+ var s: u16 = 0
+ for i in 0..1000 { let m = arena.mark(&mut trees)
+  let a = new N(1)
+  s += a.v }
+ print("{s}") }
+# 28 グローバル変数に残した `Shared` からは、同じ種類の新しいノードが見える
+= true 7
+use arena
+var trees: arena.Arena
+enum Ex { Num(u16), Neg(Shared<Ex>) } new trees
+var old: Option<Shared<Ex>>
+fn make(n: u16) { old = Some(new Num(n)) }
+fn other(n: u16) -> Shared<Ex> { return new Num(n) }
+fn main() { arena.start(&mut trees, 500)
+ let m = arena.mark(&mut trees)
+ make(3)
+ arena.back(m)
+ let k = other(7)
+ if let Some(o) = old { if let Num(n) = o { print("{o == k} {n}") } } }
+# 28 別のバリアントの場所には入らない
+= 3
+use arena
+var trees: arena.Arena
+enum Ex { Num(u16), Neg(Shared<Ex>) } new trees
+var old: Option<Shared<Ex>>
+fn make(n: u16) { old = Some(new Num(n)) }
+fn neg(e: Shared<Ex>) -> Shared<Ex> { return new Neg(e) }
+fn main() { arena.start(&mut trees, 500)
+ let one = new Num(1)
+ let m = arena.mark(&mut trees)
+ make(3)
+ arena.back(m)
+ let _ = neg(one)
+ if let Some(o) = old { match o { Num(n) => print("{n}"), Neg(_) => print("neg") } } }
+# 28 `ref` を持っている間に場所が使い回されても、型は変わらない
+= 9
+use arena
+var trees: arena.Arena
+enum Ex { Num(u16), Neg(Shared<Ex>) } new trees
+var old: Option<Shared<Ex>>
+fn again(e: Shared<Ex>) { let _ = new Neg(e) }
+fn start(e: Shared<Ex>) { let m = arena.mark(&mut trees)
+ old = Some(new Neg(e))
+ arena.back(m) }
+fn main() { arena.start(&mut trees, 500)
+ let nine = new Num(9)
+ start(new Num(1))
+ if let Some(o) = old { if let Neg(ref c) = o { again(nine)
+   if let Num(n) = c.* { print("{n}") } } } }
+# 28 印は、どの順に戻してもよい
+= 2
+use arena
+var trees: arena.Arena
+struct N { v: u16 } new trees
+fn main() { arena.start(&mut trees, 500)
+ let a = arena.mark(&mut trees)
+ let b = arena.mark(&mut trees)
+ arena.back(a)
+ arena.back(b)
+ print("{(new N(2)).v}") }
+# 28 整数と文字列は、ノードと重ならない
+= 5 abc
+use arena
+var trees: arena.Arena
+struct N { v: u16 } new trees
+var s: []u8 = ""
+fn keep() { let m = arena.mark(&mut trees)
+ s = arena.text(&mut trees, "abc") }
+fn main() { arena.start(&mut trees, 500)
+ keep()
+ let n = new N(5)
+ print("{n.v} {s}") }
+# 28 場所がなければ止まる
+= out of memory in the arena\n [255]
+use arena
+var trees: arena.Arena
+struct N { v: u16 } new trees
+fn main() { arena.start(&mut trees, 100)
+ for i in 0..100 { let _ = new N(i) } }
+# 28 1つの関数の中で、印がなくなった後に使うのは誤り
+! 7 borrow
+use arena
+var trees: arena.Arena
+struct N { v: u16 } new trees
+fn main() { arena.start(&mut trees, 100)
+ print("")
+ let m = arena.mark(&mut trees)
+ let a = new N(1)
+ arena.back(m)
+ print("{a.v}") }
+# 28 全部を分け直すのと、自分の配列を渡すのは `unsafe`
+! 4 unsafe
+use arena
+var trees: arena.Arena
+struct N { v: u16 } new trees
+fn main() { arena.anew(&mut trees, 0, 0) }
+! 5 unsafe
+use arena
+var trees: arena.Arena
+var room: [100]u8
+struct N { v: u16 } new trees
+fn main() { arena.give(&mut trees, &mut room) }
+# 28 ある所から後を、`unsafe` で全部返す
+= 5000 5001 7
+use arena
+var trees: arena.Arena
+struct A { v: u16 } new trees
+struct B { v: u16, w: u16 } new trees
+fn main() { arena.start(&mut trees, 100)
+ let keep = new A(7)
+ let low = arena.low(&trees)
+ let high = arena.high(&trees)
+ var s: u16 = 0
+ for i in 0..1000 {
+  for j in 0..5 { let b = new B(0, 1)
+   s += b.w }
+  let _ = arena.bytes(&mut trees, 20)
+  let a = new A(i)
+  if i == 999 { print("{s} ") }
+  s += a.v - i
+  // Nobody uses a and b any more.
+  unsafe { arena.anew(&mut trees, low, high) } }
+ let c = new A(s + 1)
+ print("{c.v} {keep.v}") }
+# 28 印がある時に `anew` をしても、残った印は何も壊さない
+= 7 9
+use arena
+var trees: arena.Arena
+struct A { v: u16 } new trees
+struct B { v: u16, w: u16 } new trees
+var keep: Option<arena.Mark>
+fn main() { arena.start(&mut trees, 300)
+ let low = arena.low(&trees)
+ let high = arena.high(&trees)
+ keep = Some(arena.mark(&mut trees))
+ let _ = new A(1)
+ let _ = new B(1, 2)
+ // Nobody uses them any more.
+ unsafe { arena.anew(&mut trees, low, high) }
+ let b = new B(7, 9)
+ keep = None
+ print("{b.v} {b.w}") }

@@ -1,0 +1,13 @@
+// What is behind the variables, for `arena.start`.
+unsafe extern fn first() -> usize
+var used: usize
+
+// Where n bytes begin that nobody has. 512 bytes stay for the stack at least.
+pub fn more(n: usize) -> usize {
+    var here: u8 = 0
+    let p = unsafe { first() } + used
+    let end = (&here) as usize - 512
+    if end < p || end - p < n { panic("out of memory") }
+    used += n
+    return p
+}

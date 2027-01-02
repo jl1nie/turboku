@@ -232,6 +232,9 @@ class Fn:
         t = s.c.ty(s.vars[v][2], ptr=s.ptr.get(v))
         return ('slice', 1, t[2]) if v in s.written else t
     def ety(s, e):
+        if name(K(e)) == 'Deref' and name(T(x := args(K(e))[0])) == 'Lent':
+            t = s.ety(x)
+            if t[0] == 'ref': return t[2]
         if name(K(e)) == 'Field' and s.c.is_node(T(args(K(e))[0])): return s.c.common(T(args(K(e))[0]))[int(args(K(e))[1])]
         if name(K(e)) == 'Field' and name(T(args(K(e))[0])) == 'Struct':
             # As it is declared: behind an `&` the tree says `[]T` of a `[]mut T`.
@@ -820,7 +823,7 @@ class Fn:
     def named(s, u, binds, body, env, fs, whole=False):
         """How a variant of `fs` values is looked at, and the arm with its names; the new variable has what it holds, or where that is."""
         y = env.d; env = env.new(); bs = [(int(v), int(i)) for v, i in binds]
-        by = [s.vty(v) for v, _ in bs]; lent = [name(s.vars[v][2]) == 'Lent' for v, _ in bs]
+        by = [s.vty(v) for v, _ in bs]; lent = [name(s.vars[v][4]) != 'No' for v, _ in bs]
         # A variable with an owner that gives none of it away keeps it.
         ref = any(lent) or not bs and not copies(u) or whole and not any(owns(t) for t in by)
         if owns(u) and not ref:

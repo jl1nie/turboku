@@ -1,38 +1,32 @@
-// A table from names to a number of the program's own, like the place of a symbol.
-// Names are never taken out one by one; they go when their arena does.
+// A table from names to a number of the program's own, like the place of a symbol. The names are nodes
+// in an arena of their own; they go when that is shared out anew.
 use arena
 use str
 
-pub struct Name { next: Option<*Name>, value: u16, text: []u8 }
-pub struct Names { heads: []mut Option<*Name>, room: arena.Arena }
+pub var all: arena.Arena
+pub struct Name { next: Option<Shared<Name>>, value: u16, text: []u8 } new all
+pub struct Names { heads: []mut Option<Shared<Name>> }
 
 // `heads` has 1, 2, 4, 8 ... 256 places; more of them make looking up faster.
-pub unsafe fn new(heads: []mut Option<*Name>, room: arena.Arena) -> Names {
+pub fn new(heads: []mut Option<Shared<Name>>) -> Names {
     for h in &mut heads { h.* = None }
-    return Names(heads, room)
+    return Names(heads)
 }
-fn place(t: &Names, s: []u8) -> *Option<*Name> {
+fn place(t: &Names, s: []u8) -> usize {
     var h: u8 = 0
     for c in s { h = h * 2 + h + c }
-    return &t.heads[usize(h) & (t.heads.len - 1)] as *Option<*Name>
-}
-fn look(first: Option<*Name>, s: []u8) -> Option<*Name> {
-    var rest = first
-    while let Some(p) = rest && unsafe { !str.eq(p.text, s) } { unsafe { rest = p.next } }
-    return rest
+    return usize(h) & (t.heads.len - 1)
 }
 // The name with this text.
-pub unsafe fn find(t: &Names, s: []u8) -> Option<*Name> { return unsafe { look(place(t, s).*, s) } }
-// The same, put in with value 0 if it is new. None when the memory is used up.
-pub unsafe fn put(t: &mut Names, s: []u8) -> Option<*Name> {
-    let at = place(t, s)
-    let old = unsafe { look(at.*, s) }
-    if old != None { return old }
-    if arena.left(&t.room) < sizeof(Name) + s.len { return None }
-    let n = arena.take(&mut t.room, sizeof(Name)) as *Name
-    unsafe {
-        n.* = Name(at.*, 0, arena.text(&mut t.room, s))
-        at.* = Some(n)
-    }
-    return Some(n)
+pub fn find(t: &Names, s: []u8) -> Option<Shared<Name>> {
+    for n in t.heads[place(t, s)].follow(|n| n.next) { if str.eq(n.text, s) { return Some(n) } }
+    return None
+}
+// The same, put in with value 0 if it is new.
+pub fn put(t: &mut Names, s: []u8) -> Shared<Name> {
+    if let Some(n) = find(t, s) { return n }
+    let i = place(t, s)
+    let n = new Name(t.heads[i], 0, arena.text(&mut all, s))
+    t.heads[i] = Some(n)
+    return n
 }

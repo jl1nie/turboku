@@ -12,7 +12,7 @@ use super::origin::{Of, Spot};
 use super::trace::{Root, Step};
 use crate::Error;
 use crate::ir::V;
-use crate::sema::Cx;
+use crate::sema::{Cx, Giver, Ty};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
@@ -85,7 +85,7 @@ pub(crate) struct Past {
     /// Which call got it, if it did not go by itself.
     pub by: Option<usize>,
     /// What gave the memory of the node, and of all that its fields lead to by their types.
-    pub givers: Vec<usize>,
+    pub givers: Vec<Giver>,
     /// It was given by this one: that may be a view of something else.
     pub shown: Option<Callee>,
 }
@@ -305,7 +305,16 @@ pub(crate) fn check(cx: &Cx) -> Vec<Error> {
         if p.shown.is_some_and(|c| !k.shows([&Of::Given(c)]).2) {
             continue;
         }
-        if p.givers.iter().any(|g| { let all = by_fn(*g); all.is.contains(&s.room.unwrap()) && !arenas.is_disjoint(&all.changes()) }) {
+        // Which arena a mark is of is said by what it was made with. If that is no variable, it may be any.
+        let any = !arenas.iter().any(|g| matches!(cx.globals[*g].1, Ty::Struct(i, _) if Some(i) == cx.comes("Arena")));
+        if p.givers.iter().any(|g| match (s.room, g) {
+            (None, Giver::Arena(g)) => any || arenas.contains(g),
+            (Some(Giver::Fn(f)), Giver::Fn(g)) => {
+                let all = by_fn(*g);
+                all.is.contains(&f) && !arenas.is_disjoint(&all.changes())
+            }
+            (None | Some(Giver::Arena(_)), Giver::Fn(_)) | (Some(_), Giver::Arena(_)) => false,
+        }) {
             tell(&p.file, p.line, p.text.clone())
         }
     }

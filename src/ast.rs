@@ -179,13 +179,21 @@ pub struct Top {
     /// In a file that comes with ku, and nobody uses it: what is wrong with it does not matter.
     pub idle: bool,
 }
+/// Where the memory of a node comes from, or what goes with a value of an own struct.
+#[derive(Debug, Clone)]
+pub struct Room {
+    pub name: String,
+    /// It is the variable of an arena; otherwise an unsafe function.
+    pub arena: bool,
+    pub line: u32,
+}
 #[derive(Debug, Clone)]
 pub enum Item {
     Func(Func),
     Global { name: String, mutable: bool, ty: Option<TyE>, init: Option<Expr>, line: u32 },
     Const { name: String, ty: Option<TyE>, val: Expr, line: u32 },
-    Struct { name: String, own: bool, params: Vec<String>, fields: Vec<(String, TyE)>, drop: Option<(String, u32)>, next: Option<(String, u32)>, room: Option<(String, u32)>, line: u32 },
+    Struct { name: String, own: bool, params: Vec<String>, fields: Vec<(String, TyE)>, drop: Option<(String, u32)>, next: Option<(String, u32)>, room: Option<Room>, line: u32 },
     /// `common`: fields that all variants have, before their own values. `room`: what gives the
     /// memory for a node.
-    Enum { name: String, params: Vec<String>, common: Vec<(String, TyE)>, variants: Vec<(String, Vec<TyE>, u32)>, room: Option<(String, u32)>, line: u32 },
+    Enum { name: String, params: Vec<String>, common: Vec<(String, TyE)>, variants: Vec<(String, Vec<TyE>, u32)>, room: Option<Room>, line: u32 },
 }

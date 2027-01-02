@@ -302,9 +302,9 @@ impl P {
         }
         err(line, format!("expected fn, var, let, const, struct or enum, found {}", self.show()))
     }
-    /// `new take`: values of this type are nodes, and that function gives the memory. With `from`,
-    /// the memory that it gave goes back with the value.
-    fn room(&mut self, word: &str) -> Res<Option<(String, u32)>> {
+    /// `new trees`: values of this type are nodes, which lie in that arena. `new unsafe take`: that function gives
+    /// the memory. With `from`, the memory that it gave goes back with the value.
+    fn room(&mut self, word: &str) -> Res<Option<Room>> {
         if !matches!(self.peek(), T::Id(s) if s == word) {
             return Ok(None);
         }
@@ -315,10 +315,10 @@ impl P {
         if self.eat(".") {
             n = format!("{n}.{}", self.id()?)
         }
-        if !sure {
+        if !sure && word == "from" {
             return err(line, format!("nobody checks that the memory from '{n}' is free: write {word} unsafe {n}"));
         }
-        Ok(Some((n, line)))
+        Ok(Some(Room { name: n, arena: !sure, line }))
     }
     fn tparams(&mut self) -> Res<Vec<String>> {
         let mut v = Vec::new();

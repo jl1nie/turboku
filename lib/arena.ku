@@ -1,65 +1,184 @@
-// Memory for nodes, texts and tables, given back all at once. An arena is one piece of memory, used
-// from both ends: what stays grows up from the start (`keep`), what goes soon down from the end
-// (`take`). A program has as many arenas as it likes. In which one a node lies is said once, by the
-// function behind `new`:
+// Memory for nodes, numbers and texts, used again. An arena is a global variable. A node lies in the
+// arena that its type names:
 //
-//     struct Node { value: u16, next: Option<Shared<Node>> } new tree
 //     var trees: arena.Arena
-//     fn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }
-//     var room: [1000]u8
+//     struct Node { value: u16, next: Option<Shared<Node>> } new trees
 //
-//     trees = arena.new(&mut room)            // or what the system has: os.memory(1024)
+//     arena.start(&mut trees, 1000)
 //     for line in lines {
-//         let m = arena.mark(&mut trees)  // the nodes made from here on go with it, at the end
-//         ...                             // of each turn
+//         let m = arena.mark(&mut trees)  // what is made from here on goes with it, at the end of
+//         ...                             // each turn
 //     }
 //
-// Nothing may be used after its memory is given back. The compiler finds that for a `Shared` in a
-// variable; one that was put elsewhere shows what is there then. A mark may not outlive the arena
-// that it is of; for one in a global variable that cannot happen.
-pub struct Arena { low: usize, high: usize }
-// One before that is given nothing yet has no room at all.
-pub unsafe fn new(room: []mut u8) -> Arena {
-    if room.len == 0 { return Arena(0, 0) }
-    let p = (&room[0]) as usize
-    return Arena(p, p + room.len)
+// Nodes come down from the end, one behind the other; numbers and texts grow up from the start. While
+// a mark is held each kind of node, which is a type and a variant, has pieces of memory of its own.
+// What goes with a mark is given to nodes of the same kind only, so a `Shared` that somebody still has
+// never leads to something else than it says.
+use heap
+
+// Whether the program has a mark at all: the compiler puts false here if `arena.mark` is nowhere in it.
+// Then nothing below asks for what only marks need.
+const MARKS: bool = true
+
+pub own struct Arena {
+    low: usize                  // numbers up to here
+    most: usize                 // that far they ever came: nodes never go below
+    high: usize                 // nodes from here on
+    open: u8                    // how many marks there are
+    log: Option<*Was>           // what they bring back, the newest first
+    spare: Option<*Was>         // places for more of these
+    kinds: Option<*Kind>        // those that have pieces
+} drop gone
+fn gone(a: Arena) { let Arena(_, _, _, _, _, _, _) = a }
+
+// Of a kind of node: the next free place, the end of that piece, where the next piece is told, the mark
+// in which this changed last, and another kind. The compiler makes one for each, all zeros.
+pub struct Kind { next: usize, end: usize, under: u8, more: Option<*Kind> }
+pub struct Was { more: Option<*Was>, kind: *Kind, next: usize, end: usize, under: u8, mark: u8 }
+
+// n bytes of what the system has. Once; see `give` for memory of your own.
+pub fn start(a: &mut Arena, n: usize) {
+    if a.high != 0 { panic("the arena has its memory") }
+    let p = heap.more(n)
+    a.low = p
+    a.most = p
+    a.high = p + n
 }
-// How many bytes are free.
-pub fn left(a: &Arena) -> usize { return a.high - a.low }
-// n bytes, of which nothing is set. Without room for them the program stops; see `left`.
+pub unsafe fn give(a: &mut Arena, room: []mut u8) {
+    if room.len == 0 { return }
+    let p = (&room[0]) as usize
+    a.low = p
+    a.most = p
+    a.high = p + room.len
+}
+// How many bytes nobody has had yet.
+pub fn left(a: &Arena) -> usize { return a.high - if MARKS { a.most } else { a.low } }
+
+// ---- what `new` calls ----
+// In a program without `mark`, and for memory that is used in another way.
 pub fn take(a: &mut Arena, n: usize) -> *u8 {
-    if n > a.high - a.low { full() }
+    if n > left(a) { full() }
     a.high -= n
     return a.high as *u8
 }
-pub fn keep(a: &mut Arena, n: usize) -> *u8 {
-    if n > a.high - a.low { full() }
-    let p = a.low
-    a.low = p + n
+// In one with `mark`. k: only ever that of this kind and this arena; n: always the same for it.
+pub unsafe fn take_of(a: &mut Arena, k: &mut Kind, n: usize) -> *u8 {
+    let p = k.next
+    if p != k.end {
+        if k.under != a.open { note(a, k) }
+        k.next = p + n
+        return p as *u8
+    }
+    return slow(a, k, n)
+}
+// Called through here it is never put in place, which would make the way above longer.
+var slow: fn(&mut Arena, &mut Kind, usize) -> *u8 = more
+fn more(a: &mut Arena, k: &mut Kind, n: usize) -> *u8 {
+    var p: usize = 0
+    if k.end != 0 { p = unsafe { (k.end as *usize).* } }
+    let all = if n < 32 { n * 4 } else { n }
+    if p == 0 {
+        if a.open == 0 { return take(a, n) }
+        p = take(a, all + 2) as usize
+        unsafe { ((p + all) as *usize).* = 0 }
+        if k.end != 0 { unsafe { (k.end as *usize).* = p } } else {
+            // Before the first piece there is nothing: for the marks all of it is free.
+            k.next = p
+            k.end = p + all
+            k.more = a.kinds
+            a.kinds = Some(k as *Kind)
+        }
+    }
+    if k.under != a.open { note(a, k) }
+    k.end = p + all
+    k.next = p + n
     return p as *u8
 }
+fn note(a: &mut Arena, k: &mut Kind) {
+    var w: *Was = k as *Was
+    if let Some(s) = a.spare {
+        w = s
+        a.spare = unsafe { s.more }
+    } else { w = take(a, sizeof(Was)) as *Was }
+    unsafe { w.* = Was(a.log, k as *Kind, k.next, k.end, k.under, a.open) }
+    a.log = Some(w)
+    k.under = a.open
+}
 fn full() -> ! { panic("out of memory in the arena") }
-// n bytes that were taken, and the bytes of a text, kept.
-pub unsafe fn bytes(a: &mut Arena, n: usize) -> []mut u8 from static { return unsafe { &mut take(a, n)[0..n] } }
-pub unsafe fn text(a: &mut Arena, s: []u8) -> []u8 from static {
-    let to = keep(a, s.len)
-    for i in 0..s.len { unsafe { to[i] = s[i] } }
-    return unsafe { to[0..s.len] }
+
+// ---- numbers and texts ----
+// n bytes, of which nothing is set.
+pub fn bytes(a: &mut Arena, n: usize) -> []mut u8 from static {
+    if n > a.high - a.low { full() }
+    let p = a.low as *u8
+    a.low += n
+    if MARKS && a.low > a.most { a.most = a.low }
+    return unsafe { &mut p[0..n] }
+}
+pub fn text(a: &mut Arena, s: []u8) -> []u8 from static {
+    let to = bytes(a, s.len)
+    for i in 0..s.len { to[i] = s[i] }
+    return to
 }
 
-// All that is taken from here on is given back when this goes, unless it is let stay. `from take`
-// says that nodes with memory from there go with it.
-pub own struct Mark { of: *Arena, was: usize } drop back from unsafe take
-pub unsafe fn mark(a: &mut Arena) -> Mark { return Mark(a as *Arena, a.high) }
-pub fn back(m: Mark) {
-    let Mark(a, h) = m
-    unsafe { a.high = h }
+// ---- marks ----
+// When it goes, all that was made since is free again, for the same kind each.
+pub own struct Mark { of: *Arena, at: u8, low: usize } drop back
+pub fn mark(a: &mut Arena) -> Mark {
+    if a.open == 255 { panic("too many marks") }
+    a.open += 1
+    return Mark(a as *Arena, a.open, a.low)
 }
-pub fn stay(m: Mark) { let Mark(_, _) = m }
-// The same for what is kept.
-pub own struct Kept { of: *Arena, was: usize } drop forget from unsafe keep
-pub unsafe fn kept(a: &mut Arena) -> Kept { return Kept(a as *Arena, a.low) }
-pub fn forget(k: Kept) {
-    let Kept(a, l) = k
-    unsafe { a.low = l }
+pub fn back(m: Mark) {
+    let Mark(p, at, low) = m
+    let a = unsafe { &mut p.* }
+    if low < a.low { a.low = low }
+    while let Some(w) = a.log && unsafe { w.mark } >= at {
+        unsafe {
+            let k = w.kind
+            k.next = w.next
+            k.end = w.end
+            k.under = w.under
+            a.log = w.more
+            w.more = a.spare
+        }
+        a.spare = Some(w)
+    }
+    if a.open >= at { a.open = at - 1 }
+}
+// All of it stays.
+pub fn stay(m: Mark) {
+    let Mark(p, at, _) = m
+    let a = unsafe { &mut p.* }
+    var rest = a.log
+    while let Some(w) = rest && unsafe { w.mark } >= at {
+        unsafe {
+            w.mark = at - 1
+            w.kind.under = at - 1
+            rest = w.more
+        }
+    }
+    if a.open >= at { a.open = at - 1 }
+}
+
+// ---- sharing out anew ----
+// Where the numbers end and where the nodes begin now.
+pub fn low(a: &Arena) -> usize { return a.low }
+pub fn high(a: &Arena) -> usize { return a.high }
+// Gives back all that was made since `low` and `high` were these, for whatever comes next, and ends all
+// marks. The promise: nobody uses any of it any more.
+pub unsafe fn anew(a: &mut Arena, low: usize, high: usize) {
+    a.low = low
+    a.high = high
+    if !MARKS { return }
+    a.most = low
+    a.open = 0
+    a.log = None
+    a.spare = None
+    while let Some(k) = a.kinds {
+        unsafe {
+            a.kinds = k.more
+            k.* = Kind(0, 0, 0, None)
+        }
+    }
 }

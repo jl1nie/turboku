@@ -1,5 +1,5 @@
 //! What a type says of its values. Nothing here looks at a program.
-use crate::sema::{Cx, Ty, subst};
+use crate::sema::{Cx, Giver, Ty, subst};
 use crate::{Res, ast, err};
 use std::collections::BTreeSet;
 
@@ -70,9 +70,13 @@ pub(crate) fn drops(cx: &Cx, t: &Ty, out: &mut Vec<usize>) -> bool {
     }
     some
 }
+/// That of `arena`, or one that says by `from` which memory goes with it.
+fn is_mark(cx: &Cx, i: usize) -> bool {
+    cx.structs[i].own && (cx.structs[i].room.is_some() || Some(i) == cx.comes("Mark"))
+}
 /// Whether this is a mark; gives its type.
 pub(crate) fn mark(cx: &Cx, t: &Ty) -> Option<usize> {
-    if let Ty::Struct(i, _) = t && cx.structs[*i].own && cx.structs[*i].room.is_some() { Some(*i) } else { None }
+    if let Ty::Struct(i, _) = t && is_mark(cx, *i) { Some(*i) } else { None }
 }
 /// The type of the mark that is in it, if there is one.
 pub(crate) fn has_mark(cx: &Cx, t: &Ty) -> Option<usize> {
@@ -80,7 +84,8 @@ pub(crate) fn has_mark(cx: &Cx, t: &Ty) -> Option<usize> {
 }
 /// The functions that arenas are named by: who gives the memory that goes with a mark, and who takes it back.
 pub(crate) fn rooms(cx: &Cx) -> BTreeSet<usize> {
-    cx.structs.iter().filter(|s| s.own && s.room.is_some()).flat_map(|s| [s.room, s.drop]).flatten().collect()
+    let room = |i: usize| if let Some(Giver::Fn(f)) = cx.structs[i].room { Some(f) } else { None };
+    (0..cx.structs.len()).filter(|i| is_mark(cx, *i)).flat_map(|i| [room(i), cx.structs[i].drop]).flatten().collect()
 }
 /// Whether a `Shared` is in it.
 pub(crate) fn shares(cx: &Cx, t: &Ty) -> bool {
@@ -92,7 +97,7 @@ pub(crate) const ANY: usize = usize::MAX;
 fn node_of(t: &Ty) -> Option<usize> {
     if let Ty::Struct(i, _) = t { Some(i * 2) } else if let Ty::Enum(i, _) = t { Some(i * 2 + 1) } else { None }
 }
-pub(crate) fn room(cx: &Cx, node: usize) -> Option<usize> {
+pub(crate) fn room(cx: &Cx, node: usize) -> Option<Giver> {
     if node.is_multiple_of(2) { cx.structs[node / 2].room } else { cx.enums[node / 2].room }
 }
 /// The nodes that a ref leads to.
@@ -105,8 +110,8 @@ pub(crate) fn giver(cx: &Cx, t: &Ty) -> Option<usize> {
     of.filter(|n| room(cx, *n).is_some())
 }
 /// What gave the memory of a node of this type, and of all nodes that one leads to by the types of its fields.
-pub(crate) fn givers(cx: &Cx, node: usize) -> Vec<usize> {
-    fn go(cx: &Cx, t: &Ty, seen: &mut Vec<Ty>, out: &mut BTreeSet<usize>) {
+pub(crate) fn givers(cx: &Cx, node: usize) -> Vec<Giver> {
+    fn go(cx: &Cx, t: &Ty, seen: &mut Vec<Ty>, out: &mut BTreeSet<Giver>) {
         if let Ty::Ref(t) | Ty::Slice(t, _) = t {
             return go(cx, t, seen, out);
         }

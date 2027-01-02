@@ -208,6 +208,13 @@ pub fn join(mods: &[Module]) -> Res<Vec<Top>> {
         names.insert(&m.name, own);
     }
     idle(&mut out, &said);
+    // Whether there are marks is said in one place, by which `new` goes as well (`sema`, `new_node`).
+    let marks = out.iter().any(|t| !t.idle && name(&t.item).0 == "arena.mark");
+    for t in &mut out {
+        if let Item::Const { name, val, .. } = &mut t.item && name == MARKS {
+            val.k = EK::Bool(marks)
+        }
+    }
     Error::all(wrong.into_iter().filter(|w| !out[w.0].idle).map(|w| w.1).collect())?;
     Ok(out)
 }
@@ -229,6 +236,8 @@ fn idle(all: &mut [Top], said: &[Vec<String>]) {
         }
     }
 }
+/// Whether the program has marks: what an arena does for them costs room and time.
+pub(crate) const MARKS: &str = "arena.MARKS";
 /// What `print` and `format` call: see `sema::shown`.
 const WRITES: [&str; 11] = ["con.write", "con.putc", "con.putn", "fmt.add", "fmt.digits", "fmt.end", "fmt.fill", "fmt.long", "fmt.one", "fmt.yes", "str.from"];
 struct Names2<'a> {
@@ -338,9 +347,13 @@ impl Names2<'_> {
             }
         }
     }
-    /// The function that gives memory for nodes, of this file or another one.
-    fn room(&self, r: &mut Option<(String, u32)>) -> Res<()> {
-        let Some((n, line)) = r else { return Ok(()) };
+    /// The arena that nodes lie in, or the function that gives memory for them, of this file or another one.
+    fn room(&self, r: &mut Option<Room>) -> Res<()> {
+        let Some(Room { name: n, arena, line }) = r else { return Ok(()) };
+        // What `new` calls and needs then is named nowhere.
+        if *arena {
+            self.said.borrow_mut().extend(["arena.take", "arena.take_of"].map(String::from))
+        }
         if let Some((m, x)) = n.split_once('.') {
             if !self.uses.contains(&m) {
                 return err(*line, format!("'{m}' is not a file used here; write 'use {m}' at the top"));
@@ -349,7 +362,7 @@ impl Names2<'_> {
         } else if self.own.contains_key(n.as_str()) {
             *n = self.full(n)
         } else {
-            return err(*line, format!("there is no fn '{n}' in this file"));
+            return err(*line, format!("there is no {} '{n}' in this file", if *arena { "var" } else { "fn" }));
         }
         Ok(())
     }

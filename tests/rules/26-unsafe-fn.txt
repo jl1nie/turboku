@@ -125,26 +125,33 @@ pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
 ! 4 unsafe
 use arena
 var room: [90]u8
-fn main() {
- let a = arena.new(&mut room) }
-! 3 unsafe
+var a: arena.Arena
+fn main() { arena.give(&mut a, room[..]) }
+! 4 unsafe
 use arena
-fn main() { var a = arena.Arena(0x200, 0xd000)
- let t = arena.text(&mut a, "x") }
-! 3 unsafe
+var a: arena.Arena
+fn main() { arena.start(&mut a, 90)
+ arena.anew(&mut a, arena.low(&a), arena.high(&a)) }
+! 3 private
 use arena
-fn main() { var a = arena.Arena(0x200, 0xd000)
- let m = arena.mark(&mut a) }
-! 3 unsafe
+var a: arena.Arena
+fn main() { a.high = 0xd000 }
+= ok
 use arena
-fn main() { var a = arena.Arena(0x200, 0xd000)
- let b = arena.bytes(&mut a, 4) }
-! 5 unsafe
-use arena
-use names
-var heads: [1]Option<*names.Name>
-fn main() { var t = names.Names(&mut heads, arena.Arena(0x200, 0xd000))
- names.put(&mut t, "x") }
+var room: [90]u8
+var a: arena.Arena
+struct N { n: u16 } new a
+fn main() { unsafe { arena.give(&mut a, &mut room) }
+ let n = new N(4)
+ if n.n == 4 && arena.left(&a) == 88 { print("ok") } }
+# 28 `new` の後ろは、アリーナのグローバル変数
+! 2 arena
+var a: u16
+struct N { n: u16 } new a
+fn main() { }
+! 1 arena
+struct N { n: u16 } new b
+fn main() { }
 = abab
 use mem
 var a: [4]u8 = "ab  "
