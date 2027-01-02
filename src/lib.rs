@@ -178,7 +178,10 @@ pub fn kit68(to: &std::path::Path) -> Result<(), String> {
         let p = project::Project::open_for(&to.join("self").join(d), Some(t))?;
         std::fs::write(to.join(n), p.made(&codegen::Options::default())?.bytes()).map_err(bad)?
     }
-    for d in ["self/lib", "targets/netbsd", "lib"] {
+    for (n, text) in t.files.iter().filter(|f| !f.0.ends_with(".s")) {
+        std::fs::write(to.join("lib").join(format!("{n}.ku")), text).map_err(bad)?
+    }
+    for d in ["self/lib", "lib"] {
         for e in std::fs::read_dir(home.join(d)).map_err(bad)? {
             let p = e.map_err(bad)?.path();
             if p.extension().is_some_and(|e| e == "ku") {
