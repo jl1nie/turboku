@@ -205,7 +205,7 @@ def World.at_ (W : World) (E : Env) (r : At) (m : Bool) (a : Addr) : Prop :=
   | .stat => a.obj < W.ng ∧ SolidA W.G₀ a
 
 def World.root (W : World) (E : Env) (G : Tys) (r : Root) (m : Bool) (a : Addr) : Prop :=
-  W.at_ E r.at_ m a ∧ (r.deep = false → FlatA G a ∨ r.at_ = .stat ∧ m = false)
+  W.at_ E r.at_ m a ∧ (r.deep = false → FlatA G a ∨ r.at_ = .stat ∧ m = false) ∧ (r.w = false → m = true → FlatA G a)
 
 /-- One of the roots leads there; `m`: by a way that can be written. -/
 def World.dens (W : World) (E : Env) (G : Tys) (rs : List Root) (m : Bool) (a : Addr) : Prop := ∃ r, r ∈ rs ∧ W.root E G r m a
@@ -220,7 +220,7 @@ def World.lie (W : World) (E : Env) (r : At) (m : Bool) (a : Addr) : Prop :=
   | .stat => a.obj < W.ng
 
 def World.lies (W : World) (E : Env) (G : Tys) (rs : List Root) (m : Bool) (a : Addr) : Prop :=
-  ∃ r, r ∈ rs ∧ W.lie E r.at_ m a ∧ (r.deep = false → FlatA G a ∨ r.at_ = .stat ∧ m = false)
+  ∃ r, r ∈ rs ∧ W.lie E r.at_ m a ∧ (r.deep = false → FlatA G a ∨ r.at_ = .stat ∧ m = false) ∧ (r.w = false → m = true → FlatA G a)
 
 /-- A reference to something in a variable of this function is there by one of the loans. -/
 def Cover (W : World) (E : Env) (G : Tys) (ls : List Loan) (m : Bool) (r : Addr) : Prop :=
@@ -255,7 +255,7 @@ abbrev Ext (G G' : Tys) : Prop := ∀ o U, G o = some U → G' o = some U
 theorem World.dens.mono {W : World} {E E' : Env} {G G' : Tys} {rs rs' : List Root} {m : Bool} {a : Addr} (hE : ∀ (x o : Nat), E[x]? = some o → E'[x]? = some o) (hG : Ext G G')
     (hr : ∀ r, r ∈ rs → r ∈ rs') : W.dens E G rs m a → W.dens E' G' rs' m a := by
   rintro ⟨r, m, k, d⟩
-  refine ⟨r, hr r m, ?_, fun h => (d h).imp (·.mono hG) id⟩
+  refine ⟨r, hr r m, ?_, fun h => (d.1 h).imp (·.mono hG) id, fun h e => (d.2 h e).mono hG⟩
   unfold World.at_ at *
   split at k <;> simp_all
 
@@ -421,7 +421,26 @@ variable {W : World} {E : Env} {G : Tys}
 
 theorem dens_flat {rs : List Root} {m : Bool} {a : Addr} (h : W.dens E G rs m a) (f : FlatA G a) : W.dens E G (flat rs) m a := by
   obtain ⟨r, mem, k, _⟩ := h
-  exact ⟨{ r with deep := false }, List.mem_map.2 ⟨r, mem, rfl⟩, k, fun _ => .inl f⟩
+  exact ⟨{ r with deep := false, w := false }, List.mem_map.2 ⟨r, mem, rfl⟩, k, fun _ => .inl f, fun _ _ => f⟩
+
+/-- What leads nowhere else. -/
+theorem dens_within {rs qs : List Root} {m : Bool} {a : Addr} (h : within rs qs = true) (d : W.dens E G rs m a) : W.dens E G qs m a := by
+  obtain ⟨r, mem, k, l⟩ := d
+  obtain ⟨q, mq, e⟩ := List.any_eq_true.1 (List.all_eq_true.1 h r mem)
+  simp only [Bool.and_eq_true, beq_iff_eq] at e
+  obtain ⟨⟨e, dd⟩, ww⟩ := e
+  exact ⟨q, mq, e ▸ k, fun z => e ▸ l.1 (by simpa [z] using dd), fun z => l.2 (by simpa [z] using ww)⟩
+
+/-- It is looked at, or there are no references. -/
+theorem root_calm {q : Root} {m : Bool} {a : Addr} (h : W.root E G q m a) (c : m = false ∨ FlatA G a) : W.root E G q.calm m a := by
+  obtain ⟨k, l⟩ := h
+  have w : m = true → FlatA G a := fun e => c.resolve_left (by simp [e])
+  unfold Root.calm
+  split
+  · rename_i e
+    simp only [beq_iff_eq] at e; rw [e] at k
+    exact ⟨k, fun _ => c.elim (fun x => .inr ⟨rfl, x⟩) .inl, fun _ => w⟩
+  · exact ⟨k, l.1, fun _ => w⟩
 
 theorem dens_ofVal {t : Ty} {v : Val} {rs : List Root} {m : Bool} {r : Addr} (f : Fits G v t) (h : v.has m r) (d : W.dens E G rs m r) : W.dens E G (ofVal t rs) m r := by
   unfold ofVal
@@ -433,12 +452,7 @@ theorem dens_ofVal {t : Ty} {v : Val} {rs : List Root} {m : Bool} {r : Addr} (f 
       · exact d
       · rename_i n
         obtain ⟨q, mem, k, l⟩ := d
-        refine ⟨_, List.mem_map.2 ⟨q, mem, rfl⟩, ?_⟩
-        split
-        · rename_i e
-          simp only [beq_iff_eq] at e; rw [e] at k
-          exact ⟨k, fun _ => (f.calm (by simpa using n) h).elim (fun x => .inr ⟨rfl, x⟩) .inl⟩
-        · exact ⟨k, l⟩
+        exact ⟨_, List.mem_map.2 ⟨q, mem, rfl⟩, root_calm ⟨k, l⟩ (f.calm (by simpa using n) h)⟩
 
 theorem not_flat_deep {a : Addr} {t : Ty} (h : Typed G a t) (p : t.plain = false) : ¬ FlatA G a := by
   rintro ⟨U, u, b, c, d⟩
@@ -453,7 +467,7 @@ theorem dens_ofPlace {t : Ty} {rs : List Root} {m : Bool} {a : Addr} (h : Typed 
     obtain ⟨r, mem, k, f⟩ := d
     refine ⟨r, List.mem_filter.2 ⟨mem, ?_⟩, k, f⟩
     cases e : r.deep
-    · rcases f e with f | ⟨f, _⟩
+    · rcases f.1 e with f | ⟨f, _⟩
       · exact absurd f (not_flat_deep h (by simpa using n))
       · simp [f]
     · rfl
@@ -502,7 +516,7 @@ theorem dens_down (gd : W.Good P) {rs : List Root} {m : Bool} (w : Bool) {a : Ad
   | true => simpa using d
   | false =>
     obtain ⟨r, mem, b, f⟩ := d
-    refine ⟨r, mem, ?_, fun e => (f e).imp id fun x => ⟨x.1, by simp⟩⟩
+    refine ⟨r, mem, ?_, fun e => (f.1 e).imp id fun x => ⟨x.1, by simp⟩, by simp⟩
     unfold World.at_ at *
     split at b
     · exact b
@@ -598,7 +612,7 @@ theorem SolidA.mono {G' : Tys} (hG : Ext G G') {a : Addr} (h : SolidA G a) : Sol
 theorem dens_to (gd : W.Good P) (hp : Old W G) {rs : List Root} {m : Bool} {a : Addr} {t u : Ty} {w : List Bool} (h : Typed G a t) (k : t.sub w = some u)
     (so : W.base ≤ a.obj ∨ t.solid w = true) (d : W.dens E G rs m a) : W.dens E G rs m (a.to w) := by
   obtain ⟨r, mem, b, f⟩ := d
-  refine ⟨r, mem, ?_, fun e => (f e).imp (·.to h k) id⟩
+  refine ⟨r, mem, ?_, fun e => (f.1 e).imp (·.to h k) id, fun e z => (f.2 e z).to h k⟩
   have part : a.obj < W.base → Part W.G₀ a (a.to w) := fun l => by
     obtain ⟨U, g, s⟩ := h
     exact Part.old gd hp l ⟨w, U, t, u, rfl, g, s, so.resolve_left (by omega), k⟩
@@ -624,18 +638,18 @@ theorem lies_ofPlace {t : Ty} {rs : List Root} {m : Bool} {a : Addr} (h : Typed 
   unfold ofPlace
   split
   · obtain ⟨U, b, c⟩ := h
-    exact ⟨{ r with deep := false }, List.mem_map.2 ⟨r, mem, rfl⟩, k, fun _ => .inl ⟨U, t, b, c, ‹_›⟩⟩
+    exact ⟨{ r with deep := false, w := false }, List.mem_map.2 ⟨r, mem, rfl⟩, k, fun _ => .inl ⟨U, t, b, c, ‹_›⟩, fun _ _ => ⟨U, t, b, c, ‹_›⟩⟩
   · rename_i n
     refine ⟨r, List.mem_filter.2 ⟨mem, ?_⟩, k, f⟩
     cases e : r.deep
-    · rcases f e with f | ⟨f, _⟩
+    · rcases f.1 e with f | ⟨f, _⟩
       · exact absurd f (not_flat_deep h (by simpa using n))
       · simp [f]
     · rfl
 
 theorem lies_to {rs : List Root} {m : Bool} {a : Addr} {t u : Ty} {w : List Bool} (h : Typed G a t) (k : t.sub w = some u) (d : W.lies E G rs m a) : W.lies E G rs m (a.to w) := by
   obtain ⟨r, mem, b, f⟩ := d
-  refine ⟨r, mem, ?_, fun e => (f e).imp (·.to h k) id⟩
+  refine ⟨r, mem, ?_, fun e => (f.1 e).imp (·.to h k) id, fun e z => (f.2 e z).to h k⟩
   unfold World.lie at *
   split at b
   · exact b

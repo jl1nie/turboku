@@ -355,7 +355,7 @@ theorem value_some (gd : W.Good P) (vs : Vars W G σ E A) {i : PI} {a : Addr} {w
     obtain ⟨r, mem, b, fl⟩ := d
     have rd : (r.deep || r.at_ == .stat) = true := by
       cases q : r.deep
-      · rcases fl q with f | ⟨f, _⟩
+      · rcases fl.1 q with f | ⟨f, _⟩
         · exact absurd f (not_flat_deep ty (by simpa using np))
         · simp [f]
       · rfl
@@ -527,14 +527,14 @@ theorem run_sat (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {F :
     simp at h; subst h
     obtain ⟨c1, c2, c3⟩ := c
     have ck : Checked W (after (args ++ more) A) F args more := by
-      refine ⟨c1, fun x m fn st r rm rd at_ => ?_, fun x m => List.all_eq_true.1 c2 x m, fun x m st => ?_, fun x m st => after_mem (args ++ more) A x m st⟩
+      refine ⟨c1, fun x m fn st r rm rd rw_ at_ => ?_, fun x m => List.all_eq_true.1 c2 x m, fun x m st => ?_, fun x m st => after_mem (args ++ more) A x m st⟩
       · obtain ⟨a, am, ha⟩ := argsOf_mem ha x m
         obtain ⟨ty, dd, _⟩ := argOf_eq ha
         have : (.ref true a.1, [r], a.2.2) ∈ each l := by
           refine List.mem_flatMap.2 ⟨a, am, ?_⟩
           rw [← ty, if_pos fn]
           refine List.mem_map.2 ⟨r, List.mem_filter.2 ⟨dd ▸ rm, ?_⟩, rfl⟩
-          obtain ⟨y, h | h⟩ := at_ <;> simp [rd, h]
+          obtain ⟨y, h | h⟩ := at_ <;> simp [rd, rw_, h]
         obtain ⟨x', m', h'⟩ := argsOf_ex hm _ this
         obtain ⟨t', d', _⟩ := argOf_eq h'
         refine ⟨x', m', d', ?_⟩
@@ -565,7 +565,7 @@ theorem run_sat (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {F :
     obtain ⟨G', ex, hp', fv, full, r⟩ := k
     obtain ⟨hp'', vs', held, cal, _⟩ := inner_back gd hp vs1 ri ex hp'
     have good := inner_good gd hp vs1 ck ri
-    have key : ∀ m q, v.has m q → W.ring G S m q ∧ W.near E G' σ' (⟨.stat, true⟩ :: ((args.zipIdx.filter fun a => F.src.contains a.2).map (·.1)).flatMap fun a => a.D ++ a.B)
+    have key : ∀ m q, v.has m q → W.ring G S m q ∧ W.near E G' σ' (⟨.stat, true, true⟩ :: ((args.zipIdx.filter fun a => F.src.contains a.2).map (·.1)).flatMap fun a => a.D ++ a.B)
         (((args.zipIdx.filter fun a => F.src.contains a.2).map (·.1)).flatMap (·.ls)) m q := by
       intro m q k
       obtain ⟨Uq, _, gq, _⟩ := fv.typed k
@@ -585,7 +585,7 @@ theorem run_sat (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {F :
           (cv.now gd ex).mono (fun _ _ => id) (fun _ _ => id) fun l h _ => List.mem_flatMap.2 ⟨x, fin x e, h⟩⟩
       · have lb := Nat.lt_of_lt_of_le (show q.obj < W.ng from lt) gd.ngb
         have se : W.sees m q := .inr ⟨lt, SolidA.old gd (view_old hp.toOld) lb so⟩
-        exact ⟨ri.sees _ _ se, ⟨⟨.stat, true⟩, List.mem_cons_self, ⟨lt, SolidA.old gd (view_old hp.toOld) lb so⟩, by simp⟩, sees_live gd hp'' se gq, .old lb⟩
+        exact ⟨ri.sees _ _ se, ⟨⟨.stat, true, true⟩, List.mem_cons_self, ⟨lt, SolidA.old gd (view_old hp.toOld) lb so⟩, by simp⟩, sees_live gd hp'' se gq, .old lb⟩
     exact ⟨G', ex, hp'', vs', fv, full, fun m q k => near_ofVal fv k (key m q k).2, cal.mono fun m q k => k.elim (fun k => (key m q k).1) (held m q)⟩
   · simp at h
 

@@ -177,8 +177,8 @@ theorem touched (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {i :
   exact touch_keeps e1 mem rfl (by simp)
 
 theorem getElem?_addTo {rs : List Root} {ls : List Loan} {to : List Root} {A : Ctx} {y : Nat} {t : Ty} {s : St} (h : (addTo rs ls to A)[y]? = some (t, s)) :
-    ∃ s', A[y]? = some (t, s') ∧ ((∃ qs ks qs' ks', s' = .has qs ks ∧ s = .has qs' ks' ∧ (∀ r, r ∈ qs → r ∈ qs') ∧ (⟨.loc y, true⟩ ∈ to → ∀ r, r ∈ rs → r ∈ qs')
-        ∧ (∀ l, l ∈ ks → l ∈ ks') ∧ (⟨.loc y, true⟩ ∈ to → ∀ l, l ∈ ls → l ∈ ks'))
+    ∃ s', A[y]? = some (t, s') ∧ ((∃ qs ks qs' ks', s' = .has qs ks ∧ s = .has qs' ks' ∧ (∀ r, r ∈ qs → r ∈ qs') ∧ (⟨.loc y, true, true⟩ ∈ to → ∀ r, r ∈ rs → r ∈ qs')
+        ∧ (∀ l, l ∈ ks → l ∈ ks') ∧ (⟨.loc y, true, true⟩ ∈ to → ∀ l, l ∈ ls → l ∈ ks'))
       ∨ s = s' ∧ ∀ qs ks, s' ≠ .has qs ks) := by
   simp only [addTo, List.getElem?_mapIdx, Option.map_eq_some_iff] at h
   obtain ⟨⟨t', s'⟩, m, e⟩ := h
@@ -201,7 +201,7 @@ theorem getElem?_addTo {rs : List Root} {ls : List Loan} {to : List Root} {A : C
   | _ => right; simp
 
 /-- What may be kept where the root leads is allowed there. -/
-theorem canKeep_ok {stores : Nat → Bool} (gd : W.Good P) (hp : Old W G) (hS : W.S = stores) {rs : List Root} {r : Root} {m : Bool} {a b : Addr} (rd : r.deep = true)
+theorem canKeep_ok {stores : Nat → Bool} (gd : W.Good P) (hp : Old W G) (hS : W.S = stores) {rs : List Root} {r : Root} {m : Bool} {a b : Addr} (rd : r.deep = true) (rw_ : r.w = true)
     (k : canKeep stores rs r = true) (at_ : W.at_ E r.at_ true a) (nl : ∀ x, r.at_ ≠ .loc x) (old : a.obj < W.base) (dp : DeepA G a) (d : W.dens E G rs m b) : W.ok a.obj m b := by
   obtain ⟨s, mem, b', f⟩ := d
   have dp' : DeepA W.G₀ a := by
@@ -211,29 +211,34 @@ theorem canKeep_ok {stores : Nat → Bool} (gd : W.Good P) (hp : Old W G) (hS : 
   have both : ∀ p, r.at_ = .par p ∨ r.at_ = .past p → W.ok a.obj m b := by
     intro p q
     have at' : W.D p true a ∨ W.B p true a := by rcases q with q | q <;> simp [q, World.at_] at at_ <;> simp [at_]
-    have k' : stores p = true ∧ ∀ s, s ∈ rs → s.at_ = .past p ∨ s = ⟨.stat, false⟩ := by
-      rcases q with q | q <;> simpa [canKeep, rd, q] using k
+    have k' : stores p = true ∧ ∀ s, s ∈ rs → s.at_ = .past p ∨ s = ⟨.stat, false, false⟩ := by
+      rcases q with q | q <;> simpa [canKeep, rd, rw_, q] using k
     refine gd.stores p a m b (hS ▸ k'.1) at' dp' ?_
     rcases k'.2 s mem with e | e
     · rw [e] at b'; exact .inl b'
     · subst e
       have lt : b.obj < W.ng ∧ SolidA W.G₀ b := b'
-      exact .inr ⟨lt, (f rfl).elim (fun f => .inr (f.old gd hp (Nat.lt_of_lt_of_le lt.1 gd.ngb))) fun f => .inl f.2⟩
+      exact .inr ⟨lt, (f.1 rfl).elim (fun f => .inr (f.old gd hp (Nat.lt_of_lt_of_le lt.1 gd.ngb))) fun f => .inl f.2⟩
   cases q : r.at_ with
   | loc x => exact absurd q (nl x)
   | par p => exact both p (.inl q)
   | past p => exact both p (.inr q)
   | stat =>
-    simp only [canKeep, rd, q, Bool.not_true, Bool.false_or, List.all_eq_true, beq_iff_eq] at k
+    simp only [canKeep, rd, rw_, q, Bool.not_true, Bool.false_or, List.all_eq_true, beq_iff_eq] at k
     rw [q] at at_; rw [k s mem] at b'
     exact (gd.globs _ _ _ at_.1).2 b'
 
-/-- A root that leads to something with references by a way that can be written is a deep one. -/
-theorem root_deep {r : Root} {a : Addr} (k : W.root E G r true a) (n : ¬ FlatA G a) : r.deep = true := by
+/-- What leads to references that can be written: it says so. -/
+theorem deep_of {r : Root} {a : Addr} (k : (r.deep = false → FlatA G a ∨ r.at_ = .stat ∧ true = false) ∧ (r.w = false → true = true → FlatA G a)) (n : ¬ FlatA G a) : r.deep = true := by
   cases q : r.deep
-  · rcases k.2 q with f | ⟨_, f⟩
+  · rcases k.1 q with f | ⟨_, f⟩
     · exact absurd f n
     · simp at f
+  · rfl
+
+theorem wide_of {r : Root} {a : Addr} (k : (r.deep = false → FlatA G a ∨ r.at_ = .stat ∧ true = false) ∧ (r.w = false → true = true → FlatA G a)) (n : ¬ FlatA G a) : r.w = true := by
+  cases q : r.w
+  · exact absurd (k.2 q rfl) n
   · rfl
 
 theorem Vars.put (vs : Vars W G σ E A) {o : Nat} {w : Val} {B : Ctx} (len : A.length = B.length)
@@ -397,12 +402,8 @@ theorem put_sat (gd : W.Good P) (hp : Heap P W G σ) {A₀ : Ctx} (vs₀ : Vars 
           · rfl
           · exact absurd k (fx.plain q)
         obtain ⟨q, m, at_⟩ := d
-        have rd : q.deep = true := by
-          cases z : q.deep
-          · rcases at_.2 z with f | ⟨_, f⟩
-            · exact absurd f (dp np).not_flat
-            · simp at f
-          · rfl
+        have rd : q.deep = true := deep_of at_.2 (dp np).not_flat
+        have rw_ : q.w = true := wide_of at_.2 (dp np).not_flat
         replace at_ := at_.1
         have ck := List.all_eq_true.1 ck q m
         unfold World.lie at at_
@@ -410,13 +411,13 @@ theorem put_sat (gd : W.Good P) (hp : Heap P W G σ) {A₀ : Ctx} (vs₀ : Vars 
         | loc y => rw [z] at at_; have := own_new vs (x := y) at_; omega
         | par p =>
           simp only [z] at at_; obtain ⟨c, v, at_, rfl⟩ := at_
-          exact canKeep_ok (a := c) gd hp rfl rd ck (by rw [z]; exact at_) (by simp [z]) l (dp np).whole (rx m' r k).1
+          exact canKeep_ok (a := c) gd hp rfl rd rw_ ck (by rw [z]; exact at_) (by simp [z]) l (dp np).whole (rx m' r k).1
         | past p =>
           simp only [z] at at_; obtain ⟨c, v, at_, rfl⟩ := at_
-          exact canKeep_ok (a := c) gd hp rfl rd ck (by rw [z]; exact at_) (by simp [z]) l (dp np).whole (rx m' r k).1
+          exact canKeep_ok (a := c) gd hp rfl rd rw_ ck (by rw [z]; exact at_) (by simp [z]) l (dp np).whole (rx m' r k).1
         | stat =>
           simp only [z] at at_
-          simp only [canKeep, rd, z, Bool.not_true, Bool.false_or, List.all_eq_true, beq_iff_eq] at ck
+          simp only [canKeep, rd, rw_, z, Bool.not_true, Bool.false_or, List.all_eq_true, beq_iff_eq] at ck
           obtain ⟨⟨s, sm, sa, _⟩, _⟩ := rx m' r k
           rw [ck s sm] at sa
           exact (gd.globs _ _ _ at_).2 sa
@@ -477,18 +478,14 @@ theorem put_sat (gd : W.Good P) (hp : Heap P W G σ) {A₀ : Ctx} (vs₀ : Vars 
         · obtain ⟨k1, _, k3⟩ := k.2 md r z
           exact ⟨World.dens.mono (fun _ _ => id) (fun _ _ => id) q1 k1, live1 md r ⟨y, t, qs, ks, _, v, m', ey, e, z⟩, k3.mono (fun _ _ => id) (fun _ _ => id) fun l h _ => q3 l h⟩
         · have np : i.ty.plain = false := by rw [← te]; simpa using pl
-          have mem : ⟨.loc y, true⟩ ∈ i.rs := by
+          have mem : ⟨.loc y, true, true⟩ ∈ i.rs := by
             obtain ⟨q, mem, at_⟩ := d
-            have rd : q.deep = true := by
-              cases z : q.deep
-              · rcases at_.2 z with f | ⟨_, f⟩
-                · exact absurd f (dp np).not_flat
-                · simp at f
-              · rfl
+            have rd : q.deep = true := deep_of at_.2 (dp np).not_flat
+            have rw_ : q.w = true := wide_of at_.2 (dp np).not_flat
             replace at_ := at_.1
             have bo := own_new vs₀ ey
-            obtain ⟨z, zd⟩ := q
-            simp only at rd; subst rd
+            obtain ⟨z, zd, zw⟩ := q
+            simp only at rd rw_; subst rd; subst rw_
             cases z with
             | loc y' => have := vs.inj _ _ _ at_ ey; subst this; exact mem
             | par p => obtain ⟨c, v, at_, rfl⟩ := at_; have := Good.obj (a := c) gd (.inl at_); simp only [Addr.to] at bo; omega
