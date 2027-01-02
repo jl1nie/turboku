@@ -447,6 +447,8 @@ fn back(s: Shared<Snap>) {
 }
 
 // ---- places ----
+// The last one that was looked for: no other one is before somebody has asked what there is to ask of it.
+var it: Pi
 struct Pi { ty: u8, roots: Option<Shared<Set>>, loans: Option<Shared<Set>>, x: Option<Shared<fr.Var>>, way: Option<Shared<Way>>, how: u8 }
 const MAY: u8 = 1               // it can be written by this way
 const FREE: u8 = 2              // there is an & on the way: then the variable is not needed any more
@@ -454,17 +456,17 @@ const SHUT: u8 = 4              // since the last reference the way goes into a 
 const NODE: u8 = 8              // a node, or a part of one
 const PART: u8 = 32             // not all of the variable: what a variant has
 const ASKS: u8 = 16             // how many are in a list, which variant there is, or half of a slice
-fn anywhere(t: u8, how: u8) -> Pi { return Pi(t, with(root(STAT | FULL, None), None), None, None, None, how | FREE) }
-fn variable(v: Shared<fr.Var>) -> Pi { return Pi(of_var(v), with(root(LOCAL | FULL, Some(v)), None), None, Some(v), None, MAY) }
-fn goes(i: &mut Pi, t: u8, s: u8) {
-    i.ty = t
-    if i.x != None { i.way = step(i.way, s) }
+fn anywhere(t: u8, how: u8) { it = Pi(t, with(root(STAT | FULL, None), None), None, None, None, how | FREE) }
+fn variable(v: Shared<fr.Var>) { it = Pi(of_var(v), with(root(LOCAL | FULL, Some(v)), None), None, Some(v), None, MAY) }
+fn goes(t: u8, s: u8) {
+    it.ty = t
+    if it.x != None { it.way = step(it.way, s) }
 }
 // The part of this type that is so many bytes behind its start.
-fn part(i: &mut Pi, from: u16, want: u8) {
+fn part(from: u16, want: u8) {
     var off = from
     loop {
-        let t = sy.res(i.ty)
+        let t = sy.res(it.ty)
         let k = sy.k(t)
         if off == 0 && (put.same(t, want) || k == sy.SLICE && sy.k(want) == k) || sy.sure(want) == sy.VOID { break }
         match k {
@@ -479,13 +481,13 @@ fn part(i: &mut Pi, from: u16, want: u8) {
                     n += 1
                 }
                 if found == t { break }
-                goes(i, found, n)
+                goes(found, n)
             }
             sy.TUPLE => {
                 let size = sy.size(sy.to(t))
-                if off < size { goes(i, sy.to(t), FIELD) } else {
+                if off < size { goes(sy.to(t), FIELD) } else {
                     off -= size
-                    goes(i, sy.other(t), FIELD + 1)
+                    goes(sy.other(t), FIELD + 1)
                 }
             }
             sy.ARR | sy.LIST => {
@@ -493,41 +495,41 @@ fn part(i: &mut Pi, from: u16, want: u8) {
                 if k == sy.LIST {
                     let size = 1 + u16(sy.n(t) > 255)
                     if off < size {
-                        i.how |= ASKS
+                        it.how |= ASKS
                         break
                     }
                     off -= size
-                    if has(e) & HOLDS != 0 { i.how |= SHUT }
+                    if has(e) & HOLDS != 0 { it.how |= SHUT }
                 }
                 off %= max(sy.size(e), 1)
-                goes(i, e, ELEM)
+                goes(e, ELEM)
                 // All of them.
                 if sy.k(want) == sy.ARR && off == 0 && put.same(sy.to(want), e) { break }
             }
             sy.ENUM => {
                 if off == 0 && sy.niche(t) == 0 && sy.k(want) == sy.U8 {
-                    i.how |= ASKS
+                    it.how |= ASKS
                     break
                 }
-                if i.how & NODE == 0 && inside(t) & HOLDS != 0 { i.how |= SHUT }
+                if it.how & NODE == 0 && inside(t) & HOLDS != 0 { it.how |= SHUT }
                 if !of_variant(t, off, want) {
-                    i.how |= PART
-                    i.ty = want
+                    it.how |= PART
+                    it.ty = want
                     break
                 }
                 off -= fit_at
-                goes(i, fit, FIELD + u8(fit_at))
+                goes(fit, FIELD + u8(fit_at))
             }
             sy.SLICE => {
                 // Where it begins is as good as all of it.
-                if sy.k(want) != sy.PTR { i.how |= ASKS }
+                if sy.k(want) != sy.PTR { it.how |= ASKS }
                 break
             }
             _ => break
         }
-        i.how &= ~NODE
+        it.how &= ~NODE
     }
-    i.roots = of_place(i.ty, i.roots)
+    it.roots = of_place(it.ty, it.roots)
 }
 // Which value of an enum has this type at this place. Nobody says which variant it is. So they all have to agree.
 var fit: u8                     // its type
@@ -589,34 +591,34 @@ fn reaches(x: u8, from: u16, want: u8) -> bool {
     return false
 }
 // Where the reference in this place leads, or the slice that it is half of. p: the type it has in the tree.
-fn follow(i: &mut Pi, p: u8) {
-    let slice = sy.k(i.ty) == sy.SLICE
-    let to = sy.to(if slice { i.ty } else { p })
-    let how = if slice { sy.READ + u8(sy.n(sy.res(i.ty)) == 1) } else { lent(i.ty) }
+fn follow(p: u8) {
+    let slice = sy.k(it.ty) == sy.SLICE
+    let to = sy.to(if slice { it.ty } else { p })
+    let how = if slice { sy.READ + u8(sy.n(sy.res(it.ty)) == 1) } else { lent(it.ty) }
     if !slice && sy.n(sy.res(p)) & sy.REF != 0 {
-        touch(i.x, i.way, false, true)
-        i.* = anywhere(to, MAY | NODE)
+        touch(it.x, it.way, false, true)
+        anywhere(to, MAY | NODE)
         return
     }
     if how == 0 {
-        i.* = anywhere(to, MAY)
+        anywhere(to, MAY)
         return
     }
-    i.how &= MAY | FREE
+    it.how &= MAY | FREE
     if how == sy.READ {
-        i.how = FREE
-        if i.way != None {
+        it.how = FREE
+        if it.way != None {
             // It is copied first: that place may change then.
-            touch(i.x, i.way, false, true)
-            i.x = None
-            i.way = None
+            touch(it.x, it.way, false, true)
+            it.x = None
+            it.way = None
         }
     }
-    let s = behind(i.roots)
-    i.roots = s
-    i.loans = both(i.loans, only(s, true))
-    goes(i, to, TO)
-    if slice { goes(i, to, ELEM) }
+    let s = behind(it.roots)
+    it.roots = s
+    it.loans = both(it.loans, only(s, true))
+    goes(to, TO)
+    if slice { goes(to, ELEM) }
 }
 fn only(s: Option<Shared<Set>>, loans: bool) -> Option<Shared<Set>> {
     var r: Option<Shared<Set>> = None
@@ -659,89 +661,91 @@ fn comes_by(e: Shared<fr.Node>) -> Option<Shared<fr.Var>> {
     if v.lo != 1 || v.flags & fr.VLENT == 0 { return None }
     return Some(v)
 }
-fn at_hand(v: Shared<fr.Var>) -> Pi {
-    var i = variable(v)
+fn at_hand(v: Shared<fr.Var>) {
+    variable(v)
     if stands(v) {
         // It was given by its address.
-        i.roots = now(v)
-        i.way = step(None, TO)
-        if !changes(v) { i.how = FREE }
+        it.roots = now(v)
+        it.way = step(None, TO)
+        if !changes(v) { it.how = FREE }
     }
-    return i
 }
-fn place(e: Shared<fr.Node>) -> Pi {
+fn place(e: Shared<fr.Node>) {
     mem.deep()
-    var i = anywhere(e.ty, MAY)
-    if let Some(v) = outer(e) { i = at_hand(v) } else if e.op == fr.LOCAL { i = at_hand(fr.as_var(e.a)) } else if e.op == fr.GLOB {
+    if let Some(v) = outer(e) { at_hand(v) } else if e.op == fr.LOCAL { at_hand(fr.as_var(e.a)) } else if e.op == fr.GLOB {
         let s = fr.as_sym(e.a)
-        i = anywhere(s.ty, u8(s.flags & sy.MUT != 0))
-    } else if e.op == fr.DEREF { i = where(e.a) } else {
+        anywhere(s.ty, u8(s.flags & sy.MUT != 0))
+    } else if e.op == fr.DEREF { where(e.a) } else {
         // A value without a place.
-        i.roots = value(e, false)
-        i.loans = only(i.roots, true)
-        return i
+        let s = value(e, false)
+        anywhere(e.ty, MAY)
+        it.roots = s
+        it.loans = only(it.roots, true)
+        return
     }
-    part(&mut i, e.val, e.ty)
-    return i
+    part(e.val, e.ty)
 }
 // What a pointer leads to.
-fn where(p: Shared<fr.Node>) -> Pi {
+fn where(p: Shared<fr.Node>) {
     mem.deep()
-    let to = sy.to(p.ty)
     match p.op {
-        fr.ADDR => return place(p.a)
+        fr.ADDR => place(p.a)
         fr.ADD | fr.SUB | fr.ELEM => {
             value(fr.as_two(p).b, false)
-            return where(p.a)
+            where(p.a)
         }
         fr.DO => {
             list(fr.as_do(p).first)
-            return where(fr.as_do(p).b)
+            where(fr.as_do(p).b)
         }
         fr.CAST => {
             if sy.k(p.a.ty) == sy.ENUM {
-                var i = place(p.a)
-                if inside(sy.res(p.a.ty)) & HOLDS != 0 { i.how |= SHUT }
-                i.ty = p.ty
-                follow(&mut i, p.ty)
-                return i
-            }
-            if lent(p.ty) != 0 && lent(p.a.ty) != 0 {
-                var i = where(p.a)
-                if lent(p.ty) == sy.READ { i.how &= ~MAY }
-                return i
-            }
+                place(p.a)
+                if inside(sy.res(p.a.ty)) & HOLDS != 0 { it.how |= SHUT }
+                it.ty = p.ty
+                follow(p.ty)
+            } else if lent(p.ty) != 0 && lent(p.a.ty) != 0 {
+                where(p.a)
+                if lent(p.ty) == sy.READ { it.how &= ~MAY }
+            } else { leads_to(p) }
         }
         fr.LOCAL | fr.GLOB | fr.DEREF => {
-            if let Some(v) = comes_by(p) { return at_hand(v) }
-            if p.op == fr.LOCAL && is_alias(fr.as_var(p.a)) { if let Some(a) = alias(fr.as_var(p.a)) { return a.to } }
-            var i = place(p)
-            follow(&mut i, p.ty)
-            return i
+            if let Some(v) = comes_by(p) { 
+                at_hand(v)
+                return
+            }
+            if p.op == fr.LOCAL && is_alias(fr.as_var(p.a)) { if let Some(a) = alias(fr.as_var(p.a)) {
+                it = a.to
+                return
+            } }
+            place(p)
+            follow(p.ty)
         }
-        fr.STR => return Pi(sy.U8, with(stat(), None), None, None, None, FREE)
-        _ => {}
+        fr.STR => it = Pi(sy.U8, with(stat(), None), None, None, None, FREE)
+        _ => leads_to(p)
     }
+}
+// It is a value.
+fn leads_to(p: Shared<fr.Node>) {
+    let to = sy.to(p.ty)
     let s = value(p, false)
-    if sy.n(sy.res(p.ty)) & sy.REF != 0 { return anywhere(to, MAY | NODE) }
-    if lent(p.ty) == 0 { return anywhere(to, MAY) }
-    return Pi(to, s, only(s, true), None, None, if lent(p.ty) == sy.WRITE { MAY | FREE } else { FREE })
+    if sy.n(sy.res(p.ty)) & sy.REF != 0 { anywhere(to, MAY | NODE) } else if lent(p.ty) == 0 { anywhere(to, MAY) } else { it = Pi(to, s, only(s, true), None, None, if lent(p.ty) == sy.WRITE { MAY | FREE } else { FREE }) }
 }
 // It is in a variable of this function: no reference is on the way.
-fn is_here(i: &Pi) -> bool { return i.x != None && refs(i.way) == 0 }
+fn is_here() -> bool { return it.x != None && refs(it.way) == 0 }
 // Somebody looks at this place now.
-fn lends(i: &Pi, change: bool, w: u8) -> Option<Shared<Set>> {
-    if change && i.how & MAY == 0 { wrong(TO_READ) }
-    if i.how & SHUT != 0 && !is_here(i) { wrong(INSIDE) }
-    var s = both(only(i.roots, false), i.loans)
-    if i.x != None && i.how & FREE == 0 { s = add(s, item(if change { LOAN | CHANGE } else { LOAN }, i.x, i.way)) }
-    touch(i.x, i.way, change, true)
+fn lends(change: bool, w: u8) -> Option<Shared<Set>> {
+    if change && it.how & MAY == 0 { wrong(TO_READ) }
+    if it.how & SHUT != 0 && !is_here() { wrong(INSIDE) }
+    var s = both(only(it.roots, false), it.loans)
+    if it.x != None && it.how & FREE == 0 { s = add(s, item(if change { LOAN | CHANGE } else { LOAN }, it.x, it.way)) }
+    touch(it.x, it.way, change, true)
     return of_type(w, s)
 }
 // What is in a place.
-fn found(i: &Pi) -> Option<Shared<Set>> {
-    if has(i.ty) & VIEW == 0 { return None }
-    return of_value(i.ty, behind(i.roots))
+fn found() -> Option<Shared<Set>> {
+    if has(it.ty) & VIEW == 0 { return None }
+    return of_value(it.ty, behind(it.roots))
 }
 
 // ---- values ----
@@ -754,27 +758,27 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
         fr.CONST | fr.STR | fr.HERE | fr.OFF => return None
         fr.LOCAL | fr.GLOB | fr.DEREF => {
             if let Some(v) = comes_by(e) {
-                let i = at_hand(v)
-                return lends(&i, !calm && lent(e.ty) == sy.WRITE, has(e.ty))
+                at_hand(v)
+                return lends(!calm && lent(e.ty) == sy.WRITE, has(e.ty))
             }
-            var i = place(e)
-            return taken(&mut i, if calm { TO_LOOK } else { e.ty }, lend)
+            place(e)
+            return taken(if calm { TO_LOOK } else { e.ty }, lend)
         }
         fr.ADDR => {
             if e.a.op == fr.GLOB && fr.as_sym(e.a.a).what & sy.KIND == sy.FN { return None }
-            let i = place(e.a)
-            return lends(&i, !calm && (if lent(e.ty) == 0 { e.val == 2 } else { lent(e.ty) == sy.WRITE }), has(e.ty))
+            place(e.a)
+            return lends(!calm && (if lent(e.ty) == 0 { e.val == 2 } else { lent(e.ty) == sy.WRITE }), has(e.ty))
         }
         fr.CAST => {
             if sy.k(e.a.ty) == sy.ENUM && make.is_place(e.a) {
-                var i = place(e.a)
-                i.how |= PART
-                i.ty = e.ty
-                return taken(&mut i, if calm { TO_LOOK } else { e.ty }, lend)
+                place(e.a)
+                it.how |= PART
+                it.ty = e.ty
+                return taken(if calm { TO_LOOK } else { e.ty }, lend)
             }
             if lent(e.ty) != 0 && lent(e.a.ty) != 0 {
-                let i = where(e.a)
-                return lends(&i, !calm && lent(e.ty) == sy.WRITE, has(e.ty))
+                where(e.a)
+                return lends(!calm && lent(e.ty) == sy.WRITE, has(e.ty))
             }
             value(e.a, true)
             return None
@@ -784,8 +788,8 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
             let n = fr.as_two(e).b
             value(n, false)
             if e.a.op == fr.STR && n.op == fr.CONST && n.val == 0 { return None }
-            let i = where(e.a)
-            return lends(&i, !calm && sy.n(sy.res(e.ty)) == 1, has(e.ty))
+            where(e.a)
+            return lends(!calm && sy.n(sy.res(e.ty)) == 1, has(e.ty))
         }
         fr.CALL | fr.CALLV => return call(e)
         fr.MAKE => {
@@ -801,9 +805,9 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
         fr.SHOW => {
             // It is written: that looks at all of it.
             if make.is_place(e.a) {
-                let i = place(e.a)
-                touch(i.x, i.way, false, true)
-                found(&i)
+                place(e.a)
+                touch(it.x, it.way, false, true)
+                found()
             } else { value(e.a, true) }
             return None
         }
@@ -818,8 +822,8 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
         _ => {}
     }
     if (e.op == fr.ELEM || e.op == fr.ADD) && lent(e.ty) != 0 {
-        let i = where(e)
-        return lends(&i, !calm && lent(e.ty) == sy.WRITE, has(e.ty))
+        where(e)
+        return lends(!calm && lent(e.ty) == sy.WRITE, has(e.ty))
     }
     asked(e.a)
     if e.op >= fr.LAND { asked(fr.as_two(e).b) }
@@ -855,38 +859,38 @@ fn asked(e: Shared<fr.Node>) {
         value(e, true)
         return
     }
-    let i = place(e)
-    touch(i.x, i.way, false, i.how & ASKS == 0 && sy.k(i.ty) != sy.ENUM)
+    place(e)
+    touch(it.x, it.way, false, it.how & ASKS == 0 && sy.k(it.ty) != sy.ENUM)
     // Where somebody goes over something, and whether that is the end.
-    if lent(i.ty) != 0 && let Some(v) = i.x { now(v) }
+    if lent(it.ty) != 0 && let Some(v) = it.x { now(v) }
 }
 // The value in a place. want: the type that it is taken as, or that it is only to read.
 const TO_LOOK: u8 = 0
 var half: Option<Shared<fr.Var>>    // the last variable that a part was taken from, so that the rest went too,
 var halves: Option<Shared<Set>>     // and what it had
-fn taken(i: &mut Pi, want: u8, lend: bool) -> Option<Shared<Set>> {
-    if i.how & ASKS != 0 {
-        touch(i.x, i.way, false, false)
+fn taken(want: u8, lend: bool) -> Option<Shared<Set>> {
+    if it.how & ASKS != 0 {
+        touch(it.x, it.way, false, false)
         return None
     }
-    let slice = sy.k(i.ty) == sy.SLICE
-    if slice && sy.n(sy.res(i.ty)) == 1 || lent(i.ty) == sy.WRITE {
+    let slice = sy.k(it.ty) == sy.SLICE
+    if slice && sy.n(sy.res(it.ty)) == 1 || lent(it.ty) == sy.WRITE {
         let less = want == TO_LOOK || (if sy.k(want) == sy.SLICE { sy.n(sy.res(want)) != 1 } else { lent(want) != sy.WRITE })
         if less || lend || slice && sy.k(want) == sy.PTR {
-            let t = i.ty
-            follow(i, t)
-            return lends(i, !less, if want == TO_LOOK { has(t) } else { has(want) })
+            let t = it.ty
+            follow(t)
+            return lends(!less, if want == TO_LOOK { has(t) } else { has(want) })
         }
     }
-    let s = found(i)
-    let moves = has(i.ty) & (SOLO | OWNER) != 0
-    if !moves || i.x == None {
-        touch(i.x, i.way, false, true)
+    let s = found()
+    let moves = has(it.ty) & (SOLO | OWNER) != 0
+    if !moves || it.x == None {
+        touch(it.x, it.way, false, true)
         return s
     }
-    let Some(v) = i.x else { return s }
-    let whole = i.way == None && i.how & PART == 0
-    if whole { stays(v, s) } else if refs(i.way) != 0 || (if let Some(w) = i.way { w.elems } else { 0 }) != 0 { return s } else if half != Some(v) || slot_is_known(v) {
+    let Some(v) = it.x else { return s }
+    let whole = it.way == None && it.how & PART == 0
+    if whole { stays(v, s) } else if refs(it.way) != 0 || (if let Some(w) = it.way { w.elems } else { 0 }) != 0 { return s } else if half != Some(v) || slot_is_known(v) {
         half = None
         let all = now(v)
         stays(v, all)
@@ -1116,11 +1120,13 @@ fn use_value(e: Shared<fr.Node>, lend: bool) {
             use_value(fr.as_do(e).b, lend)
         }
         _ => {
-            use_value(e.a, false)
-            if e.op >= fr.LAND && e.op != fr.SHOW { use_value(fr.as_two(e).b, false) }
+            use_number(e.a)
+            if e.op >= fr.LAND && e.op != fr.SHOW { use_number(fr.as_two(e).b) }
         }
     }
 }
+// To work with it: of a view only where it leads is asked.
+fn use_number(e: Shared<fr.Node>) { if sy.k(e.ty) == sy.PTR { use_calm(e) } else { use_value(e, false) } }
 // The places and values in a place.
 fn use_place(e: Shared<fr.Node>) {
     mem.deep()
@@ -1173,15 +1179,15 @@ fn closure(e: Shared<fr.Node>) -> Option<Shared<Set>> {
     let Some(c) = made_of(e) else { return value(fr.as_two(e).b, true) }
     let id = begins()
     for u in uses_of(c).follow(|u| u.next) {
-        var i = at_hand(u.v)
+        at_hand(u.v)
         let change = u.how & CHANGED != 0
-        let t = i.ty
+        let t = it.ty
         let k = sy.k(t)
         var g: Option<Shared<Set>> = None
-        if u.how & STANDS != 0 { g = lends(&i, change, leads(t, change)) } else if k == sy.FUN || k == sy.CLO { g = found(&i) } else {
+        if u.how & STANDS != 0 { g = lends(change, leads(t, change)) } else if k == sy.FUN || k == sy.CLO { g = found() } else {
             let w = has(t)
-            follow(&mut i, t)
-            g = lends(&i, change && w & SOLO != 0, w)
+            follow(t)
+            g = lends(change && w & SOLO != 0, w)
         }
         waits(id, g)
     }
@@ -1263,8 +1269,8 @@ fn gets_one(s: Shared<fr.St>) {
     if a.op == fr.LOCAL {
         let v = fr.as_var(a.a)
         if is_alias(v) {
-            let to = where(s.b)
-            if let Some(x) = alias(v) { x.to = to } else { aliases = Some(new Alias(aliases, v, to)) }
+            where(s.b)
+            if let Some(x) = alias(v) { x.to = it } else { aliases = Some(new Alias(aliases, v, it)) }
             return
         }
         if aim == Some(v) && s.b.op == fr.CONST && s.b.val != 0 {
@@ -1275,60 +1281,59 @@ fn gets_one(s: Shared<fr.St>) {
         let g = value(s.b, is_made(v))
         calm_ = false
         declare(v)
-        let i = place(a)
-        if i.how & ASKS != 0 {
-            if sy.k(i.ty) == sy.LIST { length(&i, s.b) }
+        place(a)
+        if it.how & ASKS != 0 {
+            if sy.k(it.ty) == sy.LIST { length(s.b) }
             return
         }
-        let whole = i.way == None && i.how & PART == 0
+        let whole = it.way == None && it.how & PART == 0
         if whole && s.op == fr.SET && let Some(j) = slot(v) { clean(v, j) }
-        fills(&i, whole, g, false)
+        fills(whole, g, false)
         return
     }
     let id = begins()
     waits(id, value(s.b, false))
-    let i = place(a)
+    place(a)
     let g = all_waiting(id)
-    if i.how & ASKS != 0 {
-        if sy.k(i.ty) == sy.LIST { length(&i, s.b) }
+    if it.how & ASKS != 0 {
+        if sy.k(it.ty) == sy.LIST { length(s.b) }
         return
     }
-    fills(&i, false, g, false)
+    fills(false, g, false)
 }
 // How many are in a list changes: one more, which was put there just now, one less, or none.
-fn length(i: &Pi, e: Shared<fr.Node>) {
+fn length(e: Shared<fr.Node>) {
     if e.op == fr.ADD { return }
     if e.op == fr.SUB {
         // The last one is taken out: what it has must not look at the list.
-        var j = i.*
-        j.ty = sy.to(i.ty)
-        itself(&j, found(&j), true)
+        it.ty = sy.to(it.ty)
+        itself(found(), true)
     }
-    touch(i.x, i.way, true, e.op == fr.SUB)
+    touch(it.x, it.way, true, e.op == fr.SUB)
 }
-fn itself(i: &Pi, s: Option<Shared<Set>>, deep: bool) { for x in s.follow(|s| s.rest) { if is_loan(x.item) && x.item.of == i.x && meets(deep, x.item.way, i.way) { tell(meeting(x.item, true), spot.line, i.x, is_far(i.x, x.item.way), i.x, x.item.line) } } }
+fn itself(s: Option<Shared<Set>>, deep: bool) { for x in s.follow(|s| s.rest) { if is_loan(x.item) && x.item.of == it.x && meets(deep, x.item.way, it.way) { tell(meeting(x.item, true), spot.line, it.x, is_far(it.x, x.item.way), it.x, x.item.line) } } }
 // A value is put into a place. whole: that is a variable.
-fn fills(i: &Pi, whole: bool, g: Option<Shared<Set>>, deep: bool) {
-    if i.how & MAY == 0 { wrong(TO_READ) }
-    itself(i, g, deep)
-    touch(i.x, i.way, true, deep)
+fn fills(whole: bool, g: Option<Shared<Set>>, deep: bool) {
+    if it.how & MAY == 0 { wrong(TO_READ) }
+    itself(g, deep)
+    touch(it.x, it.way, true, deep)
     var s = g
-    let way = i.way
+    let way = it.way
     if if let Some(w) = way { w.elems == 0 } else { true } {
-        for j in 0..count { if known(state[j]) { state[j] = over(state[j], i.x, way, false) } }
-        s = over(s, i.x, way, false)
+        for j in 0..count { if known(state[j]) { state[j] = over(state[j], it.x, way, false) } }
+        s = over(s, it.x, way, false)
     }
     if whole {
-        if let Some(v) = i.x && let Some(j) = slot(v) { state[j] = s }
-    } else if s != None { for r in i.roots.follow(|r| r.rest) { keeps(s, r.item) } }
+        if let Some(v) = it.x && let Some(j) = slot(v) { state[j] = s }
+    } else if s != None { for r in it.roots.follow(|r| r.rest) { keeps(s, r.item) } }
 }
 // `replace`: a variable without a name gets what was there, and the place the value of n.
 fn swap(s: Shared<fr.St>, n: Shared<fr.St>) {
     let g = value(n.b, false)
-    let i = place(s.b)
-    let was = found(&i)
-    itself(&i, was, true)
-    fills(&i, i.way == None && i.how & PART == 0, g, true)
+    place(s.b)
+    let was = found()
+    itself(was, true)
+    fills(it.way == None && it.how & PART == 0, g, true)
     let v = fr.as_var(s.a.a)
     declare(v)
     if let Some(j) = slot(v) { state[j] = was }
@@ -1501,7 +1506,10 @@ fn turns(r: Shared<fr.Loop>) {
 // A pointer of the compiler goes over elements: these are lent for all turns.
 fn goes_over(l: Option<Shared<fr.St>>) {
     for s in l.follow(|s| s.next) {
-        if s.op == fr.SET && s.a.op == fr.LOCAL && is_alias(fr.as_var(s.a.a)) && let Some(a) = alias(fr.as_var(s.a.a)) { push(None, lends(&a.to, false, VIEW)) }
+        if s.op == fr.SET && s.a.op == fr.LOCAL && is_alias(fr.as_var(s.a.a)) && let Some(a) = alias(fr.as_var(s.a.a)) {
+            it = a.to
+            push(None, lends(false, VIEW))
+        }
     }
 }
 // Gives whether there is a next one.
