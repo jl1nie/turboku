@@ -1,0 +1,15 @@
+# 6回目: eight-rules の 00c36924 で見つけた違い(2027年1月3日)
+# `### 名前 正しい答え`。短い書き方を、多めにかけた。
+
+# P. Rust版
+## P1 `for (n, y) in (&mut x).enumerate()` の中で `y` を使わない時、`x` を読んでも通す。`for y in &mut x` なら断り、Leanも基本の形では断る。
+##    `x` を変えるのは断るので、壊れる側ではない。ku版(18c40d96)は断る
+### P1 no 1
+fn test(mut x: [..3]u8) { for (n, y) in (&mut x).enumerate() { let m = x.len } }
+fn main() { }
+## P2 `(&x).enumerate()` で、`x` が配列の時、中のクロージャが `y` を使うと「whether this is safe cannot be told: a Arr(2, Bool) where a Bool goes」と断る
+##    (ほどいた形の型が合わない)。ku版は通す
+### P2 takes
+fn run(f: &fn()) { f() }
+fn main() { var x: [2]bool
+ for (n, y) in (&x).enumerate() { run(|| { let w = y.* }) } }

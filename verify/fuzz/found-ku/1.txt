@@ -174,7 +174,7 @@ fn main() { }
 ### M18b no read
 fn test(x: [][..3]u8) { let v = x[1].pop() }
 fn main() { }
-## M19 構造体の欄 `g` を `&mut` で貸している間に、別の欄の `Shared` の先を読む(94ac1855)。規則1は変数を1つの物と数える
+## M19 構造体の欄 `g` を `&mut` で貸している間に、別の欄の `Shared` の先を読む(94ac1855)。Leanが断るのは、節の先を読む時に変数の全体を見ると数えるため(`x.f` だけを読むなら通る)
 ### M19 no 1
 use arena
 var trees: arena.Arena

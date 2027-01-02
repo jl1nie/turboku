@@ -1,0 +1,134 @@
+# ku版(枝 ku-eight-rules の 18c40d96)で見つけた違い(2027年1月3日)。短い書き方を初めてかけた。
+# `### 名前 正しい答え`。正しい答えは、基本の形にほどいた物をLeanに聞いた答えで、Rust版(00c36924)も同じ答えを出す。
+
+# N: ku版が通すが、規則が断る物
+## N1 (壊れる) 変数の一部(`x.f`、`x[0]`)を `let ... else` で開いた `ref` の名前が、見ている物を貸した事になっていない。変数そのもの(`x`)や、`if let` なら断る
+### N1a no 1
+struct S { f: Option<u8>, g: u8 }
+fn test(mut x: S) { let Some(ref z) = x.f else { return }
+ x.f = None
+ let _ = z.* }
+fn main() { }
+### N1b no 1
+struct S { f: Option<u8>, g: u8 }
+fn test(mut x: S) { let Some(ref mut z) = x.f else { return }
+ x = S(Some(3), 4)
+ z.* = 1 }
+fn main() { }
+### N1c no 1
+fn main() { var x: [2]Option<u8>
+ let Some(ref z) = x[0] else { return }
+ x[0] = None
+ let _ = z.* }
+### N1d no 5
+struct S { f: Option<u8>, g: u8 }
+fn test() -> &u8 from static { var x: S = S(Some(1), 2)
+ let Some(ref z) = x.f else { panic("p") }
+ return z }
+fn main() { }
+## N2 ノードの中を `let ... else` で開き、そこへ関数の変数の切り出しを入れる。規則5を聞いていない
+### N2 no 5
+use arena
+var trees: arena.Arena
+enum K { Nu(u8), In([]u8) } new trees
+fn test(x: Shared<K>) { var b: [2]u8
+ let In(ref mut z) = x else { return }
+ z.* = b[..] }
+fn main() { }
+## N3 `if` の値として `&mut` を渡した後、元を使う
+### N3 no 7
+var yes: bool = true
+fn test(x: &mut u8) { var y: &mut u8 = if yes { x } else { x }
+ x.* = 1 }
+fn main() { }
+## N4 `loop { break y }` の値として、ループの中で `&mut` を渡す
+### N4 no 7
+fn main() { var x: u8 = 12
+ var y: &mut u8 = &mut x
+ for i in 0..2 { var z: &mut u8 = loop { break y } } }
+## N5 グローバル変数の要素を `(&mut g).map(..)` で順に見ている間に、`g` を見る。`for y in &mut g` なら断る
+### N5 no 1
+var b: [2]u8
+var g: []mut u8
+fn main() { g = &mut b[..]
+ for y in (&mut g).map(|q| q) { let z: &u8 = &g[0]
+  y.* = z.* } }
+## N6 C3(found/5.txt)と同じ断り方を、クロージャの中ではしない。壊れない形だが、Leanに合わせるなら断る
+### N6 no 1
+struct S { f: &mut []u8, g: u8 }
+fn id(a: &mut S) -> &mut S { return a }
+fn run(f: &fn()) { f() }
+fn main() { var b: []u8 = "bb"
+ var x: S = S(&mut b, 13)
+ var y: &mut S = id(&mut x)
+ run(|| { var v: []u8 = b
+  let n = v.len
+  let m = v[0] }) }
+
+## N7 own の構造体の欄から `&mut` を、ブロックや `if` の値として取り出す。グローバル変数からも取り出せる。`let y = x.f` なら断る
+### N7a no 7
+own struct O { f: &mut u8, g: u8 } drop c
+fn c(o: O) { let O(_, _) = o }
+fn test(x: O) { var y: &mut u8 = {
+  x.f
+ }
+ }
+fn main() { }
+### N7b no 7
+own struct O { f: &mut u8, g: u8 } drop c
+var yes: bool = true
+fn c(o: O) { let O(_, _) = o }
+fn test(x: O) { var y: &mut u8 = if yes { x.f } else { x.f } }
+fn main() { }
+### N7c no 7
+var yes: bool = true
+var g: []mut u8
+fn main() { var y: []mut u8 = if yes { g } else { g } }
+## N8 2回呼ばれるかもしれないクロージャの中で、ブロックの値として `&mut` を渡す。N4と同じ訳
+### N8 no 7
+fn twice(f: &fn()) { f()
+ f() }
+fn main() { var x: u8 = 12
+ var y: &mut u8 = &mut x
+ twice(|| { var z: &mut u8 = {
+   y
+  }
+  }) }
+
+# O: ku版が断りすぎる物
+## O1 ブロックの値が `&mut x[..]` の時、「this expression has no effect」と断る。`{ }` と `if` の値。`loop { break .. }` なら通る
+### O1a takes
+fn main() { var x: [2]u8
+ var y: []mut u8 = {
+  &mut x[..]
+ }
+ y[0] = 1 }
+### O1b takes
+var yes: bool = true
+fn main() { var x: [2]u8
+ var y: []mut u8 = if yes { &mut x[..] } else { &mut x[..] }
+ y[0] = 1 }
+## O2 渡してしまった所有者の引数に、新しい値を入れると「was given away」と断る。欄が `u8` 1つの構造体なら通るので、大きさで道が分かれている所かもしれない
+### O2 takes 13 27
+own struct O { f: []u8, g: u8 } drop c
+var Told: [64]u8
+var Many: u8
+fn obs(n: u8) {
+ Told[Many] = n
+ Many += 1
+}
+fn c(o: O) { let O(_, g) = o
+ obs(g) }
+fn test(mut x: O) { var y: O = x
+ x = O("p", 27) }
+fn main() { test(O("bb", 13)) }
+## O3 構造体の欄 `g` を `&mut` で貸している間に、別の欄の `Shared` の先を `if let` で見る。`x.f` と `x.g` は別の物なので通す。(`&x.f.g` と欄を読む形は、Leanも断る。M19)
+### O3 takes
+use arena
+var trees: arena.Arena
+enum K { Nu(u8), In(bool) } new trees
+struct S { f: Shared<K>, g: u8 }
+fn test(mut x: S) { var y: &mut u8 = &mut x.g
+ if let In(z) = x.f { let w = z }
+ y.* = 1 }
+fn main() { }
