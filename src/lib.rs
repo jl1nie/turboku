@@ -48,7 +48,9 @@ impl Error {
     }
     /// The first ten, those of one file by their lines; nothing to say without any.
     pub fn all(mut l: Vec<Error>) -> Res<()> {
-        l.truncate(10);
+        if !safe::asked::on() {
+            l.truncate(10)
+        }
         let files: Vec<_> = l.iter().map(|e| e.file.clone()).collect();
         l.sort_by_key(|e| (files.iter().position(|f| *f == e.file), e.line));
         l.dedup();

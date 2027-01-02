@@ -88,6 +88,8 @@ struct Unfold<'a, 'b, 'c> {
     inits: &'c HashMap<V, &'a TE>,
     /// Names of a pattern that are used behind their block too.
     later: &'c HashSet<V>,
+    /// Names that nobody uses.
+    idle: &'c HashSet<V>,
     /// The variables that say whether something was given away before a loop ended.
     flags: &'c HashSet<V>,
     uses: Uses,
@@ -122,11 +124,11 @@ pub(crate) fn all(f: &FnCx, body: &[TS], me: usize, flags: &HashSet<V>, c: &mut 
     let mut look = Look { f, inits: HashMap::new(), all: HashMap::new(), here: HashMap::new() };
     look.list(body);
     f.clos.iter().for_each(|k| look.list(&k.body));
-    let later = look.later();
+    let (later, idle) = (look.later(), look.idle());
     let sig = &f.cx.sigs[me];
     let params: Vec<V> = (0..f.vars.len()).filter(|v| f.vars[*v].param && f.vars[*v].level == 0).collect();
     let mut u = Unfold {
-        f, c, me, inits: &look.inits, later: &later, flags, uses: Uses::default(), vars: vec![], at: HashMap::new(), off: HashMap::new(), counts: false, quiet: false, alias: HashMap::new(), halves: HashMap::new(), named: HashSet::new(), out: vec![], line: 0, brk: &brk, ret: Ty::Unit,
+        f, c, me, inits: &look.inits, later: &later, idle: &idle, flags, uses: Uses::default(), vars: vec![], at: HashMap::new(), off: HashMap::new(), counts: false, quiet: false, alias: HashMap::new(), halves: HashMap::new(), named: HashSet::new(), out: vec![], line: 0, brk: &brk, ret: Ty::Unit,
         after: vec![], made: vec![],
     };
     u.uses = u.uses_of(body);
@@ -169,6 +171,10 @@ struct Look<'a, 'b> {
     here: HashMap<V, usize>,
 }
 impl<'a> Look<'a, '_> {
+    /// Names that nobody uses.
+    fn idle(&self) -> HashSet<V> {
+        (0..self.f.vars.len()).filter(|v| !self.all.contains_key(v)).collect()
+    }
     fn later(&self) -> HashSet<V> {
         self.here.iter().filter(|(v, n)| self.all.get(v).copied().unwrap_or(0) > **n).map(|x| *x.0).collect()
     }
@@ -293,9 +299,13 @@ fn parts(e: &TE) -> Vec<&TE> {
 fn quiet(e: &TE) -> bool {
     match &e.k {
         TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Show(..) | TEK::Panic(_) | TEK::Closure(_) => false,
-        TEK::Do(b, x) => b.iter().all(|s| matches!(s, TS::Init(_, e) if quiet(e))) && quiet(x),
+        TEK::Do(b, x) => b.iter().all(still) && quiet(x),
         _ => parts(e).into_iter().all(quiet),
     }
+}
+/// It only finds something, and names it.
+fn still(s: &TS) -> bool {
+    matches!(s, TS::Init(_, e) if quiet(e))
 }
 /// It may leave the function, or the loop around it.
 fn early(e: &TE) -> bool {
@@ -359,7 +369,12 @@ impl<'a> Unfold<'a, '_, '_> {
             TS::Init(l, e) | TS::Set(l, e) => {
                 let named = matches!(l.k, TEK::Local(v) if self.f.vars[v].kind == Kind::Named);
                 let made = matches!(l.k, TEK::Local(v) if self.f.vars[v].kind != Kind::Named);
-                self.use_val(e, !named && made, u);
+                if let (TS::Init(..), true, TEK::Local(v)) = (s, made && e.place(), &l.k) && self.inits.get(v).is_some_and(|x| std::ptr::eq(*x, e)) {
+                    // What is done with it by that name says what is done to it.
+                    self.use_place(e, u)
+                } else {
+                    self.use_val(e, !named && made, u)
+                }
                 if !matches!((s, &l.k), (TS::Init(..), TEK::Local(_))) {
                     self.change(l, u);
                     self.use_place(l, u)
@@ -371,14 +386,14 @@ impl<'a> Unfold<'a, '_, '_> {
             }
             TS::Each(p, _, a, ..) => {
                 if matches!(self.f.res(&self.f.vars[*p].ty), T::Lent(_, true)) {
-                    self.change(a, u)
+                    self.all_change(a, u)
                 }
-                self.use_val(a, true, u);
+                if a.place() { self.use_place(a, u) } else { self.use_val(a, true, u) }
                 let (_, b) = inside(s);
                 b.into_iter().for_each(|b| self.use_list(b, u));
                 // What walks over it may be for writing.
                 if u.leads.contains(p) {
-                    self.change(a, u)
+                    self.all_change(a, u)
                 }
             }
             TS::Take(e, names) => self.use_names(e, names, u),
@@ -416,6 +431,10 @@ impl<'a> Unfold<'a, '_, '_> {
             TEK::Index(a, i, _) => {
                 self.use_place(a, u);
                 self.use_val(i, false, u)
+            }
+            TEK::Do(b, x) if x.place() => {
+                self.use_list(b, u);
+                self.use_place(x, u)
             }
             _ => self.use_val(e, true, u),
         }
@@ -466,6 +485,8 @@ impl<'a> Unfold<'a, '_, '_> {
                 }
                 a.iter().for_each(|a| self.use_val(a, true, u))
             }
+            // Only whether there is something.
+            TEK::Cast(a) if a.place() && matches!(self.f.res(&a.ty), T::Enum(..)) => self.use_place(a, u),
             _ => parts(e).into_iter().for_each(|e| self.use_val(e, false, u)),
         }
     }
@@ -481,6 +502,10 @@ impl<'a> Unfold<'a, '_, '_> {
             TEK::Addr(a, _) => self.change(a, u),
             _ => self.lead(e, u),
         }
+    }
+    /// Elements of this are changed.
+    fn all_change(&self, e: &TE, u: &mut Uses) {
+        if let T::Slice(..) = self.f.res(&e.ty) { self.lead(e, u) } else { self.change(e, u) }
     }
     /// What this view or pointer leads to is changed, or what is found in it does.
     fn lead(&self, e: &TE, u: &mut Uses) {
@@ -653,8 +678,9 @@ impl<'a> Unfold<'a, '_, '_> {
     }
     /// What `f` unfolds, as a block of its own.
     fn block(&mut self, f: impl FnOnce(&mut Self)) -> Block {
-        let out = std::mem::take(&mut self.out);
+        let (out, halves) = (std::mem::take(&mut self.out), self.halves.clone());
         f(self);
+        self.halves = halves;
         std::mem::replace(&mut self.out, out)
     }
     /// What was unfolded since there is a block, and its variables end: but those that `keep` says are declared before it.
@@ -754,9 +780,13 @@ impl<'a> Unfold<'a, '_, '_> {
                 }
                 _ => {
                     let p = self.place(a, w);
-                    Place::Deref(Box::new(p))
+                    Place::Deref(Box::new(self.read_by(p)))
                 }
             },
+            TEK::Do(b, x) if quiet(e) && x.place() => {
+                self.still(b, x);
+                self.place(x, w)
+            }
             _ => {
                 let m = w.then(|| match self.ty(&e.ty) {
                     Ty::Slice(_, t) if matches!(e.k, TEK::Slice(..) | TEK::Do(..)) => Some(Ty::Slice(true, t)),
@@ -809,7 +839,7 @@ impl<'a> Unfold<'a, '_, '_> {
     /// The statements before a value. If all that happens until that is there is that places are found, the names for
     /// these are the places themselves; otherwise references.
     fn still(&mut self, b: &'a [TS], x: &'a TE) {
-        let still = std::mem::replace(&mut self.quiet, b.iter().all(|s| matches!(s, TS::Init(_, e) if quiet(e))) && quiet(x));
+        let still = std::mem::replace(&mut self.quiet, b.iter().all(still) && quiet(x));
         b.iter().for_each(|s| self.stmt(s, None));
         self.quiet = still
     }
@@ -881,6 +911,13 @@ impl<'a> Unfold<'a, '_, '_> {
         self.val(e, None, false);
         (Base::Raw, None)
     }
+    /// `p`: on the way to something. What an `&` leads to is not there where the `&` is: that is copied first.
+    fn read_by(&mut self, p: Place) -> Place {
+        match self.pty(&p) {
+            t @ (Ty::Ref(false, _) | Ty::Slice(false, _)) if !matches!(p, Place::Var(_) | Place::Glob(_)) => Place::Var(self.tmp(t, Exp::Get(p))),
+            _ => p,
+        }
+    }
     /// An element from there on; `t`: its type.
     fn element(&mut self, (b, off): (Base, Option<X>), i: Option<X>, t: Ty) -> Place {
         let x = |u: &mut Self| match (off, i) {
@@ -896,7 +933,10 @@ impl<'a> Unfold<'a, '_, '_> {
             Base::Arr(p, _) | Base::One(p) if self.pty(&p) == t => p,
             Base::Arr(p, n) => Place::Idx(Box::new(p), n, x(self)),
             Base::List(p) => Place::Ent(Box::new(p), x(self)),
-            Base::Slice(p) => Place::At(Box::new(p), x(self)),
+            Base::Slice(p) => {
+                let p = self.read_by(p);
+                Place::At(Box::new(p), x(self))
+            }
             Base::One(_) | Base::Raw => {
                 let r = self.unknown(Ty::Ref(true, Rc::new(t)));
                 Place::Deref(Box::new(Place::Var(r)))
@@ -906,6 +946,7 @@ impl<'a> Unfold<'a, '_, '_> {
     /// So many elements from there on, or all; `t`: their type.
     fn cut(&mut self, (b, off): (Base, Option<X>), many: Option<X>, m: bool, t: Ty) -> X {
         let ty = Ty::Slice(m, Rc::new(t));
+        let b = if let Base::Slice(p) = b { Base::Slice(self.read_by(p)) } else { b };
         let lo = off.unwrap_or_else(|| self.lit(SIZE, 0));
         let hi = match (many, &b) {
             (Some(n), _) if off.is_some() => {
@@ -1275,6 +1316,12 @@ impl<'a> Unfold<'a, '_, '_> {
             self.push(Stmt::Case(p, j, None, y, yes, no));
             return r;
         }
+        if let T::Enum(..) = from && self.f.cx.niche(&from).is_some() && a.place() {
+            // Whether it has something: it is looked at, and stays where it is.
+            let p = self.place(a, false);
+            self.tmp(Ty::Bool, Exp::Is(p, 0));
+            return self.tmp(t.clone(), Exp::Ask(t));
+        }
         if let (T::Ptr(_), Ty::Int(..)) = (&from, &t) {
             // Who only counts where something is does not look there.
             let counts = std::mem::replace(&mut self.counts, true);
@@ -1341,7 +1388,8 @@ impl<'a> Unfold<'a, '_, '_> {
     fn list_op(&mut self, b: &'a [TS], x: &'a TE, want: Option<&Ty>) -> Option<X> {
         let n = b.len();
         if let Some(TS::Set(l, e)) = b.last() && let TEK::Int(0) = e.k && let Some(list) = self.count(l) {
-            self.list(&b[..n - 1]);
+            let before = &b[..n - 1];
+            if before.iter().all(still) { self.still(before, e) } else { self.list(before) }
             let p = self.place(list, true);
             let t = self.pty(&p);
             self.push(Stmt::Set(p, Exp::Start(t)));
@@ -1355,14 +1403,15 @@ impl<'a> Unfold<'a, '_, '_> {
             return None;
         }
         if let TEK::Index(a, ..) = &l.k && self.room(a).is_some() {
-            self.list(before);
+            // The list is where it was found, if nothing happens until the value is there.
+            if before.iter().all(still) { self.still(before, v) } else { self.list(before) }
             let el = if let Ty::List(_, t) = self.ety(list) { (*t).clone() } else { unreachable!() };
             let y = self.val(v, Some(&el), false);
             let p = self.place(list, true);
             return Some(self.tmp(Ty::Bool, Exp::Push(p, y)));
         }
         self.count(l)?;
-        self.list(before);
+        if before.iter().all(still) { self.still(before, v) } else { self.list(before) }
         let t = match want {
             Some(t) => t.clone(),
             None => self.ty(&x.ty),
@@ -1439,7 +1488,7 @@ impl<'a> Unfold<'a, '_, '_> {
         let params = inner.iter().map(|x| x.ty.clone()).chain(s.params.iter().cloned()).collect();
         let f = self.id(Key::Closure(self.me, n), |u| {
             let id = u.new_fn(Sig { params, ret: s.ret.clone(), src: src.clone() });
-            let mut v = Unfold { vars: inner, at, off: HashMap::new(), counts: false, quiet: false, alias: HashMap::new(), halves: HashMap::new(), uses, ret: s.ret.clone(), out: vec![], after: vec![], made: vec![], named: HashSet::new(), f: u.f, c: &mut *u.c, me: u.me, inits: u.inits, later: u.later, flags: u.flags, line: u.line, brk: u.brk };
+            let mut v = Unfold { vars: inner, at, off: HashMap::new(), counts: false, quiet: false, alias: HashMap::new(), halves: HashMap::new(), uses, ret: s.ret.clone(), out: vec![], after: vec![], made: vec![], named: HashSet::new(), f: u.f, c: &mut *u.c, me: u.me, inits: u.inits, later: u.later, idle: u.idle, flags: u.flags, line: u.line, brk: u.brk };
             let mut ps: Vec<X> = (0..m).collect();
             for (p, t) in u.f.clos[n].params.iter().zip(&s.params) {
                 let x = v.var(t.clone(), Some(*p));
@@ -1614,6 +1663,12 @@ impl<'a> Unfold<'a, '_, '_> {
                     return self.push(Stmt::Set(Place::Var(x), Exp::Get(Place::Var(y))));
                 }
                 let made = x.kind != Kind::Named;
+                if let (T::Slice(..), true, true) = (&t, made && self.quiet, e.place()) {
+                    // The compiler's own name for a slice whose length it needs, too.
+                    let p = self.place(e, false);
+                    self.at.insert(*v, p);
+                    return;
+                }
                 let t = self.vty(*v);
                 let y = self.val(e, Some(&t), made);
                 // It may be there already, for who uses it later.
@@ -1909,6 +1964,14 @@ impl<'a> Unfold<'a, '_, '_> {
         }
         for (v, i) in names {
             let t = self.vty(*v);
+            // What nobody uses may be gone already. It is read, though.
+            if self.idle.contains(v) && !t.owns() && (apart || self.f.vars[*v].lent == Lend::No) {
+                if !apart {
+                    let (t, p) = (Ty::Ref(false, Rc::new(t)), fld(from.clone(), *i - common, of));
+                    self.tmp(t, Exp::Lend(false, p));
+                }
+                continue;
+            }
             let e = if apart {
                 Exp::Get(Place::Var(xs[*i - common]))
             } else {
@@ -1930,7 +1993,11 @@ impl<'a> Unfold<'a, '_, '_> {
         let T::Struct(i, _) = self.f.res(&e.ty) else { unreachable!() };
         let of = self.f.cx.structs[i].fields.len();
         let moves = names.iter().any(|n| self.f.vars[n.0].lent == Lend::No && !self.vty(n.0).copy());
-        if !moves && e.place() && !matches!(self.ty(&e.ty), Ty::Own(..)) {
+        let own = matches!(self.ty(&e.ty), Ty::Own(..));
+        if let (TEK::Local(v), false) = (&e.k, own || names.iter().any(|n| self.f.vars[n.0].lent != Lend::No)) && let Some(Place::Var(x)) = self.at.get(v).cloned() {
+            return self.names(Place::Var(x), true, of, names, 0);
+        }
+        if !moves && e.place() && !own {
             let w = names.iter().any(|n| self.f.vars[n.0].lent == Lend::Write);
             let p = self.place(e, w);
             return self.names(p, false, of, names, 0);
