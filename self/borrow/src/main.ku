@@ -51,7 +51,7 @@ fn facts_of(c: Shared<event.Fun>) {
     for i in 0..l.len {
         match l[i] {
             Call(n) => if !(i + 1 < l.len && comes_not_back(l[i + 1])) { facts.calls(n) }
-            At(a) => if let Global(n) = a.of && a.change { facts.changes(n) }
+            At(a) => if let Global(n) = a.of { facts.does(n, a.change, a.part & event.DEEP != 0) }
             _ => {}
         }
     }
@@ -75,6 +75,7 @@ fn done() {
     if judge.looks != None { lines.file = room.text(lines.file) }
     mem.clear_kept()
     for f in event.funs(first) { facts.done(f.id, f.facts) }
+    facts.all_passes()
     for l in judge.looks.follow(|l| l.next) { facts.look(l, walk.nodes) }
     mem.settle_kept()
     clear()
@@ -85,6 +86,7 @@ fn clear() {
     mem.clear_kept()
     first = None
     last = None
+    facts.passes = None
     walk.links = None
     judge.start()
 }
@@ -218,7 +220,8 @@ fn skip(k: u8) {
             loop {
                 let c = load.byte()
                 if c == 0 { break }
-                if c >= 254 { load.num() } else { for i in 0..c { load.byte() } }
+                // A function in it is a value.
+                if c == 254 { facts.value(load.num()) } else if c == 255 { load.num() } else { for i in 0..c { load.byte() } }
             }
         }
         'X' => {

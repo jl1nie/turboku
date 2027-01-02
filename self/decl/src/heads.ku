@@ -78,6 +78,7 @@ fn given_with(s: Shared<sy.Sym>) {
             spot.all.marks = true
         } else { s.drops = if spot.all.kinds && let Some(a) = g && a.what & sy.KIND == sy.GLOBAL { kinds_of(s, a) } else { g } }
     }
+    if own_ && spot.all.kinds && sy.is_its_mark(s) { spot.all.marks = true }
     if next != 0 { s.more = Some(given(s, next, sy.WRITE)) }
     if drops != 0 { s.drops = Some(given(s, drops, 0)) }
 }

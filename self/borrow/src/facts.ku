@@ -30,7 +30,7 @@ fn word(w: u16) {
 }
 pub struct Node { next: Option<Shared<Node>>, w: u16 } new unsafe mem.take
 var list: Option<Shared<Node>>         // of the function at hand
-var seen: []mut u8              // a byte for each symbol: 1 changes, 2 calls, 4 gives
+var seen: []mut u8              // a byte for each symbol: 1 changes, 2 calls, 4 gives, 8 a value, 16 gets another value, 32 looks at
 fn is(id: u16, bit: u8) -> bool { return seen[id] & bit != 0 }
 // Gives whether it was so already.
 fn set(id: u16, bit: u8) -> bool {
@@ -42,6 +42,7 @@ var values: Option<Shared<Node>>       // functions that are used as values
 var ids: u16                    // of functions and globals
 pub fn start(n: u16) {
     ids = n
+    if n > deeds.ID { say.bad("the program has too many functions") }
     seen = mem.bytes(usize(ids))
     for x in &mut seen { x.* = 0 }
     from = mem.here()
@@ -51,7 +52,23 @@ fn note(id: u16, bit: u8, w: u16) {
     list = Some(new Node(list, w))
 }
 pub fn changes(g: u16) { note(g, 1, g | deeds.CHANGE) }
-pub fn calls(f: u16) { if f == deeds.VALUE { unknown() } else { note(f, 2, f) } }
+// What is done with a global, or with what it leads to if `deep`.
+pub fn does(g: u16, change: bool, deep: bool) { if !change { note(g, 32, g | deeds.GIVES | deeds.ONLY) } else if deep { changes(g) } else { note(g, 16, g | deeds.CHANGE | deeds.ONLY) } }
+pub fn calls(f: u16) { if f == deeds.VALUE { unknown() } else { note(f & deeds.ID, if f & deeds.GETS != 0 { 64 } else { 2 }, f) } }
+// Function f, or any that is a value, gets this one to call it.
+pub struct Pass { next: Option<Shared<Pass>>, f: u16, x: u16 } new unsafe mem.take
+pub var passes: Option<Shared<Pass>>
+pub fn pass(f: u16, x: u16) {
+    for p in passes.follow(|p| p.next) { if p.f == f && p.x == x { return } }
+    passes = Some(new Pass(passes, f, x))
+}
+pub fn all_passes() {
+    for p in passes.follow(|p| p.next) {
+        word(deeds.PASS)
+        word(p.f)
+        word(p.x)
+    }
+}
 pub fn gives(g: u16) { note(g, 4, g | deeds.GIVES) }
 // Function f, which was called last, does not come back: what it does is nothing to those who call
 // the function at hand.
@@ -100,7 +117,7 @@ pub fn done(id: u16, l: Option<Shared<Node>>) {
 // A mistake may have left something.
 pub fn again() {
     for n in list.follow(|n| n.next) {
-        if n.w != deeds.VALUE { seen[n.w & 0x3fff] &= 8 }
+        if n.w != deeds.VALUE { seen[n.w & deeds.ID] &= 8 }
     }
     list = None
     any = false

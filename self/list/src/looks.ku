@@ -35,6 +35,8 @@ fn look() -> Shared<Look> {
     l.text = to
     return l
 }
+struct Pass { next: Option<Shared<Pass>>, f: u16, x: u16 } new unsafe mem.take
+var passes: Option<Shared<Pass>>
 var begin: usize
 var facts: []u16                // of each function: HEAD with its number, and its words
 var ids: u16
@@ -46,6 +48,10 @@ fn read(path: []u8) {
     begin = mem.here()
     loop {
         let w = word()
+        if w == deeds.PASS {
+            passes = Some(new Pass(passes, word(), word()))
+            continue
+        }
         if w == deeds.LOOK {
             looks = Some(look())
             continue
@@ -84,7 +90,8 @@ fn words(id: u16) -> []u16 from static {
     return facts[k..n]
 }
 // Of each: 1 a global that is changed, 8 a function that is used as a value, 16 a global that is looked at, 32 a function whose result
-// was followed, 64 one that is called in the end.
+// was followed, 64 one that is called in the end,
+// 128 one of which that was asked that it gets.
 var seen: []mut u8
 fn is(id: u16, bit: u8) -> bool { return seen[id] & bit != 0 }
 // Gives whether it was so already.
@@ -99,14 +106,16 @@ fn follow(id: u16) {
     if set(id, 32) { return }
     for w in words(id) {
         // Functions and globals share their numbers: who has facts is a function.
-        let g = w & deeds.VALUE
-        if w & deeds.HEAD == deeds.GIVES {
+        let g = w & deeds.ID
+        if w & (deeds.HEAD | deeds.ONLY) == deeds.GIVES {
             some = some || g == id || !is_known(g)
             if is_known(g) { follow(g) } else { set(g, 16) }
         }
     }
 }
 var open_: bool                 // who is called is only known when it runs
+var stays_: bool                // a look behind a reference: it does not matter where that leads from now on,
+var alone: bool                 // and one to change it: then nobody else may even look at it
 var hit: bool                   // what is looked at is among what is changed
 fn anew(keep: u8) {
     for x in &mut seen { x.* &= keep }
@@ -121,15 +130,20 @@ fn changed(id: u16) {
         for i in 0..ids { if is(i, 8) { changed(i) } }
         return
     }
+    if id & deeds.GETS != 0 {
+        let f = id & deeds.ID
+        if set(f, 128) { return }
+        for p in passes.follow(|p| p.next) { if p.f == f || p.f == deeds.VALUE && is(f, 8) { changed(p.x) } }
+        return
+    }
     if set(id, 64) { return }
     for w in words(id) {
-        let k = w & deeds.HEAD
-        if k == deeds.CHANGE {
-            let g = w & deeds.VALUE
-            set(g, 1)
-            hit = hit || is(g, 16)
+        let k = w & (deeds.HEAD | deeds.ONLY)
+        if w & deeds.HEAD == 0 { changed(w) } else {
+            let g = w & deeds.ID
+            if w & deeds.CHANGE != 0 { set(g, 1) }
+            if is(g, 16) && (k == deeds.CHANGE || k == deeds.CHANGE | deeds.ONLY && !stays_ || k == deeds.GIVES | deeds.ONLY && alone) { hit = true }
         }
-        if k == 0 { changed(w) }
     }
 }
 // Whether the node lies in the arena of the mark: what gave its memory calls what the mark names,
@@ -145,11 +159,16 @@ fn goes_back(l: Shared<Look>, m: Shared<Look>) -> bool {
     if !comes_to(m.by, m.what) { return false }
     var rest = l.what
     for g in givers {
-        if rest & 1 != 0 && comes_to(g, m.of) {
+        if m.of == deeds.ITSELF {
+            // Memory of an arena, by which the mark was made; that may be any if it was no variable.
+            if rest & 1 != 0 && (l.of == 0xffff || l.of == g) { return true }
+        } else if rest & 1 != 0 && comes_to(g, m.of) {
             // 1 is what the one changes, 16 what the other does.
             for x in &mut seen { x.* = x.* & 8 | (x.* & 1) << 4 }
             open_ = false
             hit = l.of != 0xffff && is(l.of, 16)
+            stays_ = false
+            alone = false
             changed(m.what)
             changed(m.line)
             if hit { return true }
@@ -179,7 +198,7 @@ fn at_marks() -> Option<Shared<Look>> {
     var plain: Option<Shared<Look>> = None
     while let Some(l) = rest {
         rest = l.next
-        if l.kind < 2 {
+        if l.kind & 2 == 0 {
             l.next = plain
             plain = Some(l)
         } else if let Some(m) = rest {
@@ -197,7 +216,9 @@ fn at_marks() -> Option<Shared<Look>> {
 fn at_global(l: Shared<Look>) -> Option<Shared<Look>> {
     anew(8)
     some = false
-    if l.kind != 0 { follow(l.of) } else { set(l.of, 16) }
+    stays_ = u16(l.kind) & deeds.BEHIND != 0
+    alone = u16(l.kind) & deeds.TO_CHANGE != 0
+    if l.kind & 1 != 0 { follow(l.of) } else { set(l.of, 16) }
     let some_ = some
     var others: Option<Shared<Look>> = None
     var next = Some(l)
@@ -216,7 +237,7 @@ fn at_global(l: Shared<Look>) -> Option<Shared<Look>> {
 fn stays(x: Shared<Look>) {
     x.next = looks
     looks = Some(x)
-    anew(~64)
+    anew(~(64 | 128))
 }
 
 

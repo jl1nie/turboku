@@ -143,28 +143,32 @@ fn cleaned(own_: Option<Shared<event.Own>>, v: Option<Shared<event.Var>>) {
     }
 }
 // Variables with something in them that is cleaned up, the last one first: in how many loops they
-// are, and the event at which one gave its value away, or 0.
-struct Open { next: Option<Shared<Open>>, v: Shared<event.Var>, by: Option<Shared<event.Own>>, deep: u8, given: u16 } new unsafe mem.take
+// are, and whether the value was given away, on all ways that come here.
+struct Open { next: Option<Shared<Open>>, v: Shared<event.Var>, by: Option<Shared<event.Own>>, deep: u8, gone: bool, line: u16 } new unsafe mem.take
 var open: Option<Shared<Open>>
 var deep: u8
-var straight: u16               // since then one event came after the other
 fn opened(v: Shared<event.Var>) -> Option<Shared<Open>> {
     var rest = open
     while let Some(o) = rest && o.v != v { rest = o.next }
     return rest
 }
-fn gets(v: Shared<event.Var>, by: Option<Shared<event.Own>>) { if let Some(o) = opened(v) { o.given = 0 } else { open = Some(new Open(open, v, by, deep, 0)) } }
+fn gets(v: Shared<event.Var>, by: Option<Shared<event.Own>>) { if let Some(o) = opened(v) { o.gone = false } else { open = Some(new Open(open, v, by, deep, false, lines.line)) } }
 // Nobody cleans up any more what is in it.
-fn gives(v: Shared<event.Var>, at: u16) { if let Some(o) = opened(v) { o.given = at } }
+fn gives(v: Shared<event.Var>) { if let Some(o) = opened(v) { o.gone = true } }
 fn empties(v: Shared<event.Var>) { if v.how & event.TRACKED != 0 { define(v, top, event.AS_IT_WAS, true) } }
 fn clean(o: Shared<Open>) {
-    // Who holds a mark is known on all ways; of a parameter, only whether nobody else got it.
-    if if let Some(x) = o.by && x.goes != None {
-        if o.v.how & event.GOES == 0 { o.given != 0 } else { held & bit_of(o.v) == 0 }
-    } else { o.given != 0 && o.given >= straight } { return }
+    if if o.v.how & event.GOES == 0 { o.gone } else { held & bit_of(o.v) == 0 } { return }
     if given(o.v) { o.v.how |= event.LEFT }
     cleaned(o.by, Some(o.v))
     if o.by != None { empties(o.v) }
+}
+// It ends by itself: that is said of the line where it was made.
+var at_end: bool                // of all that is left
+fn ends(o: Shared<Open>) {
+    let was = lines.line
+    lines.line = o.line
+    clean(o)
+    lines.line = was
 }
 // The function is left here, or that many loops are.
 // A statement is over: values without a name that came since then are cleaned up.
@@ -182,7 +186,7 @@ fn over_with(since: Option<Shared<Open>>) {
 fn leaves_all(from: u8) {
     var rest = open
     while let Some(o) = rest && o.deep >= from {
-        clean(o)
+        if at_end { ends(o) } else { clean(o) }
         if o.v.flags & event.ADDR != 0 && o.v.how & event.GOES == 0 { dead(o.v) }
         rest = o.next
     }
@@ -211,8 +215,16 @@ fn close(m: u8) { hands(m, 0xffff) }
 fn hands(m: u8, to: u16) {
     for i in 0..marked { if m & 1 << i != 0 && let Some(x) = mark[i] { used(x.v, 0, if to == 0xffff { x.goes.drop } else { to }) } }
 }
+// Whether these were given away at some place.
+struct Was { next: Option<Shared<Was>>, o: Shared<Open>, gone: bool, some: bool } new unsafe mem.take
+fn were() -> Option<Shared<Was>> {
+    var all: Option<Shared<Was>> = None
+    for o in open.follow(|o| o.next) { all = Some(new Was(all, o, o.gone, o.gone)) }
+    return all
+}
+fn again(l: Option<Shared<Was>>) { for w in l.follow(|w| w.next) { w.o.gone = w.gone } }
 // Of several ways to a place: the marks that all of them hold, and those that some do.
-struct Ways { both: u8, any: u8 }
+struct Ways { both: u8, any: u8, some: bool, gone: Option<Shared<Was>> }
 var out: Ways                   // of the loop
 var alive: bool                 // somebody gets here
 fn nobody() {
@@ -223,6 +235,13 @@ fn comes(w: &mut Ways) {
     if !alive { return }
     w.both &= held
     w.any |= held
+    if w.some {
+        for x in w.gone.follow(|x| x.next) {
+            x.gone = x.gone && x.o.gone
+            x.some = x.some || x.o.gone
+        }
+    } else { w.gone = were() }
+    w.some = true
 }
 fn way(w: &mut Ways) {
     block()
@@ -231,6 +250,14 @@ fn way(w: &mut Ways) {
 // What one way has given away is not held any more, and goes here on the others.
 fn meet(w: &Ways) {
     held = w.both & w.any
+    again(w.gone)
+    // Who was given away on one way only is cleaned up on the other.
+    for x in w.gone.follow(|x| x.next) {
+        if x.some && !x.gone && x.o.v.how & event.GOES == 0 {
+            ends(x.o)
+            x.o.gone = true
+        }
+    }
     close(w.any & ~held)
     // Nobody is among both but not among some.
     if w.both & ~w.any != 0 { stop(false) } else { alive = true }
@@ -239,7 +266,9 @@ fn meet(w: &Ways) {
 fn holds(v: Shared<event.Var>) {
     let b = bit_of(v)
     if b == 0 || !alive { return }
-    close(lets_go(v))
+    // In a loop it may have been there since the turn before.
+    let was = lets_go(v)
+    close(if deep != 0 { b } else { was })
     held |= b
     if let Some(m) = mark[v.how >> 5] && let Some(f) = event.now { f.marks = Some(new event.Mark(f.marks, v, m.goes, if last_call == 0xffff { m.goes.drop } else { last_call }, lent_to)) }
 }
@@ -342,7 +371,7 @@ fn touch(p: &Place, change: bool) {
     var of = p.of
     var part = p.part
     match p.of {
-        Global(n) => if change { facts.changes(n) }
+        Global(n) => facts.does(n, change, part & event.DEEP != 0)
         Local(v) => {
             foreign(v, change)
             if v.flags & (event.ADDR | event.LENT) == 0 { return }
@@ -358,7 +387,7 @@ fn touch(p: &Place, change: bool) {
                 if Some(v.of) != event.now {
                     of = l.to
                     part = l.part | part & event.DEEP
-                    if let Global(n) = of && change { facts.changes(n) }
+                    if let Global(n) = of { facts.does(n, change, part & event.DEEP != 0) }
                 }
             }
         }
@@ -760,7 +789,10 @@ fn operands(op: u8) {
     drop(load.byte())
     if op == LAND || op == LOR {
         let b = jump(new event.Ev.Branch(lines.line, 0, None, 0))
+        let was = were()
         drop(load.byte())
+        // Only on one way.
+        for x in was.follow(|x| x.next) { if !x.gone { x.o.gone = false } }
         to_here(b)
         join()
     } else if op > LNOT { drop(load.byte()) }
@@ -771,8 +803,7 @@ fn goes_away(p: &Place, by: Option<Shared<event.Own>>) {
         Local(v) | Via(v) | Behind(v) => {
             let large = given(v)
             if !large && !p.whole { return }
-            // Of a mark that is a large parameter the type is only known here; see `clean`.
-            gives(v, if let Some(x) = by && x.goes != None && large { 0xfffe } else { event.count })
+            gives(v)
             // See `rest`.
             if large && v.how & event.LEFT != 0 { cleaned(by, None) }
         }
@@ -919,6 +950,7 @@ fn pair(t: u8) -> u8 {
             push(event.Root.Closure(f), 0, 0)
             links = Some(new Link(links, f, this()))
         }
+        if !hands_on { facts.pass(this().id, f) }
         return t
     }
     solid = s
@@ -962,13 +994,30 @@ fn lent_to_it(a: Shared<Arg>, u: u8) {
     a.how = u8(u & (HALF | 32) == 32)
     if a.how != 0 && source == LEND && let Some(v) = lent_in { foreign(v, true) }
     a.leads = made || a.how != 0 || source == LEND && a.from != a.to
-    if made && a.how != 0 && let Local(v) = it.of { a.mark = Some(v) }
+    let Local(v) = it.of else { return }
+    if made && a.how != 0 { a.mark = Some(v) }
+    // A large value goes there by its address.
+    if u & HALF == 0 && let Some(o) = opened(v) && o.by != None {
+        gives(v)
+        giving |= lets_go(v)
+    }
 }
+// Whom a variable leads to that is called, or handed on.
+var hands_on: bool              // what comes is an argument
+fn whom() -> u16 {
+    let Some(v) = place_of else { return deeds.VALUE }
+    return deeds.GETS | v.of.id
+}
+fn is_closure(t: u8) -> bool { return t & (KIND | TO_READ) == SLICE | TO_READ }
 fn argument() -> Shared<Arg> {
     let was = top
     only_read = false
     passed = 0xffff
+    place_of = None
+    hands_on = true
     let u = ex(load.byte())
+    hands_on = false
+    if is_closure(u) && passed == 0xffff { passed = whom() }
     let a = new Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed, None)
     if pointer(u) { lent_to_it(a, u) }
     // Of what is lent only the address was taken: it counts from the call on.
@@ -1029,11 +1078,16 @@ fn call(op: u8) -> u8 {
     giving = 0
     lent_ = 0xffff
     let first = arguments(n)
-    if op == CALLV { drop(load.byte()) }
+    if op == CALLV {
+        place_of = None
+        if is_closure(ex(load.byte())) { what = whom() }
+        top = from
+    }
+    for a in first.follow(|a| a.next) { if a.fun != 0xffff { facts.pass(what, a.fun) } }
     lent_later(first)
     top = from
     called(first, what)
-    facts.calls(what)
+    if what == deeds.VALUE || what & deeds.GETS == 0 { facts.calls(what) }
     hands(giving, what)
     giving = was
     last_call = what
@@ -1068,7 +1122,6 @@ fn jump(e: Shared<event.Ev>) -> u16 {
 fn branch() -> u16 { return jump(new event.Ev.Branch(lines.line, 0, None, 0)) }
 fn goto(k: u16) -> u16 { return jump(new event.Ev.Goto(lines.line, 0, None, k)) }
 fn join() {
-    straight = event.count
     room.add(new event.Ev.Join(lines.line, 0, None))
 }
 fn stop(never: bool) {
@@ -1077,7 +1130,6 @@ fn stop(never: bool) {
 }
 // Gives where it went before.
 fn to_here(k: u16) -> u16 {
-    straight = event.count
     match room.all()[k] {
         Branch(ref mut x) | Goto(ref mut x) => return replace(x, event.count)
         _ => return 0
@@ -1267,12 +1319,14 @@ fn if_() {
     let b = branch()
     let had = held
     let was_ = alive
-    var w = Ways(255, 0)
+    let gone = were()
+    var w = Ways(255, 0, false, None)
     way(&mut w)
     let g = goto(0)
     to_here(b)
     held = had
     alive = was_
+    again(gone)
     way(&mut w)
     all_here(g)
     meet(&w)
@@ -1286,15 +1340,15 @@ fn scope() {
     if k == shared { x = Some(inside(this(), off)) }
     let Some(v) = x else { return }
     if how_ == 2 {
-        if let Some(o) = opened(v) { clean(o) }
-        gives(v, 0xffff)
+        if let Some(o) = opened(v) { ends(o) }
+        gives(v)
         if if v.how & event.GOES == 0 { v.flags & event.ADDR != 0 } else { lets_go(v) != 0 } { dead(v) }
     } else {
         // Nobody may look at it any more, also when nothing in it got a name.
         let all = Place(event.Root.Local(v), 0, true, true)
         touch(&all, true)
         if how_ != 0 && let Some(o) = opened(v) { cleaned(o.by, Some(v)) }
-        gives(v, event.count)
+        gives(v)
         empties(v)
     }
 }
@@ -1351,13 +1405,15 @@ fn cases() {
     var full = false
     let had = held
     let was = alive
-    var w = Ways(255, 0)
+    let gone = were()
+    var w = Ways(255, 0, false, None)
     while load.byte() != 0 {
         let n = load.num()
         for i in 0..n { drop(load.byte()) }
         let b = branch()
         held = had
         alive = was
+        again(gone)
         way(&mut w)
         ends = goto(ends)
         to_here(b)
@@ -1365,6 +1421,7 @@ fn cases() {
     }
     held = had
     alive = was
+    again(gone)
     if full { stop(false) } else { comes(&mut w) }
     all_here(ends)
     meet(&w)
@@ -1389,7 +1446,7 @@ fn turns(op: u8) {
     let around_ = before
     let out_ = out
     before = held
-    out = Ways(255, 0)
+    out = Ways(255, 0, false, None)
     let first = event.count
     deep += 1
     join()
@@ -1472,7 +1529,9 @@ pub fn function(f: Shared<event.Fun>) {
     }
     for i in 0..n { if let Some(v) = table[i] && v.no != 0 { began(v) } }
     block()
+    at_end = true
     leaves_all(0)
+    at_end = false
     stop(false)
     f.events = room.all()
     f.vars = event.known
