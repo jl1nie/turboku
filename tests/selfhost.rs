@@ -744,11 +744,11 @@ fn whole_kit() -> (Image, BTreeMap<String, Vec<u8>>) {
     let to = std::env::temp_dir().join(format!("ku-kit-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     ku::kit(&to).unwrap();
     let mut d = BTreeMap::new();
-    for f in ["ku-lex", "ku-decl", "ku-parse", "ku-gen", "ku-opt", "ku-gen2", "ku-link", "ku-lower", "ku-cache", "ku-tree", "ku-borrow", "ku-pack", "ku-list", "parts"] {
+    for f in ["ku-lex", "ku-asm", "ku-decl", "ku-parse", "ku-gen", "ku-opt", "ku-gen2", "ku-link", "ku-lower", "ku-cache", "ku-tree", "ku-borrow", "ku-pack", "ku-list"] {
         d.insert(format!("usr/{f}"), std::fs::read(to.join(f)).unwrap());
     }
-    for n in ["code", "facts"] { d.insert(format!("usr/{n}"), std::fs::read(to.join(n)).unwrap()); }
-    for n in ["lib", "heads"] {
+    for n in ["parts", "code", "facts", "multicomp/parts", "multicomp/code", "multicomp/facts"] { d.insert(format!("usr/{n}"), std::fs::read(to.join(n)).unwrap()); }
+    for n in ["lib", "heads", "multicomp/lib", "multicomp/heads"] {
         for f in std::fs::read_dir(to.join(n)).unwrap() {
             let f = f.unwrap();
             d.insert(format!("usr/{n}/{}", f.file_name().to_str().unwrap()), std::fs::read(f.path()).unwrap());
@@ -824,6 +824,109 @@ fn a_project_as_one_command() {
     }
     many.insert("w/app/src/main.ku".into(), format!("{all}{main}").into());
     assert_eq!(step(&ku, many, &["ku", "-L", "usr", "w/app"]).map(|d| d.contains_key("w/app/build/app")), Ok(true));
+}
+/// What the command says with these arguments, and the disk behind it.
+fn commanded(ku: &Image, d: &BTreeMap<String, Vec<u8>>, args: &[&str]) -> Result<BTreeMap<String, Vec<u8>>, (String, BTreeMap<String, Vec<u8>>)> {
+    let mut w = World::new(Disk::Memory(d.clone()), b"");
+    let e = w.run(ku, None, &[&["ku", "-L", "usr"], args].concat(), 8_000_000_000).unwrap();
+    let Disk::Memory(d) = w.disk else { unreachable!() };
+    if e.b == 0 { Ok(d) } else { Err((String::from_utf8_lossy(&e.said).into_owned(), d)) }
+}
+/// Functions in assembly of a program's own, in more than one file, for both targets and at all levels.
+#[test]
+fn functions_in_assembly() {
+    let (ku, mut d) = whole_kit();
+    for (n, t) in [
+        ("a/main.ku", "use con\nuse low\nunsafe extern safe fn copy(n: u16) -> u16\nunsafe extern safe fn nobody()\nvar v: [5]u8\nlet three: [3]u8 = [1, 2, 3]\nfn twice(f: fn(u16) -> u16, n: u16) -> u16 { return f(f(n)) }\nfn main() {\n    v[0] = 7\n    print(\"{copy(5)} {low.sum(&three)} {low.places(&v)} {twice(low.add, 1)}\\n\")\n}\n"),
+        ("a/main.s", "; of the first file\ncopy:   addd #step.\nstep. equ 3\n rts\nnobody: this is no instruction\n"),
+        ("a/low.ku", "pub unsafe extern safe fn sum(s: []u8) -> u16\npub unsafe extern safe fn add(n: u16) -> u16\npub unsafe extern safe fn places(s: &[5]u8) -> u16\n"),
+        ("a/low.s", "sum:    pshs u\n        tfr d,u\n        pshs x          ; where the end is\n        tfr u,d\n        addd ,s\n        std ,s\n        leau ,x\n        ldd ,s\n        subd #0\n        leas 2,s\n        clra\n        clrb\n        puls u,pc\nadd:    addd 1f,pcr\n        jsr one.\n        rts\none.    addd #1\n        rts\n1:      fdb 1000\nplaces: ldd #end.\n        subd #bss.\n        rts\n"),
+    ] { d.insert(n.into(), t.into()); }
+    // With the text as it is the Rust version says what comes out.
+    let text = |d: &BTreeMap<String, Vec<u8>>, n: &str| String::from_utf8(d[n].clone()).unwrap();
+    let folder = std::env::temp_dir().join(format!("ku-asm-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    for n in ["main.ku", "main.s", "low.ku", "low.s"] { std::fs::write(folder.join(n), text(&d, &format!("a/{n}"))).unwrap(); }
+    let ours = |t: &str| {
+        let t = project::target(t).unwrap();
+        let f = folder.join("main.ku");
+        let places = ku::modules::Places { dirs: vec![folder.clone()], target: t.files, ..Default::default() };
+        let m = ku::modules::load(f.to_str().unwrap(), &std::fs::read_to_string(&f).unwrap(), &places).unwrap();
+        ku::link::build(&ku::check(&m).unwrap(), &small(), t).unwrap()
+    };
+    let (f, b) = (ours("fuzix"), ours("multicomp"));
+    std::fs::remove_dir_all(&folder).unwrap();
+    let said = |s: &str| s.split(' ').enumerate().filter(|w| w.0 != 2).map(|w| w.1.to_string()).collect::<Vec<_>>();
+    // How many bytes the variables have is up to each compiler.
+    let want = said(&run(&f, &["x"]).unwrap().1);
+    assert_eq!(said(&String::from_utf8(ku::run::machine(&b, 1_000_000).unwrap().0).unwrap()), want);
+    for level in ["-O0", "-O1", "-O2"] {
+        let after = commanded(&ku, &d, &[level, "-o", "b", "a/main.ku"]).unwrap_or_else(|e| panic!("{}", e.0));
+        assert_eq!(said(&run(&Image::fuzix(after["b"].clone()), &["b"]).unwrap().1), want, "{level}");
+        assert_eq!(after.len(), d.len() + 1 + (level == "-O2") as usize, "{level}: a file is left");
+        let after = commanded(&ku, &d, &[level, "-t", "multicomp", "-o", "b", "a/main.ku"]).unwrap_or_else(|e| panic!("{}", e.0));
+        assert_eq!(said(&String::from_utf8(ku::run::machine(&Image::board(after["b"].clone()), 1_000_000).unwrap().0).unwrap()), want, "{level}");
+    }
+    // What nobody uses may be wrong, and -c makes none of it.
+    let wrong = |file: &str, from: &str, to: &str, args: &[&str], why: &str| {
+        let mut d = d.clone();
+        let t = text(&d, file);
+        assert!(t.contains(from), "{from}");
+        d.insert(file.into(), t.replace(from, to).into());
+        let e = commanded(&ku, &d, &[args, &["-o", "b", "a/main.ku"]].concat()).err().unwrap_or_else(|| panic!("accepted: {to}"));
+        assert_eq!(e.0, why);
+        e.1.len() - d.len()
+    };
+    assert_eq!(wrong("a/main.ku", "v[0] = 7", "nobody()", &[], "main.s:5: 'this' is no instruction\n"), 0);
+    assert_eq!(wrong("a/low.s", "jsr one.", "jsr two.", &[], "low.s:15: 'two.' is not known there\n"), 0);
+    assert_eq!(wrong("a/low.s", "addd #1\n", "addd #1,x\n", &["-O1"], "low.s:17: ',x' is not known there\n"), 0);
+    assert_eq!(wrong("a/low.s", "places:", "place:", &["-c"], "low.ku:3: there is no 'places:' at the start of a line in the .s file\n"), 0);
+    assert!(commanded(&ku, &d, &["-c", "a/main.ku"]).unwrap() == d);
+    let mut none = d.clone();
+    none.remove("a/low.s");
+    assert_eq!(commanded(&ku, &none, &["a/main.ku"]).unwrap_err(), ("low.ku:1: 'sum' is in assembly, so there has to be a .s file of the same name\n".into(), none));
+}
+/// Programs without a system: the same as what the Rust version makes of them says.
+#[test]
+fn programs_for_the_bare_board() {
+    let (ku, mut d) = whole_kit();
+    let t = project::target("multicomp").unwrap();
+    let nodes = "use arena\nuse con\nvar a: arena.Arena\nstruct N { v: u16, next: Option<Shared<N>> } new a\nvar big: [3000]u8\nfn main(args: [][]u8) -> Result<u8, Error> {\n    arena.start(&mut a, 500)\n    var l: Option<Shared<N>> = None\n    for i in 0..10 { l = Some(new N(i * i, l)) }\n    var s: u16 = 0\n    for n in l.follow(|n| n.next) { s += n.v }\n    for b in big { s += u16(b) }\n    print(\"{s} {args.len}\\n\")\n    if s != 0 { return Err(Error(\"that is all\", s)) }\n    return Ok(0)\n}\n";
+    let outside = "use con\nvar a: [4]u8\nfn at(i: u16) -> u8 { return a[i] }\nfn main() {\n    con.write(\"first\\n\")\n    con.putc(at(4))\n}\n";
+    let says = "fn main() { panic(\"enough\") }\n";
+    let programs: Vec<(&str, String)> = ["hello", "closures"].map(|f| (f, std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap())).into_iter().chain([("nodes", nodes.to_string()), ("outside", outside.into()), ("says", says.into())]).collect();
+    for (n, s) in &programs { d.insert(format!("{n}.ku"), s.clone().into()); }
+    let output = |i: &Image| String::from_utf8(ku::run::machine(i, 5_000_000).unwrap().0).unwrap();
+    for (n, s) in &programs {
+        let want = output(&ku::compile_for(s, &small(), t).unwrap());
+        for level in ["-O0", "-O1", "-O2"] {
+            // The heading of arena.ku leaves out what its `drop` names, for FUZIX as well: that is not of here.
+            if *n == "nodes" && level == "-O0" { continue }
+            let after = commanded(&ku, &d, &[level, "-t", "multicomp", &format!("{n}.ku")]).unwrap_or_else(|e| panic!("{n}: {}", e.0));
+            let got = output(&Image::board(after[&format!("{n}.bin")].clone()));
+            // An index outside says where that was, which is another place here.
+            if *n == "outside" { assert_eq!(got[..16], want[..16], "{level}") } else { assert_eq!(got, want, "{n} {level}") }
+        }
+    }
+    // As a project, and with one that it needs.
+    let of = |n: &str, t: &str, more: &str| format!("name = \"{n}\"\n{t}{more}");
+    let here = "target = \"multicomp\"\n";
+    for (n, t) in [("w/app/ku.toml", of("app", here, "[deps]\nring = \"../ring\"\n")), ("w/ring/ku.toml", of("ring", "", "")), ("w/app/src/main.ku", "use ring\nuse con\nfn main() { con.putn(ring.a()) }\n".into()), ("w/ring/src/ring.ku", "pub fn a() -> u16 { return 42 }\n".into())] { d.insert(n.into(), t.into()); }
+    let after = commanded(&ku, &d, &["w/app"]).unwrap_or_else(|e| panic!("{}", e.0));
+    assert_eq!(output(&Image::board(after["w/app/build/app.bin"].clone())), "42");
+    assert_eq!(after.len(), d.len() + 1);
+    let with = |n: &str, t: &str| {
+        let mut d = d.clone();
+        d.insert(n.into(), t.into());
+        commanded(&ku, &d, &["w/app"]).unwrap_err().0
+    };
+    assert_eq!(with("w/ring/ku.toml", &of("ring", "target = \"fuzix\"\n", "")), "w/ring/ku.toml: this is not for the target multicomp\n");
+    assert_eq!(with("w/app/ku.toml", &of("app", "target = \"toaster\"\n", "")), "there is no target toaster\n");
+    // What only FUZIX has is not there, and there is room up to $fe00.
+    assert!(with("w/app/src/main.ku", "use os\nfn main() { os.exit(1) }\n").contains("'os' is not in any of the folders"));
+    assert!(with("w/app/src/main.ku", "var a: [61000]u8\nfn main() { a[1] = 1 }\n").contains("too much memory"));
+    d.insert("w/app/src/main.ku".into(), "var a: [60000]u8\nfn main() { a[1] = 1 }\n".into());
+    assert!(commanded(&ku, &d, &["w/app"]).is_ok());
 }
 /// Where kur is with the compiler, a program is in one file with it: a module of OS-9.
 #[test]
@@ -1116,6 +1219,8 @@ fn when_the_library_made_ahead_is_taken() {
     let os = String::from_utf8(d["usr/lib/os.ku"].clone()).unwrap();
     let mut own = d.clone();
     own.insert("a/os.ku".into(), os.clone().into());
+    // With it goes what it has in assembly.
+    own.insert("a/os.s".into(), std::fs::read(home().join("targets/fuzix/os.s")).unwrap());
     assert_eq!(make(&own, &[]).unwrap(), source);
     own.remove("a/os.ku");
     own.insert("a/con.ku".into(), "use os\npub fn write(s: []u8) {\n    let f = os.stdout()\n    let _ = os.write(&f, \"own\")\n}\n".into());
@@ -2612,7 +2717,7 @@ fn compiles_itself() {
     let third = last;
     // They make the same as those that the Rust version has made. The way that has to stay open
     // is from one -O2 compiler to the next.
-    let programs = ["lower", "parse", "decl", "gen2", "opt", "tku", "gen", "borrow", "tree", "list", "lex", "pack", "cache", "link", "ku"];
+    let programs = ["lower", "parse", "decl", "gen2", "opt", "tku", "gen", "borrow", "tree", "list", "lex", "asm", "pack", "cache", "link", "ku"];
     let next = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|s| for _ in 0..4 {
         s.spawn(|| while let Some(n) = programs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
@@ -2665,7 +2770,7 @@ fn compiles_itself() {
 #[test]
 fn the_stack_is_asked_for() {
     let mut ends: std::collections::BTreeSet<String> = ["range.", "panic.", "oops.begin", "spot.where"].map(String::from).into();
-    let names = ["parse", "decl", "gen2", "lower", "opt", "borrow", "tree", "gen", "lex", "cache", "link"];
+    let names = ["parse", "decl", "gen2", "lower", "opt", "borrow", "tree", "gen", "lex", "asm", "cache", "link"];
     for (f, t) in names.iter().flat_map(|n| sources(n)) {
         for l in t.lines().filter(|l| l.contains("-> !")) {
             if let Some(n) = l.trim_start_matches("pub ").strip_prefix("fn ") { ends.insert(format!("{f}.{}", n.split('(').next().unwrap())); }

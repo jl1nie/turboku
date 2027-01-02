@@ -39,7 +39,7 @@ do
 	ku=$from/ku
 done
 echo "=== are they the same?"
-for p in ku ku-lex ku-decl ku-parse ku-tree ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link ku-list ku-pack
+for p in ku ku-lex ku-asm ku-decl ku-parse ku-tree ku-borrow ku-lower ku-opt ku-gen ku-gen2 ku-cache ku-link ku-list ku-pack
 do
 	echo "$p"
 	cmp $top/new1/$p $top/new2/$p || exit 1
