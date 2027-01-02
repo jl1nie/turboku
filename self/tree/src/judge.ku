@@ -732,6 +732,15 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
             list(fr.as_do(e).first)
             return value(fr.as_do(e).b, lend)
         }
+        fr.SHOW => {
+            // It is written: that looks at all of it.
+            if make.is_place(e.a) {
+                let i = place(e.a)
+                touch(i.x, i.way, false, true)
+                found(&i)
+            } else { value(e.a, true) }
+            return None
+        }
         fr.LAND | fr.LOR => {
             let m = mem.mark()
             let no = room(0)
