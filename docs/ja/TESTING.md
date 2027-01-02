@@ -51,7 +51,7 @@ NitrOS-9のROMとディスクは、再配布の許可がはっきりしないの
 | 変えた所 | 流すもの（`cargo test --release` に続けて書く） |
 |---|---|
 | 文書だけ | なし |
-| 型や借用の検査、誤りの文 | `--test rules`、`--test selfhost what_the_spec_says`、`--test selfhost mistakes`、`--test compare verdicts` |
+| 型や借用の検査、誤りの文 | `--test rules`、`verify/fuzz/check.py`、Leanがあれば `verify/core/compare.sh`、`--test borrow`、`--test drops`、`--test selfhost what_the_spec_says`、`--test selfhost mistakes`、`--test compare verdicts` |
 | 範囲チェック | `--test ranges`、`--test selfhost ranges`、`--test compare indexes`、`no_way_to_an_element` |
 | Rust版の最適化、生成コード | `--test programs`、`--test fuzz`、`--test order`、`--test compare answers` |
 | ku版のステージ（`self/`） | `--test selfhost compiles_itself`、`--test selfhost what_is_too_large`、`--test selfhost the_stack`、`--test selfhost random`、`--test stages`、`--test compare` |
@@ -65,7 +65,7 @@ NitrOS-9のROMとディスクは、再配布の許可がはっきりしないの
 - 影響の及ぶ範囲が読めないときは、[変更の前後の比較](#変更の前後の比較)で、どこが変わったかを先に調べる
 - いくつかの変更を続けて `main` に入れるなら、まとめた形で1回流せばよい
 
-自動で動かす仕組み（CI）はないので、手元で流す。名前の一部で絞り込んだときは、結果の `passed` の数も見る。名前を間違えると、1本も動かずに成功と表示される。実際に、消えたテストの名前を指定していて、何も確かめていないことに気づくのが遅れたことがある。
+GitHub が push のたびに自動で流すのは、安全の判定を証明した核と比べる分だけ（`core.yml`。`verify/core/compare.sh`、`verify/fuzz/check.py`、規則の例）。ほかは自動では動かないので、手元で流す。名前の一部で絞り込んだときは、結果の `passed` の数も見る。名前を間違えると、1本も動かずに成功と表示される。実際に、消えたテストの名前を指定していて、何も確かめていないことに気づくのが遅れたことがある。
 
 ## 2つのコンパイラの比較
 

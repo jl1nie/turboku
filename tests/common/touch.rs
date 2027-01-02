@@ -163,6 +163,11 @@ pub fn all() -> Vec<Touch> {
             if kind == "slice" {
                 ways.retain(|w| !w.contains("replace") && !(w.contains(" = ") && w.contains(&one.replace('@', "0"))) && !w.contains("[..2][i]"))
             }
+            // Nobody may look into such a list of somebody else's; its elements are copied and replaced.
+            if mine && !param.is_empty() {
+                let lends = [format!("&{x}"), format!("&mut {x}"), "&l[".into(), "l[j..".into(), "l[..".into(), "l[1..".into(), "ref ".into()];
+                ways.retain(|w| !lends.iter().any(|l| w.replace("replace(&mut ", "").contains(l)))
+            }
             let mut src = format!("struct P {{ a: u8, b: u16, c: u32 }}\nstruct Q {{ a: u8, m: [5]u8, b: u16, w: [2]u32, c: u32 }}\nenum C {{ Up, Down }}\nenum E {{ One(u8), Two(u32), No }}\n{}\nvar i: {it} = {far}\nvar j: u16 = {end}\nvar sink: u8\nvar nil: {t}\n", globals.replace('T', t).replace(&format!("{t}wo"), "Two"));
             src += &format!("fn put(v: u8) {{ sink ^= v }}\nfn keep(v: &{t}) {{ sink += 1 }}\nfn change(v: &mut {t}) {{ v.* = nil }}\nfn each(s: []{t}) {{ for v in &s {{ sink += 1 }} }}\n");
             if ["int", "bool", "enum"].contains(&kind) {

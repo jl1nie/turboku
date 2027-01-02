@@ -535,3 +535,16 @@ fn main() { var x: [..3]u8
  let _ = x.push(4)
  let y = &mut x[0]
  if x.len == 1 { y.* = 2 } }
+# 26.7 引数から取り出した物を分けて、片方だけ先に片付ける
+= 1 2
+own struct W { n: u8 } drop fw
+struct H { m: W, n: u8 }
+fn fw(w: W) { let W(n) = w
+ print("{n} ") }
+fn f(o: Option<H>) { if let Some(x) = o { let H(m, n) = x
+ fw(m)
+ print("{n}") } }
+fn run(f: &fn(Option<H>)) { f(None) }
+fn main() { f(Some(H(W(1), 2)))
+ run(|o| { if let Some(x) = o { let H(m, n) = x
+  fw(m) } }) }

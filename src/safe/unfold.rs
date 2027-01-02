@@ -134,6 +134,7 @@ pub(crate) fn all(f: &FnCx, body: &[TS], me: usize, flags: &HashSet<V>, c: &mut 
     for v in params {
         let t = u.vty(v);
         let x = u.var(t.clone(), Some(v));
+        u.named.insert(x);
         u.at.insert(v, Place::Var(x));
         if main {
             // What `main` gets is there as long as the program.
@@ -1377,6 +1378,7 @@ impl<'a> Unfold<'a, '_, '_> {
             let mut ps: Vec<X> = (0..m).collect();
             for (p, t) in u.f.clos[n].params.iter().zip(&s.params) {
                 let x = v.var(t.clone(), Some(*p));
+                v.named.insert(x);
                 v.at.insert(*p, Place::Var(x));
                 ps.push(x)
             }
