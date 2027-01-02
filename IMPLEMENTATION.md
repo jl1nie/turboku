@@ -493,6 +493,7 @@ In `OUT.s` a function is an `F`, and a variable with a value or a text is an `A`
 - It follows the calls from `main` on, and where one leads back to a function that is on the way, that function is taken. Then those go that no round needs. They may be others than in the Rust version, but what they see to is the same.
 - The check is not in the function. All of them are behind the functions: `cmps`, `blo` and a `jmp` to the function, 9 bytes, and who calls it goes there. So no function moves by a byte, and the listing of `-S` and the table for the debugger stay right. A `jsr` in the listing shows the address of the function itself.
 - When the memory of a program grows while it runs (`os.memory` and the like) and more than 16 functions look, 24 of them share one comparison: then it is 5 bytes for each, and 12 cycles more. The stages of the compiler are like that.
+- What is left free for interrupts is 2 bytes more than in the Rust version for an IRQ and 6 more for a FIRQ: the vector leads to code that calls the function with `jsr`, and for a FIRQ saves A, B and X before that.
 
 ### Measurements
 
