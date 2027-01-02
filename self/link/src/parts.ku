@@ -101,7 +101,6 @@ pub fn mistake() -> []u8 from static {
     return data[parts[wrong] + 4..behind(parts[wrong])]
 }
 fn needed(k: u8) {
-    mem.deep()
     if need[k] { return }
     need[k] = true
     let p = parts[k]

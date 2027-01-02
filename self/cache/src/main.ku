@@ -353,7 +353,7 @@ fn main(args: []mut []u8) -> u8 {
         con.write("ku-cache OUT.k2 -r or -w\n")
         return 1
     }
-    mem.start(3840, 270)
+    mem.start(3840)
     let out = args[1]
     let how = args[2]
     let after = str.starts(how, "-w")

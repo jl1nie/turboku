@@ -178,7 +178,6 @@ fn names_of(names: &mut [16]u16) -> u8 {
 }
 // A struct or a tuple, from behind the '(' on.
 fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
-    mem.deep()
     var of: Option<Shared<sy.Sym>> = None
     if name != 0 { of = syms.find(f, name) }
     var names: [16]u16
@@ -218,7 +217,6 @@ fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
     make.apart(l, p)
 }
 fn if_() -> Shared<fr.St> {
-    mem.deep()
     lex.next()
     let r = make.statement(fr.IF)
     let seen = fr.fun.vars
@@ -283,7 +281,6 @@ fn or_else(l: &mut make.List, flags: u8) {
 fn gives(s: Shared<fr.St>) -> bool { return s.op == fr.INIT && fr.fun.goal != None && fr.fun.goal == Some(s.a) }
 // Nothing gets behind these statements; `turns`: or not in this turn.
 fn leaves(l: Option<Shared<fr.St>>, turns: bool) -> bool {
-    mem.deep()
     for s in l.follow(|s| s.next) {
         match s.op {
             fr.RETURN | fr.PANIC | fr.NEVER => return true
@@ -519,7 +516,6 @@ fn all_arms(m: Shared<Left>, r: Shared<fr.Match>) {
 }
 fn loops(l: &mut make.List) { if lex.tok == token.FOR { for_(l) } else { while_(l) } }
 pub fn stmt(l: &mut make.List) {
-    mem.deep()
     let line = spot.line
     let last = l.last
     let want = fr.fun.sink

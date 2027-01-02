@@ -322,7 +322,6 @@ pub fn kept(n: Shared<fr.Node>, out: &mut List) -> Shared<fr.Node> { return keep
 pub fn given(n: Shared<fr.Node>, out: &mut List) -> Shared<fr.Node> { return keep(n, out, 0) }
 // how: the `val` of the INIT.
 pub fn keep(n: Shared<fr.Node>, out: &mut List, how: u8) -> Shared<fr.Node> {
-    mem.deep()
     firm(n)
     let v = fr.local(fresh(n.ty, 0))
     binds(out, v, n, how)
@@ -426,7 +425,6 @@ pub fn settle(e: Shared<fr.Node>) {
     if strict && w != 3 && (v != e.val || h != fr.high(e) || w != fr.how(e)) { spot.bad(why.THIS_NUMBER_DOES) }
 }
 pub fn open(s: Shared<sy.Sym>) {
-    mem.deep()
     lex.go(sy.file(s), syms.place(s))
 }
 // A constant, of type `t` if that is given.

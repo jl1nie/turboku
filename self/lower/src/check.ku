@@ -290,7 +290,6 @@ fn within() {
     for i in 0..n { take(around[i]) }
 }
 fn list() {
-    mem.deep()
     loop {
         let k = byte()
         if k == 0 { return }

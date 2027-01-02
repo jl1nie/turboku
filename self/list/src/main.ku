@@ -64,7 +64,7 @@ fn main(args: [][]u8) -> u8 {
         con.write("ku-list TREE OUT PARTS NAME\n")
         return 1
     }
-    mem.start(3840, 270)
+    mem.start(3840)
     let out = args[2]
     syms.names(args[1])
     syms.first = first(args[3])

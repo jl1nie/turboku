@@ -302,7 +302,7 @@ fn main(args: [][]u8) -> u8 {
         con.write("ku-lex OUT MAIN FOLDER...\n")
         return 1
     }
-    mem.start(1982, 270)
+    mem.start(1982)
     lex.start()
     var k: usize = 3
     while k < args.len && !next.at(args, k) { k += 1 }

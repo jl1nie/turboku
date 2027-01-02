@@ -70,7 +70,6 @@ pub fn find(name: []u8) -> Option<u16> {
     return None
 }
 fn needed(i: u16) {
-    mem.deep()
     if i >= count { say.bad("the code of the library is damaged") }
     if all[i].need { return }
     all[i].need = true

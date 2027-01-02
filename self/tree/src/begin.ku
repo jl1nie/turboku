@@ -42,7 +42,6 @@ fn zero(n: Shared<fr.Node>, ty: u8) { add(gets(fr.SET, if ty == 0 { n } else { p
 // whether something was put there before it is read. So that it is a value of its type all the
 // same, slices, enums and bools start as in a global: empty, the first variant, false.
 fn nothing(n: Shared<fr.Node>) {
-    mem.deep()
     let t = sy.res(n.ty)
     let k = sy.k(t)
     if sy.niche(t) != 0 {

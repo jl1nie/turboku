@@ -158,7 +158,6 @@ fn reg_of(e: Shared<tree.Ex>) -> u8 {
     return 0
 }
 fn calls(e: Shared<tree.Ex>) -> u8 {
-    mem.deep()
     // 0, 1, or 2 for more.
     match e {
         Call(_) => return 1
@@ -177,7 +176,6 @@ fn number(e: Shared<tree.Ex>) -> bool { if let Int(_) = e { return true }
     return false }
 // Can be had in X, D untouched.
 fn only_x(e: Shared<tree.Ex>) -> bool {
-    mem.deep()
     match e {
         Int(_) | Local(_) | Addr(_, _) | Frame(_, _) => return true
         Load(a, _) => return only_x(a)
@@ -211,7 +209,6 @@ fn easy(e: Shared<tree.Ex>) -> bool {
 }
 // Something that is better made in X.
 fn address_like(e: Shared<tree.Ex>) -> bool {
-    mem.deep()
     match e {
         Addr(_, _) | Frame(_, _) | Elem(_, _, _) => return true
         Local(v) => return v.flags & tree.PTR != 0
@@ -222,7 +219,6 @@ fn address_like(e: Shared<tree.Ex>) -> bool {
 }
 // Nothing in it that a call could change.
 fn still(e: Shared<tree.Ex>) -> bool {
-    mem.deep()
     match e {
         Load(_, _) | Call(_) => return false
         Un(a, _) => return still(a)
@@ -280,7 +276,6 @@ fn spine(e: Shared<tree.Ex>) -> bool {
     }
 }
 fn lift(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
-    mem.deep()
     if calls(e) == 0 { return e }
     match e {
         Call(_) => return waits(e)
@@ -364,7 +359,6 @@ fn at_address(p: Shared<tree.Ex>, n: u16) {
 }
 fn frame_of(v: Shared<tree.Var>, n: u16) { from(S, v.more.off + n + depth, 0) }
 fn to_x(x: Shared<tree.Ex>) {
-    mem.deep()
     let e = plain(x)
     match e {
         Int(v) => {
@@ -488,7 +482,6 @@ fn with(o: u16, e: Shared<tree.Ex>) {
 }
 fn load_d(n: u8, more: u16) { if n == 1 { mem_(0xc6, more) } else { mem_(0xcc, more) } }
 fn val(x: Shared<tree.Ex>) {
-    mem.deep()
     let e = plain(x)
     let n = e.w
     flags = false
@@ -918,7 +911,6 @@ fn shift(op: u8, a: Shared<tree.Ex>, c: Shared<tree.Ex>, n: u8) {
 
 // Jumps to `l` if the condition is `when`.
 fn cond(x: Shared<tree.Ex>, l: Shared<out.Label>, when: bool) {
-    mem.deep()
     let e = plain(x)
     match e {
         Un(a, op) => if op == tree.NOT {
@@ -1165,7 +1157,6 @@ fn pair(a: Shared<tree.Ex>, x: Shared<tree.Ex>) {
 
 // ---- statements ----
 fn same(x: Shared<tree.Ex>, y: Shared<tree.Ex>) -> bool {
-    mem.deep()
     if x == y { return true }
     if x.w != y.w { return false }
     match x {
@@ -1295,7 +1286,6 @@ fn pull_keep(n: u8) {
     if mode == S { off -= u16(n) }
 }
 fn stmts(l: Option<Shared<tree.St>>) {
-    mem.deep()
     for s in tree.sts(l) {
         if !dead {
             if fun.marks != None { out.line(fun.line_of(s)) }

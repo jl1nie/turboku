@@ -76,7 +76,6 @@ fn int(k: u8, v: u16) {
     if k == 1 { b(u8(v)) } else { w(v) }
 }
 fn address(p: Shared<fr.Node>, more: u16) {
-    mem.deep()
     match p {
         Local(v, off, _) => {
             op(form.FRAME, 2)
@@ -105,7 +104,6 @@ fn address(p: Shared<fr.Node>, more: u16) {
 // ADD to SHR; a second number for signed ones.
 let ops: [10]u8 = [form.ADD, form.SUB, form.AND, form.OR, form.XOR, form.MUL, form.DIVU, form.REMU, form.SHL, form.SHRU]
 fn ex(e: Shared<fr.Node>) {
-    mem.deep()
     let k = width(e)
     match e {
         Const(v, _, _) => int(k, v)
@@ -244,7 +242,6 @@ fn of_long(e: Shared<fr.Node>) -> bool {
 fn calls(e: Shared<fr.Node>) -> bool { return has(e, true) }
 // There is a DO in it, or a call if that counts.
 fn has(e: Shared<fr.Node>, call: bool) -> bool {
-    mem.deep()
     match e {
         Do(_, _) => return true
         Call(ref c) => return call || among(c.args, call)
@@ -260,7 +257,6 @@ fn among(l: Option<Shared<fr.Item>>, call: bool) -> bool {
 }
 // Behind `pre`: it looks at something that a call could change, or with d a DO.
 fn reads(e: Shared<fr.Node>, d: bool) -> bool {
-    mem.deep()
     match e {
         Local(v, _, _) => return v.how == BLOCK || d && v.flags & fr.VCHANGES != 0
         Glob(_, _) | Deref(_, _, _) => return true
@@ -280,7 +276,6 @@ fn keep(x: Shared<fr.Node>, y: Shared<fr.Node>) -> Shared<fr.Node> {
     return x
 }
 fn loads(e: Shared<fr.Node>) -> bool {
-    mem.deep()
     match e {
         Local(v, _, _) => return v.how == BLOCK
         Addr(p, _) => if let Deref(_, _, _) = p { return true }
@@ -293,7 +288,6 @@ fn loads(e: Shared<fr.Node>) -> bool {
 }
 // Something has to happen before it, if only that `keep` puts a value aside.
 fn busy(e: Shared<fr.Node>) -> bool {
-    mem.deep()
     match e {
         Do(_, _) => return true
         Call(ref c) => return busy_items(e, c.args) || through(c.what, c.args)
@@ -320,7 +314,6 @@ fn busy_items(e: Shared<fr.Node>, l: Option<Shared<fr.Item>>) -> bool {
     return false
 }
 fn uses(e: Shared<fr.Node>, v: Shared<fr.Var>) -> bool {
-    mem.deep()
     match e {
         Local(x, _, _) => return x == v
         Call(_) | Make(_, _) | Do(_, _) => return true
@@ -332,7 +325,6 @@ fn uses(e: Shared<fr.Node>, v: Shared<fr.Var>) -> bool {
 
 // Lets that happen; what remains is a value of one or two bytes for `ex`.
 fn pre(e: Shared<fr.Node>) -> Shared<fr.Node> {
-    mem.deep()
     match e {
         Do(l, v) => {
             stmts(l)
@@ -487,7 +479,6 @@ fn packed(tagged: u16, l: Option<Shared<fr.Item>>, ty: u8) -> Shared<fr.Node> {
 struct Both { at: Shared<fr.Node>, len: Shared<fr.Node> }
 // Address and length of a slice; high and low word of a long number.
 fn both(e: Shared<fr.Node>) -> Both {
-    mem.deep()
     if width(e) == 5 {
         match e {
             Const(l, h, _) => return Both(fr.constant(h, sy.U16), fr.constant(l, sy.U16))
@@ -731,7 +722,6 @@ fn pin(p: Shared<fr.Node>) {
 
 // ---- values that are more than a word ----
 fn into(to: Shared<fr.Node>, e: Shared<fr.Node>, new_: bool) {
-    mem.deep()
     let k = width(e)
     if small(e) {
         set(to, pre(e))
@@ -903,7 +893,6 @@ fn store(p: Shared<fr.Node>, e: Shared<fr.Node>, new_: bool) {
     into(p, e, new_)
 }
 fn stmt(s: Shared<fr.St>) {
-    mem.deep()
     match s {
         Set(ref i) => store(i.a, i.b, i.new)
         Expr(e) => effect(e)
@@ -947,7 +936,6 @@ fn stmt(s: Shared<fr.St>) {
 // not, if `leave` says so.
 struct And { e: Shared<fr.Node>, next: Option<Shared<And>> } new unsafe lend.take
 fn when(e: Shared<fr.Node>, and: Option<Shared<And>>, then: Option<Shared<fr.St>>, leave: bool) {
-    mem.deep()
     if let Bin(x, y, o) = e && o == fr.LAND && busy(e) {
         when(x, Some(new And(y, and)), then, leave)
         return
@@ -1024,7 +1012,6 @@ fn block(l: Option<Shared<fr.St>>) {
     b(0)
 }
 fn effect(e: Shared<fr.Node>) {
-    mem.deep()
     if let Do(l, v) = e {
         stmts(l)
         if !is_number(v) { effect(v) }
@@ -1041,7 +1028,6 @@ fn effect(e: Shared<fr.Node>) {
     }
 }
 fn give(e: Shared<fr.Node>) {
-    mem.deep()
     let k = sy.width(fr.ret)
     if let Some(r) = fr.result {
         into(fr.deref(fr.ret, fr.use_of(r)), e, false)
@@ -1090,7 +1076,6 @@ fn give(e: Shared<fr.Node>) {
 fn result(ty: u8, env: u8) { save.byte(env << 4 | min(sy.width(ty), 4) | u8(is_ptr(ty)) << 3) }
 // Nothing gets behind these statements.
 fn ends(l: Option<Shared<fr.St>>) -> bool {
-    mem.deep()
     for s in fr.sts(l) {
         match s {
             Return(_, _) | Panic(_) | Never | Break | Continue => return true

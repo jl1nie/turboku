@@ -11,7 +11,7 @@ use types
 struct Said { from: usize, size: usize, name: usize, line: u16 }
 var said: [12]Said
 pub fn show(path: []u8) {
-    mem.start(1982, 270)
+    mem.start(1982)
     let Ok(f) = os.open(path, os.READ) else { return }
     let t = mem.bytes(4000)
     var n: usize = 0

@@ -138,7 +138,7 @@ fn main(args: [][]u8) -> u8 {
         con.write("ku-borrow IN TOKENS TREES OUT [-l FACTS | -a FACTS]\n")
         return 1
     }
-    mem.start(4352, 200)
+    mem.start(4352)
     oops.me = args[0]
     oops.out = args[4]
     types.load(args[1])

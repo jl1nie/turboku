@@ -88,7 +88,6 @@ fn free(l: Option<Shared<tree.St>>, b: Shared<tree.Ex>, y: Shared<tree.Var>) -> 
 var top: Option<Shared<tree.St>>
 // Statements that write to a variable whose place a byte takes, then all values.
 fn narrow(l: Option<Shared<tree.St>>) {
-    mem.deep()
     for s in tree.sts(l) {
         match s {
             Set(ref mut e, ref mut to) => {
@@ -137,7 +136,6 @@ var looped: bool                // there is a loop
 var walking: u8                 // pointers that inner loops have already
 var most: u8                    // the same, of all in the list so far
 fn walk_all(b: Option<Shared<tree.St>>) -> Option<Shared<tree.St>> {
-    mem.deep()
     var r = b
     var rest = b
     let was = most
@@ -191,7 +189,6 @@ fn on_var(i: Shared<tree.Ex>) -> Option<Shared<tree.Var>> {
     return None
 }
 fn fixed(s: Shared<tree.St>, e: Shared<tree.Ex>) -> bool {
-    mem.deep()
     match e {
         Local(v) => return !opt.sets_here(s, v)
         Load(_, _) | Call(_) => return false
@@ -204,7 +201,6 @@ fn fixed(s: Shared<tree.St>, e: Shared<tree.Ex>) -> bool {
 var writes: u8
 var down: bool
 fn steps(l: Option<Shared<tree.St>>, v: Shared<tree.Var>) -> bool {
-    mem.deep()
     for s in tree.sts(l) {
         match s {
             Set(_, to) => if to == Some(v) {
@@ -220,7 +216,6 @@ fn steps(l: Option<Shared<tree.St>>, v: Shared<tree.Var>) -> bool {
     return true
 }
 fn above_zero(e: Shared<tree.Ex>, v: Shared<tree.Var>) -> bool {
-    mem.deep()
     let Bin(a, b, op) = e else { return false }
     if op == tree.LAND { return above_zero(a, v) || above_zero(b, v) }
     if (op == tree.NE || op == tree.GTS) && let Local(x) = a && let Int(n) = b { return x == v && n == 0 }
@@ -228,7 +223,6 @@ fn above_zero(e: Shared<tree.Ex>, v: Shared<tree.Var>) -> bool {
 }
 // `while v > 0` where v starts at 0 or above and only goes down by 1: until it is 0.
 fn to_zero(e: Shared<tree.Ex>, s: Shared<tree.St>) {
-    mem.deep()
     let Loop(ref p) = s else { return }
     let Bin(a, b, ref mut op) = e else { return }
     if op.* == tree.LAND {
@@ -265,7 +259,6 @@ fn direct(l: Option<Shared<tree.St>>, v: Shared<tree.Var>) -> bool {
 // An element that a pointer could walk to.
 var found: Option<Shared<tree.Ex>>
 fn seek(e: Shared<tree.Ex>, s: Shared<tree.St>) {
-    mem.deep()
     if found != None { return }
     match e {
         Load(a, _) | Un(a, _) => seek(a, s)
@@ -295,7 +288,6 @@ fn seek(e: Shared<tree.Ex>, s: Shared<tree.St>) {
     }
 }
 fn look_all(l: Option<Shared<tree.St>>, s: Shared<tree.St>) {
-    mem.deep()
     var rest = l
     while let Some(t) = rest && found == None {
         var i: u8 = 0
@@ -388,7 +380,6 @@ fn ends_of(s: Shared<tree.St>) {
     if let Some(c) = p.bottom { p.bottom = Some(replace(c)) }
 }
 fn replace(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
-    mem.deep()
     let Some(it) = pointer else { return e }
     match e {
         Load(ref mut a, _) | Un(ref mut a, _) => a.* = replace(a.*)
@@ -414,7 +405,6 @@ fn replace(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     return simp.simp(e)
 }
 fn replace_all(l: Option<Shared<tree.St>>) {
-    mem.deep()
     for s in tree.sts(l) {
         var i: u8 = 0
         while let Some(x) = opt.direct(s, i) {
@@ -432,7 +422,6 @@ fn replace_all(l: Option<Shared<tree.St>>) {
 fn step(v: Shared<tree.Var>, c: u16) -> Shared<tree.St> { return tree.set(simp.two(tree.ADD, v.w, tree.use_of(v), piece.int(v.w, c)), Some(v)) }
 // Behind each step of the index one of the pointer.
 fn follow(l: Option<Shared<tree.St>>, v: Shared<tree.Var>, it: Shared<tree.Var>) {
-    mem.deep()
     var rest = l
     while let Some(s) = rest {
         rest = s.next
@@ -450,7 +439,6 @@ fn follow(l: Option<Shared<tree.St>>, v: Shared<tree.Var>, it: Shared<tree.Var>)
 // Elements that no turn changes are read once, before the loop: where nothing is written or
 // called, and where the loop does not wait for the memory.
 fn quiet(l: Option<Shared<tree.St>>) -> bool {
-    mem.deep()
     for s in tree.sts(l) {
         match s {
             Store(_, _, _) | CallE(_, _, _) | Wide(_) => return false
@@ -484,7 +472,6 @@ fn still(s: Shared<tree.St>) {
 }
 var kept: Option<Shared<tree.Var>> // the variable for what is in `found`
 fn take(l: Option<Shared<tree.St>>, s: Shared<tree.St>) {
-    mem.deep()
     for t in tree.sts(l) {
         var i: u8 = 0
         while let Some(x) = opt.direct(t, i) {
@@ -496,7 +483,6 @@ fn take(l: Option<Shared<tree.St>>, s: Shared<tree.St>) {
 }
 // The first one becomes a variable, and so do all that are the same.
 fn taken(e: Shared<tree.Ex>, s: Shared<tree.St>) -> Shared<tree.Ex> {
-    mem.deep()
     match e {
         Load(ref mut a, _) => {
             if let Some(o) = found {

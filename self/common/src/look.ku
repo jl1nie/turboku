@@ -40,7 +40,6 @@ fn acts(e: Shared<tree.Ex>) -> u8 {
     loop {
         match x {
             Call(ref c) => {
-                mem.deep()
                 for i in tree.items(c.args) { r |= acts(i.a) }
                 return r | CALLS
             }
@@ -50,7 +49,6 @@ fn acts(e: Shared<tree.Ex>) -> u8 {
             }
             Un(a, _) => x = a
             Bin(a, b, _) | Elem(a, b, _) => {
-                mem.deep()
                 r |= acts(b)
                 x = a
             }
@@ -66,7 +64,6 @@ pub fn pure(e: Shared<tree.Ex>) -> bool { return acts(e) & (CALLS | DEVICE) == 0
 // It can go away: nothing is read but from variables.
 pub fn idle(e: Shared<tree.Ex>) -> bool { return acts(e) & (CALLS | DEVICE | OTHER) == 0 }
 pub fn same(e: Shared<tree.Ex>, f: Shared<tree.Ex>) -> bool {
-    mem.deep()
     var x = e
     var y = f
     while x != y {
@@ -114,7 +111,6 @@ pub fn same(e: Shared<tree.Ex>, f: Shared<tree.Ex>) -> bool {
     return true
 }
 pub fn copy(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
-    mem.deep()
     match e {
         Int(v) => return tree.int(e.w, v)
         Addr(s, m) => return tree.addr(s, m)

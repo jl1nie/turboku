@@ -19,21 +19,9 @@ pub fn add(x: u8) {
     if n & 15 == 0 { room() }
 }
 
-// The stack comes down to here at most where a function asks: below is what is needed until the
-// next one asks, and then there may be variables.
-pub var stack: usize
-pub var under: usize                  // that much
-// Every function that calls itself, or comes back to itself through others, asks for this.
-pub fn deep() {
-    var here: [1]u8                 // of which nothing is set
-    if ((&here[0]) as usize) < stack { say.bad("something is nested too deep") }
-}
 pub fn room() { fits(0) }
-// k bytes more, and still room for the stack and the code at hand. After this nobody has to ask the
-// arena again.
+// k bytes more, and still room for the code at hand. After this nobody has to ask the arena again.
 fn fits(k: usize) {
-    var here: [1]u8
-    if ((&here[0]) as usize) < stack { say.bad("something is nested too deep") }
     let free = arena.left(&pool)
     if k > free { less(0) }
     let r = free - k - n
@@ -135,15 +123,14 @@ pub fn spare(k: usize) -> *u8 {
     back(m)
     return (here() + n) as *u8
 }
-// Takes all from behind the variables of the stage, but for a stack of `keep` bytes. A function
-// that asks for `deep` needs `below` of these at most until the next one does.
-pub fn start(keep: usize, below: usize) {
+// Takes all from behind the variables of the stage, but for a stack of `keep` bytes, or what it needs at least.
+pub var end: usize                    // where that ends
+pub fn start(keep: usize) {
     let got = os.memory(keep)
     if got.len == 0 { say.bad("out of memory") }
     unsafe { arena.give(&mut pool, got) }
     first = here()
-    stack = top() + below
-    under = below
+    end = top()
     least = got.len
     all = got.len
 }

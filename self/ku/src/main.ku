@@ -64,7 +64,7 @@ fn fits() -> bool {
 }
 fn starts() -> ! {
     // There it puts together what the first stage gets.
-    mem.start(1024, 270)
+    mem.start(1024)
     next.go(list[..k], 0)
 }
 // What was asked for.

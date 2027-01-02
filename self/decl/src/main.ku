@@ -138,7 +138,7 @@ fn main(args: [][]u8) -> u8 {
         con.write("ku-decl IN OUT SAID\n")
         return 1
     }
-    mem.start(1473, 162)
+    mem.start(1473)
     oops.me = args[0]
     raw.start()
     lex.start(args[1])

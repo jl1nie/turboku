@@ -228,7 +228,6 @@ fn shared(s: Shared<sy.Sym>, list: u16) {
 // Behind the symbols and what is in the types there are only parameters, and numbers of more than 16 bits.
 pub var lists: u16 = 0xffff
 pub fn head(s: Shared<sy.Sym>) {
-    mem.deep()
     if s.flags & sy.READY != 0 { return }
     let was = decl.open_
     decl.open_ = s.flags & sy.PUB != 0 && (s.what & sy.KIND == sy.FN || s.what & sy.KIND == sy.GLOBAL)
@@ -342,7 +341,6 @@ pub fn again(last: u16) {
 }
 // A type whose size is asked for, or what is in it, maybe before its turn has come.
 pub fn whole(x: u8) -> u8 {
-    mem.deep()
     let t = sy.res(x)
     let k = sy.k(t)
     if lists != 0xffff || k < sy.ARR || k == sy.PTR || k == sy.SLICE || k == sy.FUN { return x }

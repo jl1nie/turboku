@@ -127,7 +127,6 @@ pub fn begin() {
     start = mem.n
 }
 fn ty() {
-    mem.deep()
     match lex.tok {
         token.FN => {
             put.take()
@@ -273,7 +272,6 @@ fn pattern() -> u8 {
     return r
 }
 fn several() {
-    mem.deep()
     if eat('(') {
         loop {
             several()
@@ -434,7 +432,6 @@ fn on(least: u8) {
     }
 }
 fn above(least: u8) {
-    mem.deep()
     unary()
     on(least)
 }
@@ -511,7 +508,6 @@ var brace: usize                // where that of the last `unsafe` is
 var only: bool                  // all that is in it is a value, no word in front
 // Those that begin with a word and end with a block. Gives whether it is a value and nothing else.
 fn whole(valued: bool) -> bool {
-    mem.deep()
     let t = lex.tok
     if t == token.NAME {
         lex.tok = token.BARE
@@ -577,7 +573,6 @@ fn whole(valued: bool) -> bool {
 }
 // The same.
 fn stmt(valued: bool) -> bool {
-    mem.deep()
     let t = lex.tok
     var plain = false
     if word(token.UNSAFE) {

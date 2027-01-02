@@ -36,7 +36,6 @@ pub fn start(path: []u8) {
 // Where what function f has begins, 0 for none.
 fn place(f: u16) -> usize { return if f < ids { usize(word(places + usize(f) * 2) & ~CHANGE) * 2 } else { 0 } }
 fn follow(f: u16) {
-    mem.deep()
     if seen[f] & 32 != 0 { return }
     seen[f] |= 32
     var p = place(f)
@@ -50,7 +49,6 @@ fn follow(f: u16) {
 }
 var open_: bool                 // who is called is only known when it runs
 fn changed(f: u16) {
-    mem.deep()
     if f >= OF_TYPE {
         if open_ { return }
         open_ = true

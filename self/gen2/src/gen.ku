@@ -113,7 +113,6 @@ fn is_it(o: Option<Shared<tree.Ex>>, e: Shared<tree.Ex>) -> bool {
 }
 // Only what both know.
 fn meet(o: &known.Facts) {
-    mem.deep()
     var n: u8 = 0
     for i in 0..f.nd {
         if let Some(e) = f.d[i] && in_(o.d[..usize(o.nd)], e) {
@@ -152,7 +151,6 @@ fn meet(o: &known.Facts) {
 }
 fn total() -> u8 { return f.nd + f.nb + f.nx + u8(f.a0) + u8(f.z != None) + u8(f.z != None && !f.only) }
 fn uses(e: Shared<tree.Ex>, v: Shared<tree.Var>) -> bool {
-    mem.deep()
     var x = e
     loop {
         match x {
@@ -211,7 +209,6 @@ fn root(e: Shared<tree.Ex>, more: u16) {
 }
 // Whether `e` reads memory that a write of `n` bytes to k, s, o may change (`any`: all of it).
 fn reads(e: Shared<tree.Ex>, k: u8, s: u16, o: u16, any: bool, n: u8) -> bool {
-    mem.deep()
     var x = e
     loop {
         match x {
@@ -475,7 +472,6 @@ fn place(l: Shared<ins.Ins>) {
 }
 // Somebody goes to the label with what is known now.
 fn note(l: Shared<ins.Ins>) {
-    mem.deep()
     if l.r != 0 {
         let now = f
         known.unpack(l)
@@ -495,7 +491,6 @@ fn branch(op: u8, l: Shared<ins.Ins>) {
     if op == 0x20 { live = false }
 }
 fn temp() -> Shared<tree.Var> {
-    mem.deep()
     for t in temps.follow(|t| t.next) {
         if used & t.uses == 0 {
             used |= t.uses
@@ -527,7 +522,6 @@ pub fn start() {
 fn stash(v: Shared<tree.Var>, w: u8) { if w == 2 { slot(ins.STD, v, 0) } else { slot(ins.STB, v, 0) } }
 // A value in a temporary.
 fn aside(e: Shared<tree.Ex>) -> Shared<tree.Var> {
-    mem.deep()
     ev(e)
     let t = temp()
     stash(t, e.w)
@@ -537,7 +531,6 @@ fn free(t: Shared<tree.Var>) { used &= ~t.uses }
 
 // ---- operands ----
 fn direct(x: Shared<tree.Ex>, y: u16) -> bool {
-    mem.deep()
     var b = x
     var o = y
     piece.place(&mut b, &mut o)
@@ -584,7 +577,6 @@ fn operand(e: Shared<tree.Ex>) -> bool {
 }
 // A cheap look whether that can work once `a` is in D.
 fn plain(b: Shared<tree.Ex>, a: Shared<tree.Ex>) -> bool {
-    mem.deep()
     match b {
         Int(_) | Addr(_, _) | Local(_) => return true
         Un(x, op) => {
@@ -606,7 +598,6 @@ fn plain(b: Shared<tree.Ex>, a: Shared<tree.Ex>) -> bool {
     return false
 }
 fn inside(e: Shared<tree.Ex>, q: Shared<tree.Ex>) -> bool {
-    mem.deep()
     if look.same(e, q) { return true }
     match e {
         Load(a, _) | Un(a, _) => return inside(a, q)
@@ -624,7 +615,6 @@ fn reg_of(e: Shared<tree.Ex>) -> u8 {
 }
 // A way to reach the address; may use D and X.
 fn reach(b: Shared<tree.Ex>, o: u16) {
-    mem.deep()
     if direct(b, o) { return }
     if o == 0 && let Elem(a, i, m) = b {
         let r = reg_of(a)
@@ -651,7 +641,6 @@ fn reach(b: Shared<tree.Ex>, o: u16) {
 }
 // Trees that are made here: nothing of what comes from the stage before may change.
 fn low(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
-    mem.deep()
     match e {
         Int(v) => return piece.int(1, v)
         Un(a, op) => if op == tree.ZEXT || op == tree.SEXT { return a }
@@ -662,7 +651,6 @@ fn low(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     return tree.one(tree.LO, 1, e)
 }
 fn high(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
-    mem.deep()
     match e {
         Int(v) => return piece.int(1, v >> 8)
         Un(_, op) => if op == tree.ZEXT && look.idle(e) { return piece.int(1, 0) }
@@ -705,7 +693,6 @@ fn only_x(e: Shared<tree.Ex>) -> bool {
     return false
 }
 fn to_x(e: Shared<tree.Ex>) {
-    mem.deep()
     if has_x(e) || !live { return }
     let r = reg_of(e)
     if r != 0 { ix(ins.LEAX, r, 0) } else if let Frame(v, off) = e { slot(ins.LEAX, v, off) } else if let Elem(base, i, m) = e {
@@ -765,7 +752,6 @@ fn has(e: Shared<tree.Ex>) -> bool {
     return has_b(e)
 }
 fn ev(e: Shared<tree.Ex>) {
-    mem.deep()
     if !live { return }
     if has(e) { return }
     if e.w == 2 { ev2(e) } else { ev1(e) }
@@ -885,7 +871,6 @@ const CMP: u8 = 9
 const STORE: u8 = 10
 let spare: [11]u8 = [0, 2, 9, 2, 3, 9, 9, 2, 2, 2, 5]
 fn try_(site: u8, k: u8, o: u8, a: Shared<tree.Ex>, b: Shared<tree.Ex>) -> bool {
-    mem.deep()
     match site {
         BIN1 => {
             if k >= 2 || k == 1 && !commutes(o) {
@@ -969,7 +954,6 @@ fn with_slot(op: u8, t: Shared<tree.Var>, w: u8) {
 // on the stack, and looking for the best way at each of them takes long.
 const LEVELS: u8 = 3
 fn chain(e: Shared<tree.Ex>) -> bool {
-    mem.deep()
     var n: u8 = 0
     var p = e
     while let Bin(a, _, op) = p && (op <= tree.SUB || op >= tree.AND && op <= tree.XOR) {
@@ -1094,7 +1078,6 @@ fn bin1(e: Shared<tree.Ex>, op: u8, a: Shared<tree.Ex>, b: Shared<tree.Ex>) {
 }
 // Two shifts of the same value that make a rotation; false when it is none, or a long one.
 fn turned(e: Shared<tree.Ex>, op: u8, x: Shared<tree.Ex>, y: Shared<tree.Ex>) -> bool {
-    mem.deep()
     if op != tree.OR && op != tree.XOR && op != tree.ADD { return false }
     var l = x
     var r = y
@@ -1143,7 +1126,6 @@ fn aslw(k: u8) {
 }
 // By shifts and sums; false when that is long.
 fn times(a: Shared<tree.Ex>, c: u16, k: u8) -> bool {
-    mem.deep()
     if c == 0 {
         // It is still here because of what happens in it.
         ev(a)
@@ -1186,7 +1168,6 @@ fn if_word(w: u8, a: u8, b: u8) -> u8 {
 }
 // By a number that is not known: a loop.
 fn shift(i: u8, j: u8, a: Shared<tree.Ex>, n: Shared<tree.Ex>) {
-    mem.deep()
     let t = aside(n)
     ev(a)
     let top = fresh()
@@ -1522,7 +1503,6 @@ fn to_y(e: Shared<tree.Ex>) {
     }
 }
 fn call(e: Shared<tree.Ex>) {
-    mem.deep()
     let Call(ref c) = e else { return }
     let m = c.how
     var n: u16 = 0
@@ -1570,7 +1550,6 @@ fn call(e: Shared<tree.Ex>) {
 // ---- conditions ----
 // Goes to `l` when `e` is `sense`.
 fn cond(e: Shared<tree.Ex>, sense: bool, l: Shared<ins.Ins>) {
-    mem.deep()
     match e {
         Int(v) => {
             if (v != 0) == sense { branch(0x20, l) }
@@ -1614,7 +1593,6 @@ fn off(op: u8) { if let Some(t) = target { branch(op, t) } }
 // After a look at the value alone: below zero is in N.
 fn jump0(op: u8) { if op == tree.LTS { off(0x2b) } else if op == tree.LTS + 1 { off(0x2a) } else { go(op) } }
 fn compare(op: u8, a: Shared<tree.Ex>, b: Shared<tree.Ex>) {
-    mem.deep()
     let same = op <= tree.NE
     if let Int(n) = b {
         if n == 0 && (same || op >= tree.LTS) {
@@ -1743,7 +1721,6 @@ fn compare_way(k: u8, o: u8, x: Shared<tree.Ex>, y: Shared<tree.Ex>) -> bool {
 // Calls come before everything else, from left to right. Gives the value with their results
 // in temporaries; `top`: a call may stay where it is.
 fn lift(e: Shared<tree.Ex>, top: bool) -> Shared<tree.Ex> {
-    mem.deep()
     if !look.has_call(e) { return e }
     match e {
         Call(ref c) => {
@@ -1834,7 +1811,6 @@ fn sure(s: Shared<tree.St>, e: Shared<tree.Ex>) -> bool {
     return false
 }
 fn block(l: Option<Shared<tree.St>>) {
-    mem.deep()
     var rest = l
     while let Some(s) = rest && live {
         let m = used
@@ -1878,7 +1854,6 @@ fn stmt(s: Shared<tree.St>) {
     }
 }
 fn simple(s: Shared<tree.St>) {
-    mem.deep()
     match s {
         Set(x, to) => {
             let e = lift(x, true)
@@ -1910,7 +1885,6 @@ fn simple(s: Shared<tree.St>) {
     }
 }
 fn call_two(c: Shared<tree.Ex>, t: Shared<tree.Var>, x: Shared<tree.Var>) {
-    mem.deep()
     call(lift(c, true))
     kill_var(t)
     kill_var(x)
@@ -1944,7 +1918,6 @@ fn ld(r: u8) -> u8 {
     return ins.LDU
 }
 fn set(v: Shared<tree.Var>, e: Shared<tree.Ex>) {
-    mem.deep()
     let me = tree.use_of(v)
     if e == me || !live { return }
     if v.reg != 0 {
@@ -2143,7 +2116,6 @@ fn direct_too(a: Shared<tree.Ex>) -> bool {
     return on_top(a)
 }
 fn store_way(k: u8, p: Shared<tree.Ex>, e: Shared<tree.Ex>) -> bool {
-    mem.deep()
     let Load(a, off) = p else { return false }
     let word = e.w == 2
     var st = ins.STB
@@ -2236,7 +2208,6 @@ struct Turns {
     cuts: u8
 }
 fn turns(s: &tree.Loop, over: Option<Shared<ins.Ins>>, first: bool) {
-    mem.deep()
     // Starts from what holds before it; when a turn does not keep that, again with less.
     // Each turn reads the memory again: an interrupt may be what the loop waits for.
     let snaps = known.kept()
@@ -2266,7 +2237,6 @@ fn turns(s: &tree.Loop, over: Option<Shared<ins.Ins>>, first: bool) {
 }
 // One try; whether it is good. Its memory begins at `from`.
 fn turn(s: &tree.Loop, t: &mut Turns, from: u16) -> bool {
-    mem.deep()
     let was = w
     let outer = loops
     let first = t.first
@@ -2348,7 +2318,6 @@ fn agrees(start: Shared<known.Snap>, top: Shared<ins.Ins>) -> bool {
 }
 // The variable that `while v != 0 && ...` begins with, when the flags tell about it.
 fn counter(e: Shared<tree.Ex>) -> Option<Shared<tree.Ex>> {
-    mem.deep()
     if let Bin(a, b, op) = e {
         if op == tree.LAND { return counter(a) }
         if op == tree.NE && let Local(_) = a && let Int(c) = b && c == 0 && told(a) { return Some(a) }
@@ -2411,7 +2380,6 @@ fn compared(s: &tree.Switch, to: []mut Shared<ins.Ins>, e: Shared<tree.Ex>, n: u
     }
 }
 fn switch(s: &tree.Switch) {
-    mem.deep()
     let other = fresh()
     var e = lift(s.a, true)
     var most: u16 = 0

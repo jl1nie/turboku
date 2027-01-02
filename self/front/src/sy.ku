@@ -271,7 +271,6 @@ fn decided(t: u8, as_: u8) -> bool {
     return link(t, as_)
 }
 pub fn unify(x: u8, y: u8) -> bool {
-    mem.deep()
     let a = res(x)
     let b = res(y)
     if a == b { return true }
@@ -303,7 +302,6 @@ pub fn subst(t: u8, of: u8) -> u8 {
         return table.tb[of]
     }
     if q < PTR || table.ta[of] == 0 { return t }
-    mem.deep()
     let a = subst(table.ta[t], of)
     let b = subst(table.tb[t], of)
     if a == table.ta[t] && b == table.tb[t] { return t }
@@ -337,7 +335,6 @@ pub fn niche(x: u8) -> u8 {
 // How a value travels: 1 in B, 2 in D, 3 a small enum in B and X, 4 a slice in D and X;
 // 5 a long number, its low word in D; 0 only in memory.
 pub fn width(x: u8) -> u8 {
-    mem.deep()
     let t = res(x)
     let q = sure(t)
     if q < U16 { return u8(q != VOID) }
@@ -382,7 +379,6 @@ pub fn size(x: u8) -> u16 {
     if q < U16 { return u16(q != VOID) }
     if q <= I16 || q == PTR || q == FUN { return 2 }
     if q <= I32 || q == SLICE || q == CLO { return 4 }
-    mem.deep()
     if q == TUPLE || q == ARR || q == LIST {
         let one = size(table.ta[t])
         if q == TUPLE { return both(one, size(table.tb[t])) }
@@ -431,7 +427,6 @@ pub const SOLO: u8 = 6          // a slice to write through or a &mut T: there i
 pub const LISTS: u8 = 7         // a list of what has an owner, come by a type parameter
 pub const STARTS: u8 = 12       // zeros are a value with an owner
 pub fn has(x: u8, what: u8) -> bool {
-    mem.deep()
     let t = res(x)
     let q = table.kind[t]
     let first = table.ta[t]

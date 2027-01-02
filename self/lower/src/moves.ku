@@ -399,7 +399,6 @@ var flight: u8
 var base: u8                    // where those of the statement at hand begin; the ones before are around it
 // Take: the value itself is wanted. Later: a `?` may come before it is where it goes.
 fn ex(e: Shared<fr.Node>, take: bool, maybe: bool, later: bool) {
-    mem.deep()
     let n = flight
     uses(e, take, maybe, later)
     // What was on its way into a call is in it now; the parts of a value go on with it.
@@ -469,7 +468,6 @@ fn closures(k: u16) {
 // Statements that the compiler put before a value; their variables are its own.
 // In a way of an `if` each ends what it needs a name for: the others go without it.
 fn first(h: Shared<fr.St>, maybe: bool, way: bool) {
-    mem.deep()
     var at = h
     let n = flight
     let start = many
@@ -573,7 +571,6 @@ fn value(e: Shared<fr.Node>) {
 }
 // A value like None: of a type with an owner, with nothing in it.
 fn empty(e: Shared<fr.Node>) -> bool {
-    mem.deep()
     let Make(tag, l) = e else { return false }
     return tag != 0 && !fr.items(l).any(|a| sy.has_owner(a.a.ty) && !empty(a.a))
 }
@@ -678,7 +675,6 @@ fn takes(c: Shared<fr.Node>) -> bool {
     return false
 }
 fn stmt(s: Shared<fr.St>, point: u16) {
-    mem.deep()
     match s {
         Line(l) => pos = l
         Set(ref i) => if i.new { begins(i.*) } else { changes(i.*, point) }
@@ -764,7 +760,6 @@ fn flag(a: &room.Act) -> Shared<fr.Node> {
 }
 // The same after a drop as before it.
 fn simple(e: Shared<fr.Node>) -> bool {
-    mem.deep()
     match e {
         Make(_, l) => return fr.items(l).all(|a| simple(a.a))
         Local(v, _, _) => return v.flags & fr.VADDR == 0
@@ -774,7 +769,6 @@ fn simple(e: Shared<fr.Node>) -> bool {
 }
 // Puts the statements there that drop the value at e; gives where they end.
 fn drops(at: Shared<fr.St>, e: Shared<fr.Node>) -> Shared<fr.St> {
-    mem.deep()
     let Some(s) = sy.shape_of(e.ty) else { return at }
     match s.kind {
         sy.OWN => {
@@ -877,7 +871,6 @@ fn fill() {
 }
 // From here on nobody asks for owners.
 fn plain(e: Shared<fr.Node>) -> Shared<fr.Node> {
-    mem.deep()
     e.ty = sy.plain(e.ty)
     match e {
         Used(a, _) => return plain(a)
@@ -899,7 +892,6 @@ fn plain(e: Shared<fr.Node>) -> Shared<fr.Node> {
 fn plain_items(l: Option<Shared<fr.Item>>) { for a in fr.items(l) { a.a = plain(a.a) } }
 // Gives it without its head.
 fn plain_list(l: Option<Shared<fr.St>>) -> Option<Shared<fr.St>> {
-    mem.deep()
     var first = l
     if let Some(s) = l && let Start = s { first = s.next }
     for s in fr.sts(first) {

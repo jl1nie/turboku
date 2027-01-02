@@ -205,7 +205,6 @@ fn of(e: Shared<fr.Node>) -> Value {
     return r
 }
 fn value(e: Shared<fr.Node>, r: &mut Value) {
-    mem.deep()
     all(e.ty, r)
     match e {
         Do(_, a) => value(a, r)
@@ -337,7 +336,6 @@ fn fits_in(x: &Value, d: i16, ty: u8) -> bool {
 }
 // Whether e + more <= n for sure.
 fn under(e: Shared<fr.Node>, n: &Value, more: i16) -> bool {
-    mem.deep()
     let x = of(e)
     if x.hi != BIG && most(x.hi, more) <= n.lo { return true }
     if x.v != None && n.v != None {
@@ -392,7 +390,6 @@ fn differs(e: Shared<fr.Node>, n: Shared<fr.Node>) {
 }
 // The condition is true, or not; it was looked at before.
 fn assume(e: Shared<fr.Node>, yes: bool) {
-    mem.deep()
     if let Un(a, o) = e && o == fr.LNOT { assume(a, !yes) }
     if let Do(_, v) = e { assume(v, yes) }
     let Bin(a, b, o) = e else { return }
@@ -420,7 +417,6 @@ fn assume(e: Shared<fr.Node>, yes: bool) {
 }
 // There are no statements in it.
 fn plain(e: Shared<fr.Node>) -> bool {
-    mem.deep()
     match e {
         Do(_, _) => return false
         Call(ref c) => return plain_items(c.args)
@@ -459,7 +455,6 @@ fn call(args: Option<Shared<fr.Item>>, known: Option<Shared<fr.Known>>) {
     if let Some(f) = only { reach.calls(f, to) } else { to.state |= reach.CALLED }
 }
 fn visit(e: Shared<fr.Node>) {
-    mem.deep()
     match e {
         Do(l, v) => {
             block(l)
@@ -557,7 +552,6 @@ fn give(to: Shared<fr.Node>, from: Shared<fr.Node>) {
 }
 // What a loop changes is not known in it, but for the side from which it moves away.
 fn changes(l: Option<Shared<fr.St>>) {
-    mem.deep()
     for s in fr.sts(l) {
         match s {
             Set(ref i) => if let Local(w, off, _) = i.a {
@@ -658,7 +652,6 @@ fn match_(e: Shared<fr.Node>, arms: Option<Shared<fr.Arm>>) {
     }
 }
 fn stmt(s: Shared<fr.St>) {
-    mem.deep()
     let nodes = room.here()
     match s {
         Set(ref i) => {

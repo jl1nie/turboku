@@ -348,7 +348,6 @@ pub fn gone_over(e: Shared<fr.Node>, reads: bool) -> Shared<fr.Node> {
 }
 // `n` where a `want` belongs: texts and arrays become slices, arrays pointers.
 pub fn fit(e: Shared<fr.Node>, want: u8) -> Shared<fr.Node> {
-    mem.deep()
     let n = make.written(e)
     let w = sy.res(want)
     let k = sy.k(w)
@@ -454,7 +453,6 @@ pub fn numbers(a: Shared<fr.Node>, b: Shared<fr.Node>) -> bool {
     return true
 }
 pub fn binary(op: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node> {
-    mem.deep()
     if op == fr.LAND && (a.ty == fr.COND || b.ty == fr.COND) {
         if a.ty != fr.COND { make.expect(a, sy.BOOL) }
         if b.ty != fr.COND { make.expect(b, sy.BOOL) }
@@ -547,7 +545,6 @@ pub fn prelude(name: u16) -> Shared<sy.Sym> {
     return s
 }
 pub fn returns(l: &mut make.List, e: Shared<fr.Node>) {
-    mem.deep()
     if !fr.fun.fails {
         make.add(l, back(Some(e)))
         return

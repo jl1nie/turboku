@@ -109,16 +109,13 @@ fn known(e: Shared<tree.Ex>) {
 pub fn kids(e: Shared<tree.Ex>, how: u8) {
     match e {
         Load(ref mut a, _) | Un(ref mut a, _) => {
-            mem.deep()
             a.* = apply(a.*, how)
         }
         Bin(ref mut a, ref mut b, _) | Elem(ref mut a, ref mut b, _) => {
-            mem.deep()
             a.* = apply(a.*, how)
             b.* = apply(b.*, how)
         }
         Call(ref c) => {
-            mem.deep()
             items(c.args, how)
         }
         _ => {}
@@ -147,7 +144,6 @@ pub fn mark(n: u16, how: u8, k: u8) {
     if how == NEEDED { s.flags |= syms.NEED } else if s.calls < 150 { s.calls += k }
 }
 fn lists(s: Shared<tree.St>, how: u8) {
-    mem.deep()
     for b in tree.lists(s) { map(Some(b), how) }
 }
 pub fn map(l: Option<Shared<tree.St>>, how: u8) {
@@ -191,7 +187,6 @@ pub fn map(l: Option<Shared<tree.St>>, how: u8) {
                 items(d.from, how)
             }
             Loop(ref mut p) => {
-                mem.deep()
                 p.top = part(p.top, how)
                 if let Some(v) = p.count {
                     if how == COUNT { v.uses += 1 }
@@ -248,15 +243,12 @@ pub fn uses(e: Shared<tree.Ex>, v: Shared<tree.Var>) -> u8 {
     match e {
         Local(x) | Frame(x, _) => return u8(x == v)
         Load(a, _) | Un(a, _) => {
-            mem.deep()
             return uses(a, v)
         }
         Bin(a, b, _) | Elem(a, b, _) => {
-            mem.deep()
             n = uses(a, v) + uses(b, v)
         }
         Call(ref c) => {
-            mem.deep()
             for i in tree.items(c.args) { n = min(n + uses(i.a, v), 9) }
         }
         _ => {}
@@ -274,12 +266,10 @@ pub fn ends_here(s: Shared<tree.St>) -> bool {
     match s {
         Ret(_) | RetE(_, _) | Break | Continue | Never => return true
         If(ref i) => {
-            mem.deep()
             return ends(i.then) && ends(i.other)
         }
         Loop(ref p) => return forever(p)
         Switch(ref q) => {
-            mem.deep()
             for a in tree.arms(q.arms) {
                 if !ends(a.body) { return false }
             }
@@ -290,7 +280,6 @@ pub fn ends_here(s: Shared<tree.St>) -> bool {
 }
 pub fn forever(p: &tree.Loop) -> bool { return p.top == None && p.bottom == None && !breaks(p.body) }
 fn breaks(l: Option<Shared<tree.St>>) -> bool {
-    mem.deep()
     for s in tree.sts(l) {
         match s {
             Break => return true
@@ -302,7 +291,6 @@ fn breaks(l: Option<Shared<tree.St>>) -> bool {
 }
 // Whether these statements write to it.
 pub fn sets(l: Option<Shared<tree.St>>, v: Shared<tree.Var>) -> bool {
-    mem.deep()
     for s in tree.sts(l) {
         if sets_here(s, v) { return true }
     }
@@ -544,7 +532,6 @@ pub fn chosen(s: &tree.Switch, v: u16) -> Option<Shared<tree.St>> {
 var reads: u16
 var writes: u16
 fn touch(s: Shared<tree.St>, v: Shared<tree.Var>) {
-    mem.deep()
     if let Loop(ref p) = s {
         if let Some(c) = p.top { reads += u16(uses(c, v)) }
         if let Some(c) = p.bottom { reads += u16(uses(c, v)) }
@@ -562,7 +549,6 @@ fn touch(s: Shared<tree.St>, v: Shared<tree.Var>) {
 }
 // Whether it may end the turn of a loop around it.
 fn leaves(s: Shared<tree.St>) -> bool {
-    mem.deep()
     match s {
         Break | Continue => return true
         Loop(_) => return false
@@ -576,7 +562,6 @@ fn leaves(s: Shared<tree.St>) -> bool {
 var kept: bool
 var left: u16
 fn late(l: Option<Shared<tree.St>>, v: Shared<tree.Var>, u: Shared<tree.Var>) -> bool {
-    mem.deep()
     var rest = l
     while let Some(s) = rest && left != 0 {
         writes = 0
@@ -686,7 +671,6 @@ fn beside(l: Option<Shared<tree.St>>, v: Shared<tree.Var>, e: Shared<tree.Ex>, e
 }
 // Variables that are set once, to a number or an address, and those that are only another name.
 fn constants(l: Option<Shared<tree.St>>, end: Shared<After>) -> bool {
-    mem.deep()
     var any = false
     var last: Option<Shared<tree.St>> = None
     let a = new After(None, Some(end), end.inside)
@@ -896,7 +880,6 @@ pub fn put_in(s: Shared<tree.St>, n: u8, now: Shared<tree.Ex>) {
     }
 }
 fn count_calls(e: Shared<tree.Ex>) -> u8 {
-    mem.deep()
     var n: u8 = 0
     match e {
         Load(a, _) | Un(a, _) => n = count_calls(a)
@@ -911,7 +894,6 @@ fn count_calls(e: Shared<tree.Ex>) -> u8 {
 }
 // Among the values of a call.
 fn in_values(e: Shared<tree.Ex>, v: Shared<tree.Var>) -> bool {
-    mem.deep()
     match e {
         Load(a, _) | Un(a, _) => return in_values(a, v)
         Bin(a, b, _) | Elem(a, b, _) => return in_values(a, v) || in_values(b, v)
@@ -921,7 +903,6 @@ fn in_values(e: Shared<tree.Ex>, v: Shared<tree.Var>) -> bool {
 }
 // Where it is not always worked out.
 fn maybe(e: Shared<tree.Ex>, v: Shared<tree.Var>) -> bool {
-    mem.deep()
     match e {
         Load(a, _) | Un(a, _) => return maybe(a, v)
         Bin(a, b, op) => return op >= tree.LAND && uses(b, v) != 0 || maybe(a, v) || maybe(b, v)
@@ -1002,7 +983,6 @@ pub fn forward(b: Option<Shared<tree.St>>) -> Option<Shared<tree.St>> {
 }
 // The value itself goes there, not a copy.
 fn move(e: Shared<tree.Ex>, v: Shared<tree.Var>, to: Shared<tree.Ex>) -> Shared<tree.Ex> {
-    mem.deep()
     match e {
         Local(x) => if x == v { return to }
         Load(ref mut a, _) | Un(ref mut a, _) => a.* = move(a.*, v, to)
@@ -1086,7 +1066,6 @@ fn asked(s: Shared<tree.St>) {
     hit = true
 }
 fn counted(l: Option<Shared<tree.St>>) {
-    mem.deep()
     for s in tree.sts(l) {
         for b in tree.lists(s) { counted(Some(b)) }
         if let Loop(_) = s {

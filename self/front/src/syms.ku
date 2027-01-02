@@ -162,7 +162,6 @@ pub fn there(f: u8) -> Shared<sy.Sym> {
 }
 // The first stage makes a text of it.
 pub fn show(x: u8) {
-    mem.deep()
     let t = sy.res(x)
     let k = sy.table.kind[t]
     con.putc(if t == sy.USIZE { 151 } else { k + 128 })

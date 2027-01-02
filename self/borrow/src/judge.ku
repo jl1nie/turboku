@@ -736,7 +736,6 @@ fn goes_with(i: u16, v: Shared<event.Var>, m: Shared<event.Mark>, d: Shared<even
 // wherever that leads. The line is the one where that was got.
 const VISITED: u8 = 8
 fn origins(d: Shared<event.Ev>, far: bool, v: Shared<event.Var>, m: Shared<event.Mark>, by: u16) {
-    mem.deep()
     if d.mask & VISITED != 0 { return }
     d.mask |= VISITED
     let Def(_, ref x) = d else { return }
@@ -788,7 +787,6 @@ fn goes_on(i: u16) -> bool {
 }
 // The first one first: what the last one does is told before.
 fn each_mark(m: Shared<event.Mark>) {
-    mem.deep()
     if let Some(x) = m.next { each_mark(x) }
     one_mark(m)
 }

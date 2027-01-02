@@ -46,7 +46,6 @@ fn dd(x: u16) {
 fn zeros(n: u16) { for i in 0..n { d(0) } }
 // The first values of elements, `most` at most; gives how many.
 fn elements(t: u8, most: u16) -> u16 {
-    mem.deep()
     var i: u16 = 0
     while lex.tok != ']' {
         if i == most { spot.bad(why.THE_LIST_HAS) }
@@ -61,7 +60,6 @@ fn elements(t: u8, most: u16) -> u16 {
     return i
 }
 fn data(ty: u8) {
-    mem.deep()
     var t = sy.res(ty)
     let k = sy.k(t)
     // One by one, as there may be an array among them.
@@ -130,7 +128,6 @@ fn text(p: []u8, k: u8, t: u8, its: u8) {
 }
 // A value that was read, for a place of type `ty`.
 fn value(v: Shared<fr.Node>, ty: u8) {
-    mem.deep()
     var e = v
     var t = ty
     var k = sy.k(t)

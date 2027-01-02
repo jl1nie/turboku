@@ -161,7 +161,6 @@ fn giver(s: Shared<sy.Sym>) -> u8 {
 var found: u8
 var there: u8
 fn reach(x: u8) {
-    mem.deep()
     let t = sy.res(x)
     let k = sy.k(t)
     match k {
@@ -221,7 +220,6 @@ fn views(t: u8) -> bool { return holds(t, false) }
 // Whether there is a slice, a &T or a function that is lent in it, or what turns: an enum with values,
 // which may become something else.
 fn holds(x: u8, turning: bool) -> bool {
-    mem.deep()
     let t = sy.res(x)
     let k = sy.k(t)
     let first = sy.to(t)
@@ -250,7 +248,6 @@ fn plain(ty: u8) -> u8 {
 // The first Shared that lies in a value of this type, or 0. Only where there are marks that is of interest. Or, if `lent`, the
 // first reference.
 fn shared_in(x: u8, lent: bool) -> u8 {
-    mem.deep()
     let t = sy.res(x)
     match sy.k(t) {
         sy.PTR => return if lent && sy.lent(t) != 0 || !lent && sy.n(t) & sy.REF != 0 { t } else { 0 }
@@ -304,7 +301,6 @@ pub fn sort(fun: u8) -> u8 {
 }
 // A number that types have that are the same. Those of a function have others in each.
 fn mix(x: u8) -> u8 {
-    mem.deep()
     let t = sy.res(x)
     let k = sy.k(t)
     if k < sy.PTR { return k }
@@ -353,7 +349,6 @@ fn type(ty: u8) {
         }
     }
     if o & 128 != 0 {
-        mem.deep()
         owner(t)
     }
 }
@@ -422,7 +417,6 @@ fn dropped(t: u8, f: Shared<sy.Sym>) {
 // Whether two types are laid out alike. Not with `unify`: that would decide an integer that is still
 // open, after its size has been used.
 pub fn same(x: u8, y: u8) -> bool {
-    mem.deep()
     let a = sy.res(x)
     let b = sy.res(y)
     if a == b { return true }
@@ -609,7 +603,6 @@ fn nothing(ty: u8) {
 }
 // The last one that is in it comes in its place, so only those before it need the stack.
 fn ex(all: Shared<fr.Node>) {
-    mem.deep()
     var e = all
     loop {
         let o = e.op
@@ -745,7 +738,6 @@ fn on_line(k: u8) {
 }
 // An if or a loop, but for the last of its two lists. They look the same.
 fn chosen(s: Shared<fr.St>) -> Shared<fr.Loop> {
-    mem.deep()
     b(s.op)
     let l = fr.as_loop(s)
     more(u8(s.ty == fr.NEW))
@@ -769,7 +761,6 @@ fn tells(a: Option<Shared<fr.Node>>) -> bool {
     return e.op == fr.CALL && sy.name(fr.as_call(e).what) == FAILED
 }
 fn stmt(s: Shared<fr.St>) {
-    mem.deep()
     if s.op == fr.IF || s.op == fr.LOOP || s.op == fr.UNTIL {
         block(chosen(s).step)
         return

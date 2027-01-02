@@ -41,7 +41,6 @@ fn symbol() {
 pub fn text() { for i in 0..num() { byte() } }
 
 fn ex() {
-    mem.deep()
     let o = byte()
     let op = o & 63
     match op {

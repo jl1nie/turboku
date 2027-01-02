@@ -18,7 +18,7 @@ fn main(args: [][]u8) -> u8 {
         con.write("ku-pack ALL.ku LIB HEADS, or ku-pack ALL TREES CODE FACTS\n")
         return 1
     }
-    mem.start(1310, 270)
+    mem.start(1310)
     let all = args[1]
     var rest: usize = 4
     if all.len > 3 && str.eq(all[all.len - 3..], ".ku") { heads.make(all, args[2], args[3]) } else if args.len > 4 {

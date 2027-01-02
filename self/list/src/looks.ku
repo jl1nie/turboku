@@ -134,7 +134,6 @@ fn set(id: u16, bit: u8) -> bool {
 }
 var some: bool                  // it leads to a global, or nobody knows
 fn follow(id: u16) {
-    mem.deep()
     if set(id, 32) { return }
     for w in words(id) {
         // Functions and globals share their numbers: who has facts is a function.
@@ -155,7 +154,6 @@ fn anew(keep: u8) {
     hit = false
 }
 fn changed(id: u16) {
-    mem.deep()
     if deeds.is_value(id) {
         let b = 1 << deeds.sort(id)
         if open_ & b != 0 { return }
@@ -329,7 +327,7 @@ fn write(to: []u8) {
 
 // Mistakes go where those of the stage before are.
 pub fn all(args: [][]u8) {
-    mem.start(3840, 270)
+    mem.start(3840)
     read(args[1])
     if args.len > 5 && str.eq(args[4], "-l") { write(args[5]) }
     sift()

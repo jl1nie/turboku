@@ -36,7 +36,6 @@ pub fn with_variants(x: Shared<fr.Node>) -> Shared<fr.Node> {
 pub var there: make.List
 pub var gone: make.List                  // what is to do when it is not
 pub fn is_there(e: Shared<fr.Node>, flags: u8, l: &mut make.List) -> Shared<fr.Node> {
-    mem.deep()
     let s = sy.sym(make.typed(e))
     let some = sy.niche(e.ty)
     var x = e
@@ -176,7 +175,6 @@ fn common(l: Option<Shared<sy.Field>>) -> u16 {
 }
 // A variant and names for its values, which come from `e`: that is `from`, looked for once.
 pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags: u8, binds: &mut make.List) -> Shared<sy.Field> {
-    mem.deep()
     let t = make.typed(e)
     var n = lex.id()
     if lex.tok != '.' && let Some(x) = syms.known(n) && x.what & sy.KIND == sy.CONST { spot.bad(why.IS_THE_NAME_OF) }

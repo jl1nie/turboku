@@ -97,7 +97,6 @@ fn counts(n: u16) -> Shared<tree.Var> {
 fn ex() -> Shared<tree.Ex> { return from(load.byte()) }
 fn from(o: u8) -> Shared<tree.Ex> {
     if o & 63 < tree.ADD && (o & 63 < tree.NEG || o & 63 > tree.NOT) || o & 63 == tree.HELP { return other(o) }
-    mem.deep()
     return with(o, from(load.byte()))
 }
 fn with(o: u8, a: Shared<tree.Ex>) -> Shared<tree.Ex> {
@@ -129,7 +128,6 @@ fn other(o: u8) -> Shared<tree.Ex> {
             return tree.frame(v, load.word())
         }
         tree.LOAD => {
-            mem.deep()
             let i = load.byte()
             if i & 63 == tree.ELEM { return tree.load(w, elem(), 0) }
             let a = from(i)
@@ -142,7 +140,6 @@ fn other(o: u8) -> Shared<tree.Ex> {
     }
 }
 fn elem() -> Shared<tree.Ex> {
-    mem.deep()
     let signed = load.byte() != 0
     let scale = load.word()
     let len = load.word()
@@ -158,12 +155,10 @@ fn call(w: u8) -> Shared<tree.Ex> {
 }
 fn items(n: u16) -> Option<Shared<tree.Item>> {
     if n == 0 { return None }
-    mem.deep()
     let e = ex()
     return Some(new tree.Item(items(n - 1), e))
 }
 fn block(inside: bool) -> Option<Shared<tree.St>> {
-    mem.deep()
     let was = fresh
     let had = mine
     let out = span

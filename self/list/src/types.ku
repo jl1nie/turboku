@@ -60,7 +60,6 @@ fn function(t: []u8, from: usize) -> usize {
     return at + show(t[at..])
 }
 pub fn show(t: []u8) -> usize {
-    mem.deep()
     let k = t[0]
     if k < PTR {
         con.write(simple[k - VOID])

@@ -25,10 +25,8 @@ pub fn spare(k: usize) -> *u8 {
 // Here nothing lies over anything else: each piece has its own bytes, all of them.
 pub fn over() -> u32 { return 0 }
 fn place(a: &arena.Arena) -> usize { return (a as *arena.Arena) as usize }
-pub fn start(keep: usize, below: usize) {
-    start_(keep, below)
-    // Who says that something is nested too deep may need the end of it for that.
-    to(here(), top() - 64)
+pub fn start(keep: usize) {
+    start_(keep)
     // Where the arena has its two ends: `low` is the first of its fields, and `high` is behind `most`.
     let at = place(&pool)
     tell(0xfe08, at)

@@ -6,7 +6,6 @@ use save
 use fun
 
 pub fn ex(e: Shared<tree.Ex>) {
-    mem.deep()
     let w = e.w << 6
     match e {
         Int(v) => {
@@ -84,7 +83,6 @@ fn items(l: Option<Shared<tree.Item>>) {
     for i in tree.items(l) { ex(i.a) }
 }
 fn block(l: Option<Shared<tree.St>>) {
-    mem.deep()
     for s in tree.sts(l) { stmt(s) }
     save.byte(0)
 }

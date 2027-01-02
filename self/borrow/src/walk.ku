@@ -366,7 +366,6 @@ fn use_(v: Shared<event.Var>) {
 }
 // The variable of a function around this one that v, which is made here, leads into.
 fn by_name(v: Shared<event.Var>, change: bool) {
-    mem.deep()
     let Some(l) = v.leads else { return }
     if let Some(w) = l.base {
         foreign(w, change)
@@ -495,7 +494,6 @@ fn in_room() -> bool {
 }
 // Where the address leads: `it`. What is known of where it comes from goes on the stack.
 fn address(what: u8) -> u8 {
-    mem.deep()
     let op = head(what)
     return leads(op, field)
 }
@@ -752,7 +750,6 @@ fn literal(op: u8, k: u8) {
     last = load.word()
 }
 fn ex(what: u8) -> u8 {
-    mem.deep()
     let from = top
     let stay = stays
     stays = false
@@ -1406,7 +1403,6 @@ fn scope() {
     }
 }
 fn block() {
-    mem.deep()
     var there = open
     loop {
         let op = load.byte()

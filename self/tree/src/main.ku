@@ -110,7 +110,7 @@ fn main(args: [][]u8) -> u8 {
         return 1
     }
     // A little less than ku-parse leaves for the stack: what that has ends lower.
-    mem.start(1344, 150)
+    mem.start(1344)
     oops.me = args[0]
     oops.out = args[4]
     // Only for the texts of names.

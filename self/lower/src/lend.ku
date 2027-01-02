@@ -1,18 +1,25 @@
 // Memory for nodes.
 use mem
+use os
 
 // The same as `mem.take`, but the last of it comes from what is kept for the stack, as long as
 // that is far from being needed: most functions are either large or deep. Until the next one begins.
 var lent: usize
 pub fn take(k: usize) -> *u8 {
     var here: u8 = 0
-    let s = (&here) as usize
-    if mem.free() - mem.n >= k + 1500 || s < mem.stack || s - mem.stack < k + 1000 { return mem.take(k) }
+    let stack = (&here) as usize - mem.end
+    if mem.free() - mem.n >= k + 1500 || stack < os.need() + k + 1000 { return mem.take(k) }
     lent += k
-    mem.stack += k
-    return (mem.stack - mem.under - k) as *u8
+    let p = mem.end
+    ends(p + k)
+    return p as *u8
 }
 pub fn begins() {
-    mem.stack -= lent
+    if lent != 0 { ends(mem.end - lent) }
     lent = 0
+}
+// The stack has what is above that.
+fn ends(at: usize) {
+    mem.end = at
+    unsafe { os.floor(at) }
 }

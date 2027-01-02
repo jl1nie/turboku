@@ -21,7 +21,6 @@ pub fn take() -> u8 {
     return unsafe { (at - 1).* }
 }
 fn more() {
-    mem.deep()
     base += u16(end as usize)
     if spot.moved { unsafe { disk.go(&mut spot.tokens, spot.all.files[held].start, base) } }
     spot.moved = false
@@ -161,7 +160,6 @@ pub fn next() {
 pub struct Place { file: u8, tok: u8, pos: u16, begin: u16, line: u16, after: u16 }
 pub fn here() -> Place { return Place(spot.file, tok, base + u16(at as usize), begin, spot.line, after) }
 pub fn return_to(p: &Place) {
-    mem.deep()
     tok = p.tok
     if tok == token.STR || tok == token.NUM {
         // What it says may be written over by now.

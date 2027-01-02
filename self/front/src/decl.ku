@@ -20,7 +20,6 @@ fn tuple(a: u8, b: u8) -> u8 {
     return sy.make(sy.TUPLE, a, b, many)
 }
 fn types() -> u8 {
-    mem.deep()
     let a = ty()
     if lex.eat(',') { return tuple(a, types()) }
     lex.right()
@@ -29,7 +28,6 @@ fn types() -> u8 {
 }
 // The values of a tuple from `e` on.
 pub fn several(it: Shared<fr.Node>, l: &mut make.Items) -> u8 {
-    mem.deep()
     let e = make.written(it)
     make.firm(e)
     make.item(l, e)
@@ -52,14 +50,12 @@ pub fn lent_type() -> u8 {
     return t
 }
 fn arg_types() -> u8 {
-    mem.deep()
     if lex.eat(')') { return 0 }
     let t = lent_type()
     if !lex.eat(',') && lex.tok != ')' { lex.right() }
     return sy.make(sy.ARG, t, arg_types(), 0)
 }
 pub fn args_of(p: u16) -> u8 {
-    mem.deep()
     if sy.at(p) == 0 { return 0 }
     return sy.make(sy.ARG, sy.at(p), args_of(p + 1), 0)
 }
@@ -67,7 +63,6 @@ pub var open_: bool             // others see the types that are read now
 pub var ready: bool             // all types are known
 var led: bool                   // the type that comes stands in Shared<...>
 pub fn ty() -> u8 {
-    mem.deep()
     if lex.eat(token.FN) {
         lex.left()
         let a = arg_types()
@@ -122,7 +117,6 @@ pub fn made() -> Option<Shared<sy.Sym>> {
 }
 // One with a name, which was read.
 fn named(n: u16) -> u8 {
-    mem.deep()
     let ref = led
     led = false
     for i in 0..2 { if tparam[i] == n && !ref { return sy.make(sy.PARAM, 0, 0, i) } }

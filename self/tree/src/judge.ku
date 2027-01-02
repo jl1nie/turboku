@@ -34,7 +34,6 @@ fn has(x: u8) -> u8 {
         if was & BUSY != 0 { around = true }
         return was & ~BUSY
     }
-    mem.deep()
     let before = around
     var r: u8 = 0
     inner_ += 1
@@ -176,7 +175,6 @@ fn with(i: Shared<Item>, rest: Option<Shared<Set>>) -> Option<Shared<Set>> {
 }
 // They lie in the order of their numbers: so the same set is there once, too.
 fn add(s: Option<Shared<Set>>, i: Shared<Item>) -> Option<Shared<Set>> {
-    mem.deep()
     let Some(x) = s else { return with(i, None) }
     if x.item == i { return s }
     if number(x.item) < number(i) { return with(i, s) }
@@ -449,7 +447,6 @@ fn clean_up(v: Shared<fr.Var>, i: u8) {
 }
 // Who cleans up something in it gets a reference with that.
 fn sees(x: u8) -> bool {
-    mem.deep()
     let t = sy.res(x)
     if has(t) & (OWNER | VIEW) != OWNER | VIEW { return false }
     match sy.sure(t) {
@@ -652,7 +649,6 @@ fn of_variant(t: u8, off: u16, want: u8) -> bool {
     return some
 }
 fn reaches(x: u8, from: u16, want: u8) -> bool {
-    mem.deep()
     let t = sy.res(x)
     if from == 0 && (put.same(t, want) || sy.k(t) == sy.PTR && sy.k(want) == sy.PTR) { return true }
     var off = from
@@ -769,7 +765,6 @@ fn at_hand(v: Shared<fr.Var>) {
     }
 }
 fn place(e: Shared<fr.Node>) {
-    mem.deep()
     if let Some(v) = outer(e) { at_hand(v) } else if e.op == fr.LOCAL { at_hand(fr.as_var(e.a)) } else if e.op == fr.GLOB {
         let s = fr.as_sym(e.a)
         anywhere(s.ty, u8(s.flags & sy.MUT != 0))
@@ -785,7 +780,6 @@ fn place(e: Shared<fr.Node>) {
 }
 // What a pointer leads to.
 fn where(p: Shared<fr.Node>) {
-    mem.deep()
     match p.op {
         fr.ADDR => place(p.a)
         fr.ADD | fr.SUB | fr.ELEM => {
@@ -859,7 +853,6 @@ fn found() -> Option<Shared<Set>> {
 // ---- values ----
 // What a value has that somebody gets. `lend`: it is only lent to who gets it.
 fn value(all: Shared<fr.Node>, lend_: bool) -> Option<Shared<Set>> {
-    mem.deep()
     var e = all
     var lend = lend_
     var calm = calm_
@@ -1186,7 +1179,6 @@ fn is_of(c: Shared<fr.Clo>, v: Shared<fr.Var>) -> bool {
     return false
 }
 fn walk(l: Option<Shared<fr.St>>) {
-    mem.deep()
     for s in l.follow(|s| s.next) {
         match s.op {
             fr.SET | fr.INIT | fr.PUTS => {
@@ -1234,7 +1226,6 @@ fn is_view(v: Shared<fr.Var>) -> bool { return sy.k(v.ty) == sy.SLICE || sy.k(v.
 fn is_calm(v: Shared<fr.Var>) -> bool { return is_made(v) && is_view(v) && v.id & CHANGES_IT == 0 }
 // The places and values in a view that is for one of those.
 fn use_calm(e: Shared<fr.Node>) {
-    mem.deep()
     match e.op {
         fr.LOCAL | fr.GLOB | fr.DEREF => use_place(e)
         fr.ADDR => {
@@ -1261,7 +1252,6 @@ fn use_calm(e: Shared<fr.Node>) {
 }
 var starts: Option<Shared<Use>>
 fn use_value(all: Shared<fr.Node>, lend: bool) {
-    mem.deep()
     var e = all
     while fr.has_two(e) || e.op == fr.NEG || e.op == fr.NOT || e.op == fr.CAST {
         if fr.has_two(e) { use_number(fr.as_two(e).b) }
@@ -1310,7 +1300,6 @@ fn use_value(all: Shared<fr.Node>, lend: bool) {
 fn use_number(e: Shared<fr.Node>) { if sy.k(e.ty) == sy.PTR { use_calm(e) } else { use_value(e, false) } }
 // The places and values in a place.
 fn use_place(e: Shared<fr.Node>) {
-    mem.deep()
     if let Some(v) = outer(e) {
         if e.a.op != fr.LOCAL { use_(v, 0) }
         return
@@ -1333,7 +1322,6 @@ fn use_change(e: Shared<fr.Node>) {
 }
 // What this leads to is changed, or what is found in it does.
 fn use_lead(e: Shared<fr.Node>) {
-    mem.deep()
     if sy.k(e.ty) == sy.PTR && sy.n(sy.res(e.ty)) & sy.REF != 0 { return }
     if let Some(v) = outer(e) {
         if e.a.op != fr.LOCAL { use_(v, CHANGED) }
@@ -1391,7 +1379,6 @@ fn on_line(k: u8) {
     spot.line = at
 }
 fn list(l: Option<Shared<fr.St>>) {
-    mem.deep()
     var over_it = false
     for s in l.follow(|s| s.next) {
         if gone { return }
@@ -1416,7 +1403,6 @@ fn inside_(l: Option<Shared<fr.St>>) {
     when = when & ~7 | was
 }
 fn stmt(s: Shared<fr.St>) {
-    mem.deep()
     if when & 7 == 0 { when += 8 }
     if s.op != fr.INIT && s.op != fr.APART { half = None }
     match s.op {
@@ -1622,7 +1608,6 @@ fn maybe(e: Shared<fr.Node>, no: Shared<Snap>) {
 }
 // Behind it is what holds if it is true, and in `no` what holds if not.
 fn condition(e: Shared<fr.Node>, no: Shared<Snap>) {
-    mem.deep()
     if gone { return }
     match e.op {
         fr.LAND => {

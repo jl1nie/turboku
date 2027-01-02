@@ -20,7 +20,6 @@ pub fn two(op: u8, w: u8, a: Shared<tree.Ex>, b: Shared<tree.Ex>) -> Shared<tree
 // ---- bytes of words ----
 fn bitwise(op: u8) -> bool { return op >= tree.AND && op <= tree.XOR }
 pub fn lo(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
-    mem.deep()
     if e.w == 1 { return e }
     match e {
         Int(v) => return piece.int(1, v)
@@ -49,7 +48,6 @@ pub fn lo(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     return un(tree.LO, 1, e)
 }
 pub fn hi(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
-    mem.deep()
     match e {
         Int(v) => return piece.int(1, v >> 8)
         Load(a, _) => if !look.is_io(a) {
@@ -146,7 +144,6 @@ fn unary(e: Shared<tree.Ex>, op: u8, a: Shared<tree.Ex>) -> Shared<tree.Ex> {
 }
 pub fn contrary(c: Shared<tree.Ex>) -> Shared<tree.Ex> { return not(un(tree.NOT, 1, c), c) }
 fn not(e: Shared<tree.Ex>, a: Shared<tree.Ex>) -> Shared<tree.Ex> {
-    mem.deep()
     match a {
         Bin(x, y, op) => {
             if op >= tree.LAND { return two(tree.LAND + tree.LOR - op, 1, contrary(x), contrary(y)) }
@@ -200,7 +197,6 @@ fn widened(e: Shared<tree.Ex>) -> Option<Shared<tree.Ex>> {
     return None
 }
 pub fn bin(op: u8, w: u8, a: Shared<tree.Ex>, b: Shared<tree.Ex>) -> Shared<tree.Ex> {
-    mem.deep()
     if let Int(x) = a {
         if let Int(y) = b { return both(op, w, x, y) }
         if commutes(op) { return bin(op, w, b, a) }
@@ -290,7 +286,6 @@ pub fn known(op: u8, w: u8, x: u16, y: u16) -> bool {
     return r == (op & 1 == 0)
 }
 pub fn cmp(op: u8, x: Shared<tree.Ex>, y: Shared<tree.Ex>) -> Shared<tree.Ex> {
-    mem.deep()
     let w = x.w
     if let Int(v) = x {
         if let Int(u) = y { return piece.int(1, u16(known(op, w, v, u))) }
@@ -384,16 +379,13 @@ fn if_(c: bool, a: u8, b: u8) -> u8 {
 pub fn simplify(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     match e {
         Call(ref c) => {
-            mem.deep()
             for i in tree.items(c.args) { i.a = simplify(i.a) }
             return e
         }
         Load(ref mut a, _) | Un(ref mut a, _) => {
-            mem.deep()
             a.* = simplify(a.*)
         }
         Bin(ref mut a, ref mut b, _) | Elem(ref mut a, ref mut b, _) => {
-            mem.deep()
             a.* = simplify(a.*)
             b.* = simplify(b.*)
         }
@@ -413,21 +405,17 @@ fn range(e: Shared<tree.Ex>) -> Option<Shared<tree.Var>> {
 pub fn finish(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
     match e {
         Call(ref c) => {
-            mem.deep()
             for i in tree.items(c.args) { i.a = finish(i.a) }
             return e
         }
         Load(ref mut a, _) | Un(ref mut a, _) => {
-            mem.deep()
             a.* = finish(a.*)
         }
         Bin(ref mut a, ref mut b, _) => {
-            mem.deep()
             a.* = finish(a.*)
             b.* = finish(b.*)
         }
         Elem(x, y, ref m) => {
-            mem.deep()
             return element(finish(x), finish(y), m.scale, m.len, m.signed)
         }
         _ => return e

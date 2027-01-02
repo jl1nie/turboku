@@ -275,7 +275,6 @@ fn by_numbers(c: Shared<Chain>, s: Shared<Cur>, v: Shared<fr.Node>, n: Option<Sh
     if s.back && s.by != 1 { make.add(&mut c.before, turns(v, s.by - 1)) }
 }
 fn start(c: Shared<Chain>, s: Shared<Cur>, n: Option<Shared<fr.Node>>, alone: bool) -> Shared<fr.Node> {
-    mem.deep()
     more = None
     if s.kind == NUMBERS {
         let i = counted(c)
@@ -362,7 +361,6 @@ fn element(c: Shared<Chain>, s: Shared<Cur>, i: Shared<fr.Node>) -> Shared<fr.No
 // The first closure is there: the loop starts.
 // What each of them has for a turn. n: how many turns there are, if that is known.
 fn fetch(c: Shared<Chain>, n: Option<Shared<fr.Node>>, lead: Shared<Cur>, one_limit: bool) {
-    mem.deep()
     for s in c.first.follow(|s| s.next) {
         if let Some(k) = counter { s.item = element(c, s, k) } else if s.kind >= ASKED { s.item = ask(c, s) } else {
             var m = n
@@ -379,7 +377,6 @@ fn fetch(c: Shared<Chain>, n: Option<Shared<fr.Node>>, lead: Shared<Cur>, one_li
     }
 }
 pub fn flush(c: Shared<Chain>) {
-    mem.deep()
     if !c.open { return }
     c.open = false
     let s = first_of(c)
@@ -406,7 +403,6 @@ pub fn flush(c: Shared<Chain>) {
 }
 // Names for what is at hand: one, or in brackets one for each part.
 pub fn pattern(c: Shared<Chain>, e: Shared<fr.Node>) {
-    mem.deep()
     if lex.eat('(') {
         var i: u16 = 0
         var rest = fr.as_call(e).args
@@ -678,7 +674,6 @@ pub fn finish(c: Shared<Chain>, b: Option<Shared<fr.St>>, skips: bool) {
 }
 // All of an array or a slice: a PAIR, its statements in `l`.
 pub fn slice_of(a: Shared<fr.Node>, l: &mut make.List) -> Shared<fr.Node> {
-    mem.deep()
     let k = make.kind(a)
     if k != sy.ARR && k != sy.LIST && k != sy.SLICE { spot.bad(why.FOR_GOES_OVER) }
     if let Some(s) = ops.taken(a, l) { return s }

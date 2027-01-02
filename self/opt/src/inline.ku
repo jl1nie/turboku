@@ -60,16 +60,13 @@ fn leaf(e: Shared<tree.Ex>) -> bool {
 fn tally(e: Shared<tree.Ex>, by: u8) {
     match e {
         Load(a, _) | Un(a, _) => {
-            mem.deep()
             tally(a, by)
         }
         Bin(a, b, _) | Elem(a, b, _) => {
-            mem.deep()
             tally(a, by)
             tally(b, by)
         }
         Call(ref c) => {
-            mem.deep()
             left += by
             if fits(e) { todo += by }
             for i in tree.items(c.args) { tally(i.a, by) }
@@ -103,7 +100,6 @@ pub fn all(b: Option<Shared<tree.St>>) -> Option<Shared<tree.St>> {
     return block(b)
 }
 fn block(l: Option<Shared<tree.St>>) -> Option<Shared<tree.St>> {
-    mem.deep()
     let was_out = out
     let was_left = left
     let was_todo = todo
@@ -217,7 +213,6 @@ fn values(e: Shared<tree.Ex>) {
 }
 // Calls in it, in their order; what is wanted happens before it.
 fn calls(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
-    mem.deep()
     if !look.has_call(e) { return e }
     match e {
         Load(ref mut a, _) => a.* = calls(a.*)
@@ -358,7 +353,6 @@ fn yes_or_no(e: Shared<tree.Ex>) -> bool {
 }
 // `if c { return true } return e` is one value. `rest` follows the list.
 fn as_value(l: Option<Shared<tree.St>>, rest: Option<Shared<tree.St>>) -> Option<Shared<tree.Ex>> {
-    mem.deep()
     let Some(s) = l else {
         if rest == None { return None }
         return as_value(rest, None)
@@ -389,7 +383,6 @@ fn as_value(l: Option<Shared<tree.St>>, rest: Option<Shared<tree.St>>) -> Option
 }
 // Wanted calls where nothing can go before the value.
 fn small(e: Shared<tree.Ex>) -> Shared<tree.Ex> {
-    mem.deep()
     match e {
         Load(ref mut a, _) | Un(ref mut a, _) => a.* = small(a.*)
         Bin(ref mut a, ref mut b, _) | Elem(ref mut a, ref mut b, _) => {
@@ -437,7 +430,6 @@ fn has_ret(s: Shared<tree.St>) -> bool {
     }
 }
 fn any_ret(l: Option<Shared<tree.St>>) -> bool {
-    mem.deep()
     for s in tree.sts(l) {
         if has_ret(s) { return true }
     }
@@ -472,7 +464,6 @@ fn short(l: Option<Shared<tree.St>>) -> bool {
 }
 // `rest` itself goes there if only one list needs it.
 fn with(l: Option<Shared<tree.St>>, rest: Option<Shared<tree.St>>, few: bool) -> Option<Shared<tree.St>> {
-    mem.deep()
     if opt.ends(l) || rest == None { return rets(l) }
     if few { return rets(opt.behind(l, copy(rest))) }
     return rets(opt.behind(l, rest))

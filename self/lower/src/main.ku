@@ -33,7 +33,6 @@ fn type() -> u8 {
     // One with an owner has a number, and is told once.
     let i = load.byte()
     if i == sy.kinds {
-        mem.deep()
         sy.kinds += 1
         sy.real[i] = ty
         sy.shape[i] = Some(shape())
@@ -101,7 +100,6 @@ fn items() -> Option<Shared<fr.Item>> {
     return first
 }
 fn some() -> Shared<fr.Node> {
-    mem.deep()
     return ex(load.byte())
 }
 fn mark() -> u16 {
@@ -215,7 +213,6 @@ fn maybe() -> Option<Shared<fr.Node>> {
 }
 var left: bool                  // there was a break for the loop at hand
 fn block() -> Option<Shared<fr.St>> {
-    mem.deep()
     var first: Option<Shared<fr.St>> = None
     var last = first
     loop {
@@ -444,7 +441,7 @@ fn main(args: [][]u8) -> u8 {
         low.listed = true
         k += 1
     }
-    mem.start(4826, 320)
+    mem.start(4826)
     oops.me = args[0]
     oops.out = args[2]
     load.open(args[1])

@@ -98,7 +98,6 @@ var code: []u8 = ""
 const WAIT: u16 = 0x8000
 const ADDRESS: u16 = 0x7fff
 var deep: []mut u16
-var place: usize
 // Ways that were not followed yet. There may be more: they are looked for then.
 var open: [40]usize
 var opened: u8
@@ -140,8 +139,8 @@ pub fn look() {
     loop {
         while opened != 0 {
             opened -= 1
-            place = open[opened]
-            if deep[place] & WAIT != 0 { way() }
+            let p = open[opened]
+            if deep[p] & WAIT != 0 { way(p) }
         }
         if !lost { break }
         lost = false
@@ -184,121 +183,112 @@ fn indexed(p: usize) -> usize {
     }
     return p + 1
 }
-// A way from `place` on, up to where it ends or where somebody was before.
-fn way() {
-    var table: u16 = NONE
-    d = (deep[place] & ~WAIT) - 1
-    while place < code.len {
-        let was = deep[place]
+// A way from `p` on, up to where it ends or where somebody was before. Each of the functions for it has the operand
+// of `op` at q, and gives where the next one is; 0 when it does not go on there.
+var table: u16                  // the ways of a match
+fn way(from: usize) {
+    var p = from
+    table = NONE
+    d = (deep[p] & ~WAIT) - 1
+    while p < code.len {
+        let was = deep[p]
         if was & WAIT == 0 && was > d { return }
         if was & ~WAIT > d { d = (was & ~WAIT) - 1 }
-        deep[place] = d + 1
-        let p = place
+        deep[p] = d + 1
         var op = code[p]
-        var q = p + 1
+        p += 1
         let two = op == 0x10 || op == 0x11
         if two {
-            op = byte(q)
-            q += 1
+            op = byte(p)
+            p += 1
         }
         match op >> 4 {
-            0 | 9 | 13 => {
-                q += 1
-                if op == 0x0e {
-                    place = q
-                    return
-                }
-            }
-            1 => {
-                if op == 0x16 || op == 0x17 {
-                    q += 2
-                    let to = q + usize(word(q - 2))
-                    if op == 0x16 {
-                        goes(to, d)
-                        place = q
-                        return
-                    }
-                    inside(to)
-                } else if op == 0x1a || op == 0x1c || op >= 0x1e { q += 1 }
-            }
-            2 => {
-                var far = signed(byte(q))
-                q += 1
-                if two {
-                    far = word(q - 1)
-                    q += 1
-                }
-                if op != 0x21 { goes(q + usize(far), d) }
-                if op == 0x20 {
-                    place = q
-                    return
-                }
-            }
-            3 => {
-                if op < 0x34 {
-                    let x = byte(q)
-                    let k = q + 1
-                    q = indexed(q)
-                    if op == 0x32 {
-                        if x & 0xe0 == 0x60 { lea(if x & 16 != 0 { u16(x) | 0xffe0 } else { u16(x & 31) }) } else if x == 0xe8 { lea(signed(byte(k))) } else if x == 0xe9 { lea(word(k)) }
-                    }
-                } else if op < 0x38 {
-                    let m = byte(q)
-                    q += 1
-                    if op == 0x34 { d += size(m) } else if op == 0x35 {
-                        down(size(m))
-                        if m >= 128 {
-                            place = q
-                            return
-                        }
-                    }
-                } else if op == 0x39 || op == 0x3b {
-                    place = q
-                    return
-                } else if op == 0x3c { q += 1 } else if op == 0x3f { reaches(INTERRUPT) }
-            }
+            0 | 9 | 13 => p = if op == 0x0e { 0 } else { p + 1 }
+            1 => p = row_1(op, p)
+            2 => p = branch(op, p, two)
+            3 => p = row_3(op, p)
             4 | 5 => {}
-            6 | 10 | 14 => {
-                q = indexed(q)
-                if op == 0x6e {
-                    if table != NONE { ways(table) } else { call(count, d) }
-                    place = q
-                    return
-                }
-                if op == 0xad {
-                    call(count, d + 2)
-                    reaches(2)
-                }
-            }
-            7 | 11 | 15 => {
-                let f = of(q)
-                if op == 0x7e || op == 0xbd {
-                    let more = if op == 0x7e { 0 } else { 2 }
-                    if f != NONE { if word(q) == 0 { call(f, d + more) } else if f == now_ { goes(usize(word(q)), d + more) } }
-                    reaches(more)
-                    if op == 0x7e {
-                        place = q + 2
-                        return
-                    }
-                } else { used(q) }
-                q += 2
-            }
-            _ => {
-                let k = op & 15
-                if op == 0x8d {
-                    q += 1
-                    inside(q + usize(signed(byte(q - 1))))
-                } else if k == 3 || k == 12 || k == 14 {
-                    used(q)
-                    // The ways of a match are in a table.
-                    if op == 0x8e && !two && of(q) == now_ { table = word(q) }
-                    q += 2
-                } else { q += 1 }
-            }
+            6 | 10 | 14 => p = at_index(op, p)
+            7 | 11 | 15 => p = at_address(op, p)
+            _ => p = row_8(op, p, two)
         }
+        if p == 0 { return }
         if d > high { high = d }
-        place = q
     }
+}
+fn row_1(op: u8, q: usize) -> usize {
+    if op == 0x16 || op == 0x17 {
+        let to = q + 2 + usize(word(q))
+        if op == 0x16 {
+            goes(to, d)
+            return 0
+        }
+        inside(to)
+        return q + 2
+    }
+    return q + usize(op == 0x1a || op == 0x1c || op >= 0x1e)
+}
+fn branch(op: u8, q: usize, two: bool) -> usize {
+    let next = q + 1 + usize(two)
+    if op != 0x21 { goes(next + usize(if two { word(q) } else { signed(byte(q)) }), d) }
+    return if op == 0x20 { 0 } else { next }
+}
+fn row_3(op: u8, q: usize) -> usize {
+    let x = byte(q)
+    if op < 0x34 {
+        if op == 0x32 {
+            if x & 0xe0 == 0x60 { lea(if x & 16 != 0 { u16(x) | 0xffe0 } else { u16(x & 31) }) } else if x == 0xe8 { lea(signed(byte(q + 1))) } else if x == 0xe9 { lea(word(q + 1)) }
+        }
+        return indexed(q)
+    }
+    match op {
+        0x34 => d += size(x)
+        0x35 => {
+            down(size(x))
+            if x >= 128 { return 0 }
+        }
+        0x36 | 0x37 | 0x3c => {}
+        0x39 | 0x3b => return 0
+        0x3f => {
+            reaches(INTERRUPT)
+            return q
+        }
+        _ => return q
+    }
+    return q + 1
+}
+fn at_index(op: u8, q: usize) -> usize {
+    let next = indexed(q)
+    if op == 0x6e {
+        if table != NONE { ways() } else { call(count, d) }
+        return 0
+    }
+    if op == 0xad {
+        call(count, d + 2)
+        reaches(2)
+    }
+    return next
+}
+fn at_address(op: u8, q: usize) -> usize {
+    if op != 0x7e && op != 0xbd { used(q) } else {
+        let f = of(q)
+        let s = d + if op == 0x7e { 0 } else { 2 }
+        if f != NONE { if word(q) == 0 { call(f, s) } else if f == now_ { goes(usize(word(q)), s) } }
+        if op == 0x7e { return 0 }
+        reaches(2)
+    }
+    return q + 2
+}
+fn row_8(op: u8, q: usize, two: bool) -> usize {
+    if op == 0x8d {
+        inside(q + 1 + usize(signed(byte(q))))
+        return q + 1
+    }
+    let k = op & 15
+    if k != 3 && k != 12 && k != 14 { return q + 1 }
+    used(q)
+    if op == 0x8e && !two && of(q) == now_ { table = word(q) }
+    return q + 2
 }
 // A call of a place in the same routine.
 fn inside(to: usize) {
@@ -306,7 +296,7 @@ fn inside(to: usize) {
     goes(to, d + 2)
 }
 // Of a table there is an address of this function after the other.
-fn ways(table: u16) {
+fn ways() {
     var p = usize(table)
     while of(p) == now_ && p < code.len {
         goes(usize(word(p)), d)
