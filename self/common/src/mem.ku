@@ -23,15 +23,13 @@ pub fn room() { fits(0) }
 // k bytes more, and still room for the code at hand. After this nobody has to ask the arena again.
 fn fits(k: usize) {
     let free = arena.left(&pool)
-    if k > free { less(0) }
+    if k > free || free - k < n { less(0) }
     let r = free - k - n
-    // Only when there is less than ever before is there anything to look at. Less than nothing is
-    // a very large number here.
-    if r < least || r > all { less(r) }
+    // Only when there is less than ever before is there anything to look at.
+    if r < least { less(r) }
 }
-var all: usize                    // what was free at the start
 fn less(r: usize) {
-    if r < 16 || r > all { say.bad("out of memory") }
+    if r < 16 { say.bad("out of memory") }
     least = r
 }
 pub fn keep(k: usize) -> *u8 {
@@ -124,15 +122,12 @@ pub fn spare(k: usize) -> *u8 {
     return (here() + n) as *u8
 }
 // Takes all from behind the variables of the stage, but for a stack of `keep` bytes, or what it needs at least.
-pub var end: usize                    // where that ends
 pub fn start(keep: usize) {
     let got = os.memory(keep)
     if got.len == 0 { say.bad("out of memory") }
     unsafe { arena.give(&mut pool, got) }
     first = here()
-    end = top()
     least = got.len
-    all = got.len
 }
 // What was free when a function began, and how much it has taken. Choices go by this, and
 // not by what is left, which depends on the size of the stage.

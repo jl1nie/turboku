@@ -233,10 +233,9 @@ fn stacks() {
     ahead.look(ahead_, parts_)
     says = parts.attempt("over.")
     for i in 1..parts.count { if parts.need[i] && parts.look_at(i, parts_, main_) { moves = true } }
-    stack.choose(main_, parts_ + u16(says))
-    if !stack.add_up(parts_ + u16(says), INTERRUPT) { parts.undo() }
-    needs = stack.need[main_] + 2 + INTERRUPT
-    first = stack.from_main(main_) + 2
+    if !stack.add_up(stack.choose(main_, parts_ + u16(says)), INTERRUPT) { parts.undo() }
+    needs = stack.from_main(main_) + 2 + INTERRUPT
+    first = stack.from_main_at_most(main_) + 2
     wants = max(needs, stack.most)
 }
 var full: u16
@@ -270,19 +269,20 @@ fn gates(last: u16) {
             files.put(0x7e)
             files.word_to(parts.place[says])
         }
+        let w = stack.number[f]
         // cmps #end+want, or cmps limit; blo; jmp
         files.put(0x11)
-        if moves && f != main_ {
+        if moves && w != main_ {
             files.put(0xbc)
             files.word_to(limit)
         } else {
             files.put(0x8c)
-            files.word_to(last + stack.want[f])
+            files.word_to(last + stack.wants(f))
         }
         files.put(0x25)
         files.put(0xf7 - k * 9)
         files.put(0x7e)
-        files.word_to(if f < symbols { address(f) } else if f < ahead_ { parts.place[f - parts_] } else { ahead.address(f - ahead_) })
+        files.word_to(if w < symbols { address(w) } else if w < ahead_ { parts.place[w - parts_] } else { ahead.address(w - ahead_) })
         k += 1
         if k == stack.GROUP { k = 0 }
     }
@@ -317,16 +317,11 @@ fn main(args: [][]u8) -> u8 {
         } else if str.eq(a, "-") { tidy = true } else { ahead.load(args[i]) }
         i += 1
     }
-    let end = sizes(name)
-    let m = parts.mistake()
-    if m.len != 0 {
-        clean(name)
-        files.remove(name, 't', 0)
-        files.remove(name, 'r', 0)
-        bad(m)
-    }
-    let args_ = gets && fuzix()
-    if args_ { parts.find("args") }
+    make(name, asm, tidy, kur)
+    return 0
+}
+// Gives all of it a place. Gives where the variables end.
+fn places(end: u16) -> u16 {
     stacks()
     // Where everything is. When all of it does not leave enough for the stack for certain, main asks too.
     let variables = rest
@@ -338,6 +333,20 @@ fn main(args: [][]u8) -> u8 {
         last = lay(end, variables)
     }
     if last > parts.top() || parts.top() + (if fuzix() { 0x3fe } else { 0 }) - last < needs { too_much() }
+    return last
+}
+fn make(name: []u8, asm: bool, tidy: bool, kur: []u8) {
+    let end = sizes(name)
+    let m = parts.mistake()
+    if m.len != 0 {
+        clean(name)
+        files.remove(name, 't', 0)
+        files.remove(name, 'r', 0)
+        bad(m)
+    }
+    let args_ = gets && fuzix()
+    if args_ { parts.find("args") }
+    let last = places(end)
     files.open(&mut files.code, name, 't')
     files.open(&mut files.refs, name, 'r')
     parts.place[0] = parts.org()
@@ -370,5 +379,4 @@ fn main(args: [][]u8) -> u8 {
     files.close(&mut files.refs, name, 'r')
     if tidy { clean(name) }
     done(size, last, one, kur.len != 0)
-    return 0
 }

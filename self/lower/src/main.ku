@@ -442,6 +442,7 @@ fn main(args: [][]u8) -> u8 {
         k += 1
     }
     mem.start(4826)
+    lend.start()
     oops.me = args[0]
     oops.out = args[2]
     load.open(args[1])

@@ -9,36 +9,22 @@ use say
 pub const NONE: u16 = 0xffff        // no function: a variable, or nothing
 const INTERRUPT: u16 = 12           // what a call of the system puts there
 var count: u16                      // this one stands for all whose addresses are used
-// What is known of each number.
+// What is known of each number. Most are no functions.
 var what: []mut u8 = ""
 const IS: u8 = 1                    // a function or a routine
 const TAKEN: u8 = 2                 // its address is used for something else than a call
-const ASKS: u8 = 4
-const ON: u8 = 8                    // on the way from main to the one at hand
-const OVER: u8 = 16                 // that was gone through
-// And of those that are a function: the most it has on the stack itself; where its calls begin.
-var alone: []mut u16
-var first: []mut u16
-// From each one to the next who asks; what one who asks wants to see; where it does so.
-pub var need: []mut u16
-pub var want: []mut u16
-pub var gates: []mut u16
-// For `choose`: from whom it was called, which of its calls is next, and what is on the stack there.
-var back: []mut u16
-var next: []mut u16
-var sum: []mut u16
-var order: []mut u16            // as they were finished: who is called is before who calls, but for rounds
-var done: usize
-var row_of: []mut u16           // where the one at hand calls that one, if it does
-// What they call, and what is on the stack then, with the address to come back to; NONE behind the last.
+// Where the one at hand calls that one, if it does. Later: which one it is of those below.
+var row_of: []mut u16
+// For each function its number; whom it calls, and what is on the stack then, with the address to come back to; NONE; the
+// most it has on the stack itself.
 var calls: usize
 var many: u16
 var from: u16                   // where those of the one at hand begin
 var now_: u16
-// Two bytes for each of them.
-fn some() -> []mut u16 from static {
+// Two bytes for each of k.
+fn some(k: u16) -> []mut u16 from static {
     let p = mem.here()
-    mem.bytes(usize(count) * 2 + 2)
+    mem.bytes(usize(k) * 2)
     return mem.words(p)
 }
 // For the numbers below n.
@@ -46,20 +32,17 @@ pub fn start(n: u16) {
     count = n
     what = mem.bytes(usize(n) + 1)
     for x in &mut what { x.* = 0 }
-    alone = some()
-    first = some()
-    need = some()
-    want = some()
-    gates = some()
-    back = some()
-    next = some()
-    sum = some()
-    order = some()
-    row_of = some()
+    row_of = some(n + 1)
     calls = mem.here()
 }
 // The address of that one is somewhere.
-pub fn take(f: u16) { if f < count { what[f] |= TAKEN } }
+pub fn take(f: u16) {
+    if f < count {
+        what[f] |= TAKEN
+        takes = true
+    }
+}
+var takes: bool
 // The next word of `calls`: nothing else is kept while that grows.
 fn row(x: u16) {
     unsafe { (mem.next() as *u16).* = x }
@@ -79,16 +62,18 @@ fn call(to: u16, deep: u16) {
 fn known(f: u16) {
     now_ = f
     what[f] |= IS
-    alone[f] = 0
-    first[f] = many
+    row(f)
     from = many
+}
+fn known_all(deep: u16) {
+    row(NONE)
+    row(deep)
 }
 // A function that is known by another number: of a part, or of the library.
 pub fn same(f: u16, as_: u16) {
     known(f)
-    row(as_)
-    row(0)
-    row(NONE)
+    call(as_, 0)
+    known_all(0)
 }
 
 // ---- one function ----
@@ -146,8 +131,7 @@ pub fn look() {
         lost = false
         for p in 0..code.len { if deep[p] & WAIT != 0 { goes(p, (deep[p] & ~WAIT) - 1) } }
     }
-    alone[now_] = high
-    row(NONE)
+    known_all(high)
 }
 var d: u16                      // what is on the stack
 var high: u16                   // the most
@@ -307,74 +291,171 @@ fn ways() {
 // ---- who asks ----
 // Who asks does so in front of the code of all others: there the code for that is, and so no place in a
 // function moves, and nothing that was told of it.
+//
+// From here on the functions are counted one after the other.
+var n_all: u16
+var state: []mut u8 = ""
+const ASKS: u8 = 1
+const ON: u8 = 2                    // on the way from main to the one at hand
+const OVER: u8 = 4                  // that was gone through
+pub var number: []mut u16
+var first: []mut u16            // where its calls begin
+var alone: []mut u16            // the most it has on the stack itself
+var need: []mut u16             // the same from there to the next who asks
+var order: []mut u16            // as they were finished: who is called is before who calls, but for rounds
+var done: usize
+// For `choose`: from whom it was called, which of its calls is next, and what is on the stack there. Later the
+// first two are what one who asks wants to see, and where it does so.
+var back: []mut u16
+var next: []mut u16
+var sum: []mut u16
+pub fn wants(f: u16) -> u16 { return back[f] }
+pub fn asks(f: u16) -> bool { return state[f] & ASKS != 0 }
 // Where what is at `place` is called, when `more` is added to that.
-pub fn gate(f: u16, more: u16, place: u16) -> u16 { return if more == 0 && what[f] & ASKS != 0 { gates[f] } else { place } }
-pub fn asks(f: u16) -> bool { return what[f] & ASKS != 0 }
+pub fn gate(f: u16, more: u16, place: u16) -> u16 {
+    if more == 0 && f < count && what[f] & IS != 0 && asks(row_of[f]) { return next[row_of[f]] }
+    return place
+}
 var rounds: bool                // somebody is called before all is known of him
 fn enter(f: u16, by: u16, s: u16) {
-    what[f] |= ON
+    state[f] = ON
     back[f] = by
     sum[f] = s
     next[f] = first[f]
     need[f] = alone[f]
 }
-// Goes through all calls from main on. `over` is who says that there is no more. Those whose addresses are used
-// are called by the one behind the last.
-pub fn choose(main: u16, over: u16) {
+// Counts them. Calls of what is no function go.
+fn counted() {
+    let rows = mem.words(calls)
+    var k: u16 = 0
+    while k < many {
+        row_of[rows[k]] = n_all
+        n_all += 1
+        k += 1
+        while rows[k] != NONE { k += 2 }
+        k += 2
+    }
+    state = mem.bytes(usize(n_all))
+    for x in &mut state { x.* = 0 }
+    number = some(n_all)
+    first = some(n_all)
+    alone = some(n_all)
+    need = some(n_all)
+    order = some(n_all)
+    back = some(n_all)
+    next = some(n_all)
+    sum = some(n_all)
+    var to: u16 = 0
+    var f: u16 = 0
+    k = 0
+    while k < many {
+        number[f] = rows[k]
+        first[f] = to
+        k += 1
+        while rows[k] != NONE {
+            if what[rows[k]] & IS != 0 {
+                rows[to] = row_of[rows[k]]
+                rows[to + 1] = rows[k + 1]
+                to += 2
+            }
+            k += 2
+        }
+        rows[to] = NONE
+        to += 1
+        alone[f] = rows[k + 1]
+        f += 1
+        k += 2
+    }
+}
+// Goes through all calls from main on. `says` is who says that there is no more. Those whose addresses are used
+// are called by the one behind the last. Gives what `says` needs.
+pub fn choose(main_: u16, says: u16) -> u16 {
     known(count)
-    for f in 0..count { if what[f] & (TAKEN | IS) == TAKEN | IS { call(f, 0) } }
-    row(NONE)
-    let rows = mem.words(calls)[..usize(many)]
+    if takes { for f in 0..count { if what[f] & (TAKEN | IS) == TAKEN | IS { call(f, 0) } } }
+    known_all(0)
+    counted()
+    let rows = mem.words(calls)
+    let main = row_of[main_]
+    let over = row_of[says]
+    let others = row_of[count]
     var f = over
     enter(f, NONE, 0)
     loop {
         let k = next[f]
         let to = rows[k]
         if to == NONE {
-            what[f] = what[f] & ~ON | OVER
+            state[f] = state[f] & ASKS | OVER
             order[done] = f
             done += 1
             f = back[f]
             if f != NONE { continue }
-            if what[main] & OVER != 0 { return }
+            if state[main] & OVER != 0 { break }
             f = main
             enter(f, NONE, 0)
             continue
         }
         next[f] = k + 2
         let s = sum[f] + rows[k + 1]
-        let w = what[to]
-        if w & (IS | ON | OVER) == IS {
+        if state[to] == 0 {
             enter(to, f, s)
             f = to
-        } else if w & ON != 0 {
+        } else if state[to] & ON != 0 {
             rounds = true
             // It comes back with more on the stack than before. Nobody can ask for all of them.
-            if s > sum[to] { what[if to == count { f } else { to }] |= ASKS }
+            if s > sum[to] { state[if to == others { f } else { to }] |= ASKS }
         }
     }
+    // Often others make up for one of them.
+    for f in order[..done] { sum[f] = NONE }
+    for f in order[..done] {
+        if asks(f) && !comes_back(f) { state[f] = OVER }
+    }
+    add(0)
+    return need[over]
+}
+// Whether there is a way from f back to it without anybody else who asks.
+fn comes_back(f: u16) -> bool {
+    let rows = mem.words(calls)
+    next[0] = f
+    var n: u16 = 1
+    while n != 0 {
+        n -= 1
+        var k = first[next[n]]
+        loop {
+            let to = rows[k]
+            if to == f { return true }
+            if to == NONE { break }
+            if state[to] == OVER && sum[to] != f {
+                sum[to] = f
+                next[n] = to
+                n += 1
+            }
+            k += 2
+        }
+    }
+    return false
 }
 // What each of them needs until the next who asks, and what these want to see: `more` on top of that. Gives
 // whether anybody asks.
 pub fn add_up(over: u16, more: u16) -> bool {
-    add(0)
-    add(need[over])
+    add(over)
     for f in order[..done] {
-        if what[f] & ASKS != 0 {
-            want[f] = need[f] + more
-            most = max(most, want[f])
+        if asks(f) {
+            back[f] = need[f] + more
+            most = max(most, back[f])
         }
     }
     return most != 0
 }
-// What main needs when the first who asks gets all that one may want.
-pub fn from_main(main: u16) -> u16 {
-    add(most)
-    return need[main]
+// What main needs; when the first who asks gets all that one may want.
+pub fn from_main(main: u16) -> u16 { return need[row_of[main]] }
+pub fn from_main_at_most(main: u16) -> u16 {
+    if most != 0 { add(most) }
+    return from_main(main)
 }
 fn add(over: u16) {
-    if over == 0 { if done == 0 { return } } else if !rounds { return }
-    let rows = mem.words(calls)[..usize(many)]
+    if over != 0 && !rounds { return }
+    let rows = mem.words(calls)
     var turns: u8 = 0
     loop {
         var same = true
@@ -384,16 +465,15 @@ fn add(over: u16) {
             loop {
                 let to = rows[k]
                 if to == NONE { break }
-                let w = what[to]
-                if w & OVER != 0 { n = max(n, rows[k + 1] + if w & ASKS != 0 { over } else { need[to] }) }
+                n = max(n, rows[k + 1] + if asks(to) { over } else { need[to] })
                 k += 2
             }
             if n != need[f] {
                 need[f] = n
                 same = false
                 // Who still gets more is in a round that was not seen: it asks too.
-                if turns > 20 && f != count {
-                    what[f] |= ASKS
+                if turns > 20 && number[f] != count {
+                    state[f] |= ASKS
                     for g in order[..done] { need[g] = alone[g] }
                     turns = 0
                 }
@@ -405,24 +485,25 @@ fn add(over: u16) {
 }
 pub var most: u16
 // main asks as well, for as much as it needs.
-pub fn also(f: u16, n: u16) {
-    want[f] = if asks(f) { max(want[f], n) } else { n }
-    what[f] |= ASKS
+pub fn also(main: u16, n: u16) {
+    let f = row_of[main]
+    back[f] = if asks(f) { max(back[f], n) } else { n }
+    state[f] |= ASKS
 }
-pub const GROUP: u8 = 14         // so many may jump to the same place
-// Those that somebody gets to, in the order in which they ask.
-pub fn all() -> []u16 { return order[..done] }
+pub const GROUP: u8 = 14             // so many may jump to the same place
 // Where each of them asks, from `here` on. Gives where that ends.
 pub fn lay(here: u16) -> u16 {
     var to = here
     var k: u8 = 0
-    for f in all() {
+    for f in order[..done] {
         if !asks(f) { continue }
         if k == 0 { to += 3 }
-        gates[f] = to
+        next[f] = to
         to += 9
         k += 1
         if k == GROUP { k = 0 }
     }
     return to
 }
+// Those that somebody gets to, in the order in which they ask.
+pub fn all() -> []u16 { return order[..done] }

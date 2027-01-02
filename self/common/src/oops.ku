@@ -10,16 +10,21 @@ pub var count: u8
 pub var caught: bool            // main goes on with the next function
 pub var me: []u8 = ""            // the path of this stage
 pub var out: []u8 = ""
-// One begins.
-pub fn begin() {
-    if count == 0 {
-        if let Ok(f) = os.creat(out) { say.into(&f) }
+// `out` is an argument, so there is a 0 behind it, and FUZIX takes it as it is. os.open would put a copy of it
+// on the stack, and all who may find a mistake would have to leave room for that.
+fn open(how: usize) {
+    if let Ok(n) = unsafe { os.sys(1, (&out[0]) as usize, how, 0x1b6) } {
+        let f = u8(n)
+        say.into(unsafe { &((&f) as *os.File).* })
+        let _ = unsafe { os.sys(2, n, 0, 0) }
     }
 }
+// One begins.
+pub fn begin() { if count == 0 { open(0x501) } }
 // Some are there already, from the stage before.
 pub fn more(n: u8) {
     count = n
-    if n != 0 && let Ok(f) = os.open(out, os.APPEND) { say.into(&f) }
+    if n != 0 { open(usize(os.APPEND)) }
 }
 pub fn end() -> ! {
     ended()

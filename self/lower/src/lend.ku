@@ -5,21 +5,23 @@ use os
 // The same as `mem.take`, but the last of it comes from what is kept for the stack, as long as
 // that is far from being needed: most functions are either large or deep. Until the next one begins.
 var lent: usize
+var end: usize                  // of the memory of this stage, with what was lent
+pub fn start() { end = mem.top() }
 pub fn take(k: usize) -> *u8 {
     var here: u8 = 0
-    let stack = (&here) as usize - mem.end
+    let stack = (&here) as usize - end
     if mem.free() - mem.n >= k + 1500 || stack < os.need() + k + 1000 { return mem.take(k) }
     lent += k
-    let p = mem.end
+    let p = end
     ends(p + k)
     return p as *u8
 }
 pub fn begins() {
-    if lent != 0 { ends(mem.end - lent) }
+    if lent != 0 { ends(end - lent) }
     lent = 0
 }
 // The stack has what is above that.
 fn ends(at: usize) {
-    mem.end = at
+    end = at
     unsafe { os.floor(at) }
 }
