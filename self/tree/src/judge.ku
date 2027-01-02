@@ -1502,7 +1502,8 @@ fn gets_one(s: Shared<fr.St>) {
             // What a pattern takes is taken only if it all holds.
             let may = behind_and
             behind_and = may && v.name == 0
-            g = value(s.b, is_made(v) && s.val != 2)
+            // The value of an if, a match, a loop or a block was waited for: it goes there for good.
+            g = value(s.b, is_made(v) && s.val != 2 && !(is_there(v) && !known(state[slot(v)])))
             behind_and = may
             calm_ = false
             stays_on = false
@@ -1700,11 +1701,8 @@ fn holds() {
     }
     gone = true
 }
-fn only_names(l: Option<Shared<fr.St>>) -> bool {
-    var last = false
-    for s in l.follow(|s| s.next) { last = s.op == fr.APART }
-    return last
-}
+// What follows the else of a `let` is nothing but that.
+fn only_names(l: Option<Shared<fr.St>>) -> bool { return l != None && !l.follow(|s| s.next).any(|s| s.op != fr.APART && (s.op != fr.INIT || s.val != 1)) }
 fn ways(r: Shared<fr.If>) {
     let n = count
     let Some(c) = r.a else {

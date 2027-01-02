@@ -594,7 +594,11 @@ fn taken(op: u8, t: u8) -> u8 {
     moved(op, t)
     in_it(from)
     if rich { through(&it, event.LOOKS) }
+    let was = still
+    // A step of who goes over something looks at nothing there.
+    if op == ADD && let Via(v) = it.of && v.name == names.NOBODY { still = true }
     lend(t)
+    still = was
     calm(from, t)
     if sort(t) != 0 && fun != 0xffff { facts.sort(fun, sort(t)) }
     return t
@@ -1247,8 +1251,8 @@ fn begins(v: Shared<event.Var>, from: u8, whole: bool) {
     }
     if v.how & event.TRACKED != 0 {
         var h = how(v.ty)
-        // What is done through a pointer counts where it is done, unless somebody has it by name.
-        if pointer(v.ty) { h = if v.name == names.NOBODY { event.LOOKS } else { to_change(v.ty) } }
+        // What is done through a pointer counts where it is done, unless somebody has it by name, or had it in a chain.
+        if pointer(v.ty) { h = if v.name == names.NOBODY && v.flags & event.ENV == 0 { event.LOOKS } else { to_change(v.ty) } }
         if reading && h == event.WRITES && v.name == names.NOBODY { h = event.LOOKS }
         // A parameter goes to where closures find it: it is still the same one.
         if v.off != names.NOBODY && top != from && let Value(w) = stack[from].of { v.no = w.no }
@@ -1325,7 +1329,11 @@ fn assign(op: u8) {
 // The value from there on goes to p.
 fn goes(op: u8, to: &Place, t: u8, from: u8, node: Option<Shared<event.Var>>) {
     var x: Option<Shared<event.Var>> = None
-    if top != from { x = Some(named(from, how(t))) }
+    if top != from {
+        let v = named(from, how(t))
+        if let Local(w) = to.of && pointer(w.ty) { v.ty = w.ty }
+        x = Some(v)
+    }
     var p = to.*
     it = p
     if op == SET || !in_node() { touch(&p, true) } else { fills(x, node) }
