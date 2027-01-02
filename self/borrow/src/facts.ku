@@ -124,7 +124,7 @@ pub fn look(l: Shared<Look>, nodes: u16) {
     word(l.by)
     send()
     // The text goes there too.
-    if let Some(ref f) = file && let Ok(was) = os.redirect(f) {
+    if let Some(f) = os.at(&file) && let Ok(was) = os.redirect(f) {
         if l.kind != 3 {
             lines.place(l.line)
             if l.kind == 2 {

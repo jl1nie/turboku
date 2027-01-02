@@ -127,7 +127,8 @@ fn is_ours(me: []u8) -> bool {
 // Finds those of OUT.o among them.
 fn meet() -> bool {
     let h = files.word(&mut files.b)
-    files.go(&mut files.b, h, files.word(&mut files.b))
+    let by = files.word(&mut files.b)
+    files.go(&mut files.b, h, by)
     names.start_old(files.word(&mut files.b))
     loop {
         let n = files.num(&mut files.b)

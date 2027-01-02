@@ -32,6 +32,12 @@ pub fn open(name: []u8, how: u16) -> Result<File, u8> {
 }
 // To write. Empty, whether it was there or not.
 pub fn creat(name: []u8) -> Result<File, u8> { return open(name, 0x501) }
+// What is open there, also in a variable of the whole program. No memory breaks when that
+// changes, as a File is a number and nothing else.
+pub fn at(file: &Option<File>) -> Option<&File> {
+    if let None = file.* { return None }
+    return Some(unsafe { &((file as usize + 1) as *File).* })
+}
 // What every program starts with. Closing these does nothing.
 pub fn stdin() -> File { return File(0) }
 pub fn stdout() -> File { return File(1) }

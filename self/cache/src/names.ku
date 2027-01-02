@@ -57,7 +57,8 @@ pub fn text(f: &mut files.In, n: usize) -> []u8 from static {
 }
 // Gives n.
 pub fn add(n: u16, kind: u8, f: &mut files.In) -> u16 {
-    let p = text(f, usize(files.num(f)))
+    let len = files.num(f)
+    let p = text(f, usize(len))
     if n >= count { say.bad("the file between the stages is damaged") }
     let s = &mut all[n]
     s.kind = kind
@@ -79,7 +80,8 @@ pub fn add(n: u16, kind: u8, f: &mut files.In) -> u16 {
 pub fn look(n: u16, kind: u8, f: &mut files.In) -> Option<u16> {
     // Only to compare: nothing else is kept before that is done.
     let name = mem.kept()
-    let p = text(f, usize(files.num(f)))
+    let len = files.num(f)
+    let p = text(f, usize(len))
     mem.forget(name)
     if !enough || usize(n) >= now.len { return None }
     var rest = lists[hash & 63]

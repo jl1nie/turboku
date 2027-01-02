@@ -584,7 +584,8 @@ pub fn list_call(a: Shared<fr.Node>, what: u16) -> Shared<fr.Node> {
             r = make.temp(o)
             make.starts(&mut l, r, make.made(o, None, 1))
             ops.change(&mut do, n, fr.SUB)
-            make.sets(&mut do, r, ops.some(o, if sy.has(of, sy.SOLO) { make.kept(there, &mut do) } else { there }))
+            let got = if sy.has(of, sy.SOLO) { make.kept(there, &mut do) } else { there }
+            make.sets(&mut do, r, ops.some(o, got))
         }
         let i = make.if_of(make.against(fr.NE, kinds.again(n), end))
         i.then = do.head

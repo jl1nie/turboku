@@ -498,15 +498,11 @@ impl Tracer<'_, '_> {
         }
     }
     fn call(&mut self, who: Who, lent: Vec<Lend>, args: &[TE], e: &TE) -> Vec<Part> {
-        // Of what is lent only the place is found; it counts from the call on. So does a slice to write
-        // through that lies somewhere: it is only lent.
-        let mut got = vec![];
-        for (a, how) in args.iter().zip(lent) {
+        // From the left to the right, as in the source. A slice to write through that lies somewhere is only lent.
+        let got = args.iter().zip(lent).map(|(a, how)| {
             let v = if a.place() && let Ty::Slice(t, true) | Ty::Lent(t, true) = self.ty(a) { vec![Part::Lend(self.place(a).then(Step::To, &t), true)] } else { self.val(a) };
-            let late = matches!(v[..], [Part::Lend(..)]) && (how != Lend::No || a.place());
-            got.push(if late { Err((v, a, how)) } else { Ok((self.named(self.ty(a), v, a.line), how)) })
-        }
-        let got = got.into_iter().map(|g| g.unwrap_or_else(|(v, a, how)| (self.named(self.ty(a), v, a.line), how))).collect();
+            (self.named(self.ty(a), v, a.line), how)
+        }).collect();
         self.t.types.push(self.ty(e));
         let r = self.t.types.len() - 1;
         self.ev(Do::Call(r, who, got), e.line);
@@ -582,7 +578,11 @@ impl Tracer<'_, '_> {
                 Lend::Write => Part::Lend(p, true),
             }))
         }
+        // What another arm did is no part of this.
+        self.groups += 1;
+        let around = std::mem::replace(&mut self.group, self.groups);
         self.ev(Do::Open(from.clone(), all, apart), line);
+        self.group = around;
     }
     fn stmt(&mut self, s: &TS) {
         self.groups += 1;

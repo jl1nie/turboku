@@ -29,7 +29,7 @@ var k: usize
 var n: usize
 var at: u32                     // where the next line begins
 fn go(to: u32) {
-    if let Some(ref f) = file { let _ = os.lseek(f, i32(to), os.SEEK_SET) }
+    if let Some(f) = os.at(&file) { let _ = os.lseek(f, i32(to), os.SEEK_SET) }
     at = to
     k = 0
     n = 0
@@ -41,7 +41,7 @@ fn next() -> Option<usize> {
         if k == n {
             k = 0
             n = 0
-            if let Some(ref f) = file { if let Ok(got) = os.read(f, &mut buf) { n = got } }
+            if let Some(f) = os.at(&file) { if let Ok(got) = os.read(f, &mut buf) { n = got } }
             if n == 0 { return None }
         }
         let c = buf[k]
@@ -113,7 +113,7 @@ fn statement(end: u32) -> Option<usize> {
 pub fn find(back: usize, name: &mut [64]u8) -> usize {
     var from: u32 = 0
     var to: u32 = 0
-    if let Some(ref f) = file { if let Ok(n) = os.lseek(f, 0, os.SEEK_END) { to = n } }
+    if let Some(f) = os.at(&file) { if let Ok(n) = os.lseek(f, 0, os.SEEK_END) { to = n } }
     now = AGAIN
     while to - from > 512 {
         let mid = from + (to - from) / 2

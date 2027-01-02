@@ -228,7 +228,7 @@ fn main() {
     b[0] = 7
     print("{p.v[0]}")
 }
-! 6 escape
+= 1 
 struct S { v: []u8, n: u8 }
 fn main() {
     var o = S("abc", 1)
@@ -1623,14 +1623,14 @@ var g: E
 fn h(n: &mut u16) { g = S("abc")
   n.* = 77 }
 fn main() { g = N(1)
- if let N(ref mut n) = g { h(&n) }
+ if let N(ref mut n) = g { h(n) }
  if let S(s) = g { print("{s.len}") } }
 ! 4 inside
 enum E { N(u16), S([]u8) }
 var g: E
 fn other() { g = S("abc") }
 fn h(a: &mut E) { if let N(ref mut n) = a.* { other()
-  n = 77 } }
+  n.* = 77 } }
 fn main() { g = N(1)
  h(&mut g)
  if let S(s) = g { print("{s.len}") } }
@@ -1639,7 +1639,7 @@ enum E { N(u16), S([]u8) }
 var g: [2]E
 fn other() { g[0] = S("abc") }
 fn h(a: []mut E) { if let N(ref mut n) = a[0] { other()
-  n = 77 } }
+  n.* = 77 } }
 fn main() { g[0] = N(1)
  h(&mut g)
  if let S(s) = g[0] { print("{s.len}") } }
@@ -1656,8 +1656,8 @@ fn main() {
 }
 ! 2 inside
 enum E { N(u16), S([]u8) }
-fn h(a: &mut E, b: &mut E) { if let N(ref mut n) = a.* { b = S("abc")
-  n = 77 } }
+fn h(a: &mut E, b: &mut E) { if let N(ref mut n) = a.* { b.* = S("abc")
+  n.* = 77 } }
 fn main() { var e = N(1)
  h(&mut e, &mut e)
  if let S(s) = e { print("{s.len}") } }

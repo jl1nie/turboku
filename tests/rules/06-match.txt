@@ -385,14 +385,14 @@ fn main() {
 var kept: Option<[]u8>
 fn main() { f() }
 fn f() { var a: [4]u8
-    if let Some(ref mut s) = kept { s = a[..] } }
-! 5 inside
+    if let Some(ref mut s) = kept { s.* = a[..] } }
+! 4 inside
 fn f(o: &mut Option<[]u8>) {
     var a: [4]u8
     a[0] = 1
     match o.* {
         Some(ref mut s) => {
-            s = a[..]
+            s.* = a[..]
         }
         None => {}
     }
@@ -620,7 +620,7 @@ var l: [8]E
 fn f() {
     var a: [4]u8
     a[0] = 1
-    if let S(ref mut s) = l[0] { s = a[..] }
+    if let S(ref mut s) = l[0] { s.* = a[..] }
 }
 fn main() { f() }
 ! 7 inside
@@ -630,7 +630,7 @@ fn main() { f() }
 fn f() {
     var a: [4]u8
     a[0] = 1
-    for p in &mut g { if let S(ref mut s) = p.* { s = a[..] } }
+    for p in &mut g { if let S(ref mut s) = p.* { s.* = a[..] } }
 }
 ! 9 inside
 var g: Option<[]u8>
@@ -642,7 +642,7 @@ fn f() {
  var a: [4]u8
  a[0] = 1
  if let Some(ref mut s) = g {
-  each(|i| { s = a[..] })
+  each(|i| { s.* = a[..] })
  } }
 # 6.8 ポインタの先がいつまであるかは、unsafe で読む人が見る
 = 
@@ -899,7 +899,7 @@ fn f(e: E) -> u16 { if let N(ref n) = e { return n.* }
 fn main() { print("{f(N(3))}") }
 ! 2 inside
 enum E { N(u16), P([]u8) }
-fn f(e: &E) -> u16 { if let N(ref n) = e.* { return n }
+fn f(e: &E) -> u16 { if let N(ref n) = e.* { return n.* }
  return 0 }
 fn main() { let x = N(3)
  print("{f(&x)}") }

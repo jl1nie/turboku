@@ -623,7 +623,6 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         if cx.own(&t) {
             return err(line, "a node cannot hold what has an owner: nobody would close it when the nodes are thrown away");
         }
-        cx.stays(&t, "a node", line)?;
         match t {
             Ty::Enum(i, _) => cx.enums[i].room = Some(f),
             Ty::Struct(i, _) => cx.structs[i].room = Some(f),
@@ -677,7 +676,6 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
             if init.is_none() && cx.points(&t) {
                 return err(*line, cx.unset(name, &t))
             }
-            cx.stays(&t, "a global variable", *line)?;
             cx.global_ids.insert(name.clone(), cx.globals.len());
             // A pointer that never changes and is a number in the source may lead to a device:
             // who follows it has to see that.
@@ -1119,24 +1117,6 @@ impl Cx {
                 self.listed(e, line)?;
                 self.lists(e, line)
             }
-            _ => Ok(()),
-        }
-    }
-    /// What others may change while it is looked at has only lists of numbers in it: another list put there as a
-    /// whole brings along what lies behind its last element, and a view from before would read that as a value.
-    fn stays(&self, t: &Ty, place: &str, line: u32) -> Res<()> {
-        fn numbers(cx: &Cx, t: &Ty) -> bool {
-            match t {
-                Ty::Arr(_, t) => numbers(cx, t),
-                Ty::Struct(i, a) => cx.structs[*i].fields.iter().all(|f| numbers(cx, &subst(&f.1, a))),
-                t => t.int(),
-            }
-        }
-        match t {
-            Ty::Struct(i, a) => self.structs[*i].fields.iter().try_for_each(|f| self.stays(&subst(&f.1, a), place, line)),
-            Ty::Enum(i, a) => self.enums[*i].variants.iter().flat_map(|v| &v.1).try_for_each(|f| self.stays(&subst(f, a), place, line)),
-            Ty::Arr(_, e) => self.stays(e, place, line),
-            Ty::List(_, e) if !numbers(self, e) => err(line, format!("in {place} a list can only hold integers, not {}", self.show(e))),
             _ => Ok(()),
         }
     }
@@ -1622,8 +1602,6 @@ pub(crate) struct FnCx<'a> {
     pub clos: Vec<Clo>,
     /// Being checked or lowered: 0 for the function itself.
     level: usize,
-    /// Names for places inside of enums that are in a variable of this function.
-    at_hand: Vec<V>,
     /// Pointers without a name to what is reached only for reading.
     to_read: Vec<V>,
     /// Target and place of a lent function.
@@ -1661,7 +1639,7 @@ impl<'a> FnCx<'a> {
             making: false,
             cx, slots: vec![], vars: vec![], scope: vec![vec![]], lits: vec![], ranges: vec![],
             loops: 0, chained: false, behind: vec![], sieved: false, ret: Ty::Void, sink: None, goal: None, outlet: None, left: false, ivars: vec![], out: None, boxed: vec![], split: vec![],
-            clos: vec![], level: 0, at_hand: vec![], to_read: vec![], pairs: HashMap::new(), caught: vec![], block_var: None, first: 0, envs: vec![], up: vec![], used: vec![],
+            clos: vec![], level: 0, to_read: vec![], pairs: HashMap::new(), caught: vec![], block_var: None, first: 0, envs: vec![], up: vec![], used: vec![],
         }
     }
     /// Types, and all that can be wrong.
@@ -2569,12 +2547,8 @@ impl<'a> FnCx<'a> {
                 };
                 if lent != Lend::No {
                     self.lend_part(e, x, lent, a.line)?;
-                    let hand = self.is_at_hand(e);
                     let v = self.declare(x, Ty::Lent(Rc::new(t), lent == Lend::Write), mutable, a.line);
                     self.vars[v].lent = lent;
-                    if hand {
-                        self.at_hand.push(v)
-                    }
                     binds.push((v, at))
                 } else if x != "_" {
                     let t = self.found_in(e, t);
@@ -2616,29 +2590,6 @@ impl<'a> FnCx<'a> {
         }
         Ok(())
     }
-    /// Whether it is in a variable of the function or closure itself, where all that may change it
-    /// is seen.
-    fn is_at_hand(&self, e: &TE) -> bool {
-        match &e.k {
-            TEK::Local(v) => self.vars[*v].level == self.level,
-            TEK::Field(b, _) | TEK::Index(b, _, true) | TEK::Do(_, b) => self.is_at_hand(b),
-            TEK::Deref(p) => match &p.k {
-                TEK::Local(v) => self.vars[*v].level == self.level && self.at_hand.contains(v),
-                TEK::Addr(a, _) => self.is_at_hand(a),
-                _ => false,
-            },
-            _ => false,
-        }
-    }
-    /// Whether any bytes are a value of this type.
-    fn numbers(&self, t: &Ty) -> bool {
-        match self.res(t) {
-            t if t.int() => true,
-            Ty::Arr(_, t) => self.numbers(&t),
-            Ty::Struct(i, a) => self.cx.structs[i].fields.iter().all(|f| self.numbers(&subst(&f.1, &a))),
-            _ => false,
-        }
-    }
     /// Whether a part of `e` can be lent to the name `x` of a pattern.
     fn lend_part(&mut self, e: &TE, x: &str, lent: Lend, line: u32) -> Res<()> {
         fn stays(e: &TE) -> bool {
@@ -2656,15 +2607,6 @@ impl<'a> FnCx<'a> {
         }
         if lent == Lend::Write {
             self.writable(e).map_err(|e| crate::Error { line, ..e })?
-        }
-        // Another variant there, and the name would lead to something else. A node stays what it
-        // was made as, and numbers may be any.
-        if let Ty::Enum(id, a) = self.res(&e.ty)
-            && !self.cx.enums[id].node
-            && !self.is_at_hand(e)
-            && !self.cx.enums[id].variants.iter().all(|v| v.1.iter().all(|f| self.numbers(&subst(f, &a))))
-        {
-            return err(line, format!("'{x}' would lead into an enum that is not in a variable of this function; take a copy, '{x}' without &, and put the changed value back"));
         }
         self.mark_addr(e);
         Ok(())

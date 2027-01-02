@@ -283,7 +283,7 @@ impl Judge<'_, '_> {
                 // A node stays the variant that it is.
                 (Step::In(..), _) if self.f.cx.node(of) => i = self.stat(to),
                 (step, _) => {
-                    if !cut && matches!(step, Step::Elem) && let Ty::List(_, e) = of {
+                    if !cut && (matches!(step, Step::Elem) || matches!(to, Ty::Arr(..))) && let Ty::List(_, e) = of {
                         self.filled(s, &i.rs);
                         i.shut |= !numbers(self.f.cx, e)
                     }

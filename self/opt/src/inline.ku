@@ -339,7 +339,8 @@ fn body(e: Shared<tree.Ex>, how: u8, t: Option<Shared<tree.Var>>, y: Option<Shar
         tally(x, 1)
         v = Some(calls(x))
     } else {
-        opt.add(&mut out, block(list))
+        let more = block(list)
+        opt.add(&mut out, more)
         if let Some(x) = to { v = Some(tree.use_of(x)) } else { v = Some(piece.int(1, 0)) }
     }
     deep -= 1

@@ -1,0 +1,94 @@
+# 18 グローバル変数のリストに、整数でないものも置ける
+= 3 one two x 2
+var names: [..8][]u8
+fn main() { let _ = names.push("one")
+ let _ = names.push("two")
+ let _ = names.push("three")
+ print("{names.len}")
+ names[2] = "x"
+ for i in 0..names.len { print(" {names[i]}") }
+ let _ = names.pop()
+ print(" {names.len}") }
+= true 1
+var g: [..4]bool
+fn main() { let _ = g.push(true)
+ print("{g[0]} {g.len}") }
+= 7
+enum E { No, On(u8) }
+var g: [..4]E
+fn main() { let _ = g.push(On(7))
+ if let On(n) = g[0] { print("{n}") } }
+# 18 中のフィールドは、その場で書き換えられる
+= 5 a
+struct S { n: u8, t: []u8 }
+var g: [..4]S
+fn main() { let _ = g.push(S(4, "a"))
+ g[0].n += 1
+ print("{g[0].n} {g[0].t}") }
+# 18 整数でないグローバルのリストからは、切り出せない
+! 4 inside
+var names: [..8][]u8
+fn main() { let _ = names.push("one")
+ let i = 0
+ let s = names[..]
+ print("{s[0]} {i}") }
+! 3 inside
+var names: [..8][]u8
+fn main() { let _ = names.push("one")
+ for t in names { print("{t}") } }
+! 3 inside
+var names: [..8][]u8
+fn main() { let _ = names.push("one")
+ let p = &names[0]
+ print("{p.*}") }
+! 3 inside
+fn show(s: [][]u8) { for t in s { print("{t}") } }
+var names: [..8][]u8
+fn main() { show(&names) }
+# 18 借りたリストも同じ
+! 1 inside
+fn show(l: &[..8][]u8) { for t in l[..] { print("{t}") } }
+fn main() { var l: [..8][]u8
+ let _ = l.push("one")
+ show(&l) }
+= one
+fn show(l: &[..8][]u8) { for i in 0..l.len { print("{l[i]}") } }
+fn main() { var l: [..8][]u8
+ let _ = l.push("one")
+ show(&l) }
+# 18 自分の変数のリストからなら、切り出せる
+= onetwo
+fn show(s: [][]u8) { for t in s { print("{t}") } }
+fn main() { var l: [..8][]u8
+ let _ = l.push("one")
+ let _ = l.push("two")
+ show(&l) }
+# 18 整数だけのリストからは、どこからでも切り出せる
+= 12
+var g: [..4]u8
+fn show(s: []u8) { for n in s { print("{n}") } }
+fn main() { let _ = g.push(1)
+ let _ = g.push(2)
+ show(g[..]) }
+# 18 番号を求める間に短くなれば、止まる
+= index out of range at $ [255]
+var g: [..4][]u8
+fn cut() -> usize { g.clear()
+ return 0 }
+fn main() { let _ = g.push("one")
+ print("{g[cut()]}") }
+# 18 ノードの中のリストにも置ける
+= 3
+struct A { n: u16 } new unsafe take
+struct T { l: [..4]Shared<A> } new unsafe take
+var pool: [100]u8
+var at: usize
+fn take(n: usize) -> *u8 { at += n
+ return &pool[at - n] as *u8 }
+fn main() { var l: [..4]Shared<A>
+ let t = new T(l)
+ let _ = t.l.push(new A(1))
+ let _ = t.l.push(new A(2))
+ var s: u16 = 0
+ for i in 0..t.l.len { s += t.l[i].n }
+ print("{s}") }

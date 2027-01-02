@@ -414,7 +414,7 @@ fn main() {
     print("end ")
 }
 # 13.12 グローバルの中の、所有する値
-= 1 2 drop2 0
+= 1 drop1 2 drop2 0
 own struct F { n: u8 } drop close
 fn close(f: F) {
     let F(n) = f
@@ -423,16 +423,13 @@ fn close(f: F) {
 var g: Option<F>
 fn main() {
     g = Some(F(1))
-    match g {
-        Some(ref mut f) => {
-            print("{f.n} ")
-            f.n += 1
-            print("{f.n} ")
-        }
-        None => {}
+    if let Some(f) = replace(&mut g, None) {
+        print("{f.n} ")
+        g = Some(F(f.n + 1))
     }
+    if let Some(f) = replace(&mut g, None) { print("{f.n} ") }
     g = None
-    if let Some(ref f) = g { print("{f.n}") } else { print("0") }
+    if let None = g { print("0") }
 }
 # 13.12 入れ替えると、前の値は捨てられる
 = drop1 end drop2
@@ -785,7 +782,7 @@ fn go() {
 fn main() { go()
     print("x")
 }
-= d1 x
+! 10 inside
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
     print("d{n} ")

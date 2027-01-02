@@ -933,14 +933,14 @@ fn f3(f: &fn(u8) -> u8) -> u16 { return u16(f(2)) }
 fn main() { con.putn(g2.map(|d| { let k = f3(|c| 3)
  k + 1 }).fold(110, |a, b| a + b)) }
 # 18 グローバル変数とノードの中のリストは、整数だけを持つ
-! 1 list
+= 
 var g: [..4]bool
 fn main() { }
-! 2 list
+= 
 struct S { a: u8, b: []u8 }
 var g: [..4]S
 fn main() { }
-! 2 list
+= 
 enum E { No, On(u8) }
 struct N { n: u8, l: Option<[..4]E> } new unsafe take
 fn take(n: usize) -> *u8 { return 0x8000 as *u8 }

@@ -1,0 +1,118 @@
+# 26.1 見ている間は、元を変えない
+! 4 borrow
+fn main() { var a: [2]u8
+ a[0] = 1
+ let p = &a[0]
+ a[0] = 2
+ print("{p.*}") }
+= 1
+fn main() { var a: [2]u8
+ a[0] = 1
+ let p = &a[0]
+ print("{p.*}")
+ a[0] = 2 }
+# 26.1 引数の先も、見ている間は変えない
+! 2 borrow
+fn f(a: &mut [2]u8) { let p = &a[0]
+ a[0] = 2
+ print("{p.*}") }
+fn main() { var a: [2]u8
+ f(&mut a) }
+# 26.2 `&mut` で渡したものは、変わったものとして扱う。関数が何もしなくても同じ
+! 5 borrow
+fn nothing(a: &mut [2]u8) { }
+fn main() { var a: [2]u8
+ a[0] = 1
+ let p = &a[0]
+ nothing(&mut a)
+ print("{p.*}") }
+# 26.3 enumの中身への参照は、自分の変数から作る
+= 6
+enum E { N(u16), T([]u8) }
+fn main() { var e = N(5)
+ if let N(ref mut n) = e { n.* += 1 }
+ if let N(n) = e { print("{n}") } }
+! 2 inside
+enum E { N(u16), T([]u8) }
+fn f(q: &mut E) { if let N(ref mut n) = q.* { n.* += 1 } }
+fn main() { var e = N(5)
+ f(&mut e) }
+! 3 inside
+enum E { N(u16), T([]u8) }
+var g: E
+fn main() { if let N(ref n) = g { print("{n.*}") } }
+# 26.3 中身が整数だけなら、どこからでもよい
+= 6
+enum E { N(u16), B(u8) }
+fn f(q: &mut E) { if let N(ref mut n) = q.* { n.* += 1 } }
+fn main() { var e = N(5)
+ f(&mut e)
+ if let N(n) = e { print("{n}") } }
+# 26.3 `own struct` は整数と数えない。定義したファイルの中でも同じ
+! 5 inside
+own struct F { fd: u8 } drop done
+fn done(f: F) { let F(_) = f }
+var g: Option<F>
+fn main() { g = Some(F(3))
+ if let Some(ref f) = g { print("{f.fd}") } }
+# 26.3 グローバルの物は、取り出して、使って、戻す
+= 4
+own struct F { fd: u8 } drop done
+fn done(f: F) { let F(_) = f }
+var g: Option<F>
+fn main() { g = Some(F(3))
+ if let Some(mut f) = replace(&mut g, None) { f.fd += 1
+  g = Some(f) }
+ if let Some(f) = replace(&mut g, None) { print("{f.fd}") } }
+# 26.3 グローバルに置いた物を見せる関数は、ライブラリが用意する
+! 4 inside
+use low
+var g: Option<low.F>
+fn main() { g = Some(low.make(3))
+ if let Some(ref f) = g { print("{low.of(f)}") } }
+@ low
+pub own struct F { fd: u8 } drop done
+pub fn done(f: F) { let F(_) = f }
+pub fn make(n: u8) -> F { return F(n) }
+pub fn of(f: &F) -> u8 { return f.fd }
+= 3
+use low
+var g: Option<low.F>
+fn main() { g = Some(low.make(3))
+ if let Some(f) = low.at(&g) { print("{low.of(f)}") } }
+@ low
+pub own struct F { fd: u8 } drop done
+pub fn done(f: F) { let F(_) = f }
+pub fn make(n: u8) -> F { return F(n) }
+pub fn of(f: &F) -> u8 { return f.fd }
+pub fn at(o: &Option<F>) -> Option<&F> { if let None = o.* { return None }
+ return Some(unsafe { &((o as usize + 1) as *F).* }) }
+# 26.4 グローバル変数は、別の検査が見つける。ノードを通したものは見つけない
+! 4 borrow
+var g: [2]u8
+fn set() { g[0] = 2 }
+fn main() { let p = &g[0]
+ set()
+ print("{p.*}") }
+# 26.5 引数で来たビューは、引数の先にしまえない
+! 2 escape
+struct H { s: []u8 }
+fn keep(h: &mut H, s: []u8) { h.s = s }
+fn main() { var h = H("a")
+ keep(&mut h, "b")
+ print("{h.s}") }
+# 26.6 クロージャが使う変数を、同じ呼び出しで貸せない
+! 5 borrow
+fn each(n: &u16, s: []u8, f: &fn(u8)) { for c in s { f(c) }
+ print("{n.*}") }
+fn main() { var n: u16 = 0
+ let s = "ab"
+ each(&n, s, |c| { n += u16(c) }) }
+# 27 調べた後にグローバル変数のリストが短くなれば、止まる
+= index out of range at $ [255]
+var g: [..4]u8
+fn cut() { let _ = g.pop() }
+fn main() { let _ = g.push(1)
+ let i = g.len - 1
+ if i < g.len { cut()
+  print("{g[i]}") } }

@@ -264,7 +264,7 @@ impl<'a, 'b> Origin<'a, 'b> {
             return self.lend(s, p, change, line);
         }
         let own = self.spot(p);
-        self.lend(s, p, true, line).into_iter().map(|(l, d, c)| (l, d, if matches!(&self.loans[l].of, Of::Place(p) if *p == own) { May::Stand } else { c })).collect()
+        self.lend(s, p, true, line).into_iter().map(|(l, d, c)| (l, d, if c == May::Change || matches!(&self.loans[l].of, Of::Place(p) if *p == own) { May::Stand } else { c })).collect()
     }
     /// Only what its type allows.
     fn fits(&self, v: V, h: Has) -> Has {
