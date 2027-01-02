@@ -172,7 +172,12 @@ impl Fs {
     fn meta(&self, name: &str, follow: bool) -> Result<Meta, u32> {
         match self {
             Fs::Memory(t) => Ok(match t.get(name).ok_or(ENOENT)? {
-                Node::Dir => Meta { mode: S_DIR | 0o755, size: 512, ino: number(name), mtime: 0, nlink: 2 },
+                // fts trusts the count of links for the count of directories inside.
+                Node::Dir => {
+                    let under = self.list(name)?.into_iter().map(|n| normal(name, &n));
+                    let dirs = under.filter(|n| matches!(t.get(n), Some(Node::Dir))).count();
+                    Meta { mode: S_DIR | 0o755, size: 512, ino: number(name), mtime: 0, nlink: 2 + dirs as u32 }
+                }
                 Node::File(d, mode) => Meta { mode: S_REG | mode, size: d.borrow().len() as u64, ino: number(name), mtime: 0, nlink: 1 },
             }),
             Fs::Folder(root) => {
@@ -851,7 +856,7 @@ impl World {
         for (e, base) in images.into_iter().flatten() {
             let mut pages: BTreeMap<u32, u8> = BTreeMap::new();
             for s in &e.segments {
-                for p in (s.addr + base & !(PAGE - 1)..s.addr + base + s.mem).step_by(PAGE as usize) {
+                for p in ((s.addr + base) & !(PAGE - 1)..s.addr + base + s.mem).step_by(PAGE as usize) {
                     *pages.entry(p).or_default() |= s.prot;
                 }
             }
@@ -1608,8 +1613,7 @@ impl World {
                     vec![]
                 } else {
                     let h = ask!(p.fd(a[4]));
-                    let d = ask!(self.read_open(&mut h.borrow_mut(), len as usize, Some(off(a[6], a[7])))?);
-                    d
+                    ask!(self.read_open(&mut h.borrow_mut(), len as usize, Some(off(a[6], a[7])))?)
                 };
                 let free = |m: &Machine, at: u32| at.checked_add(size).is_some_and(|e| at >= PAGE && e <= TOP - STACK && m.pages.range(at..e).next().is_none());
                 let at = if flags & 0x10 != 0 {
