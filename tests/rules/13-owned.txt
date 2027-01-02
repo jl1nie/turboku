@@ -506,7 +506,7 @@ fn main() {
     print("{all(&x)} {see(f.b[..])}")
 }
 # 13.7 前の部分で渡したものや貸したものは、受け取る呼び出しまで使用中。後の部分で、渡すことも、入れ直すこともできない
-! 12 moved
+! 12 borrow | 12 moved
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
     print("d{n} ")
@@ -816,7 +816,7 @@ fn go() -> Result<u8, u8> {
     return Ok(0)
 }
 fn main() { let _ = go() }
-! 12 moved
+! 12 borrow | 12 moved
 own struct F { n: u8 } drop end
 fn end(f: F) { let F(n) = f
     print("d{n} ")

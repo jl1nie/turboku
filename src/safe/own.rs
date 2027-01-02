@@ -50,8 +50,6 @@ struct Own<'a, 'b> {
     track: Vec<bool>,
     /// The last time it was given away: line and expression. Line 0: there was no value yet.
     gave: Vec<(u32, usize)>,
-    /// The last expression that used it.
-    used: Vec<usize>,
     /// The event where it began, and all in the order in which they did.
     begun: Vec<usize>,
     order: Vec<V>,
@@ -69,7 +67,7 @@ pub(crate) fn check(f: &FnCx, t: &Trace, level: usize, plan: &mut Plan) -> Res<(
     plan.whole.resize(n, false);
     plan.bodies.push(vec![(vec![], vec![]); t.evs.len()]);
     let marks: Vec<V> = (0..n).filter(|v| f.vars[*v].level == level && !f.vars[*v].param && has_mark(f.cx, &t.types[*v]).is_some()).collect();
-    let mut o = Own { f, t, level, own, moves, track, gave: vec![(0, 0); n], used: vec![usize::MAX; n], begun: vec![0; n], order: (0..n).collect(), after: vec![], p: plan };
+    let mut o = Own { f, t, level, own, moves, track, gave: vec![(0, 0); n], begun: vec![0; n], order: (0..n).collect(), after: vec![], p: plan };
     // What is behind an event: only kept where ways part or meet, and at the head of a loop.
     let mut after: HashMap<usize, State> = HashMap::new();
     let mut last: Option<State> = None;
@@ -196,7 +194,6 @@ impl Own<'_, '_> {
         if !self.track.get(v).is_some_and(|t| *t) {
             return Ok(());
         }
-        self.used[v] = e.group;
         if s.gone[v] {
             let (line, group) = self.gave[v];
             return err(e.line, match line {
@@ -212,12 +209,7 @@ impl Own<'_, '_> {
     }
     /// A variable gives its value away.
     fn give(&mut self, s: &mut State, v: V, e: &Ev) -> Res<()> {
-        // That it may not be mentioned a second time makes the order inside an expression never matter.
-        let twice = self.used[v] == e.group;
         self.look(s, v, e)?;
-        if twice {
-            return err(e.line, format!("'{}' is given away and used in the same expression", self.name(v)));
-        }
         if self.f.vars[v].level != self.level {
             return err(e.line, format!("'{}' is given away inside a closure, which may be called again", self.name(v)));
         }
@@ -353,11 +345,7 @@ impl Own<'_, '_> {
             }
             Do::Look(p, _) => self.at(s, p, e)?,
             Do::Tag(p) => {
-                // What is taken apart behind it is no second use.
-                let own = |p: &Place| if let Root::Var(v) = p.root && v < self.own.len() { Some((v, self.used[v])) } else { None };
-                let was = own(p);
                 self.at(s, p, e)?;
-                if let Some((v, used)) = was { self.used[v] = used }
                 if let Some(t) = p.all_of() {
                     self.lands(s, t)
                 }
