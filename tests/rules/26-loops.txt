@@ -111,8 +111,8 @@ fn main() { let p = &mut g
  p[0] = 1
  let n = sum()
  print("{n}") }
-# 26.1 ノードの中の enum を変えると、同じ型の enum を持つグローバル変数の、中に付けた名前も使えなくなる
-! 9 borrow
+# 26.1 ノードとグローバル変数は別の場所。ノードの中の enum を変えても、グローバル変数の中に付けた名前は使える
+= 
 enum E { No, On(u8) }
 struct N { e: E } new unsafe take
 var g: E
@@ -123,7 +123,7 @@ fn main() { let s = new N(On(3))
  if let On(ref mut n) = g { n.* += 1
   s.e = No
   n.* += 1 } }
-! 10 borrow
+= 
 enum E { No, On(u8) }
 struct N { e: E } new unsafe take
 var g: E

@@ -393,6 +393,8 @@ impl Judge<'_> {
         match a.get(&x) {
             Some(St::Has(rs, ls)) => return (rs.clone(), ls.clone()),
             Some(St::Gone(why)) => self.tell((**why).clone()),
+            // It was taken apart when what it looked at had changed; only in a loop it is wanted again.
+            Some(St::Empty) if self.ty(x).copy() && self.f.vars[x].name.is_some() => self.wrong(1, format!("what {0} looks at changes, but {0} is used later again, in the next turn of this loop; take it apart before the loop", self.name(x))),
             Some(St::Empty) | None => self.odd(&format!("{} has no value here", self.name(x))),
         }
         (vec![], vec![])

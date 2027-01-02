@@ -20,6 +20,7 @@ The number at the start of a file name is the chapter of `LANGUAGE.md`. The cont
 | `# 13.9 ...` | The rule that the examples from here on check |
 | `= text [3]` | It compiles and runs, writes `text` and ends with 3. `[0]` can be left out. `\n` is a new line. If there is a `$`, only what comes before it is compared |
 | `! 4 moved` | There is a mistake of the kind `moved` on line 4 |
+| `! 4 moved \| 6 borrow` | There are two mistakes, and a compiler may tell either of them first |
 | `! a:2 private` | There is a mistake on line 2 of the file `a.ku` |
 | `@ a` | From here on it is the file `a.ku` |
 | Any other line | The program. If there is no `fn main(`, the whole is wrapped in `fn main() { }` (line numbers do not change) |
