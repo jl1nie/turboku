@@ -10,7 +10,8 @@ const TEXT: &str = include_str!("../self/parts.s");
 pub fn ours() -> Vec<(String, std::rc::Rc<str>)> {
     let part = |t: &str, n: &str| crate::modules::part(t, n).unwrap().into();
     let (os, c) = (include_str!("../targets/fuzix/os.s"), include_str!("../self/common/src/catch.s"));
-    vec![("os.sys".into(), part(os, "sys")), ("catch.keep".into(), part(c, "keep")), ("catch.back".into(), part(c, "back"))]
+    // Its programs do not look at the stack yet, and nothing is known of it: see stack.rs.
+    vec![("os.need".into(), " clra\n clrb\n rts".into()), ("os.floor".into(), " rts".into()), ("os.sys".into(), part(os, "sys")), ("catch.keep".into(), part(c, "keep")), ("catch.back".into(), part(c, "back"))]
 }
 /// `more`: functions written in assembly, by name.
 pub fn file(more: &[(String, std::rc::Rc<str>)]) -> Vec<u8> {

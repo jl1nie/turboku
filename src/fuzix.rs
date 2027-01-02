@@ -223,6 +223,8 @@ pub struct World {
     pub device: Option<Vec<Use>>,
     /// With a list, each program that takes the place of another is noted, for who measures them.
     pub turns: Option<Vec<Turn>>,
+    /// How far down the stack went.
+    pub low: u16,
 }
 /// A program that took the place of another: its name and arguments, the cycles so far, and the disk
 /// in memory as it finds it.
@@ -282,7 +284,7 @@ struct Proc {
 }
 impl Default for World {
     fn default() -> World {
-        World { lib: None, disk: Disk::Memory(BTreeMap::new()), room: None, here: String::new(), input: vec![], live: false, said: vec![], wrong: vec![], tty: None, guide: vec![], fences: false, device: None, turns: None }
+        World { lib: None, disk: Disk::Memory(BTreeMap::new()), room: None, here: String::new(), input: vec![], live: false, said: vec![], wrong: vec![], tty: None, guide: vec![], fences: false, device: None, turns: None, low: 0xffff }
     }
 }
 #[derive(Clone)]
@@ -367,6 +369,7 @@ impl World {
     /// The whole program with its arguments, or one function without any. `b` of the end is
     /// what the program gave to _exit, or the function returned.
     pub fn run(&mut self, i: &Image, f: Option<&str>, args: &[&str], max: u64) -> Result<End, String> {
+        self.low = 0xffff;
         // Nobody clears what a program does not say it needs.
         let mut p = Proc { id: 1, parent: 0, m: Mem { ram: Box::new([0xa5; 65536]), bad: None, sp: 0, fences: self.fences.then(|| Box::new(Fences { said: [0; 16], at: Box::new([false; 65536]) })), device: self.device.clone() }, cpu: Cpu::default(), open: vec![], end: 0, over: None, signal: 0, deaf: false };
         p.open = [Open::In, Open::Out, Open::Err].map(|to| {
@@ -516,6 +519,8 @@ impl World {
             if (LOW + 12..TOP).contains(&p.cpu.s) {
                 p.m.ram[p.cpu.s as usize - 12..p.cpu.s as usize].fill(0xee)
             }
+            self.low = self.low.min(p.cpu.s);
+            // Programs look whether there is enough: see stack.rs.
             if p.cpu.s < p.end.saturating_add(12) {
                 return Err(format!("the stack has run into what is below it, pc ${:04x}, s ${:04x}", p.cpu.pc, p.cpu.s));
             }

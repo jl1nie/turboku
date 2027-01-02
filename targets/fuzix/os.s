@@ -8,3 +8,9 @@ sys:    swi
         tfr d,x         ; a byte is the high half of X
         ldb #1          ; Err(D)
 1:      rts
+; What the linker knows of the stack: see src/stack.rs.
+need:   ldd #need.
+        rts
+floor:  addd #asks.
+        std limit.
+        rts

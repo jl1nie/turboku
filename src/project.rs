@@ -20,6 +20,9 @@ pub struct Target {
     pub org: u16,
     /// Where program and variables must end, with some room for the stack.
     pub top: u16,
+    /// Where the stack begins, and how far down that may be.
+    pub high: u16,
+    pub sure: u16,
     /// The smallest file that can be loaded.
     pub least: usize,
     /// What the name of a finished program ends with.
@@ -41,6 +44,8 @@ pub const TARGETS: &[Target] = &[Target {
     name: "multicomp",
     org: 0x1000,
     top: 0xfe00,
+    high: 0xfe00,
+    sure: 0xfe00,
     least: 0,
     ending: ".bin",
     kind: Kind::Board,
@@ -57,6 +62,9 @@ pub const TARGETS: &[Target] = &[Target {
     name: "fuzix",
     org: 0x0100,
     top: 0xdc00,
+    high: 0xdffe,
+    // Arguments and environment are above: about 1.3 KB at most.
+    sure: 0xda00,
     least: 64,
     ending: "",
     kind: Kind::Fuzix,

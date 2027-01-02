@@ -1,13 +1,17 @@
 // What is behind the variables, for `arena.start`.
 unsafe extern fn first() -> usize
+// What the stack may still need, and where it has to end.
+unsafe extern safe fn need() -> usize
+unsafe extern fn floor(end: usize)
 var used: usize
 
 // Where n bytes begin that nobody has. 512 bytes stay for the stack at least.
 pub fn more(n: usize) -> usize {
     var here: u8 = 0
     let p = unsafe { first() } + used
-    let end = (&here) as usize - 512
+    let end = (&here) as usize - max(512, need())
     if end < p || end - p < n { panic("out of memory") }
     used += n
+    unsafe { floor(p + n) }
     return p
 }
