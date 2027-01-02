@@ -28,6 +28,8 @@ Of a mistake, only the line and the kind are compared. The text may differ betwe
 
 What may differ is listed in chapter 22 of `CONFORMANCE.md`.
 
+On the m68k an address and a `usize` have 4 bytes. `m68k/width.txt` has the programs of this folder whose answer depends on that, with the answer there; `cargo test --release --test m68k_ku` takes those and all others of this folder.
+
 ## Rules that are not here
 
 | Rule | Where it is checked |

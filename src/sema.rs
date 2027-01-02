@@ -3394,8 +3394,16 @@ impl<'a> FnCx<'a> {
                 te(TEK::Call(f, v), sig.ret.clone())
             }
             EK::Index(a, i) => {
-                let (a, i) = (self.expr(a)?, self.expr(i)?);
+                let (a, mut i) = (self.expr(a)?, self.expr(i)?);
                 self.need_int(&i)?;
+                // A number may be more than a word there.
+                if self.cx.machine.word == 4
+                    && let (&TEK::Int(v @ 0..), Ty::Var(_)) = (&i.k, self.res(&i.ty))
+                {
+                    self.unlit(v, &i.ty);
+                    self.unify(&i.ty, &Ty::Usize);
+                    i.ty = Ty::Usize
+                }
                 let a = match self.there(a) {
                     // Of a text in the source the length is known.
                     TE { k: TEK::Slice(p, _), .. } if matches!(p.k, TEK::Str(_)) => *p,

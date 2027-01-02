@@ -35,9 +35,9 @@ pub const SYS_SIGACTION: u16 = 291
 // Any call with up to three values that are words.
 pub unsafe extern fn sys(call: u16, a: usize, b: usize, c: usize) -> Result<usize, u8>
 unsafe extern fn seek(fd: usize, high: usize, low: usize, base: usize) -> Result<usize, u8>
-pub unsafe extern fn pipe(ends: *[2]u32) -> Result<usize, u8>
+pub unsafe extern fn pipe(ends: &mut [2]u32) -> Result<usize, u8>
 // Waits for the end of that program, or of any for 0xffffffff.
-pub unsafe extern fn wait(id: usize, how: *u32) -> Result<usize, u8>
+pub unsafe extern fn wait(id: usize, how: &mut u32) -> Result<usize, u8>
 unsafe extern fn brk0() -> usize
 
 // Closed where its variable ends, unless it was given away.

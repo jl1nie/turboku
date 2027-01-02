@@ -221,8 +221,9 @@ impl FnCx<'_> {
                     let some = self.bin(BinOp::Lt, a.clone(), b.clone(), c.line)?;
                     let d = self.bin(BinOp::Sub, b.clone(), a.clone(), c.line)?;
                     let d = te(TEK::Cast(Box::new(te(d.k, d.ty, c.line))), Ty::Usize, c.line);
-                    // Bytes: the difference of two i8 may be above 127.
-                    let d = if matches!(self.res(&a.ty), Ty::I8) { self.bin(BinOp::And, d, num(255, c.line), c.line)? } else { d };
+                    // The difference of two i8 may be above 127, and so with words where a usize is wider.
+                    let most = match self.res(&a.ty) { Ty::I8 => 255, Ty::I16 if self.cx.machine.word == 4 => 65535, _ => 0 };
+                    let d = if most != 0 { self.bin(BinOp::And, d, num(most, c.line), c.line)? } else { d };
                     // One more than there are steps before the last one: this fits.
                     let d = if c.by == 1 { d } else {
                         let d = self.bin(BinOp::Sub, d, num(1, c.line), c.line)?;

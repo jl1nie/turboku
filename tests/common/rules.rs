@@ -69,7 +69,10 @@ pub const KINDS: &[(&str, &[&str])] = &[
 
 pub fn all() -> Vec<Case> {
     // Those of the proofs are in the same form.
-    let from = std::env::var("RULES").unwrap_or("tests/rules".into());
+    from(&std::env::var("RULES").unwrap_or("tests/rules".into()))
+}
+/// Those of a folder. In `tests/rules/m68k` are programs of `tests/rules` with other answers, and more.
+pub fn from(from: &str) -> Vec<Case> {
     let mut names: Vec<_> = std::fs::read_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(&from)).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).collect();
     names.sort();
     let mut out: Vec<Case> = vec![];

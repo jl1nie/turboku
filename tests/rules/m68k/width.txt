@@ -1,0 +1,160 @@
+# 3.6 いちばん大きい型は 0x7fffffff バイト
+= 
+struct K { a: [2000]u8 }
+var a: [40]K
+fn main() { a[39].a[3] = 1 }
+= x
+fn main() { print("x")
+ var a: [300][300]u8
+ a[299][299] = 1 }
+= 
+struct K { a: [40000]u8, b: [40000]u8 }
+var k: K
+fn main() { k.b[39999] = 1 }
+= x
+struct K { a: [40000]u8, b: [40000]u8 }
+fn main() { print("x")
+ var k: K
+ k.b[39999] = 1 }
+= 0
+struct K { a: [2000]u8 }
+var l: [..40]K
+fn main() { print("{l.len}") }
+= 0
+var l: [..65534]u8
+fn main() { print("{l.len}") }
+= 
+var l: ([40000]u8, [40000]u8)
+fn main() { l.1[39999] = 1 }
+= 
+enum E { A([40000]u8, [40000]u8), B }
+var e: E
+fn main() { e = B }
+= 80000
+struct K { a: [2000]u8 }
+fn main() { print("{sizeof([40]K)}") }
+= 
+struct K<T> { a: [40000]T }
+var k: K<u16>
+fn main() { k.a[1] = 3 }
+= 65535 65536 40000
+struct K { a: [255][255]u8, b: [510]u8 }
+struct L { a: [40000]u8 }
+fn main() { print("{sizeof(K)} {sizeof([..65533]u8)} {sizeof(L)}") }
+# 3.4 番地は4バイト、2バイト以上の値は偶数の番地
+= 1 4 4 6 8 4
+enum C { A, B }
+enum D { E, F(u16) }
+struct P { a: u8, b: u32 }
+fn main() { print("{sizeof(C)} {sizeof(D)} {sizeof(Option<*u8>)} {sizeof(P)} {sizeof([]u8)} {sizeof(fn(u8) -> bool)}") }
+= 5 8 3
+fn main() { print("{sizeof([..4]u8)} {sizeof((u8, u16, u32))} {sizeof([3]u8)}") }
+= 23 10 25 12
+use room
+const N: u16 = sizeof(S) + 13
+struct T { a: u16 } new unsafe room.take
+struct S { a: Option<Shared<T>>, b: Option<*u8>, c: u8 }
+struct Q { a: Option<u8>, b: S }
+const M: u16 = sizeof(Q) + 13
+var x: S
+fn main() { print("{N} {sizeof(S)} {M} {sizeof(Q)}") }
+@ room
+var pool: [100]u8
+pub fn take(n: usize) -> *u8 { return &pool[0] as *u8 }
+= 4 4 4 10
+const N: u16 = sizeof(Option<*u8>)
+const M: u16 = sizeof(Option<u16>)
+var a: [LONG]u8
+const LONG: u8 = MORE + 1
+const MORE: u8 = 3
+struct R { a: [sizeof(L)]u8 }
+struct L { a: u8, b: [2]u32 }
+fn main() { print("{N} {M} {a.len} {sizeof(R)}") }
+# 3.13 `usize` は32ビット
+= 12 8 C 4294967295 4
+fn f(n: usize) -> usize { return n + 1 }
+fn main() {
+    let a: usize = 5
+    let b = f(a) * 2
+    print("{b} {usize(3) + a} {b:X} {a - 6} {sizeof(usize)}")
+}
+= 
+let a: usize = 65536
+= 8 4294967295 44 70000 200
+let a: usize = 5
+let b: u16 = 3
+let c: i8 = -1
+let d: u32 = 70000
+let e: usize = 300
+print("{a + usize(b)} {usize(c)} {u8(e)} {d as usize} {usize(u8(200))}")
+= 1 2 3 9 28 4 6
+struct S { a: usize, b: u8 }
+const N: usize = 7
+var g: [3]usize = [1, 2, 3]
+var s = S(N, 2)
+fn f(n: usize) -> u8 {
+    match n {
+        0 => return 1
+        1 | 40000 => return 2
+        _ => return 3
+    }
+}
+fn some(n: usize) -> Option<usize> {
+    if n == 0 { return None }
+    return Some(n)
+}
+fn main() {
+    g[1] += N
+    s.a <<= 2
+    print("{f(0)} {f(40000)} {f(7)} {g[1]} {s.a}")
+    if let Some(x) = some(4) { print(" {x}") }
+    if let Some(x) = some(0) { print(" {x}") }
+    print(" {sizeof(Option<usize>)}")
+}
+= 5 5 4
+var a: [5]u8
+let x: u8 = a.len
+let y: usize = a.len
+let z: u16 = sizeof(usize)
+print("{x} {y} {z}")
+# 27.3 `s[65535]` は、スライスの中かもしれない
+= index out of range at $ [255]
+fn f(s: []u8) -> u8 { return s[65535] }
+fn main() { let t = "abc"
+    let x = f(t) }
+# 28.1 番地は4バイト
+= 7 5
+use room
+struct Num { n: u16, w: u8 } new unsafe room.take
+fn main() {
+    let x = new Num(7, 1)
+    print("{x.n} {room.used + 1}")
+}
+@ room
+var pool: [100]u8
+pub var used: usize
+pub fn take(n: usize) -> *u8 {
+    let p = &pool[used] as *u8
+    used += n
+    return p
+}
+# 27.9 長さの分からないポインタの添字は、番地の幅で折り返す
+= 100
+var b: [4]u8 = [100, 2, 3, 4]
+fn f(p: *u8, i: usize) -> u8 { return unsafe { p[i] } }
+fn main() { print("{f(&b[2] as *u8, 4294967294)}") }
+# 3.13 添字、長さ、回数は65,535を越えてよい
+= 70000 9 70001 300000
+var a: [80000]u8
+var l: [..70001]u8
+fn main() {
+    a[69999] = 9
+    let s = a[1..70001]
+    for i in 0..usize(70001) { l.push(1) }
+    var n: u32 = 0
+    for i in 0..usize(300000) { n += 1 }
+    print("{s.len} {s[69998]} {l.len} {n}")
+}
+= 2147483648
+fn f(a: usize) -> usize { return a * 2 }
+fn main() { print("{f(0x40000000)}") }

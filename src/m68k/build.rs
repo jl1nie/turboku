@@ -94,7 +94,7 @@ pub fn build(p: &Program, funcs: &[Func], t: &'static Target, main: &str) -> Res
                     o.with(bytes, relocs)
                 }
             });
-        } else {
+        } else if !matches!(n.as_str(), "_etext" | "_edata" | "_end" | "end") {
             return err(0, format!("'{n}' is not known, and the assembly text of a function asks for it"));
         }
     }
