@@ -537,6 +537,15 @@ fn part(from: u16, want: u8) {
                 goes(found, n)
             }
             sy.TUPLE => {
+                if mem.WORD == 2 {
+                    let size = sy.size(sy.to(t))
+                    if off < size { goes(sy.to(t), FIELD) } else {
+                        off -= size
+                        goes(sy.other(t), FIELD + 1)
+                    }
+                    it.how &= ~NODE
+                    continue
+                }
                 // Where the one at hand begins.
                 var at: u16 = 0
                 var rest = t
@@ -636,6 +645,10 @@ fn reaches(x: u8, from: u16, want: u8) -> bool {
             }
         }
         sy.TUPLE => {
+            if mem.WORD == 2 {
+                let size = sy.size(sy.to(t))
+                return if off < size { reaches(sy.to(t), off, want) } else { reaches(sy.other(t), off - size, want) }
+            }
             var at: u16 = 0
             var rest = t
             for j in 1..sy.n(t) {

@@ -62,6 +62,12 @@ fn nothing(n: Shared<fr.Node>) {
         sy.SLICE => zero(part(n, u16(mem.WORD), sy.USIZE), 0)
         sy.ENUM => zero(n, sy.U8)
         sy.TUPLE => {
+            if mem.WORD == 2 {
+                let first = sy.to(t)
+                nothing(part(n, 0, first))
+                nothing(part(n, sy.size(first), sy.other(t)))
+                return
+            }
             var rest = t
             var off: u16 = 0
             for i in 1..sy.n(t) {

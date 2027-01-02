@@ -13,6 +13,8 @@ use make
 use decl
 
 pub fn whole(n: Shared<fr.Node>) -> u32 { return u32(fr.high(n)) << 16 | u32(n.val) }
+// The same where a size has no more than two bytes.
+fn so_far(n: Shared<fr.Node>) -> usize { return if mem.WORD == 2 { usize(n.val) } else { usize(whole(n)) } }
 pub fn becomes(c: Shared<fr.Const>, x: u32) {
     c.val = u16(x)
     c.high = usize(u16(x >> 16))
@@ -223,7 +225,7 @@ fn inside(i: Shared<fr.Node>, n: Shared<fr.Node>) -> Shared<fr.Node> { return ch
 pub fn index(of: Shared<fr.Node>, i: Shared<fr.Node>, acting: bool) -> Shared<fr.Node> {
     let x = make.there(of)
     let t = make.typed(x)
-    if i.op == fr.CONST && fr.how(i) == 0 && fr.high(i) == 0 && sy.k(t) == sy.ARR && i.val < sy.n(t) {
+    if i.op == fr.CONST && fr.how(i) == 0 && (mem.WORD == 2 || fr.high(i) == 0) && sy.k(t) == sy.ARR && i.val < sy.n(t) {
         // There are many of these: they take no more than what stays.
         wide(i)
         let a = make.placed(x)
@@ -332,7 +334,7 @@ pub fn slice(x: Shared<fr.Node>, lo: Option<Shared<fr.Node>>, hi: Option<Shared<
     } else { e = wide(e) }
     if let Some(h) = hi {
         let x = wide(h)
-        if x.op == fr.CONST && e.op == fr.CONST && whole(x) > whole(e) && !bare { spot.bad(why.THIS_PART_ENDS) }
+        if x.op == fr.CONST && e.op == fr.CONST && so_far(x) > so_far(e) && !bare { spot.bad(why.THIS_PART_ENDS) }
         e = if bare { x } else { checked(fr.UPTO, x, e) }
     } else if bare { spot.bad(why.A_POINTER_DOES) }
     let Some(i) = lo else { return make.after(&l, pair(p, e)) }
@@ -343,12 +345,12 @@ fn later(a: Shared<fr.Node>, end: Shared<fr.Node>, i: Shared<fr.Node>, l: &mut m
     var p = a
     var n = end
     let from = make.once(i, l)
-    if from.op == fr.CONST && whole(from) == 0 { return make.after(l, pair(p, n)) }
+    if from.op == fr.CONST && so_far(from) == 0 { return make.after(l, pair(p, n)) }
     if n.op == fr.CONST && from.op == fr.CONST {
-        if whole(from) > whole(n) { spot.bad(why.THIS_PART_RUNS) }
-        let k = whole(n) - whole(from)
-        n = make.word(0)
-        becomes(fr.as_num(n), k)
+        let k = so_far(n) - so_far(from)
+        if k > so_far(n) { spot.bad(why.THIS_PART_RUNS) }
+        n = make.word(u16(k))
+        if mem.WORD != 2 { becomes(fr.as_num(n), u32(k)) }
         p = ahead(p, kinds.again(from))
     } else {
         if !make.simple(n) { n = make.kept(n, l) }
