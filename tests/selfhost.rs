@@ -39,6 +39,8 @@ mod touch;
 mod views;
 #[path = "common/nodes.rs"]
 mod nodes;
+#[path = "common/interrupts.rs"]
+mod interrupts;
 #[path = "common/marks.rs"]
 mod marks;
 
@@ -942,6 +944,53 @@ fn interrupts() {
     };
     let bad: Vec<String> = all.iter().flat_map(|r| ["-O0", "-O1", "-O2"].map(|l| rules::judge(r, &one(r, l)).map(|b| format!("[{l}] {b}")))).flatten().collect();
     assert!(bad.is_empty(), "{} of {}\n{}", bad.len(), all.len(), bad.join("\n"))
+}
+/// An interrupt at every place where one can come, and again and again, as tests/interrupts.rs has it for our own compiler.
+#[test]
+fn interrupts_anywhere() {
+    use interrupts::{SHARED, When, busy, run};
+    let (ku, d) = whole_kit();
+    let made = |src: &str, level: usize| {
+        let mut d = d.clone();
+        d.insert("main.ku".into(), src.into());
+        let after = commanded(&ku, &d, &[["-O0", "-O1", "-O2"][level], "-t", "multicomp", "main.ku"]).map_err(|e| e.0)?;
+        let mut i = Image::board(after["main.bin"].clone());
+        for n in ["irq", "firq"] { if src.contains(&format!("interrupt fn {n}(")) { i.syms.insert(n.into(), 0); } }
+        Ok::<_, String>(i)
+    };
+    for (name, src, wanted) in SHARED {
+        for level in 0..3 {
+            let i = made(src, level).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let all = run(&i, When::Never, false).unwrap().2;
+            for when in (0..all).map(When::At).chain([2, 3, 7].map(When::Each)) {
+                let (said, came, _) = run(&i, when, false).unwrap_or_else(|e| panic!("{name} -O{level} {when:?}: {e}"));
+                assert!(came > 0 && said == wanted, "{name} -O{level} {when:?}: {came} came: {said}")
+            }
+        }
+    }
+    // Programs that know nothing of them.
+    let all: Vec<_> = rules::all().into_iter().filter(|c| matches!(c.want, rules::Want::Says(..)) && c.files.len() == 1 && !c.files[0].1.contains("irq")).collect();
+    let (next, ran, bad) = (std::sync::atomic::AtomicUsize::new(0), std::sync::atomic::AtomicUsize::new(0), std::sync::Mutex::new(vec![]));
+    std::thread::scope(|s| for _ in 0..4 {
+        s.spawn(|| while let Some(c) = all.get(next.fetch_add(7, std::sync::atomic::Ordering::Relaxed)) {
+            let k = next.load(std::sync::atomic::Ordering::Relaxed) / 7;
+            let src = &c.files[0].1;
+            // Some are for a system only.
+            let Ok(plain) = made(&format!("{src}\ninterrupt fn irq() {{ }}"), k % 3) else { continue };
+            let Ok((said, _, n)) = run(&plain, When::Never, false) else { continue };
+            let i = made(&busy(src, k), k % 3).unwrap_or_else(|e| panic!("{}: {e}", c.place));
+            for each in [3, 17].map(|e| (n / 5_000).max(e).min(n.max(1))) {
+                match run(&i, When::Each(each), k % 2 == 0) {
+                    Ok((s, came, _)) if s == said && came > 0 => (),
+                    r => bad.lock().unwrap().push(format!("{}, -O{} each {each}: {said:?}, but {r:?}", c.place, k % 3)),
+                }
+            }
+            ran.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        });
+    });
+    let (bad, ran) = (bad.into_inner().unwrap(), ran.into_inner());
+    eprintln!("{ran} programs");
+    assert!(bad.is_empty() && ran > 50, "{ran}\n{}", bad.join("\n"))
 }
 /// Where kur is with the compiler, a program is in one file with it: a module of OS-9.
 #[test]
