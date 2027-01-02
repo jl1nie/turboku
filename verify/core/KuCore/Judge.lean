@@ -1,0 +1,573 @@
+import KuCore.Lang
+/-! # The rules: which programs are taken
+
+Function by function. Of another function only its type is read: `&`, `&mut`, and `from`. What is known of a variable is one set of
+places that it may look at (`St.has`). What ends that is the same everywhere: who looks at something that goes, changes, or is given
+away is `gone`, and whoever is `gone` cannot be used. So nobody has to know who is used later.
+
+`strict` are the rules that two ways to one thing do not meet (rule 1, first part), and that an `&mut` or `[]mut` moves (rule 7).
+Without them the other rules are the same. The last theorem (`Safe.lean`) holds with and without: in this core memory does not need them. -/
+namespace KuCore
+
+/-! ## What a type says -/
+
+/-- There is no reference in it. -/
+def Ty.plain : Ty → Bool
+  | .int .. | .bool | .unit => true
+  | .pair a b => a.plain && b.plain
+  | .arr _ t => t.plain
+  | .ref .. | .slice .. => false
+
+/-- Behind a reference in it there are references. -/
+def Ty.deep : Ty → Bool
+  | .int .. | .bool | .unit => false
+  | .pair a b => a.deep || b.deep
+  | .arr _ t => t.deep
+  | .ref _ t | .slice _ t => !t.plain
+
+/-- It can be copied: there is no `&mut` and no `[]mut` in it. -/
+def Ty.copy : Ty → Bool
+  | .int .. | .bool | .unit => true
+  | .pair a b => a.copy && b.copy
+  | .arr _ t => t.copy
+  | .ref m _ | .slice m _ => !m
+
+/-- Whoever has it can put references where it leads. -/
+def Ty.stores : Ty → Bool
+  | .int .. | .bool | .unit => false
+  | .pair a b => a.stores || b.stores
+  | .arr _ t => t.stores
+  | .ref m t | .slice m t => m && !t.plain
+
+/-- A variable of this type may be without a first value. -/
+def Ty.starts : Ty → Bool
+  | .int .. | .bool | .unit | .slice .. => true
+  | .pair a b => a.starts && b.starts
+  | .arr _ t => t.starts
+  | .ref .. => false
+
+/-! ## What is known -/
+
+inductive At
+  /-- variable `x` of this function -/
+  | loc (x : Nat)
+  /-- what parameter `p` leads to -/
+  | par (p : Nat)
+  /-- what lies behind that, however far -/
+  | past (p : Nat)
+  /-- the global variables -/
+  | stat
+  deriving Repr, DecidableEq, Inhabited
+
+/-- Where a reference may lead. `deep`: to something with references in it, or that is not known. Without `deep` it leads to something
+without references; to a global variable it may lead to any thing then, but nobody writes references by way of it. -/
+structure Root where
+  at_ : At
+  deep : Bool
+  deriving Repr, DecidableEq, Inhabited
+
+inductive Step
+  | fld (b : Bool)
+  | elem
+  | deref
+  deriving Repr, DecidableEq, Inhabited
+
+def Step.isFld : Step → Bool
+  | .fld _ => true
+  | _ => false
+
+/-- Variable `x`, from there on this way, is lent: to be changed, if `m`. Only the strict rules look at it. -/
+structure Loan where
+  x : Nat
+  way : List Step
+  m : Bool
+  deriving Repr, DecidableEq, Inhabited
+
+inductive St
+  /-- no value yet, or given away -/
+  | empty
+  /-- what it looks at is not there any more, or has changed: only the numbers in it can be read -/
+  | gone
+  | has (rs : List Root) (ls : List Loan)
+  deriving Repr, DecidableEq, Inhabited
+
+abbrev Ctx := List (Ty × St)
+
+/-- All of them leads to something without references. -/
+def flat (rs : List Root) : List Root := rs.map fun r => { r with deep := false }
+
+/-- The roots of a value of this type. -/
+def ofVal (t : Ty) (rs : List Root) : List Root :=
+  if t.plain then [] else if !t.deep then flat rs else if t.stores then rs else rs.map fun r => if r.at_ == .stat then ⟨.stat, false⟩ else r
+
+/-- The roots of a place of this type. -/
+def ofPlace (t : Ty) (rs : List Root) : List Root := if t.plain then flat rs else rs.filter fun r => r.deep || r.at_ == .stat
+
+/-- What the references in such a place lead to. -/
+def conts1 (A : Ctx) (r : Root) : Option (List Root) :=
+  match r.at_ with
+  | .loc y => match A[y]? with
+    | some (_, .has rs _) => some rs
+    | _ => none
+  | .par p | .past p => some [⟨.past p, true⟩, ⟨.stat, false⟩]
+  | .stat => some [⟨.stat, r.deep⟩]
+
+def conts (A : Ctx) : List Root → Option (List Root)
+  | [] => some []
+  | r :: rs =>
+    if r.deep || r.at_ == .stat then do
+      let a ← conts1 A r
+      let b ← conts A rs
+      some (a ++ b)
+    else conts A rs
+
+def St.loans : St → List Loan
+  | .has _ ls => ls
+  | _ => []
+
+def loansAt (A : Ctx) (rs : List Root) : List Loan :=
+  rs.flatMap fun r => match r.at_ with
+    | .loc y => ((A[y]?).map (·.2.loans)).getD []
+    | _ => []
+
+/-- Variable roots have a value, as far as numbers go. -/
+def filled (A : Ctx) (rs : List Root) : Bool :=
+  rs.all fun r => match r.at_ with
+    | .loc y => match A[y]? with
+      | some (_, .empty) | none => false
+      | _ => true
+    | _ => true
+
+/-! ## Places -/
+
+structure PI where
+  ty : Ty
+  rs : List Root
+  /-- it can be written by this way -/
+  w : Bool
+  /-- the variable and the way to it, for the strict rules -/
+  x : Option Nat
+  way : List Step
+  /-- the loans of the references on the way -/
+  ls : List Loan
+  /-- there is an `&` on the way: then the variable is not needed any more -/
+  free : Bool
+  deriving Repr, Inhabited
+
+def isInt (A : Ctx) (x : Nat) : Bool :=
+  match A[x]? with
+  | some (.int .., .has ..) => true
+  | _ => false
+
+def place (P : Prog) (A : Ctx) : Place → Option PI
+  | .var x => do
+    let (t, _) ← A[x]?
+    some ⟨t, ofPlace t [⟨.loc x, true⟩], true, some x, [], [], false⟩
+  | .glob g => do
+    let G ← P.globs[g]?
+    some ⟨G.ty, ofPlace G.ty [⟨.stat, true⟩], G.mutable, none, [], [], true⟩
+  | .fld p b => do
+    let i ← place P A p
+    match i.ty with
+    | .pair s t => let u := if b then t else s; some { i with ty := u, rs := ofPlace u i.rs, way := i.way ++ [.fld b] }
+    | _ => none
+  | .idx p n x => do
+    let i ← place P A p
+    if !isInt A x then none else
+    match i.ty with
+    | .arr k t => if k = n then some { i with ty := t, rs := ofPlace t i.rs, way := i.way ++ [.elem] } else none
+    | _ => none
+  | .deref p => do
+    let i ← place P A p
+    match i.ty with
+    | .ref m t => do
+      let rs ← conts A i.rs
+      some ⟨t, ofPlace t rs, i.w && m, i.x, i.way ++ [.deref], i.ls ++ loansAt A i.rs, i.free || !m⟩
+    | _ => none
+  | .at p x => do
+    let i ← place P A p
+    if !isInt A x then none else
+    match i.ty with
+    | .slice m t => do
+      let rs ← conts A i.rs
+      some ⟨t, ofPlace t rs, i.w && m, i.x, i.way ++ [.deref, .elem], i.ls ++ loansAt A i.rs, i.free || !m⟩
+    | _ => none
+
+/-- The variables that say which element. -/
+def Place.nums : Place → List Nat
+  | .var _ | .glob _ => []
+  | .fld p _ | .deref p => p.nums
+  | .idx p _ x | .at p x => p.nums ++ [x]
+
+/-- The roots of the value in a place. -/
+def valueOf (A : Ctx) (i : PI) : Option (List Root) :=
+  if i.ty.plain then (if filled A i.rs then some [] else none) else (conts A i.rs).map (ofVal i.ty)
+
+/-! ## The strict rules -/
+
+/-- Something of `way` is something of the lent part. What is put into a reference does not change what that led to: so without
+`deep` a loan from behind a reference stays. -/
+def meets (deep : Bool) : List Step → List Step → Bool
+  | .fld b :: l, .fld c :: w => b == c && meets deep l w
+  | _ :: l, _ :: w => meets deep l w
+  | l, [] => deep || !l.contains .deref
+  | [], _ => true
+
+/-- Variable `x` is used from there on: to be changed, if `w`. Whoever looks there and may not is gone. -/
+def touch (strict : Bool) (A : Ctx) (x : Option Nat) (way : List Step) (w deep : Bool) : Ctx :=
+  A.map fun (t, s) => (t, match s with
+    | .has _ ls => if strict && ls.any (fun l => some l.x == x && (w || l.m) && meets deep l.way way) then .gone else s
+    | _ => s)
+
+/-- The reference that was there is another one now: what was lent by way of it is not lent by this variable any more. -/
+def over (x : Option Nat) (way : List Step) (ls : List Loan) : List Loan :=
+  if way.contains .elem then ls else
+  ls.filter fun l => !(some l.x == x && way.isPrefixOf l.way && (l.way.drop way.length).contains .deref)
+
+def forget (A : Ctx) (x : Option Nat) (way : List Step) : Ctx :=
+  A.map fun (t, s) => (t, match s with
+    | .has rs ls => .has rs (over x way ls)
+    | _ => s)
+
+/-! ## What gives a value -/
+
+structure Given where
+  ty : Ty
+  rs : List Root
+  ls : List Loan
+  A : Ctx
+
+def setSt (A : Ctx) (x : Nat) (s : St) : Ctx :=
+  match A[x]? with
+  | some (t, _) => A.set x (t, s)
+  | none => A
+
+/-- The value of a variable: a copy, or the variable is gone. -/
+def take (strict : Bool) (A : Ctx) (x : Nat) : Option Given := do
+  let (t, s) ← A[x]?
+  match s with
+  | .has rs ls => some ⟨t, ofVal t rs, ls,
+      if t.copy then touch strict A (some x) [] false true
+      else if strict then setSt (touch strict A (some x) [] true true) x .empty else A⟩
+  | _ => none
+
+def takes (strict : Bool) (A : Ctx) : List Nat → Option (List (Ty × List Root × List Loan) × Ctx)
+  | [] => some ([], A)
+  | x :: xs => do
+    let g ← take strict A x
+    let (l, A) ← takes strict g.A xs
+    some ((g.ty, g.rs, g.ls) :: l, A)
+
+/-- Two numbers of a type. -/
+def nums (strict : Bool) (A : Ctx) (xs : List Nat) : Ctx := xs.foldl (fun A x => touch strict A (some x) [] false true) A
+
+def tyAt (A : Ctx) (x : Nat) : Option Ty :=
+  match A[x]? with
+  | some (t, .has ..) => some t
+  | _ => none
+
+/-- These roots can be kept in such a place: `par` and `past` only what was there already, and what stays anyway. -/
+def canKeep (stores : Nat → Bool) (rs : List Root) (r : Root) : Bool :=
+  !r.deep || match r.at_ with
+    | .loc _ => true
+    | .par p | .past p => stores p && rs.all fun s => s.at_ == .past p || s == ⟨.stat, false⟩
+    | .stat => rs.all (·.at_ == .stat)
+
+def addTo (rs : List Root) (ls : List Loan) (to : List Root) (A : Ctx) : Ctx :=
+  A.mapIdx fun y (t, s) => (t, match s with
+    | .has qs ks => if to.contains ⟨.loc y, true⟩ then .has (qs ++ rs.filter (!qs.contains ·)) (ks ++ ls.filter (!ks.contains ·)) else s
+    | _ => s)
+
+/-- A value is put into a place. -/
+def put (strict : Bool) (stores : Nat → Bool) (A : Ctx) (i : PI) (p : Place) (g : Given) (deep : Bool) : Option Ctx :=
+  if g.ty ≠ i.ty ∨ !i.w then none else
+  let A := forget (touch strict A i.x i.way true deep) i.x i.way
+  let ls := over i.x i.way g.ls
+  match p with
+  | .var x => some (setSt A x (.has g.rs ls))
+  | _ =>
+    if g.ty.plain then some A
+    else if i.rs.all (canKeep stores g.rs) then some (addTo g.rs ls i.rs A) else none
+
+/-! ## Calls -/
+
+def sub (a b : List Root) : Bool := a.all (b.contains ·)
+
+def union (a b : List Root) : List Root := b ++ a.filter (!b.contains ·)
+
+/-- All that lies behind these roots, as long as it takes: that it is all is asked afterwards. -/
+def behind (A : Ctx) : Nat → List Root → Option (List Root)
+  | 0, b => some b
+  | n + 1, b => do
+    let c ← conts A b
+    if sub c b then some b else behind A n (union c b)
+
+structure Arg where
+  ty : Ty
+  /-- where it leads -/
+  D : List Root
+  /-- what lies behind that -/
+  B : List Root
+  ls : List Loan
+  /-- those of what can be found there -/
+  ks : List Loan
+
+def argOf (A : Ctx) (a : Ty × List Root × List Loan) : Option Arg := do
+  if !a.1.deep then some ⟨a.1, a.2.1, [], a.2.2, []⟩ else
+  let b ← conts A a.2.1
+  let b ← behind A (A.length + 8) (union b [⟨.stat, false⟩])
+  let ks := loansAt A (a.2.1 ++ b)
+  some ⟨a.1, a.2.1, b, a.2.2 ++ ks, ks⟩
+
+/-- What the function that is called may have put there. -/
+def after (args : List Arg) (A : Ctx) : Ctx :=
+  args.foldl (fun A a => if a.ty.stores then addTo a.B a.ks (a.D ++ a.B) A else A) A
+
+/-- Where an argument leads there are values, and a deep root of it leads only to what the argument says. -/
+def closed (A : Ctx) (a : Arg) : Bool :=
+  filled A (a.D ++ a.B) && (!a.ty.deep || a.B.contains ⟨.stat, false⟩ && match conts A (a.D ++ a.B) with
+    | some c => sub c a.B
+    | none => false)
+
+def argsOf (A : Ctx) : List (Ty × List Root × List Loan) → Option (List Arg)
+  | [] => some []
+  | a :: l => do
+    let x ← argOf A a
+    let xs ← argsOf A l
+    some (x :: xs)
+
+def callOf (stores : Nat → Bool) (A : Ctx) (F : Fn) (l : List (Ty × List Root × List Loan)) : Option Given := do
+  let args ← argsOf A l
+  let A' := after args A
+  if args.map (·.ty) = F.params
+    ∧ args.all (closed A')
+    ∧ args.all (fun a => !a.ty.stores || (a.D ++ a.B).all (canKeep stores a.B))
+  then
+    let from_ := (args.zipIdx.filter fun a => F.src.contains a.2).map (·.1)
+    some ⟨F.ret, ofVal F.ret (⟨.stat, true⟩ :: from_.flatMap fun a => a.D ++ a.B), from_.flatMap (·.ls), A'⟩
+  else none
+
+/-! ## Expressions -/
+
+def exp (strict : Bool) (stores : Nat → Bool) (P : Prog) (A : Ctx) : Exp → Option Given
+  | .lit t n => match t with
+    | .int s b => if InRange s b n then some ⟨t, [], [], A⟩ else none
+    | .bool => if n = 0 ∨ n = 1 then some ⟨t, [], [], A⟩ else none
+    | _ => none
+  | .unit => some ⟨.unit, [], [], A⟩
+  | .ask t => match t with
+    | .int .. => some ⟨t, [], [], A⟩
+    | _ => none
+  | .start t => if t.starts then some ⟨t, [], [], A⟩ else none
+  | .op s b o x y => do
+    let t ← tyAt A x
+    let u ← tyAt A y
+    let A := nums strict A [x, y]
+    let r : Ty := if o.isCmp then .bool else .int s b
+    if t = .int s b ∧ (u = t ∨ u = .int false 8 ∧ (o = .shl ∨ o = .shr)) then some ⟨r, [], [], A⟩
+    else if t = .bool ∧ u = .bool ∧ (o = .eq ∨ o = .ne) then some ⟨r, [], [], A⟩
+    else none
+  | .conv t x => do
+    let u ← tyAt A x
+    match u, t with
+    | .int .., .int .. | .bool, .int .. => some ⟨t, [], [], nums strict A [x]⟩
+    | _, _ => none
+  | .get p => do
+    match p with
+    | .var x => take strict A x
+    | _ => do
+      let i ← place P A p
+      let rs ← valueOf A i
+      let ls := if i.ty.plain then [] else loansAt A i.rs
+      if i.ty.copy || i.w && !strict then some ⟨i.ty, rs, ls, touch strict (nums strict A p.nums) i.x i.way false true⟩ else
+      -- A field of a variable: then the rest of it is gone too.
+      match i.x with
+      | some x => if i.w && i.way.all Step.isFld then some ⟨i.ty, rs, ls, setSt (touch strict A i.x i.way true true) x .empty⟩ else none
+      | none => none
+  | .swap p x => do
+    let g ← take strict A x
+    let i ← place P g.A p
+    let rs ← valueOf g.A i
+    let ls := if i.ty.plain then [] else loansAt g.A i.rs
+    let A ← put strict stores (nums strict g.A p.nums) i p g true
+    some ⟨i.ty, rs, ls, A⟩
+  | .lend m p => do
+    let i ← place P A p
+    if m && !i.w then none else
+    some ⟨.ref m i.ty, ofVal (.ref m i.ty) i.rs, loanOf i m, touch strict (nums strict A p.nums) i.x i.way m true⟩
+  | .cutA m p n lo hi => do
+    let i ← place P A p
+    if m && !i.w || !isInt A lo || !isInt A hi then none else
+    match i.ty with
+    | .arr k t => if k = n ∧ n < 2 ^ sizeBits then some ⟨.slice m t, ofVal (.slice m t) i.rs, loanOf i m, touch strict (nums strict A (p.nums ++ [lo, hi])) i.x i.way m true⟩ else none
+    | _ => none
+  | .cutS m p lo hi => do
+    let i ← sliceAt P A p
+    if m && !i.w || !isInt A lo || !isInt A hi then none else
+    some ⟨.slice m i.ty, ofVal (.slice m i.ty) i.rs, loanOf i m, touch strict (nums strict A (p.nums ++ [lo, hi])) i.x i.way m true⟩
+  | .len p => do
+    let i ← place P A p
+    match i.ty with
+    | .slice .. => if filled A i.rs then some ⟨.int false sizeBits, [], [], touch strict (nums strict A p.nums) i.x i.way false false⟩ else none
+    | _ => none
+  | .mk x y => do
+    let a ← take strict A x
+    let b ← take strict a.A y
+    some ⟨.pair a.ty b.ty, ofVal (.pair a.ty b.ty) (a.rs ++ b.rs), a.ls ++ b.ls, b.A⟩
+  | .call f xs => do
+    let F ← P.fns[f]?
+    let (l, A) ← takes strict A xs
+    callOf stores A F l
+where
+  loanOf (i : PI) (m : Bool) : List Loan :=
+    (match i.x with | some x => if i.free then [] else [⟨x, i.way, m⟩] | none => []) ++ i.ls
+  sliceAt (P : Prog) (A : Ctx) (p : Place) : Option PI := do
+    let i ← place P A p
+    match i.ty with
+    | .slice m t => do
+      let rs ← conts A i.rs
+      some ⟨t, ofPlace t rs, i.w && m, i.x, i.way ++ [.deref], i.ls ++ loansAt A i.rs, i.free || !m⟩
+    | _ => none
+
+/-! ## Statements -/
+
+/-- What is known at each way out; `none`: nothing gets there. -/
+structure Out where
+  next : Option Ctx
+  brk : Option Ctx := none
+  cont : Option Ctx := none
+
+def popSt (k : Nat) : St → St
+  | .has rs ls => if rs.any (·.at_ == .loc k) then .gone else .has rs (ls.filter (·.x != k))
+  | s => s
+
+/-- The last variable ends: who looks at it is gone. -/
+def pop (A : Ctx) : Ctx := (A.take (A.length - 1)).map fun p => (p.1, popSt (A.length - 1) p.2)
+
+def joinSt : St → St → St
+  | .empty, _ | _, .empty => .empty
+  | .gone, _ | _, .gone => .gone
+  | .has a k, .has b l => .has (union b a) (k ++ l.filter (!k.contains ·))
+
+def joinCtx (A B : Ctx) : Ctx := List.zipWith (fun a b => (a.1, joinSt a.2 b.2)) A B
+
+def joinO : Option Ctx → Option Ctx → Option Ctx
+  | none, b => b
+  | a, none => a
+  | some a, some b => some (joinCtx a b)
+
+/-- What the second knows is right wherever the first is. -/
+def leSt : St → St → Bool
+  | _, .empty => true
+  | .empty, _ => false
+  | _, .gone => true
+  | .gone, _ => false
+  | .has a k, .has b l => sub a b && k.all (l.contains ·)
+
+def leCtx : Ctx → Ctx → Bool
+  | [], [] => true
+  | a :: A, b :: B => a.1 == b.1 && leSt a.2 b.2 && leCtx A B
+  | _, _ => false
+
+def leO (a : Option Ctx) (B : Ctx) : Bool := match a with | none => true | some A => leCtx A B
+
+/-- Whoever comes by the first way finds right what the second says. -/
+def covers (a b : Option Ctx) : Bool :=
+  match a, b with
+  | none, _ => true
+  | some A, some B => leCtx A B
+  | some _, none => false
+
+/-- Two ways that meet. That what comes out is right for both is asked, not taken from how it is made. -/
+def Out.join (a b : Out) (next : Option Ctx) : Option Out :=
+  let r : Out := ⟨next, joinO a.brk b.brk, joinO a.cont b.cont⟩
+  if covers a.brk r.brk && covers b.brk r.brk && covers a.cont r.cont && covers b.cont r.cont then some r else none
+
+/-- What holds at the head of a loop in every turn. -/
+def turns (body : Ctx → Option Out) : Nat → Ctx → Option (Ctx × Out)
+  | 0, _ => none
+  | n + 1, I => do
+    let o ← body I
+    if leO o.next I && leO o.cont I then some (I, o) else
+    match joinO (some I) (joinO o.next o.cont) with
+    | some J => turns body n J
+    | none => none
+
+/-- Parameter `p` leads to where references can be put. -/
+def Fn.stores (F : Fn) (p : Nat) : Bool := ((F.params[p]?).map Ty.stores).getD false
+
+def stmt (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) : Stmt → Option Out
+  | .skip => some ⟨some A, none, none⟩
+  | .seq a b => do
+    let o ← stmt strict P F A a
+    match o.next with
+    | none => some o
+    | some B => do
+      let q ← stmt strict P F B b
+      o.join q q.next
+  | .decl t b => do
+    let o ← stmt strict P F (A ++ [(t, .empty)]) b
+    some ⟨o.next.map pop, o.brk.map pop, o.cont.map pop⟩
+  | .set p e => do
+    let g ← exp strict F.stores P A e
+    let i ← place P g.A p
+    let A ← put strict F.stores (nums strict g.A p.nums) i p g false
+    some ⟨some A, none, none⟩
+  | .ite x a b => do
+    if tyAt A x ≠ some .bool then none else
+    let A := nums strict A [x]
+    let o ← stmt strict P F A a
+    let q ← stmt strict P F A b
+    let n := joinO o.next q.next
+    if covers o.next n && covers q.next n then o.join q n else none
+  | .loop b => do
+    let (I, o) ← turns (fun I => stmt strict P F I b) 64 A
+    if leCtx A I then some ⟨o.brk, none, none⟩ else none
+  | .brk => some ⟨none, some A, none⟩
+  | .cont => some ⟨none, none, some A⟩
+  | .ret x => do
+    let g ← take strict A x
+    if g.ty = F.ret ∧ g.rs.all (fun r => match r.at_ with | .par p | .past p => F.src.contains p | .stat => true | .loc _ => false) then some ⟨none, none, none⟩ else none
+  | .stop => some ⟨none, none, none⟩
+
+/-! ## The program -/
+
+/-- What a function starts with. -/
+def Fn.start (F : Fn) : Ctx := F.params.mapIdx fun i t => (t, .has (ofVal t [⟨.par i, true⟩]) [])
+
+/-- Nothing else lies there when a function without a result ends by itself. -/
+def fnOk (strict : Bool) (P : Prog) (F : Fn) : Bool :=
+  match stmt strict P F F.start F.body with
+  | some o => o.brk.isNone && o.cont.isNone && (o.next.isNone || F.ret == .unit)
+  | none => false
+
+def Ty.sub : Ty → List Bool → Option Ty
+  | t, [] => some t
+  | .pair a _, false :: w => a.sub w
+  | .pair _ b, true :: w => b.sub w
+  | .arr (_ + 1) t, false :: w => t.sub w
+  | .arr (n + 1) t, true :: w => (Ty.arr n t).sub w
+  | _, _ :: _ => none
+
+/-- A first value of a global variable. -/
+def initOk (P : Prog) : Ty → Val → Bool
+  | .int s b, .num n => InRange s b n
+  | .bool, .num n => n = 0 ∨ n = 1
+  | .unit, .unit | .arr 0 _, .unit => true
+  | .pair s t, .pair a b => initOk P s a && initOk P t b
+  | .arr (n + 1) t, .pair a b => initOk P t a && initOk P (.arr n t) b
+  | .ref m t, .ref m' a => m == m' &&  match P.globs[a.obj]? with | some G => G.ty.sub a.way == some t | none => false
+  | .slice .., .nil => true
+  | .slice m t, .slice m' a n => m == m' && match P.globs[a.obj]? with
+    | some G => match G.ty.sub a.way with | some (.arr k u) => u = t ∧ n ≤ k ∧ n < 2 ^ sizeBits | _ => false
+    | none => false
+  | _, _ => false
+
+def Prog.takenBy (P : Prog) (strict : Bool) : Bool :=
+  P.globs.all (fun G => initOk P G.ty G.init) && P.fns.all (fnOk strict P)
+    && match P.fns[P.main]? with | some F => F.params.isEmpty | none => false
+
+/-- The rules take the program. -/
+def Prog.taken (P : Prog) : Bool := P.takenBy true
+
+end KuCore

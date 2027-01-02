@@ -1,0 +1,98 @@
+import KuCore.Judge
+import KuCore.Run
+/-! Reads the programs that `examples/tocore.py` writes, and says of each what the rules and the machine say. No proof uses it. -/
+namespace KuCore
+inductive S | w (s : String) | l (xs : List S)
+  deriving Inhabited
+abbrev R := Except String
+partial def many (acc : List S) : List String → List S × List String
+  | [] => (acc.reverse, [])
+  | ")" :: r | "]" :: r => (acc.reverse, r)
+  | "(" :: r | "[" :: r => let (x, r) := many [] r; many (.l x :: acc) r
+  | t :: r => many (.w t :: acc) r
+def nat : S → R Nat | .w s => (match s.toNat? with | some n => .ok n | _ => .error s) | _ => .error "nat"
+def int : S → R Int | .w s => (match s.toInt? with | some n => .ok n | _ => .error s) | _ => .error "int"
+def flag (s : S) : R Bool := return (← nat s) != 0
+partial def ty : S → R Ty
+  | .l (.w "int" :: s :: b :: _) => return .int (← flag s) (← nat b)
+  | .l [.w "bool"] => .ok .bool | .l [.w "unit"] => .ok .unit
+  | .l [.w "pair", a, b] => return .pair (← ty a) (← ty b)
+  | .l [.w "arr", n, t] => return .arr (← nat n) (← ty t)
+  | .l [.w "ref", m, t] => return .ref (← flag m) (← ty t)
+  | .l [.w "slice", m, t] => return .slice (← flag m) (← ty t)
+  | _ => .error "type"
+partial def value : S → R Val
+  | .l [.w "num", n] => return .num (← int n) | .l [.w "unit"] => .ok .unit | .l [.w "nil"] => .ok .nil
+  | .l [.w "pair", a, b] => return .pair (← value a) (← value b)
+  | .l [.w "many", n, v] => do let v ← value v; return (← nat n).fold (fun _ _ r => Val.pair v r) .unit
+  | _ => .error "value"
+def op : S → R Op
+  | .w "add" => .ok .add | .w "sub" => .ok .sub | .w "mul" => .ok .mul | .w "div" => .ok .div | .w "mod" => .ok .mod | .w "and" => .ok .and
+  | .w "or" => .ok .or | .w "xor" => .ok .xor | .w "shl" => .ok .shl | .w "shr" => .ok .shr | .w "eq" => .ok .eq | .w "ne" => .ok .ne
+  | .w "lt" => .ok .lt | .w "le" => .ok .le | .w "gt" => .ok .gt | .w "ge" => .ok .ge | _ => .error "op"
+partial def plc : S → R Place
+  | .l [.w "var", x] => return .var (← nat x) | .l [.w "glob", x] => return .glob (← nat x)
+  | .l [.w "fld", p, b] => return .fld (← plc p) (← flag b) | .l [.w "idx", p, n, x] => return .idx (← plc p) (← nat n) (← nat x)
+  | .l [.w "deref", p] => return .deref (← plc p) | .l [.w "at", p, x] => return .at (← plc p) (← nat x)
+  | _ => .error "place"
+def xp : S → R Exp
+  | .l [.w "lit", t, n] => return .lit (← ty t) (← int n) | .l [.w "unit"] => .ok .unit | .l [.w "ask", t] => return .ask (← ty t) | .l [.w "start", t] => return .start (← ty t)
+  | .l [.w "op", s, b, o, x, y] => return .op (← flag s) (← nat b) (← op o) (← nat x) (← nat y)
+  | .l [.w "conv", t, x] => return .conv (← ty t) (← nat x) | .l [.w "get", p] => return .get (← plc p) | .l [.w "swap", p, x] => return .swap (← plc p) (← nat x)
+  | .l [.w "lend", m, p] => return .lend (← flag m) (← plc p)
+  | .l [.w "cutA", m, p, n, l, h] => return .cutA (← flag m) (← plc p) (← nat n) (← nat l) (← nat h)
+  | .l [.w "cutS", m, p, l, h] => return .cutS (← flag m) (← plc p) (← nat l) (← nat h)
+  | .l [.w "len", p] => return .len (← plc p) | .l [.w "mk", x, y] => return .mk (← nat x) (← nat y)
+  | .l [.w "call", f, .l xs] => return .call (← nat f) (← xs.mapM nat)
+  | _ => .error "expression"
+partial def st : S → R Stmt
+  | .l [.w "skip"] => .ok .skip | .l [.w "seq", a, b] => return .seq (← st a) (← st b) | .l [.w "decl", t, b] => return .decl (← ty t) (← st b)
+  | .l [.w "set", p, e] => return .set (← plc p) (← xp e) | .l [.w "ite", x, a, b] => return .ite (← nat x) (← st a) (← st b) | .l [.w "loop", b] => return .loop (← st b)
+  | .l [.w "brk"] => .ok .brk | .l [.w "cont"] => .ok .cont | .l [.w "ret", x] => return .ret (← nat x) | .l [.w "stop"] => .ok .stop
+  | _ => .error "statement"
+def prog : S → R Prog
+  | .l [.w "prog", .l gs, .l fs, m] => return ⟨← gs.mapM fun | .l [.w "glob", t, m, v] => return ⟨← ty t, ← flag m, ← value v⟩ | _ => .error "global",
+      ← fs.mapM fun | .l [.w "fn", .l ps, r, .l src, b] => return ⟨← ps.mapM ty, ← ty r, ← src.mapM nat, ← st b⟩ | _ => .error "function", ← nat m⟩
+  | _ => .error "program"
+def readProg (s : String) : R Prog := match (many [] ((s.splitOn " ").filter (· ≠ ""))).1 with | [x] => prog x | _ => .error "one program"
+/-- The first statement that the rules refuse, and what is known there. -/
+partial def why (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) (s : Stmt) : Option (Stmt × Ctx) :=
+  if (stmt strict P F A s).isSome then none else
+  match s with
+  | .seq a b => match stmt strict P F A a with
+    | none => why strict P F A a
+    | some o => o.next.bind fun B => why strict P F B b
+  | .decl t b => why strict P F (A ++ [(t, .empty)]) b
+  | .ite x a b => (if tyAt A x = some .bool then (why strict P F (nums strict A [x]) a).orElse fun _ => why strict P F (nums strict A [x]) b else none).orElse fun _ => some (.ite x .skip .skip, A)
+  | .loop b => (why strict P F A b).orElse fun _ =>
+      -- The state that the turns come to.
+      let rec go : Nat → Ctx → Option (Stmt × Ctx)
+        | 0, I => some (.loop .skip, I)
+        | n + 1, I => match stmt strict P F I b with
+          | none => why strict P F I b
+          | some o => match joinO (some I) (joinO o.next o.cont) with | some J => go n J | none => none
+      go 64 A
+  | s => some (s, A)
+def whyFn (strict : Bool) (P : Prog) (F : Fn) : String := match why strict P F F.start F.body with
+  | some (s, A) => (toString (repr s) ++ " WITH " ++ toString (repr A)).replace "\n" " " |>.replace "KuCore." ""
+  | none => "its end"
+end KuCore
+open KuCore
+def main (args : List String) : IO Unit := do
+  let h ← IO.FS.Handle.mk args[0]! .read
+  repeat do
+    let l ← h.getLine
+    if l.isEmpty then break
+    match (l.trimAsciiEnd.toString.splitOn "\t") with
+    | [n, w, said, p] =>
+      if p.startsWith "outside" then IO.println s!"{n}\t{w}\t{said.take 60}\t{p}" else
+      match readProg p with
+      | .error e => IO.println s!"{n}\t{w}\t{said.take 60}\tunread {e}"
+      | .ok P =>
+        let a := P.takenBy true; let b := P.takenBy false
+        let bad := (P.fns.zipIdx.filter fun f => !fnOk true P f.1).map (·.2)
+        let r := if !a && !b then "-" else match P.run (fun n => (n * 7919 : Nat) % 23) 3000 with | .ok .. => "done" | .stop => "stop" | .broken => "BROKEN" | .fuel => "fuel"
+        if args.length > 1 then
+          for (f, i) in P.fns.zipIdx do if !fnOk true P f then IO.println s!"   fn {i}: {whyFn true P f}"
+        IO.println s!"{n}\t{w}\t{said.take 60}\t{if a then "takes" else s!"refuses {bad}"}\t{if b then "takes" else "refuses"}\t{r}"
+    | l => IO.println s!"? {l.length}"
