@@ -1,0 +1,57 @@
+// tm PROGRAM [ARGUMENT...]: runs it, and then says how long that took, and how long the processor
+// worked for it in the program itself and in the system. That goes to the messages and not to what the
+// program has written. It gives what the program gives.
+use os
+use proc
+
+const SYS_GETTIMEOFDAY: u16 = 116
+const SYS_GETRUSAGE: u16 = 117
+struct Time { s: u32, us: u32 }
+
+fn now() -> Time {
+    var t = Time(0, 0)
+    let _ = unsafe { os.sys(SYS_GETTIMEOFDAY, (&t) as usize, 0, 0) }
+    return t
+}
+fn say(text: []u8) {
+    let e = os.stderr()
+    let _ = os.write(&e, text)
+}
+fn tell(name: []u8, s: u32, us: u32) {
+    let h = us / 10000
+    var line: [32]u8
+    say(format(&mut line, "{name} {s}.{h / 10}{h % 10}"))
+}
+fn main(args: [][]u8) -> u8 {
+    if args.len < 2 {
+        say("tm PROGRAM [ARGUMENT...]\n")
+        return 2
+    }
+    let from = now()
+    let Ok(c) = proc.start(args[1..]) else {
+        say("that does not start\n")
+        return 2
+    }
+    let e = proc.wait(c)
+    let to = now()
+    var s = to.s - from.s
+    var us = to.us
+    if us < from.us {
+        s -= 1
+        us += 1000000
+    }
+    us -= from.us
+    var u: [18]u32
+    for i in 0..18 { u[i] = 0 }
+    // What the programs that were started and have ended have used.
+    let _ = unsafe { os.sys(SYS_GETRUSAGE, ~0, (&u) as usize, 0) }
+    tell("[real", s, us)
+    tell(" user", u[0], u[1])
+    tell(" sys", u[2], u[3])
+    say("]\n")
+    if e.signal != 0 {
+        say("ended by a signal\n")
+        return 128 + e.signal
+    }
+    return e.code
+}
