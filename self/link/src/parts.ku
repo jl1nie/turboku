@@ -125,8 +125,7 @@ pub fn look_at(i: u8, base: u16, main: u16) -> bool {
     let m = mem.mark()
     let from = body(i)
     let n = length(i)
-    stack.begin(base + u16(i), n)
-    for (j, c) in data[from..from + usize(n)].enumerate() { stack.code[j] = c }
+    stack.begin(base + u16(i), data[from..from + usize(n)])
     var r = parts[i] + 4
     var uses = false
     while r != from {

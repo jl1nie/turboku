@@ -2,10 +2,13 @@
 //! itself pays nothing for that. The machines that run programs here look at every instruction whether
 //! the stack is still where it may be, with room for an interrupt.
 use ku::codegen::{Inline, Options};
-use ku::fuzix::World;
+use ku::fuzix::{Disk, World};
+use ku::link::Image;
 use ku::project::{self, Target};
 use ku::stack::{self, Hits};
 use ku::{compile_for, text};
+use std::collections::BTreeMap;
+use std::path::Path;
 #[path = "common/all.rs"]
 mod all;
 
@@ -20,6 +23,67 @@ fn run(src: &str, o: &Options, t: &'static Target) -> Result<String, String> {
     }
     ku::run::machine(&i, 30_000_000).map(|e| String::from_utf8_lossy(&e.0).into())
 }
+/// The version written in ku: its stages and what they need. KU_KIT says where they are already.
+fn kit() -> &'static BTreeMap<String, Vec<u8>> {
+    static KIT: std::sync::OnceLock<BTreeMap<String, Vec<u8>>> = std::sync::OnceLock::new();
+    fn add(d: &mut BTreeMap<String, Vec<u8>>, p: &Path, n: &str) {
+        for e in std::fs::read_dir(p).unwrap() {
+            let e = e.unwrap();
+            let to = format!("{n}/{}", e.file_name().to_str().unwrap());
+            if e.path().is_dir() { add(d, &e.path(), &to) } else { d.insert(to, std::fs::read(e.path()).unwrap()); }
+        }
+    }
+    KIT.get_or_init(|| {
+        let given = std::env::var("KU_KIT");
+        let at = given.as_ref().map_or_else(|_| std::env::temp_dir().join(format!("ku-stack-{}", std::process::id())), |k| k.into());
+        if given.is_err() { ku::kit(&at).unwrap() }
+        let mut d = BTreeMap::new();
+        add(&mut d, &at, "kit");
+        if given.is_err() { std::fs::remove_dir_all(&at).unwrap() }
+        d
+    })
+}
+/// What that makes of a program, or says.
+fn in_ku(src: &str, level: u64, t: &Target) -> Result<Image, String> {
+    let mut d = kit().clone();
+    d.insert("x.ku".into(), src.into());
+    let mut w = World::new(Disk::Memory(d), b"");
+    let e = w.run(&Image::fuzix(kit()["kit/ku"].clone()), None, &["ku", &format!("-O{level}"), "-t", t.name, "-L", "kit", "x.ku"], 2_000_000_000)?;
+    let said = String::from_utf8_lossy(&e.said).into_owned();
+    if e.b != 0 { return Err(said) }
+    let Disk::Memory(mut d) = w.disk else { unreachable!() };
+    if t.name == "fuzix" { return Ok(Image::fuzix(d.remove("x").unwrap())) }
+    let mut i = Image::board(d.remove("x.bin").unwrap());
+    i.bss.1 = u16::from_str_radix(said.split("memory up to ").nth(1).unwrap().get(..4).unwrap(), 16).unwrap() - i.bss.0;
+    Ok(i)
+}
+fn run_it(i: &Image, t: &Target, most: u64) -> Result<String, String> {
+    if t.name == "fuzix" { return World::default().run(i, None, &["x"], most).map(|e| String::from_utf8_lossy(&e.said).into()) }
+    ku::run::machine(i, most).map(|e| String::from_utf8_lossy(&e.0).into())
+}
+/// What the version in ku makes stops in time as well.
+#[test]
+fn what_is_made_by_the_one_in_ku() {
+    all::each(ROUNDS.iter().flat_map(|r| ["fuzix", "multicomp"].map(|t| (r, t))).flat_map(|(r, t)| [0, 2].map(|l| (r, t, l))), |(r, t, l)| {
+        let src = |n: u16| format!("use con\nvar before: [40]u8\n{}\nfn main() {{ con.putn(f({n}))\n for b in &before {{ if b.* != 0 {{ con.write(\"broken\") }} }} }}\n", r.1);
+        let t = target(t);
+        for (n, want) in [(100, "7"), (60000, "stack overflow\n")] {
+            assert_eq!(run_it(&in_ku(&src(n), l, t).unwrap_or_else(|e| panic!("{}: {e}", r.0)), t, 30_000_000), Ok(want.into()), "{} for {}, -O{l}", r.0, t.name)
+        }
+    });
+    let (n, first) = (number("KU_STACKS", 400) / 8, number("KU_SEED", 1));
+    let ends = std::sync::Mutex::new(BTreeMap::<&str, u32>::new());
+    all::each(first..first + n, |k| {
+        let src = program(k);
+        let t = target(if k % 3 == 0 { "multicomp" } else { "fuzix" });
+        let i = in_ku(&src, k % 2 * 2, t).unwrap_or_else(|e| panic!("seed {k}: {e}\n{src}"));
+        let end = run_it(&i, t, 3_000_000).unwrap_or_else(|e| e);
+        let what = ["no end", "stack overflow", "done"].into_iter().find(|w| end.contains(*w)).unwrap_or_else(|| panic!("seed {k}: {end}\n{src}"));
+        *ends.lock().unwrap().entry(what).or_default() += 1
+    });
+    eprintln!("{:?}", ends.lock().unwrap());
+}
+fn number(n: &str, d: u64) -> u64 { std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(d) }
 const ROUNDS: &[(&str, &str)] = &[
     ("itself, with an array", "fn f(n: u16) -> u16 { var a: [20]u8\n a[usize(n) % 20] = u8(n)\n if n == 0 { return 7 }\n return f(n - 1) + u16(a[usize(n) % 20] & 0) }"),
     ("itself twice", "fn g(n: u16, k: u16) -> u16 { if n == 0 { return k }\n return g(n - 1, k + 1) - g(0, 1) }\nfn f(n: u16) -> u16 { return g(n, 7) }"),
@@ -41,25 +105,26 @@ fn it_stops_in_time() {
 /// Its memory grows while it runs, and is taken by functions that are deep in others.
 #[test]
 fn memory_in_use_is_left_alone() {
+    for o in OPTIONS { memory(|s, t| run(s, &o(), t)) }
+    for l in [0, 2] { memory(|s, t| run_it(&in_ku(s, l, t)?, t, 30_000_000)) }
+}
+fn memory(run: impl Fn(&str, &'static Target) -> Result<String, String>) {
     let deep = "fn f(n: u16) -> u16 { var a: [20]u8\n a[usize(n) % 20] = u8(n)\n if n == 0 { return 7 }\n return f(n - 1) + u16(a[usize(n) % 20] & 0) }\n";
     let all_of = format!("use con\nuse os\n{deep}fn main() {{ let m = os.memory(KEEP)\n for x in &mut m[..] {{ x.* = 9 }}\n con.putn(f(DEEP))\n for x in m {{ if x != 9 {{ con.write(\"broken\") }} }} }}\n");
     // Without rounds all that the stack needs stays free, however little was asked for.
     let wide = "use con\nuse os\nfn g(n: u8) -> u8 { var a: [900]u8\n for x in &mut a { x.* = n }\n return a[usize(n)] }\nfn main() { let m = os.memory(600)\n for x in &mut m[..] { x.* = 9 }\n con.putn(u16(g(7)))\n for x in m { if x != 9 { con.write(\"broken\") } } }\n";
     let nodes = |to: &str, n: u16| format!("use con\nuse arena\nvar room: arena.Arena\nstruct N {{ v: u16, next: Option<Shared<N>> }} new unsafe take\nunsafe fn take(n: usize) -> *u8 {{ return arena.take(&mut room, n) }}\nfn f(n: u16, last: Option<Shared<N>>) -> u16 {{ if n == 0 {{ return 7 }}\n let p = new N(n, last)\n let k = f(n - 1, Some(p))\n if p.v != n {{ con.write(\"broken\") }}\n return k }}\nfn main() {{ {to}\n con.putn(f({n}, None)) }}\n");
-    for o in OPTIONS {
-        let o = o();
-        let t = target("fuzix");
-        for (keep, n, want) in [("3000", "60", "7"), ("3000", "5000", "stack overflow\n"), ("600", "2", "7"), ("600", "5000", "stack overflow\n")] {
-            assert_eq!(run(&all_of.replace("KEEP", keep).replace("DEEP", n), &o, t), Ok(want.into()), "{keep} {n}");
-        }
-        assert_eq!(run(wide, &o, t), Ok("7".into()));
-        for t in ["fuzix", "multicomp"] {
-            assert_eq!(run(&nodes("arena.start(&mut room, 30000)", 50), &o, target(t)), Ok("7".into()), "{t}");
-            assert_eq!(run(&nodes("arena.start(&mut room, 30000)", 60000), &o, target(t)), Ok("stack overflow\n".into()), "{t}");
-            // Both come nearer to each other.
-            let end = run(&format!("use con\nuse heap\nvar c: u16\nfn f(n: u16) {{ let p = heap.more(20) as *u8\n for i in 0..20 {{ unsafe {{ p[i] = 9 }} }}\n c += 1\n if n != 0 {{ f(n - 1) }}\n for i in 0..20 {{ if unsafe {{ p[i] }} != 9 {{ con.write(\"broken\") }} }} }}\nfn main() {{ f(60)\n con.putn(c)\n f(60000) }}\n"), &o, target(t));
-            assert!(matches!(end.as_deref(), Ok("61stack overflow\n" | "61out of memory\n")), "{t}: {end:?}");
-        }
+    let t = target("fuzix");
+    for (keep, n, want) in [("3000", "60", "7"), ("3000", "5000", "stack overflow\n"), ("600", "2", "7"), ("600", "5000", "stack overflow\n")] {
+        assert_eq!(run(&all_of.replace("KEEP", keep).replace("DEEP", n), t), Ok(want.into()), "{keep} {n}");
+    }
+    assert_eq!(run(wide, t), Ok("7".into()));
+    for t in ["fuzix", "multicomp"] {
+        assert_eq!(run(&nodes("arena.start(&mut room, 30000)", 50), target(t)), Ok("7".into()), "{t}");
+        assert_eq!(run(&nodes("arena.start(&mut room, 30000)", 60000), target(t)), Ok("stack overflow\n".into()), "{t}");
+        // Both come nearer to each other.
+        let end = run(&format!("use con\nuse heap\nvar c: u16\nfn f(n: u16) {{ let p = heap.more(20) as *u8\n for i in 0..20 {{ unsafe {{ p[i] = 9 }} }}\n c += 1\n if n != 0 {{ f(n - 1) }}\n for i in 0..20 {{ if unsafe {{ p[i] }} != 9 {{ con.write(\"broken\") }} }} }}\nfn main() {{ f(60)\n con.putn(c)\n f(60000) }}\n"), target(t));
+        assert!(matches!(end.as_deref(), Ok("61stack overflow\n" | "61out of memory\n")), "{t}: {end:?}");
     }
 }
 /// Nothing is put in where it is not needed: no function comes back to itself with more on the stack.
@@ -86,11 +151,21 @@ fn from_the_start() {
     // Long arguments take it away.
     let i = compile_for(&src(40000, 16300), &Options::default(), target("fuzix")).unwrap();
     assert!(i.syms.contains_key("over."));
-    let mut w = World::default();
+    // The one in ku says the same.
+    for l in [0, 2] {
+        for (room, deep, t) in [(40000, 20000, "fuzix"), (41000, 20000, "multicomp")] { assert!(in_ku(&src(room, deep), l, target(t)).err().unwrap().contains("too much memory")) }
+        assert_eq!(run_it(&in_ku(&src(40000, 15000), l, target("fuzix")).unwrap(), target("fuzix"), 30_000_000), Ok("7".into()));
+    }
     let long = "a".repeat(60);
-    let args: Vec<&str> = std::iter::repeat_n(long.as_str(), 8).collect();
-    let e = w.run(&i, None, &args, 30_000_000).unwrap();
-    assert!((e.b, e.said.as_slice()) == (0, b"7") || (e.b, e.said.as_slice()) == (255, b"stack overflow\n"), "{} {:?}", e.b, String::from_utf8_lossy(&e.said));
+    for (k, i) in [i, in_ku(&src(40000, 16000), 0, target("fuzix")).unwrap(), in_ku(&src(40000, 16300), 2, target("fuzix")).unwrap()].iter().enumerate() {
+        let mut ends = [0; 2];
+        for n in 1..25 {
+            let args: Vec<&str> = std::iter::repeat_n(long.as_str(), n).collect();
+            let e = World::default().run(i, None, &args, 30_000_000).unwrap();
+            ends[match (e.b, e.said.as_slice()) { (0, b"7") => 0, (255, b"stack overflow\n") => 1, _ => panic!("{k}: {} {:?}", e.b, String::from_utf8_lossy(&e.said)) }] += 1
+        }
+        assert!(ends[1] > 0, "{k}: {ends:?}")
+    }
 }
 /// Interrupts have their own place below everything, also one in the other.
 #[test]
@@ -117,8 +192,7 @@ fn room_for_interrupts() {
 /// they need without rounds is never less than what they use.
 #[test]
 fn by_chance() {
-    let env = |n: &str, d: u64| std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
-    let (n, first) = (env("KU_STACKS", 400), env("KU_SEED", 1));
+    let (n, first) = (number("KU_STACKS", 400), number("KU_SEED", 1));
     let next = std::sync::atomic::AtomicU64::new(first);
     let ends = std::sync::Mutex::new(std::collections::BTreeMap::<String, u32>::new());
     std::thread::scope(|s| for _ in 0..4 {

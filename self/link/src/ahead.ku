@@ -104,14 +104,20 @@ pub fn look(base: u16, others: u16) {
         if y.kind == 'X' { stack.same(base + i, others + y.place) }
         if y.kind != 'C' { continue }
         let m = mem.mark()
-        stack.begin(base + i, y.size)
+        let is = data[y.name] != 0
+        if !is && y.n == 0 { continue }
+        let code = mem.some(usize(y.size))
         files.go(&mut files.more, y.from)
-        for c in &mut stack.code { c.* = files.get(&mut files.more) }
-        for j in 0..usize(y.n) {
-            let r = y.refs + j * 4
-            stack.ref(number(r), base + number(r + 2))
+        files.into(&mut files.more, code)
+        if is { stack.begin(base + i, code) }
+        var r = y.refs
+        for j in 0..y.n {
+            let at = number(r)
+            let of = base + number(r + 2)
+            if is { stack.ref(at, of) } else if code[at] | code[at + 1] == 0 { stack.take(of) }
+            r += 4
         }
-        if data[y.name] != 0 { stack.look() } else { stack.look_at_data() }
+        if is { stack.look() }
     }
 }
 pub fn write(base: u16) {

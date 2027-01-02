@@ -79,13 +79,16 @@ var more_refs: bool
 fn piece(k: u8, sym: u16, from: u16, end: u16) {
     if k == 0 { return }
     let m = mem.mark()
-    stack.begin(sym, end - from)
-    for c in &mut stack.code { c.* = files.get(&mut files.code) }
+    let code = mem.some(usize(end - from))
+    files.into(&mut files.code, code)
+    if k == 'F' { stack.begin(sym, code) }
     while more_refs && next_ref < end {
-        stack.ref(next_ref - from, number_of(files.word(&mut files.refs)))
+        let at = next_ref - from
+        let of = number_of(files.word(&mut files.refs))
+        if k == 'F' { stack.ref(at, of) } else if code[at] | code[at + 1] == 0 { stack.take(of) }
         another()
     }
-    if k == 'F' { stack.look() } else { stack.look_at_data() }
+    if k == 'F' { stack.look() }
 }
 fn another() {
     files.over = false
@@ -261,8 +264,8 @@ fn lay(end: u16, variables: u16) -> u16 {
 }
 fn gates(last: u16) {
     var k: u8 = 0
-    for f in 0..stack.count {
-        if stack.gates[f] == 0 { continue }
+    for f in stack.all() {
+        if !stack.asks(f) { continue }
         if k == 0 {
             files.put(0x7e)
             files.word_to(parts.place[says])
