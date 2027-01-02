@@ -53,11 +53,12 @@ NitrOS-9のROMとディスクは、再配布の許可がはっきりしないの
 | 文書だけ | なし |
 | 型や借用の検査、誤りの文 | `--test rules`、`verify/fuzz/check.py`、Leanがあれば `verify/core/compare.sh`、`--test borrow`、`--test drops`、`--test selfhost what_the_spec_says`、`--test selfhost mistakes`、`--test compare verdicts` |
 | 範囲チェック | `--test ranges`、`--test selfhost ranges`、`--test compare indexes`、`no_way_to_an_element` |
-| Rust版の最適化、生成コード | `--test programs`、`--test fuzz`、`--test order`、`--test compare answers` |
+| Rust版の最適化、生成コード | `--test programs`、`--test stack`、`--test interrupts`、`--test fuzz`、`--test order`、`--test compare answers` |
 | ku版のステージ（`self/`） | `--test selfhost compiles_itself`、`--test selfhost what_is_too_large`、`--test stack`、`--test selfhost random`、`--test stages`、`--test compare` |
 | アセンブラ: `src/text.rs`、`src/parts.rs`、`self/asm`、`self/link` | `--test asm`、`--test fuzix`、`--test os9`、`--test selfhost functions_in_assembly`、`--test selfhost programs_for_the_bare_board` |
 | ライブラリ（`lib/`） | `--test collections`、`--test chains`、`--test nodes`、`--test marks`、`--test selfhost library` |
 | FUZIXとのやり取り、`src/fuzix.rs` | `--test fuzix`、`--test os9`、`--test samples` |
+| 割り込み、`multicomp` の始まりのコード | `--test interrupts`、`--test rules` |
 | `tku` | `--test tku` |
 | テストだけ | 変えたテスト |
 | リリース | 全部（`cargo test --release`） |
@@ -250,3 +251,4 @@ Leanのソースとその例は、[proofs/](../../proofs) にある。`cd proofs
 - 両方のコンパイラと規則の読み方が、同じように間違っている所
 - エミュレータと違う、実機の動き。実機で確かめたのは、[CONFORMANCE.md](CONFORMANCE.md) の20章に書いたことだけ
 - `unsafe` のファイルが約束を守っているか。書く人の責任になる
+- 自分の方法でSを動かすアセンブリの関数が、スタックの場所を残しているか

@@ -53,3 +53,4 @@ The numbers are given to topics and are the same as in the `SPEC.md` from before
 | 26. Checking views, and `unsafe` | ● |  |  | ● |  | ● |
 | 27. Range checks | ● |  |  | ● |  | ● |
 | 28. Nodes: `new` and `Shared` | ● |  |  | ● | ● | ● |
+| 29. Interrupts | ● | ● | ● |  | ● | ● |

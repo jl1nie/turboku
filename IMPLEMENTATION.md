@@ -249,6 +249,25 @@ The ku version decides whether to inline a small function by the size of its tre
 
 - Each `assert` adds, besides the condition, about 10 bytes and the string that names the place.
 
+### What the check of the stack costs
+
+`src/stack.rs` works on the finished instructions, after all optimization, so what each function has on the stack is counted exactly.
+
+1. It follows all ways through each function and notes the most on the stack, and how much there is at each call. A call of a function that is a value may go to every function whose address is used for anything but a call.
+2. Of the functions that come back to each other, it takes one after the other out until no round is left: first those that call themselves, then those that most ways go through. These are the ones that look. A jump with nothing on the stack (`tail`) is a loop and needs nothing.
+3. For each of them it adds up the most that is used until the next one looks. For `main` the same is compared with the memory there is. Only if arguments and environment of FUZIX may leave too little does `main` look once.
+
+| | Without | With |
+|---|---|---|
+| Programs without such functions (`sieve`, `crc`, `life`, `mandel`, `sort`, `chip8`) | | The same, byte for byte |
+| `hello` (has a `gcd` that calls itself) | 621 bytes | 700 bytes: 9 for the check, 70 for the text and `panic` |
+| `queens` | 4,555,043 cycles | 4,637,323 (+1.8%) |
+| `fib(22)`, which does nearly nothing but call | 2,867,876 cycles | 3,326,380 (+16%) |
+| The stages of the compiler in ku, made by the Rust version | 344,269 bytes | 347,000 (+0.8%) |
+| These, compiling `sieve` with `-O0` | 3.94 million cycles | 3.97 million (+0.8%) |
+
+If every function looked, the stages would be 7.8% larger and 12% slower.
+
 ## 22. The compiler written in ku
 
 It is in `self/`. To fit in 64KB with room to spare it is split into small programs (stages) that run one after another. Once compiled with the Rust version, it can rebuild itself from then on.

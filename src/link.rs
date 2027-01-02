@@ -78,14 +78,28 @@ pub fn reach(p: &Program, roots: &[String]) -> [Vec<bool>; 3] {
     on
 }
 pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
+    // What is started is also called by interrupts.
+    let main = start.roots.iter().any(|r| r == "main");
+    let roots: Vec<String> = start.roots.iter().chain(p.handlers.iter().filter(|_| main).map(|h| &h.1)).cloned().collect();
     let inlined;
     let p = if o.inline != codegen::Inline::Off {
-        inlined = crate::inline::program(p, &reach(p, start.roots)[0], start.roots, o);
+        inlined = crate::inline::program(p, &reach(p, &roots)[0], &roots, o);
         &inlined
     } else {
         p
     };
-    let [funcs, globals, strs] = reach(p, start.roots);
+    let [funcs, globals, strs] = reach(p, &roots);
+    // Those that an interrupt calls, in a program that is started.
+    let handler = |n: &str| p.handlers.iter().find(|h| h.1 == n).map(|h| h.0.as_str());
+    let has = |k: &str| p.handlers.iter().any(|h| h.0 == k);
+    // Lines for some programs only.
+    let lines = |text: &'static str| -> String {
+        text.lines().filter_map(|l| match l.split_once('?') {
+            Some((k @ ("irq" | "firq"), l)) => p.handlers.iter().find(|h| h.0 == k).map(|h| format!("{}\n", l.replace("HANDLER", &h.1))),
+            Some(("any", l)) => (!p.handlers.is_empty()).then(|| format!("{l}\n")),
+            _ => Some(format!("{l}\n")),
+        }).collect()
+    };
     let abis: Vec<_> = p.funcs.iter().map(codegen::abi).chain(p.sigs.iter().map(codegen::abi_of)).collect();
     let name = |s: &Sym| -> Sym {
         Sym::Name(match s {
@@ -98,7 +112,8 @@ pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
     };
     let org = o.org.unwrap_or(start.target.org);
     let main = p.funcs.iter().find(|f| f.name == "main");
-    let begin: Vec<&str> = start.code.lines().filter_map(|l| match l.split_once('?') {
+    let code = lines(start.code);
+    let begin: Vec<&str> = code.lines().filter_map(|l| match l.split_once('?') {
         Some(("args", l)) => main.is_some_and(|m| !m.params.is_empty()).then_some(l),
         Some(("code", l)) => main.is_some_and(|m| m.ret_w != 0).then_some(l),
         Some(("none", l)) => main.is_some_and(|m| m.ret_w == 0).then_some(l),
@@ -109,6 +124,9 @@ pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
     let mut names = Vec::new();
     for (n, f) in p.funcs.iter().enumerate().filter(|f| funcs[f.0]) {
         if let Some(t) = &f.text {
+            if f.name.starts_with(crate::modules::ATOMIC) {
+                continue;
+            }
             let bad = |e: String| Err(crate::Error { line: 0, msg: format!("the assembly text of {}: {e}", f.name), file: None, more: vec![], rule: None });
             let t = match text::function(t, &f.name) {
                 Ok(t) => t,
@@ -121,9 +139,18 @@ pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
         }
         let c = codegen::function(p, &abis, n, o);
         let ins = peephole::finish(&c, &|f| abis[f].args.iter().any(|a| a.1 == Pass::Stack));
+        let ins = if let Some(h) = handler(&f.name) { interrupt(ins, h, has("firq")) } else { ins };
         items.push(Item::Label(f.name.clone()));
         names.push(f.name.clone());
         for mut i in ins {
+            // So short that they stand where they are called.
+            if let ("bsr" | "jsr" | "tail", Arg::To(Sym::Func(g))) = (i.op, &i.arg)
+                && p.funcs[*g].name.starts_with(crate::modules::ATOMIC)
+            {
+                let back = i.op == "tail";
+                items.extend(text::parse(p.funcs[*g].text.as_ref().unwrap(), "atomic").unwrap().into_iter().filter(|x| back || !matches!(x, Item::Ins(i) if i.op == "rts")));
+                continue;
+            }
             if let Arg::To(Sym::Help(h)) = &i.arg
                 && !help.contains(h)
             {
@@ -149,7 +176,8 @@ pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
         }
     }
     // Routines that other routines call.
-    let text_of = |h: &str| if h == "panic." { start.target.panic } else { runtime::HELPERS.iter().find(|x| x.0 == h).unwrap().1 };
+    let panic = lines(start.target.panic);
+    let text_of = |h: &str| if h == "panic." { panic.as_str() } else { runtime::HELPERS.iter().find(|x| x.0 == h).unwrap().1 };
     let mut k = 0;
     while k < help.len() {
         let t = text_of(help[k]);
@@ -172,7 +200,9 @@ pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
     let used = || p.globals.iter().enumerate().filter(|g| globals[g.0]).map(|g| g.1);
     let values: Vec<&str> = used().flat_map(|g| g.init.iter().flatten()).filter_map(|d| if let Datum::Func(f) = d { Some(p.funcs[*f].name.as_str()) } else { None }).collect();
     let rest = used().map(|g| g.size as u32).sum::<u32>() + p.strs.iter().enumerate().filter(|s| strs[s.0]).map(|s| s.1.len() as u32 + 1).sum::<u32>();
-    let stack = crate::stack::guard(&mut items, &mut names, &values, &Default::default(), start.target, rest);
+    let hit = |k: &str| p.handlers.iter().filter(|_| main.is_some()).find(|h| h.0 == k).map(|h| h.1.as_str());
+    let hits = crate::stack::Hits { irq: hit("irq"), firq: hit("firq") };
+    let stack = crate::stack::guard(&mut items, &mut names, &values, &hits, &panic, start.target, rest);
     // Names with a dot at the end cannot be a program's own.
     names.push("const.".into());
     items.push(Item::Label("const.".into()));
@@ -231,6 +261,42 @@ pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
         syms: syms.into_iter().map(|(k, v)| (k, v as u16)).collect(),
         abis: p.funcs.iter().map(|f| f.name.clone()).zip(abis).collect(),
     })
+}
+/// A function that an interrupt calls goes back with `rti`. For an IRQ the processor has put all registers away, for a
+/// FIRQ only where it was and CC: the others that a function may change are put away here. An IRQ leaves a FIRQ on.
+fn interrupt(ins: Vec<Ins>, word: &str, firq: bool) -> Vec<Ins> {
+    const DX: u8 = 2 | 4 | 16;
+    let fast = word == "firq";
+    let mut out = vec![];
+    if fast {
+        out.push(Ins::new("pshs", Arg::Regs(DX)))
+    } else if firq {
+        out.push(Ins::new("orcc", Arg::Imm(0x40)))
+    }
+    for mut i in ins {
+        let ends = match (i.op, &i.arg) {
+            ("rts", _) => true,
+            ("puls", Arg::Regs(m)) if m & 128 != 0 => {
+                out.push(Ins { arg: Arg::Regs(m & 127), ..i.clone() });
+                true
+            }
+            ("tail", _) => {
+                i.op = "bsr";
+                out.push(i.clone());
+                true
+            }
+            _ => false,
+        };
+        if !ends {
+            out.push(i);
+            continue;
+        }
+        if fast {
+            out.push(Ins::new("puls", Arg::Regs(DX)))
+        }
+        out.push(Ins::new("rti", Arg::No))
+    }
+    out
 }
 impl Image {
     /// A finished FUZIX program, as its file has it.

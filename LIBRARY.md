@@ -111,7 +111,8 @@ match os.open("data", os.READ) {
 | `chmod(name, mode)` `mkdir(name, mode)` | Change permissions (`0x1ed` for a program), make a folder (usually `0x1ff`) |
 | `readdir(&d, &mut name)` | Open a folder with `open` and take out the names in it one at a time. `Result<[]u8, u8>`; an empty name is the end |
 | `sys(call, a, b, c)` | Any call of FUZIX by its number. An `unsafe fn`: addresses are handed over as numbers |
-| `memory(leave)` | Takes all the free memory, leaving that much for the stack. Nothing stops the program when the stack needs more: it writes over this memory |
+| `memory(leave)` | Takes all the free memory, leaving that much for the stack, or more if the program surely needs more. Functions that call themselves stop with `stack overflow` before they reach this memory: how deep they get depends on `leave` |
+| `need()` `floor(end)` | For who gets memory with `sys`: how much has to stay free below the stack here, and where the memory in use ends from now on, for functions that look at the stack. `memory` and `heap` do this themselves. `floor` is an `unsafe fn` |
 | `stdin()` `stdout()` `stderr()` | The three that are open from the start. `close` does not really close them |
 | `dup(&f)` `dup2(&f, &to)` | Hold the same file under one more number; make `to` that file |
 | `redirect(&f)` | From here on, output to the screen goes to `f`, including that of programs started. Returns the former destination as a `File`; pass that in to go back |
@@ -173,3 +174,5 @@ All are ordinary `.ku` files read with `use`. Text is passed as `[]u8`; so are t
 | `str` `mem` `arena` `names` | Strings, memory, a region given back all at once, a name table (chapter 18) | `lib/` |
 
 Only `Option`, `Result` and `Error` can be used without `use` (chapter 19).
+
+An interrupt may call (`interrupt fn`, chapter 29 of `LANGUAGE.md`) all of `str` and `mem`, and `putc` `getc` `write` `putn` `puthex` of `con`.

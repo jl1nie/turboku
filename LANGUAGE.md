@@ -597,6 +597,14 @@ if (&keys).any(|k| k.id == n) { ... }               // the elements are not copi
 - Nothing needs to be written after a `panic`. It can end a function that returns a value. Owned values still held are not cleaned up.
 - A test that stops under `ku test` has failed, and the text it wrote is shown.
 
+### When the stack runs out
+
+Variables of functions and the way back from calls are on the stack. A program stops with `stack overflow`, like a `panic`, before the stack reaches the variables of the program or memory from `os.memory`, `heap` and `arena`.
+
+- Only functions that can come back to themselves look at the stack, directly, through others, or through a function that is a value. Of each such round one function does, each time it begins. All others are neither slower nor larger.
+- What the others need is known when the program is compiled. If there is not that much, it is a mistake then.
+- A function in assembly is counted by its `pshs`, `puls`, `leas n,s` and calls. One that moves S in another way has to leave enough room itself. So has one at a fixed address, such as in a ROM.
+
 ## 20. `main`, and functions written in assembly
 
 ### Arguments and the exit code
@@ -748,7 +756,7 @@ A slice, or a reference such as `&x`, is only a window onto memory somewhere els
 
 ### The rules
 
-**Whoever keeps to these eight rules does not break memory, as long as no `unsafe { }` does it.** Only the stack is left out: it is not checked (see `unsafe fn`, below). For these rules the compiler looks at one function at a time, and of what that calls at the type only. So a change inside of a function never breaks a rule in another one.
+**Whoever keeps to these eight rules does not break memory, as long as no `unsafe { }` does it.** When the stack runs out, the program stops before anything is written over (chapter 19). For these rules the compiler looks at one function at a time, and of what that calls at the type only. So a change inside of a function never breaks a rule in another one.
 
 1. **While a variable is being viewed, it is not changed.** While it is viewed with `&mut`, it is not even read. And a view does not outlive the original.
 
@@ -775,7 +783,7 @@ if let N(ref mut n) = q.* { n.* += 1 }   // error: q is a parameter, &mut E
 let s = names[..]                        // error: names is global, a [..8][]u8
 ```
 
-4. **What is in a global variable or in a node may change while it is viewed.** Reading and writing are right then, but the next look can find another value. A node never becomes another variant, so a `ref` into it can always be made (chapter 28).
+4. **What is in a global variable or in a node may change while it is viewed.** Reading and writing are right then, but the next look can find another value. What an interrupt changes is an `atomic var` (chapter 29). A node never becomes another variant, so a `ref` into it can always be made (chapter 28).
 
 ```
 if let Two(ref mut a, _) = e { a.* = fold(a.*) }    // right, whatever fold does to other nodes
@@ -897,7 +905,7 @@ unsafe { poke(0x0400, 7) }
 2. **In its body the `unsafe { }` is written as well.** The mark in front of `fn` is for those who call it.
 3. A function that gives nodes memory of your own (chapter 28) is named with `unsafe` in front, `new unsafe room.take`. Which memory a node gets is said there, and nobody checks that no other one has it.
 
-The mark goes in front of `fn`, behind `pub`; a function in assembly always has one (chapter 20). A function pointer made from such a function has the same type as any other. **A function that takes a pointer and gives back a view needs the mark:** it can be given the address of any variable, and nobody knows how much is behind it. Only the stack is left out of all this: nowhere in the language is it checked. A function that calls itself too deeply, or arrays inside of functions that are too large, write over what lies below the stack, variables or memory from `os.memory`, and the program goes on. A function that gives back memory of your own, for it to be used for something else, needs the mark too (chapter 28). The library marks what needs it (`LIBRARY.md`, 18 and 20).
+The mark goes in front of `fn`, behind `pub`; a function in assembly always has one (chapter 20). A function pointer made from such a function has the same type as any other. **A function that takes a pointer and gives back a view needs the mark:** it can be given the address of any variable, and nobody knows how much is behind it. A function that gives back memory of your own, for it to be used for something else, needs the mark too (chapter 28). The library marks what needs it (`LIBRARY.md`, 18 and 20).
 
 **Do not put values of owned types in raw memory such as an arena.** (The nodes of chapter 28 cannot hold any.) Only variables and the values inside them are cleaned up, so values in memory that an arena takes back are not. Also, `p.* = v` overwrites, so it first cleans up what was there before; in memory where nothing has been put yet, that would clean up a garbage value.
 
@@ -1013,3 +1021,79 @@ struct Ins { op: u8, next: Option<Shared<Ins>> } new unsafe room.take
 - The `unsafe` is a promise: what the function gives is memory that nobody else has, at an address where any type can lie, whatever the number of bytes. When it gives the same memory again, for nodes of whatever kind, nobody uses the old ones any more.
 - So what gives the memory back is an `unsafe fn`. An `own struct Mark { ... } drop back from unsafe take` is a mark for such memory: when it goes, what `take` has given since is given back, and the compiler looks for mistakes as above.
 - For as long as the promise is kept, all rules hold for these nodes too. Both sorts can be in one program; which one a node is, its type says.
+
+## 29. Interrupts: `interrupt fn` and `atomic`
+
+On a machine without a system, a function of the program can take the interrupts. An interrupt comes at any time, so if it uses a global variable that the program is writing, it finds a value that is half new. With a slice or an enum that alone breaks memory. Two words keep this from happening.
+
+```
+use con
+const TIMER = 0xFFDD as *u8
+struct Ring { buf: [16]u8, put: u8, got: u8 }
+
+interrupt fn add(r: &mut Ring, c: u8) {     // an interrupt may call it
+    if r.put - r.got < 16 {
+        r.buf[r.put & 15] = c
+        r.put += 1
+    }
+}
+fn take(r: &mut Ring) -> Option<u8> {       // any other function
+    if r.put == r.got { return None }
+    let c = r.buf[r.got & 15]
+    r.got += 1
+    return Some(c)
+}
+
+atomic var keys: Ring                       // shared with interrupts
+atomic var ticks: u32
+
+interrupt fn irq() {                        // runs when one comes
+    unsafe { TIMER.* = 0x82 }
+    ticks += 1
+    add(&mut keys, 'a' + (u8(ticks) & 15))
+}
+
+fn main() {
+    unsafe { TIMER.* = 2 }                  // lets the device send them
+    var left = 20
+    while left > 0 {
+        if let Some(c) = atomic { take(&mut keys) } {
+            con.putc(c)
+            left -= 1
+        }
+    }
+    let n = atomic { ticks }
+    print(" {n}\n")
+}
+```
+
+### Rules
+
+Chapter 26 gets no new rule. Of rule 4 (what is in a global variable may change while it is viewed), what an interrupt changes is written like this.
+
+1. **`interrupt fn irq()` and `interrupt fn firq()` run when that interrupt comes.** They take nothing and give nothing. As with `main`, nothing in the program uses them. There is one of each in a program, in any file; with several devices, it calls a function in the file of each. While one runs, no other interrupt comes. All of it is like the inside of an `atomic { }`.
+2. **During an `atomic { }` no interrupt comes.** It is a block like others (chapter 7), and however it is left, by `return`, `?` or `break`, things are as before then. One may stand in another. With one value only, it may be part of an expression.
+3. **A global variable that is shared with interrupts is an `atomic var`, and is used in `atomic { }` only.**
+4. **A view of it does not last longer than the `atomic { }`.** It is neither returned nor stored. Lending it to a function is right. For a `ref` into it, it is a global variable like others (rule 3).
+5. **An `atomic var` holds nothing that looks somewhere else**: no slice, reference, `Shared` or function, because what it looks at is not `atomic`. It may hold a `*T`, which takes `unsafe { }` to follow. It cannot be the arena of nodes.
+6. **An `interrupt fn` uses only each `atomic var`, `let` and `const`, and calls only each other `interrupt fn`.** It uses no other `var`, no `new`, no `print` or `format`, and calls no function that it has as a value (`fn(..)`). It may call a parameter of type `&fn(..)`. What `drop` and `next` name has to be one too.
+7. The program itself calls an `interrupt fn` like any other function.
+
+```
+atomic var n: u16
+fn now() -> u16 { return n }                // error: write atomic { n }
+fn all() -> []u8 { atomic { return keys.buf[..] } }     // error: used behind the atomic { }
+interrupt fn up() { count += 1 }            // error: count is any other var
+```
+
+`interrupt` stands right before `fn` (`pub interrupt fn`, `unsafe interrupt fn`, `unsafe extern safe interrupt fn`). `interrupt` and `atomic` are words of the language in these places only.
+
+- Interrupts come from the start of `main` on, when all variables have their first values. None comes before the device is told to send them. None comes after the end of `main` or after a `panic`.
+- In a program without a function for interrupts, `atomic { }` does nothing. So a library for both can have it.
+- Under a system, the system takes the interrupts. There, `interrupt fn irq()` is an error.
+
+### What is left to the writer
+
+- While an `atomic { }` works for long, interrupts are late. One that waits for what an interrupt changes never ends. Wait outside, as with `while atomic { n } == 0 {}`.
+- It is no error to use the registers of a device (a `*T`, in `unsafe { }`) from both sides. Where the order matters, put the side of the program into `atomic { }`.
+- A function for interrupts uses the stack below whatever function is running. Room for it is always left (chapter 19).

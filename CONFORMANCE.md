@@ -64,7 +64,7 @@ Random programs mixing slices, lists, iterators, `min` and others were compared 
 
 `ku run` and `ku test` run programs in an environment that imitates the calls of FUZIX. The check of the header, the stack at start-up, passing through `swi`, and the numbers and errors were taken from the source of FUZIX.
 
-- It also stops on mistakes that would be hard to notice on the real machine: reads and writes outside the program, and use of places that nobody sets to 0. After every instruction it destroys the 12 bytes below the stack as well (to check that an interrupt may come at any time).
+- It also stops on mistakes that would be hard to notice on the real machine: reads and writes outside the program, and use of places that nobody sets to 0. After every instruction it destroys the 12 bytes below the stack as well (to check that an interrupt may come at any time), and it stops when the stack comes nearer than that to the end of the memory in use, however a program was made.
 - For `ku run`, files are only those inside the current folder. `..`, and links that lead outside, give "not permitted".
 - For `ku test`, files exist only in memory and each test starts with none.
 - What is imitated is what the functions in the tables of chapter 20 of `LIBRARY.md` use. Calling any other number with `sys` stops, saying that it cannot be imitated.
@@ -90,3 +90,7 @@ Random sets of functions that return failures to each other, and `print` and `fo
 ## 28. Nodes
 
 `tests/common/nodes.rs` has programs with trees and lists of nodes, and about 45 examples of wrong use. Both versions run them (`tests/nodes.rs`, `trees_with_nodes` and `mistakes_with_nodes` in `tests/selfhost.rs`), and both point at the same line. `tests/common/marks.rs` does the same for a `Shared` whose memory went, with about 30 programs that are right and 35 that are wrong (`tests/marks.rs`, `marks_of_arenas`); there both use the same words, too. While that was written, some 6,000 programs made at random went through both, and all differences were taken out.
+
+## 29. Interrupts
+
+`tests/rules/29-interrupts.txt` has the rules one by one. `tests/interrupts.rs` lets interrupts come in the emulator. Small programs that share something with them get one at each place where one can come, once each, and then again and again; what belongs together is never seen half written, no step is lost, and what has an owner is closed once. Some 520 examples from `tests/rules`, which know nothing of interrupts, have to write the same while a function that uses all registers comes again and again.

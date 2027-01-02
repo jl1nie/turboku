@@ -1,0 +1,5 @@
+// What an atomic { } is made of in a program with an interrupt fn: the interrupts stay off as long as somebody has an
+// `Off`, and then they are what they were before. The linker puts the text of both where they are called.
+pub own struct Off { was: u8 } drop back
+pub unsafe extern safe interrupt fn off() -> Off
+pub unsafe extern safe interrupt fn back(o: Off)
