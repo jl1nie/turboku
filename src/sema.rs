@@ -746,7 +746,9 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
                 Ok(body) => read.push((top, f, c, body)),
                 Err(e) => wrong.push(e.in_file(file)),
             }
-            viewed.extend(cx.found.take().into_iter().min_by_key(|e| e.line))
+            let found = cx.found.take();
+            // The first one of a function may be why there are others.
+            if crate::safe::asked::on() { viewed.extend(found) } else { viewed.extend(found.into_iter().min_by_key(|e| e.line)) }
         }
     }
     let reach = match cx.range {
@@ -5085,7 +5087,13 @@ impl<'a> FnCx<'a> {
                 let t = self.res(&self.vars[*v].ty);
                 let (place, l) = (self.place_of(*v), self.vars[*v].line);
                 if let Place::Mem(a) = place {
-                    self.none(a, &t, self.cx.has_array(&t) && !self.cx.own(&t), l)?
+                    let mark = self.pre.len();
+                    self.none(a, &t, self.cx.has_array(&t) && !self.cx.own(&t), l)?;
+                    if self.pre.len() > mark && self.loose_var(*v) && !self.agg(&t) {
+                        // It has no place in memory.
+                        self.pre.truncate(mark);
+                        self.pre.push(S::Set(*v, Ex::int(self.cx.w(&t), 0)))
+                    }
                 }
             }
             TS::End(_) | TS::Never | TS::Fail | TS::Point(_) => (),

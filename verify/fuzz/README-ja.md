@@ -39,6 +39,8 @@ kuのソースと、核の形は、同じ例から別々に作ります(`lang.py
 
 核に無い短い書き方(`match`、`for (i, v)`、`if let .. && ..`、`+=`、`map` など15種類)は `short.py` にあります。基本の形で書いた例と、答えと動きが同じかを見ます。
 
+5つ目に、`theirs.py` が、コンパイラがほどいた核の形(`unfold.rs`)をLeanの判定と機械にかけます。その形の答えと動きが、上の4つと合うかを見ます。文字列の中身と、大きさだけを数えるポインターは、その形では分からないので比べません。
+
 ## 使い方
 
     ./build.sh                                # 判定と、コンパイラと6809をつないだ物を作る。Lean 4.37.1、cc、cargo が要る
@@ -46,6 +48,7 @@ kuのソースと、核の形は、同じ例から別々に作ります(`lang.py
     python3 gen.py .work/a cover 2 100 1 1    # 長い組を作る。2段まで、100回続けて新しい組が出なければ終わり、種は1
     python3 compare.py .work/a                # 比べる。種類ごとの数と例の名前が出る
     python3 small.py 'ONLY' .work/a           # 種類ごとに、一番短い例を見る
+    python3 theirs.py .work/a                 # コンパイラがほどいた核の形を比べる(compare.py の後で)
     ./batch.sh a 2 20000 7                    # 抽選で2万本
 
 短い書き方も入れるには、`gen.py` の前に `SHORT=1` を付けます。`cargo build --release --manifest-path rust/Cargo.toml --target-dir .work/rust` だけで、短い組に要る物は揃います。
@@ -56,16 +59,23 @@ kuのソースと、核の形は、同じ例から別々に作ります(`lang.py
 
 ### ku版を比べる
 
-`KU=プログラム ./check.py` とします。そのプログラムは、`### 名前` で区切ったファイルを1つ受け取り、例ごとに次の1行を出します。
+    cargo build --release --manifest-path ku-version/Cargo.toml --target-dir .work/kuv
+    KU=.work/kuv/release/ku-fuzz-stages ./check.py
+
+`self/` にあるku版の段を、Rust版で作ってから、FUZIXをまねた中で順に動かします。段に `tree` がある版が要ります(枝 `ku-eight-rules`)。その枝にこのフォルダを取り込んで使います。段の順番が変わったら、`ku-version/src/main.rs` の `STEPS` を直します。短い組は4つの並列で約5秒です。
+
+ku版のFUZIXの外からメモリは見えないので、出た数は `Told` の代わりに画面へ書かせます。長い組は `compare.py` の `ku-fuzz` を置き換えて比べます(`KU` を見ます)。
+
+ほかのプログラムでも比べられます。`### 名前` で区切ったファイルを1つ受け取り、例ごとに次の1行を出せば使えます。
 
     名前<タブ>takes か、エラー<タブ>done と出た数、stop、動かさないなら -
 
-出た数は、プログラムの中の `Told` と `Many` から読みます。エラーの言葉から規則を決める表は、`compare.py` の `KINDS` にあります。
+エラーの言葉から規則を決める表は、`compare.py` の `KINDS` にあります。
 
 ## 道具の確かめ方
 
 - `mutants.py`: 判定の写し(`Why.lean`)を1か所ずつ、65通りに間違えて、答えが変わる例を数えます。
-- `rustmut.py`: Rust版の判定(`rules.rs`)とその入力(`trace.rs`)の写しを1か所ずつ、65通りに間違えます。前に直した4つの違いを戻した物も入っています。`src/` は変えません。
+- `rustmut.py`: Rust版の判定(`judge.rs`)と、核の形へほどく所(`unfold.rs`)の写しを1か所ずつ、70通りに間違えます。前に直した4つの違いを今の形で戻した物も入っています。`src/` は変えません。
 - `cover.py`: 判定の中の問いのうち、どれに「はい」と「いいえ」が出たかを数えます。出ない問いには、その訳を書きます。
 - `alone.py`: 断った例のうち、直す所が1つだけの物を数えます。
 - `Why.lean` は、断った訳を言うように書き直した判定です。毎回 `Judge.lean` と答えを比べ、違えば `DIFFERENT COPY` と出ます。

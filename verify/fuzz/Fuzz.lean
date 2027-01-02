@@ -20,6 +20,12 @@ def runs (P : Prog) : String :=
   let a := ended P 500 2000 3
   if a.startsWith "done" && ended P 500 2000 90 != a then "done*" ++ a.drop 4 else a
 
+/-- What a global variable starts with where the form does not say it (theirs.py): zero, and what has none is not there. -/
+def zero : Ty → Val
+  | .int .. | .bool => .num 0 | .unit => .unit | .slice .. => .nil | .pair a b => .pair (zero a) (zero b) | .alt a b => .tag a b false (zero a)
+  | .arr n t => n.fold (fun _ _ r => .pair (zero t) r) .unit | .list n t => .gap n t true | .own n t => .pair (.mark n) (zero t) | _ => .junk
+def started (P : Prog) : Prog := { P with globs := P.globs.map fun G => if G.init == .unit then { G with init := zero G.ty } else G }
+
 def main (args : List String) : IO Unit := do
   let h ← IO.FS.Handle.mk args[0]! .read
   let out ← IO.getStdout
@@ -31,10 +37,11 @@ def main (args : List String) : IO Unit := do
       match readProg p with
       | .error e => out.putStrLn s!"{n}\tunread {e}"
       | .ok P =>
+        let P := started P
         let (no, seen) := KuWhy.why P
         let inits := P.globs.all (fun G => initOk P G.ty G.init)
         -- `rules`: only what the rules say, by this copy.
         let same := args.length > 1 || P.fns.all (fnOk true P) == no.isEmpty
-        let v := if !same then "DIFFERENT COPY" else if !inits then "init" else if no.isEmpty then (if args.length > 1 || P.taken then "takes" else "main") else ";".intercalate (no.map fun (i, e) => s!"{i} {e}")
+        let v := if !same then "DIFFERENT COPY" else if no.isEmpty then (if !inits then "init" else if args.length > 1 || P.taken then "takes" else "main") else ";".intercalate (no.map fun (i, e) => s!"{i} {e}")
         out.putStrLn s!"{n}\t{v}\t{if args.length > 1 then "-" else runs P}\t{";".intercalate seen.toList}"
     | _ => out.putStrLn "? line"

@@ -267,3 +267,199 @@ fn main() { var at = &t[2] as *u8
   at -= 1 + n
   at += n + t[0]
   print("{at.*}") } }
+# 26.7 持ち主を分けたら、前に作った見方は使えない
+! 5 borrow
+own struct O { f: []u8, g: u8 } drop c
+fn c(o: O) { let O(_, _) = o }
+fn main() { var o: O = O("bb", 13)
+ let y = &o
+ let O(f, g) = o
+ print("{f} {g} {y.g}") }
+! 5 borrow
+own struct O { f: []u8, g: u8 } drop c
+fn c(o: O) { let O(_, _) = o }
+fn main() { var o: O = O("bb", 13)
+ let y = &o
+ c(o)
+ print("{y.g}") }
+# 26.7 見ている元が変わった後でも、分けて数だけ使うのはよい
+= 14
+struct H { h: &u8, n: u8 }
+fn main() { var x: u8 = 12
+ let y = H(&x, 14)
+ x = 17
+ let H(h, n) = y
+ print("{n}") }
+= 14
+struct H { h: &u8, n: u8 }
+fn main() { var x: u8 = 12
+ let y = H(&x, 14)
+ x = 17
+ let H(_, n) = y
+ print("{n}") }
+# 26.1 リストの要素の先を見ている間も、リストには足せる
+= 
+fn main() { var a: u8 = 1
+ var b: u8 = 2
+ var l: [..3]&mut u8
+ let _ = l.push(&mut a)
+ let y = &mut l[0].*
+ let _ = l.push(&mut b)
+ y.* = 3 }
+= 
+fn main() { var a: u8 = 1
+ var b: u8 = 2
+ var l: [..3]&mut u8
+ let _ = l.push(&mut a)
+ let y = &mut l[0].*
+ l[0] = &mut b
+ y.* = 3 }
+= 
+fn main() { var a: u8 = 1
+ var l: [..3]&mut u8
+ let _ = l.push(&mut a)
+ let y = &mut l[0].*
+ l.clear()
+ y.* = 3 }
+# 26.6 クロージャが使うものの先は、終わる順に関わらない
+= 
+own struct O { f: []u8, g: u8 } drop c
+struct H { h: & &O, n: u8 }
+fn c(o: O) { let O(_, g) = o }
+fn eat(a: H) { }
+fn run(f: &fn()) { }
+fn main() { var o: O = O("bb", 13)
+ var x: &O = &o
+ var y: H = H(&x, 16)
+ run(|| { eat(y) }) }
+# 13.15 フィールドに持ち主のある引数も、`return` で片付く
+= 
+own struct O { f: u8 } drop c
+struct S { f: O, g: u8 }
+fn c(o: O) { let O(_) = o }
+fn test(x: S, y: bool) { if y { return } }
+fn main() { }
+= 
+own struct O { f: u8 } drop c
+struct S { f: O, g: u8 }
+fn c(o: O) { let O(_) = o }
+fn test(mut x: S, y: bool) { if y {
+ x.f.f = 1
+ return } }
+fn main() { }
+# 26.2 `if let Some(_)` は調べるだけで、取り出さない
+= 
+fn see(a: &Option<&mut u8>) { if let Some(_) = a.* { print("x") } }
+fn main() { }
+= 
+fn test(x: Option<&mut u8>) { if let Some(ref z) = x {
+ let y = &z.*.*
+ for i in 0..2 { if let Some(_) = x { } }
+ print("{y.*}") } }
+fn main() { }
+# 26.3 グローバルのリストの中のリストにも `push` できる
+= 1
+var g: [..3][..3]bool
+fn main() { var i: [..3]bool
+ let _ = g.push(i)
+ let _ = g[0].push(true)
+ print("{g[0].len}") }
+# 26.6 クロージャの中の `for` は、外の変数の先を使うだけ
+= 
+fn run(f: &fn()) { f() }
+fn test(x: []mut &mut u8) { let y = &x[0].*
+ run(|| { for v in &mut x { v.*.* = 36 } }) }
+fn main() { }
+# 26.1 `push` は、要素の先までは変えない
+= 
+own struct O { f: u8 } drop c
+fn c(o: O) { let O(_) = o }
+fn main() { var a: u8 = 1
+ var b: u8 = 2
+ var l: [..3]&mut u8
+ let _ = l.push(&mut a)
+ let y = &mut l[0].*
+ let _ = l.push(&mut b)
+ y.* = 3 }
+# 26.2 `[]mut` を通して読むのは、読むだけ
+= 
+fn test(x: [..3][]mut u8) { let y = &x[1]
+ let v = x[0][1]
+ print("{y[0]} {v}") }
+fn main() { }
+= false
+fn run(f: &fn()) { f() }
+fn main() { var b: [2]bool
+ var x: []mut bool = &mut b
+ let y = &x[1]
+ run(|| { for v in x { } })
+ print("{y.*}") }
+# 引数から作った参照を Option に入れる関数も、埋め込める
+= 
+fn eat(a: u8) { }
+fn test(x: []u8) { var y: Option<&u8> = { Some(&x[0]) }
+ eat(x[1]) }
+fn main() { let b = "bb"
+ test(b) }
+= 
+var yes: bool = true
+fn chg(a: &mut [..3]u8) { a.clear() }
+fn test(mut x: [..3]u8) { var y: Option<&[..3]u8>
+ if yes { y = Some(&x) }
+ chg(&mut x) }
+fn main() { var b: [..3]u8
+ test(b) }
+# 26.1 `&` の先を見ているものは、その `&` が替わっても使える
+= 1
+fn main() { let a: u8 = 1
+ let b: u8 = 2
+ var r: &u8 = &a
+ var x: &mut &u8 = &mut r
+ let y = &x.*.*
+ x.* = &b
+ print("{y.*}") }
+= ab
+fn main() { var r: []u8 = "ab"
+ var x: &mut []u8 = &mut r
+ let y = x.*[..]
+ x.* = "cd"
+ print("{y}") }
+# 26.7 `own` でない構造体も、分けると全部を取り出した事になる
+! 4 borrow
+struct S { f: &mut u8, g: u8 }
+fn main() { var a: u8 = 1
+ let s = S(&mut a, 5)
+ let k = &s.f.*
+ let S(_, g) = s
+ print("{k.*} {g}") }
+# 26.1 `&` の先を見ているものは、その `&` がどこにあっても、そこを見ていない
+= 1
+enum E { No, On(&u8) }
+fn main() { var a: u8 = 1
+ var x: E = On(&a)
+ if let On(ref mut z) = x {
+  let y = &z.*.*
+  x = No
+  print("{y.*}") } }
+= 1
+fn main() { let a: u8 = 1
+ let b: u8 = 2
+ var r: &u8 = &a
+ var x: &mut &u8 = &mut r
+ let y = &x.*.*
+ x.* = &b
+ print("{y.*}") }
+# 26.6 クロージャの中で、外のリストの要素の先を読むのは、読むだけ
+= 12
+fn run(f: &fn()) { f() }
+fn test(x: [..3][]mut u8) { let y = &x[1]
+ run(|| { if x[0][0] == 1 { print("1") } })
+ print("{y[0]}") }
+fn main() { var a: [1]u8
+ a[0] = 1
+ var b: [1]u8
+ b[0] = 2
+ var l: [..3][]mut u8
+ let _ = l.push(&mut a)
+ let _ = l.push(&mut b)
+ test(l) }

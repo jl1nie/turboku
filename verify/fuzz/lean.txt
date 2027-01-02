@@ -1,12 +1,15 @@
 AWs-p/some x[1]/chg x/none/clo2	813f04644a	3 r5:deep static into parameter	done
 Ab-l/addrm x[0]/give x[0]/look/actbrk	de60b4a141	2 gone-behind:r1	done 1 1
-Ab-l/hold x[1]/change x/pass/line	0c1db06bc9	2 gone:r1	done 2 22
+Ab-l/hold x[1]/change x/pass/line	c4df670b57	2 gone:r1	done 2 22
 Ab-p/each x/eachm x/none/loop	b6f88b3ff0	1 gone-behind:r1	done
 Ab-p/eachmut x/see x[1]/none/actcont	400989db61	2 gone-behind:r1	done 2 2 2 2
 Au-g/eachmut x/chg x/write/end	aec42f658f	takes	done
 Au-g/id x[0]/addrm x[0]/look/actbrk	8e3bfee791	takes	done 42
 Au-p/some x[1]/set x[1]/pass/clo2	6f445fcbf5	3 gone:r1	done 48
+EMu-l/addr x!.*/see x/pass/ret	187e3fa728	takes	done 7
+ERs-l/hold x!.*/case x/look/if	81bf4b1b3d	takes	done 2 98 2 98 26
 ESu-l/id x!.g/see x/pass/actcont	5c7be1b6f5	4 gone:r1	done 13 12 13 13 12 13
+Es-p/idm x!/case x/again/cont	75220c612c	2 gone:r1	done 2 98
 KMb-p/addrm x!/addr x!.*/pass/actcont	5e3943c8ec	takes	done 1 1 1 1
 KMb-p/as x?/see x!.*/look/back	d9414de716	takes	done 1 1 1 1
 KMb-p/val x?.*/chg x/pass/if	cf589382d2	takes	done 1
@@ -20,38 +23,39 @@ Kf-l/holdm x/read x?/write/loop	e44b06aa5b	3 gone-behind:r1	done
 Ku-p/holdm x/set x!/write/while	75ff991b23	1 gone-behind:r1	done
 Ku-p/idm x/val x/again/clo	5123ae023e	3 gone:r1	done 12 12
 LLf-p/partm x/len x[1]/again/early	bfef5d0678	5 gone:r1	done 2 1 2 3
-LLs-p/eachmut x[1]/len x[0]/pass/end	1dee29136d	2 gone-behind:r1	done 1 100 2 2 101 2
-LLs-p/partm x[0]/len x[1]/pass/cont	4c942b19fd	2 gone-behind:r1	done 1 2 98
+LLs-p/eachmut x[1]/len x[0]/pass/end	5252e423d0	2 gone-behind:r1	done 1 100 2 2 101 2
+LLs-p/partm x[0]/len x[1]/pass/cont	a947ad5778	2 gone-behind:r1	done 1 2 98
 LSu-g/eachmut x/change x[0].f/write/else	fcc1ea3a1e	takes	done
 LWf-p/id x[0]/mix x[0]/look/actcont	d9f14fd988	8 gone:r1	done 2 3 2 3 9 2 3 2 3 9
 LWf-p/idm x[0]/two x[1]/look/cont	a6f0f1855a	7 gone-behind:r1	done 2 3
+LWu-p/id x[0][0]/pop x/pass/back	202471d34c	3 gone:r1	done 12 7 12 7
 Lb-l/id x/pop x/pass/brk	efc9e0d4f0	3 gone:r1	done 2 1 1
 Lb-l/val x[1]/swap x[1]/look/late	c6df8c0892	1 empty:unset	done 2 2
-Ls-l/cutm x/val x[1]/look/cont	a57f4110c0	1 gone-behind:r1	done 2 2 98
-Ls-l/partm x/push x/again/brk	b563087cfa	1 gone:r1	done 1 2 98
-Ls-p/cut x[1]/twom x/look/clo	17c7960725	5 gone:r1	done 0 3 99
+Ls-l/cutm x/val x[1]/look/cont	dd60b9b8e7	1 gone-behind:r1	done 2 2 98
+Ls-l/partm x/push x/again/brk	b31919c4eb	1 gone:r1	done 1 2 98
+Ls-p/cut x[1]/twom x/look/clo	89d412efd2	5 gone:r1	done 0 3 99
 Ls-p/eachmut x/set x/write/brk	cee5d3fe80	1 gone-behind:r1	done
-Ls-p/pick x/pop x/pass/actcont	eb482895cb	3 gone:r1	done 2 2 98 3 99 1 2 98 2 98
-Ls-p/pick x[1]/eachm x/look/else	8a033494d9	takes	done
-Ls-p/some x[0]/twom x/look/line	66239a43b5	2 gone:r1	BROKEN
+Ls-p/pick x/pop x/pass/actcont	337d005533	3 gone:r1	done 2 2 98 3 99 1 2 98 2 98
+Ls-p/pick x[1]/eachm x/look/else	518ebc80b9	takes	done
+Ls-p/some x[0]/twom x/look/line	0c8014b8f1	2 gone:r1	BROKEN
 Lu-g/each x/chg x/look/brk	a9c0848409	takes	done* 12 98
 Lu-g/id x/eachm x/none/actcont	6b0e58ea10	takes	done
 Lu-p/hold x[0]/pop x/apart/actcont	ded41d2fb5	1 empty:moved	done 19 13 19 12
-MRb-p/addr x.*.*/chg x/pass/cloall	e2e29a0911	4 r5:deep static into parameter	done 1
-MRu-l/addr x.*.*/give x/look/twice	e42a879b69	takes	done 12 12 12 12
-MVu-l/pick x.*[0]/val b2[0]/pass/actcont	6f1281f37e	3 gone:r1	done 98 98 98 98
-MVu-p/val x.*[1]/addrm x/pass/twice	b7ae30a53b	3 r5:deep static into parameter	done 98 98
+MRb-p/addr x.*.*/chg x/pass/cloall	e5676feb51	4 r5:deep static into parameter	done 1
+MRu-l/addr x.*.*/give x/look/twice	540adb1a25	takes	done 12 12 12 12
+MVu-l/pick x.*[0]/val b2[0]/pass/actcont	cf20b45d49	takes	done 98 98 98 98
+MVu-p/val x.*[1]/addrm x/pass/twice	304d70848d	3 r5:deep static into parameter	done 98 98
 MWf-l/each x.*/val b2[1]/pass/clo	eb2ae4a3de	5 gone-behind:r1	done 4 3 4 4
 MWf-l/idm x.*/val b4[0]/look/end	fd7507bf88	takes	done 2 3 3
 MWf-l/none/give b4[0]/none/actcont	ef11fc1a7c	takes	done 3 3
 Mb-p/addrm x.*/renew x/pass/else	dda2a24c19	takes	done
 Mb-p/addrm x.*/val x/look/line	0175df54c0	1 gone-behind:r1	done 1 1
 Mb-p/idm x.*/set x/none/else	04df674d6f	takes	done
-Ms-p/addrm x.*/swap x/look/give	30d5033dd0	1 gone:r1	done 2 98 2 98
-Ms-p/some x/swap x/pass/actbrk	04a77be3db	2 gone:r1	done 2 98 3 108
+Ms-p/addrm x.*/swap x/look/give	c6de6be699	1 gone:r1	done 2 98 2 98
+Ms-p/some x/swap x/pass/actbrk	94fc921b2a	2 gone:r1	done 2 98 3 108
 Mu-l/pick x.*/swap x/look/line	b94322abd4	2 gone-behind:r1	done 12 12
 Mu-p/addr x.*/renew x/look/actbrk	974568cd51	takes	done 12
-Mu-p/hold x.*/val x/pass/if	c85b8b9040	2 gone:r1	done 12 12 17
+Mu-p/hold x.*/val x/pass/if	3ea42ef7cc	2 gone:r1	done 12 12 17
 NPb-p/addrm x/is x.f/look/keepl	5d2b7845a4	1 gone-behind:r1	done 6 1 13
 Nb-p/addrm x.g/swap x.g/look/cloall	30a4fa7345	takes	done 13 54
 Nb-p/addrm x/same x.f/pass/twice	2b98bbe2f9	3 gone:r1	done 1 13 3 1 13 3
@@ -59,35 +63,37 @@ Nb-p/inner x/set x/pass/loop	6eba397192	3 gone:r1	done 1
 Nb-p/pick x/put x/look/clo	9266c2d728	4 gone-behind:r1	done 1 35
 Nb-p/ring x.f/mix x.f/none/twice	1daa11e5bd	takes	done 1 9 1 9
 Nb-p/val x.f/put x.f/look/clo	446574f15a	takes	done 1
-Ns-l/hold x.g/swap x.g/self/loop	4e0fccb250	1 r1:put looks at the place	done 60 60
+Ns-l/hold x.g/swap x.g/self/loop	1f884042d1	1 r1:put looks at the place	done 60 60
 Nu-l/id x/two x.g/look/give	4e05386df9	3 life:result looks at own	BROKEN
 Nu-l/idm x/give x.g/write/brk	10eb5931b4	3 gone-behind:r1	done 13
 OMu-p/id x.f.*/apart x/look/line	0566907557	3 gone-behind:r1	done 12 13 12
 ONf-p/idm x.f/swap x.g/again/line	e915c9dea5	takes	done 14 3 13 88
 OOb-p/val x/read x/none/else	040996a14a	3 filled:moved	BROKEN
 OVf-l/id x.f/read x.g/none/ret	cf7dce5b05	takes	done 14 14
-OVf-l/some x.f/addr x.g/look/keepl	cfd531e3e7	takes	done 14 2 3 14
-OVf-l/some x.f/read x/none/twice	c312b1780f	takes	done 2 3 14 2 3 14 14
+OVf-l/some x.f/addr x.g/look/keepl	9b0bf964d7	takes	done 14 2 3 14
+OVf-l/some x.f/read x/none/twice	d837cf1c7b	takes	done 2 3 14 2 3 14 14
 OWb-l/val x/give x.g/none/actbrk	6f859d54f8	3 filled:moved	BROKEN
 OWb-p/partm x.f/len x.f/look/give	6be76e6d69	2 gone:r1	done 2 14 1 1
 Os-l/holdm x.g/change x.f/look/actbrk	9fe955a073	takes	done 13 23 13
-Os-l/val x/two x.g/look/actcont	99092e6ba5	3 filled:moved	BROKEN
-Ou-p/hold x.g/addr x.f/self/actbrk	5c35419986	2 r1:put looks at the place	done 12 52 52 13
+Os-l/val x/two x.g/look/actcont	d1e11a2423	3 filled:moved	BROKEN
+Ou-p/hold x.g/addr x.f/self/actbrk	2f6890364a	2 r1:put looks at the place	done 12 52 52 13
 PEf-p/holdm x/mix x!/none/ret	ceb8c50d29	5 gone:r1	done 2 9
 PMb-l/as x?/case x/pass/actbrk	69d3587149	2 gone:r1	done 1 1
-PMs-g/idm x!.*/addrm x!/look/back	30fd5845b5	2 r3:inside	done 2 98 2 120
-PMs-g/some x!.*/step x!/look/esle	1463c5a7b0	1 r3:inside	done 2 98
-PMs-g/some x!/two x!/pass/else	087c1cb763	3 r3:inside	done 2 98 2 98
-PRb-p/pick x!/addr x?/none/twice	d777d84799	5 r3:inside	done 1 1
+PMs-g/idm x!.*/addrm x!/look/back	580a767077	2 r3:inside	done 2 98 2 120
+PMs-g/some x!.*/step x!/look/esle	f2522c42da	1 r3:inside	done 2 98
+PMs-g/some x!/two x!/pass/else	d36b316c1e	3 r3:inside	done 2 98 2 98
+PMu-l/id x/see x/look/keepl	8f38a21ab3	takes	done 7 7
+PRb-p/pick x!/addr x?/none/twice	3aa1938500	5 r3:inside	done 1 1
 PRb-p/ring x?/set x!/none/brk	cfed0247b9	takes	done
 PWb-p/case x/chg x![1]/again/actbrk	76f13959fa	2 filled:moved	done 2 1
 PWu-p/addr x?[1]/set x!/none/loop	332b820c8c	1 empty:moved	done
 PWu-p/ring x![0]/val x!/pass/loop	ad9ce5ea99	2 r7:moved out of an element or from behind a reference	done 12 12
+Pb-l/hold x!/read x/look/cont	ad729d9936	1 gone-behind:r1	done 1 20
 Pb-l/some x?/addrm x!/pass/cont	4f07d52869	2 gone:r1	done 1
 Pb-p/none/same x?/none/clo2	7d729b279e	5 r3:inside	done 3
 Pb-p/pick x?/swap x!/look/line	0a120abfa5	2 gone-behind:r1	done 1 2
 Pb-p/val x!/addrm x!/pass/cloall	24774bc59b	5 r3:inside	done 1
-Ps-p/hold x!/swap x!/pass/cont	26ecb7cbf5	2 gone:r1	done 2 98 20
+Ps-p/hold x!/swap x!/pass/cont	f440ac4b51	2 gone:r1	done 2 98 20
 Pu-g/some x?/set x/pass/fnval	6acb22e3ff	takes	done 24
 Pu-g/val x/set x!/none/actbrk	a231354169	takes	done
 Pu-l/some x!/is x/look/keepl	71d488e9ef	1 gone-behind:r1	done 6 12
@@ -95,34 +101,36 @@ RWb-l/as x/chg x/pass/cloall	1e2a020278	takes	done 2 1
 Rb-l/on x/addr x.*/look/out	8fe870a9fb	1 gone-behind:life	BROKEN
 Rb-p/addr x.*/set x.*/pass/cloall	77b79c8035	5 type:only to read	done 2
 Rb-p/some x.*/feed x/look/actbrk	9bb6decda8	1 r5:other into parameter	done 1 1
-Rs-p/id x.*/step x/pass/clo2	e2f0d460b4	takes	done 2 98
-SAs-g/ring x/set x/look/both	410eba98a4	3 r5:parameter into static	done 2 98 3 99 14 2 98 3 99 14
+Rs-p/id x.*/step x/pass/clo2	9dd702370b	takes	done 2 98
+SAs-g/ring x/set x/look/both	d8a1e19326	3 r5:parameter into static	done 2 98 3 99 14 2 98 3 99 14
 SWb-l/addrm x.f[0]/step x.f/none/back	ddb6e305e6	takes	done
-Sb-l/hold x.g/two x.f/self/while	473ee19bd2	2 r1:put looks at the place	done 60 60 1 1 60 60 1 1
+Sb-l/hold x.g/two x.f/self/while	a809686150	2 r1:put looks at the place	done 60 60 1 1 60 60 1 1
 Sb-l/idm x.f/addrm x/look/twice	add77917af	3 gone:r1	done 1 1
 VAb-p/ring x[0][1]/read x/ringnew/while	383f220982	1 r1:what was there looks at the place	done 2 1 2 1 2 1 0 2 1 2
+VLu-p/as x/twom x[0][0]/pass/clo2	5fe46201f0	7 type:only to read	done 77 2 2 77
+VLu-p/id x/mix x[0][1]/none/cont	94c2ad1141	4 type:only to read	done
 VMu-p/cut x/mix x[0].*/look/cont	0f168622bd	3 type:only to read	done 2 12
 VMu-p/none/mix x[0].*/none/actbrk	e3449950f5	3 type:only to read	done 65 9
 VMu-p/val x[0].*/chg x/pass/while	6241ac77ca	takes	done 12 12
 VMu-p/val x[0].*/give x[0]/none/ret	ed96f701b5	2 type:only to read	done 12
-VRb-l/ring x[0]/change b6/look/while	748a7f6067	1 gone-behind:r1	done 1 1 1 1
-VSs-g/addrm x[1]/mix Gb2[0].g/look/loop	94b644f044	3 type:only to read	done 1 100 15
-VSs-g/hold x[0]/chg x[0].f/look/while	cecb732e19	2 type:only to read	done 2 98 13 24 2 118 13 24
-VSs-g/id x[0].g/swap x[0]/look/while	0056599d4b	2 type:only to read	done 13 2 98 13 73 2 106 73
-VSs-g/id x[1]/mix x[0].g/look/esle	06a3058f38	4 type:only to read	done 1 100 15
-VSs-g/ring x/addr x[0].f/look/cloall	eaa9d991c7	takes	done 2 98 2 2 98 13 2 2 98 13
-VSs-g/ring x/step x[0].f/pass/end	8ccdb08b19	2 type:only to read	done 2 2 98 13 2 2 98 13
-VVb-g/partm x/set Gb6/look/twice	aaeae1eaa2	2 type:only to read	done 1 2 1 1 2 2
+VRb-l/ring x[0]/change b6/look/while	07eae6f823	1 gone-behind:r1	done 1 1 1 1
+VSs-g/addrm x[1]/mix Gb2[0].g/look/loop	69cdafce5c	3 type:only to read	done 1 100 15
+VSs-g/hold x[0]/chg x[0].f/look/while	0b65f76bf4	2 type:only to read	done 2 98 13 24 2 118 13 24
+VSs-g/id x[0].g/swap x[0]/look/while	a6c964695d	2 type:only to read	done 13 2 98 13 73 2 106 73
+VSs-g/id x[1]/mix x[0].g/look/esle	1ab4cfac7b	4 type:only to read	done 1 100 15
+VSs-g/ring x/addr x[0].f/look/cloall	35a772bee5	takes	done 2 98 2 2 98 13 2 2 98 13
+VSs-g/ring x/step x[0].f/pass/end	1eab3f7e69	2 type:only to read	done 2 2 98 13 2 2 98 13
+VVb-g/partm x/set Gb6/look/twice	f5cd94b58c	2 type:only to read	done 1 2 1 1 2 2
 Vb-p/id x[1]/swap x/pass/cont	67a903606e	takes	done 2
 Vb-p/val x/read x[0]/look/givew	ce3a404edc	1 r5:result looks at another parameter	done 1 2 1
 Vf-l/eachmut x/read x[0]/none/if	de06e7164c	3 type:only to read	done 3 3
-Vf-l/partm x/two x/none/while	41c2d16eee	4 type:only to read	done 2 3 2 3 2 3 2 3
-Vs-p/cut x[0]/addrm x/look/both	12183305c1	takes	done 2 98
-Vs-p/each x/two x[1]/look/givew	b18bc011cd	2 r5:result looks at another parameter	done 3 99 3 99 2 98
-Vs-p/ring x[0]/each x[1]/look/clo	1713ba9610	takes	done 99 99 99 2 98 2 98
-Vs-p/val x[1]/addr x[0]/pass/clo	680a7f82a8	takes	done 2 98 3 99
-Vu-l/hold x[0]/give x[1]/self/if	9e1b1260f1	2 r1:put looks at the place	done 98 46 46
-Vu-l/ring x/read x[0]/ringtake/clo	f0296729f0	takes	done 98 2 98
+Vf-l/partm x/two x/none/while	045abb2413	4 type:only to read	done 2 3 2 3 2 3 2 3
+Vs-p/cut x[0]/addrm x/look/both	1471a6aee7	takes	done 2 98
+Vs-p/each x/two x[1]/look/givew	1c64547b64	2 r5:result looks at another parameter	done 3 99 3 99 2 98
+Vs-p/ring x[0]/each x[1]/look/clo	7fcfb59c2c	takes	done 99 99 99 2 98 2 98
+Vs-p/val x[1]/addr x[0]/pass/clo	4eedc7b112	takes	done 2 98 3 99
+Vu-l/hold x[0]/give x[1]/self/if	d369074a1e	2 r1:put looks at the place	done 98 46 46
+Vu-l/ring x/read x[0]/ringtake/clo	48242632d0	takes	done 98 2 98
 Vu-p/id x[1]/two x[1]/look/givew	e459d02766	3 r5:result looks at another parameter	done 98 98 98
 WLb-g/each x[1]/chg Gb2[0]/look/loop	6d812e2d20	2 r3:inside	done 1 2
 WLb-g/id x[0][0]/give x[0][1]/pass/else	af4554cc10	4 r3:inside	done 2
@@ -136,13 +144,13 @@ WLb-p/partm x/val x[0][0]/write/early	528ebdb901	1 gone-behind:r1	done 1
 WLb-p/pick x/see x[0]/none/cloall	13a374f5b0	takes	done 2 1
 WLb-p/ring x[0]/val x[0]/look/keepl	827f66dd61	takes	done 2 1 2 1 2 1
 WLb-p/some x[0]/chg x[0]/none/else	675098a706	takes	done
-WLs-l/part x/addr x[1]/none/cont	3bfc4067b8	takes	done
+WLs-l/part x/addr x[1]/none/cont	4a5c16b6d6	takes	done
 WPb-l/holdm x/is b2[0]/look/if	95572c9200	1 gone-behind:r1	done 6 2 1 17
-WWs-l/pick x[0][1]/give b2[1]/pass/esle	fae563f16a	takes	done 3 99
+WWs-l/pick x[0][1]/give b2[1]/pass/esle	9c8b6c1012	takes	done 3 99
 Ws-l/idm x/swap b2[0]/none/actcont	38994abe3b	2 r1:what was there looks at the place	done 2 98 2 112
-Ws-p/addr x/see x[1]/look/keepg	04d0698d09	2 r5:own into static	BROKEN
-Ws-p/cutm x/renew x/pass/early	7b7a4658ce	takes	done 2 2 98
-Ws-p/idm x[0]/give x/none/back	96fe149ca3	takes	done 2 2 98 2 2 98
+Ws-p/addr x/see x[1]/look/keepg	1bb09f4bc6	2 r5:own into static	BROKEN
+Ws-p/cutm x/renew x/pass/early	1071522cb2	takes	done 2 2 98
+Ws-p/idm x[0]/give x/none/back	d1652ef5cb	takes	done 2 2 98 2 2 98
 Wu-l/pick x[0]/swap x/look/if	67b92721bf	2 gone-behind:r1	done 2 12 12
 Wu-p/idm x[0]/val x/pass/if	d88140a27a	3 gone-behind:r1	done 2 12 12
 Wu-p/none/give x/none/while	a832b574fa	takes	done 2 12 2 12
@@ -157,21 +165,21 @@ b-l/ring x/none/ringnew/cont	1cc1c3a78b	1 r1:what was there looks at the place	d
 b-p/addrm x/read x/look/back	5d35a65d47	1 gone-behind:r1	done 1 1 1 1
 b-p/addrm x/read x/look/keepp	c1725e863b	1 r5:own into parameter	BROKEN
 b-p/pick x/read x/look/keepp	5046beb93b	2 r5:own into parameter	BROKEN
-s-g/holdm x/chg x/pass/cloall	cfaa2d906e	5 r7:moved out of an element or from behind a reference	done 3 102 15
-s-g/holdm x/see x/apart/twice	e0100a6897	4 r7:moved out of an element or from behind a reference	done 15 2 98 15 2 98
-s-g/idm x/each x/again/while	95fd58ba75	2 empty:moved	done 2 98 98 98 2 98 98 98
-s-g/ring x/see x/ringnew/if	3abafec65e	2 r1:what was there looks at the place	done 2 98 2 98 1 115
+s-g/holdm x/chg x/pass/cloall	8e193f3c70	5 r7:moved out of an element or from behind a reference	done 3 102 15
+s-g/holdm x/see x/apart/twice	aef2fdd25e	4 r7:moved out of an element or from behind a reference	done 15 2 98 15 2 98
+s-g/idm x/each x/again/while	aaf33a6ea7	2 empty:moved	done 2 98 98 98 2 98 98 98
+s-g/ring x/see x/ringnew/if	ec9ff65363	2 r1:what was there looks at the place	done 2 98 2 98 1 115
 s-g/val x/val x/look/late	2e2befd916	1 filled:unset	done 2 98 2 98
-s-l/addr x/step x/pass/twice	7c3fb834f2	3 gone:r1	done 2 98 1 98
+s-l/addr x/step x/pass/twice	5caed2f29f	3 gone:r1	done 2 98 1 98
 s-l/cut x/chg x/look/twice	fdd5b05838	takes	done 2 98 2 98
 s-l/holdm x/len x/write/actbrk	2ab3b2f756	1 gone-behind:r1	done 2
-s-l/id x/see x/look/give	906e1c674c	3 life:result looks at own	BROKEN
-s-l/idm x/addrm x/pass/actbrk	1d6b52efcf	3 gone-behind:r1	done 1 106
-s-l/pick x/two x/look/keepg	14fff539d9	3 r5:own into static	done 2 98 2 98 2 98
+s-l/id x/see x/look/give	81fdd1b53c	3 life:result looks at own	BROKEN
+s-l/idm x/addrm x/pass/actbrk	e8bcd55a9b	3 gone-behind:r1	done 1 106
+s-l/pick x/two x/look/keepg	ccb6a40fb2	3 r5:own into static	done 2 98 2 98 2 98
 s-p/cut x/addrm x/look/both	6d9ccaf1ac	takes	done 2 98
 s-p/cut x/each x/look/givew	94a000c4d1	1 r5:result looks at another parameter	done 98 98 2 98
 s-p/cut x/swap x/look/line	d69bc2b037	takes	done 2 98 2 98
-s-p/hold x/two x/look/give	af038496b6	2 life:result looks at own	BROKEN
+s-p/hold x/two x/look/give	ffce44e416	2 life:result looks at own	BROKEN
 s-p/val x/addrm x/look/keepg	03d4226efb	1 r5:parameter into static	done 2 98
 u-l/addr x/addr x/look/give	6af2bfe4a7	1 life:result looks at own	BROKEN
 u-l/addr x/chg x/look/keepg	50a8094b49	2 r5:own into static	done 16
@@ -186,20 +194,27 @@ u-l/ring x/give x/look/out	5b81a2d4be	2 gone-behind:life	BROKEN
 u-l/val x/see x/look/late	b2a36995b0	2 empty:unset	done 12 12
 u-p/addrm x/addr x/pass/clo2	13f72fa61b	3 gone-behind:r1	done 12 12
 u-p/addrm x/put x/look/actbrk	deb785ef80	2 gone-behind:r1	done 21
-u-p/hold x/change x/look/keepp	b825b889f9	1 r5:own into parameter	BROKEN
-u-p/hold x/put x/look/back	6282fb6486	2 gone-behind:r1	done 12 14 21 14
-u-p/hold x/put x/pass/esle	bf9cad871c	takes	done 12 14
-u-p/hold x/set x/look/keepc	ea84155c67	4 r5:deep static into parameter	done 18 14
-u-p/hold x/swap x/self/else	acedf0cbf7	1 r1:put looks at the place	done 12
+u-p/hold x/change x/look/keepp	77aec61778	1 r5:own into parameter	BROKEN
+u-p/hold x/put x/look/back	a9b020a1c1	2 gone-behind:r1	done 12 14 21 14
+u-p/hold x/put x/pass/esle	d879dc25d1	takes	done 12 14
+u-p/hold x/set x/look/keepc	fb46ae10ba	4 r5:deep static into parameter	done 18 14
+u-p/hold x/swap x/self/else	5d4dba7c94	1 r1:put looks at the place	done 12
 u-p/pick x/put x/look/clo2	63589f88a5	4 gone-behind:r1	done 21
 u-p/pick x/see x/look/keepc	e7381e3f96	6 r5:other into parameter	done 12 12
 u-p/ring x/chg x/ringnew/if	1baa8dcf16	2 r1:what was there looks at the place	done 12 33
 u-p/some x/two x/pass/cloall	c8d54574ca	takes	done 12 12 12
-new-u/arg/plain/look	2d8cacede4	1 r5:into a node	done 7 4
+read-own/mut/end	f8047a9273	takes	done 2 4
+read-own/mut/look	0c446efcc0	takes	done 2 4 2 4
+read-own/mut/ret	c252b5fd8f	takes	done 2 4
+new-u/arg/plain/look	9366e85f5e	1 r5:into a node	done 7 4
 new-u/arg/plain/none	ee25503d89	1 r5:into a node	done
-new-u/arg/struct/look	9d14c96563	1 r5:into a node	done 7 4
+new-u/arg/struct/look	83522e440f	1 r5:into a node	done 7 4
 inlist-10/clear/look	ae40d6a3ae	takes	done 0
+inlist-10/pop/look	eee37fcdff	1 gone-behind:r1	done 0
+inlist-10/push/look	1a0c324e12	takes	done 0
 inlist-11/clear/look	c2368fef27	takes	done 0
+inlist-11/pop/look	35d5690012	1 gone-behind:r1	done 0
+inlist-11/push/look	d9ea82f7b8	takes	done 0
 order-call/chg/set	e6214d1c01	takes	done 0 20 30
 order-call/look/set	01d9859797	takes	done 1 20 30
 ends-ownref0/block/after	95e7dbaeed	2 gone-behind:r1	done 5 77
@@ -214,30 +229,30 @@ other-var0/new/early	7d159e43d8	1 gone-behind:r1	done 1
 taken-ref0/a/old	7a8647fa40	1 gone-behind:r1	done 9
 taken-ref1/a/old	eb019f033f	1 gone-behind:r1	done 9
 taken-ref1/x/old	b953d9c72d	1 gone-behind:r1	done 0
-two-u8/call0/a/p	ffe7ee9c98	2 gone-behind:r1	done 97 13
-two-u8/call0/b/s	b0f006326e	2 gone-behind:r1	done 97 14
+two-u8/call0/a/p	f9ea69cda3	2 gone-behind:r1	done 97 13
+two-u8/call0/b/s	ffa6d17b02	2 gone-behind:r1	done 97 14
 two-u8/call1/a/p	66df4851a5	2 gone-behind:r1	done 98
-two-u8/call1/a/s	b0cae514dc	2 gone-behind:r1	done 98
+two-u8/call1/a/s	1769129fae	2 gone-behind:r1	done 98
 two-u8/call1/b/p	5d43a431af	2 gone-behind:r1	done 14
 two-u8/here0/b/p	e081c27912	1 gone-behind:r1	done 14
-two-slice/call1/b/p	dcb7ab4b15	2 gone-behind:r1	done 1 100
-two-slice/call1/none/p	bedbcdb2c5	2 gone-behind:r1	done 1 99
-two-slice/here0/b/p	39fbd36ca8	1 gone-behind:r1	done 1 100
-two-slice/here0/none/p	fd079b1bf3	1 gone-behind:r1	done 1 99
+two-slice/call1/b/p	d20b707397	2 gone-behind:r1	done 1 100
+two-slice/call1/none/p	61aeed17c6	2 gone-behind:r1	done 1 99
+two-slice/here0/b/p	959cae28db	1 gone-behind:r1	done 1 100
+two-slice/here0/none/p	fa78db9d1e	1 gone-behind:r1	done 1 99
 two-arr/call1/none/p	786218ce18	2 gone-behind:r1	done 98 48
 two-arr/here0/none/p	4ffd069e9c	1 gone-behind:r1	done 98 48
-owner-own0/enum/first/end	231cff906f	2 gone:r1	BROKEN
-owner-own0/enum/first/ret	c402e92930	2 gone:r1	BROKEN
-owner-own0/enum/first/set	cbc123934f	2 gone:r1	BROKEN
-owner-own0/enum/first/apart	56d990a389	2 gone:r1	done 5
-owner-own0/enum/late/end	9939d07513	takes	done 3 97 5
-owner-own0/enum/late/call	a5a2b58995	takes	done 3 97 5
-owner-own0/list/first/end	fa44254b52	2 gone:r1	BROKEN
-owner-own0/list/first/call	13ab62eba6	2 gone:r1	BROKEN
-owner-own0/list/first/ret	fc4474904a	2 gone:r1	BROKEN
-owner-own1/enum/first/loop	a5d01d22fd	2 gone-behind:r1	BROKEN
-owner-own1/list/first/loop	52f6413b01	2 gone-behind:r1	BROKEN
-owner-own1/var/first/loop	6819233f06	2 gone-behind:r1	done 1 122 5 1 122 5
+owner-own0/enum/first/end	8f74c64fe1	2 gone:r1	BROKEN
+owner-own0/enum/first/ret	c5f6ae86ae	2 gone:r1	BROKEN
+owner-own0/enum/first/set	0fad527c82	2 gone:r1	BROKEN
+owner-own0/enum/first/apart	8272d7199d	2 gone:r1	done 5
+owner-own0/enum/late/end	6a6a2b8773	takes	done 3 97 5
+owner-own0/enum/late/call	e8d4b45ecd	takes	done 3 97 5
+owner-own0/list/first/end	eba8801564	2 gone:r1	BROKEN
+owner-own0/list/first/call	6b40daca02	2 gone:r1	BROKEN
+owner-own0/list/first/ret	556f962aae	2 gone:r1	BROKEN
+owner-own1/enum/first/loop	1934ead0eb	2 gone-behind:r1	BROKEN
+owner-own1/list/first/loop	ad4e4dea7b	2 gone-behind:r1	BROKEN
+owner-own1/var/first/loop	883a43f0d3	2 gone-behind:r1	done 1 122 5 1 122 5
 stored-Asg/cut/x/arg	69deec5272	1 r5:parameter into static	done
 stored-Asg/cut/x/own	7a07e8f2c5	1 r5:own into static	done
 stored-Asg/part/x/arg	4e78cfea63	1 r5:parameter into static	done
@@ -260,6 +275,9 @@ stored-Wsg/part/x/arg	5badeaa334	1 r5:parameter into static	done
 stored-VNAsp/cut/x[0]_f/text	edbe316310	takes	done
 stored-VNAsp/part/x[0]_f/text	f79637c5c4	takes	done
 stored-VNAsp/set/x[0]_f[0]/text	5d018f2ab4	takes	done
+stored-Ksp/set/x!/arg	ea66b1ebb0	1 r5:parameter into static	done
+stored-Ksp/set/x!/own	011aa73608	1 r5:own into static	done
+stored-Ksp/mut/x!/arg	eaf705401d	1 r5:parameter into static	done
 stored-Psg/set/x!/text	933575c70a	1 r3:inside	done
 stored-Psg/mut/x!/text	8d2259aa74	1 r3:inside	done
 stored-Psg/swap/x!/text	df28befae9	1 r3:inside	done
