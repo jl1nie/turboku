@@ -198,6 +198,7 @@ pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
             }
         }
     }
+    crate::stack::put_in(&mut items, &mut names, start.target.panic);
     let last = items.len();
     items.push(Item::Label("bss.".into()));
     // Zeroed variables take addresses, not bytes.

@@ -516,6 +516,9 @@ impl World {
             if (LOW + 12..TOP).contains(&p.cpu.s) {
                 p.m.ram[p.cpu.s as usize - 12..p.cpu.s as usize].fill(0xee)
             }
+            if p.cpu.s < p.end.saturating_add(12) {
+                return Err(format!("the stack has run into what is below it, pc ${:04x}, s ${:04x}", p.cpu.pc, p.cpu.s));
+            }
             step(p)?;
             // Somebody may type control-C.
             if p.cpu.cycles - first > 1_000_000 && self.tty.as_ref().is_some_and(|t| t.real.is_some()) {
