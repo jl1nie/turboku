@@ -1,0 +1,94 @@
+# ファジングが見つけた違い(eight-rules の 98b67181 と、verify/core の e225243a)
+# 1本ごとの形は ku-fuzz が読む物と同じ。行頭の「## 」は説明。
+
+## A. Rust版が通すが、規則が断る(Leanが合っている)
+
+## A1 規則1: 片付けの関数に渡る所有者の、2段先を見ていない。メモリが壊れる(動かすと、でたらめな字が出る)
+## own struct でない物、`c(x)` と書いた物は断る。コンパイラが入れる片付けの時だけ抜ける
+### A1 no 1
+enum E { A([]u8), B(u8, u8) }
+own struct O { f: &mut &[]u8 } drop c
+fn c(o: O) { print("{o.f.*.*}")
+ let O(_) = o }
+fn main() { var e = A("abc")
+ if let A(ref t) = e {
+ var s: &[]u8 = t
+ var x = O(&mut s)
+ e = B(1, 2) } }
+## A2 規則1: クロージャの中で、配列の要素のリスト `x[0]` を短くする(clear、pop、push)のが、x の書き換えに数えられていない。メモリが壊れる形
+## クロージャの外、`x.l.clear()`、`x[0] = ...` は断る
+### A2 no 1
+fn run(f: &fn()) { f() }
+fn main() {
+ var x: [2][..3][]u8
+ let _ = x[0].push("a")
+ let y = &x[0][0]
+ run(|| { x[0].clear() })
+ print("{y.*}") }
+## A3 規則3: ノードの欄のリスト(整数だけでない)から、`&x.f[i]`、`&mut x.f[i]`、`x.f[a..b]` が作れる。グローバルと借りたリストからは断る
+### A3 no 3
+use arena
+var trees: arena.Arena
+struct N { f: [..3][]u8 } new trees
+fn main() { arena.start(&mut trees, 100)
+ var l: [..3][]u8
+ let _ = l.push("a")
+ let x = new N(l)
+ let y = &x.f[0]
+ x.f.clear()
+ print("{y.*}") }
+## A4 読むだけのスライス `[]T` の先のリストの要素に、添字で書ける。`x[0].l[0] = 1`、`&mut x[0][0]` も。要素が配列の時、push、clear は断る
+### A4 no read
+fn f(x: [][..3]u8) { x[0][0] = 57 }
+fn main() { }
+## A5 規則1: リストの要素の `[]mut` を通す書き込み `x[0][1] = 70` が、`&x[0]` で見ている y の先の書き換えに数えられていない。クロージャの中でも外でも
+### A5 no 1
+fn main() { var b: [2]u8
+ var x: [..3][]mut u8
+ let _ = x.push(&mut b[..])
+ let y: &[]mut u8 = &x[0]
+ x[0][1] = 70
+ print("{y[1]}") }
+
+## B. Rust版が断るが、規則は通す(断りすぎ)
+
+## B1 自分のリストの `&mut l[..]`、`&mut l` をスライスとして渡すのが、全部断られる。「a value on its way ... is used later」。98b67181 で入った物に見える
+### B1 takes
+fn main() { var l: [..3]u8
+ let _ = l.push(1)
+ var y: []mut u8 = &mut l[..]
+ y[0] = 2 }
+## B2 要素がリストのスライスを切る(`x[1..]`)のを、リストの中への参照と間違える
+### B2 takes
+fn f(x: [][..3]bool) -> usize { let y = x[1..]
+ return y.len }
+fn main() { }
+## B3 自分の変数の、リストのリストの要素 `&l[0][0]`。規則3は、自分の変数からなら何段でも通す
+### B3 takes
+fn main() { var l: [..3][..3]bool
+ var i: [..3]bool
+ let _ = i.push(true)
+ let _ = l.push(i)
+ var y: &bool = &l[0][0]
+ if y.* { print("x") } }
+
+## C. 規則(Lean)の側
+
+## C1 クロージャが、読むだけの変数を2つ使い、片方(構造体やOptionに入った参照)がもう片方の先を見ていると、Leanが断る(call:mixed loans)。
+## 規則の文(6: 貸した物)では通るはず。Rust版は通す。y がただの `&[]u8` なら、Leanも通す
+## Judge.lean の `each` が、`&` で貸した変数も `&mut` と同じに数える(`.ref true a.1`)ためと見ている。壊れはしない。断りすぎ
+### C1 takes
+fn run(f: &fn()) { f() }
+fn main() { var x: []u8 = "abc"
+ let y: Option<&[]u8> = Some(&x)
+ run(|| { print("{x}")
+  if let Some(t) = y { print("{t.*}") } }) }
+## C2 `&mut r`(r は `&O`、O は own struct)を関数に渡すと、Leanは O の中にも参照が入ったと見て、後の片付けを断る。`&` の先には書けないので、断りすぎ
+### C2 takes
+own struct O { f: []u8 } drop c
+fn c(o: O) { let O(_) = o }
+fn g(a: &mut &O) { }
+fn main() { var b = O("abc")
+ var r = &b
+ let y = &r.f
+ if y.len > 9 { print("{y.*}") } else { g(&mut r) } }

@@ -1,0 +1,92 @@
+# ファジングが見つけた違い、その3(eight-rules の 98b67181 と、verify/core の 4c87fa7d)。「## 」は説明。
+
+## A. Rust版が通すが、規則が断る(Leanが合っている)
+
+## A8 規則7と1: 所有者を `let O(f, g) = o` と分解した後も、前に作った `&o` が使える。分解を、渡す事と数えていない
+## (own struct を、そのまま関数に渡せば断る: A8b)。欄が写せる型だけの時に起きる
+### A8a no 1
+own struct O { f: []u8, g: u8 } drop c
+fn c(o: O) { let O(_, _) = o }
+fn main() { var o: O = O("bb", 13)
+ let y = &o
+ let O(f, g) = o
+ print("{f} {g} {y.g}") }
+### A8b no 1
+own struct O { f: []u8, g: u8 } drop c
+fn c(o: O) { let O(_, _) = o }
+fn main() { var o: O = O("bb", 13)
+ let y = &o
+ c(o)
+ print("{y.g}") }
+
+## B. Rust版が断るが、規則は通す(断りすぎ)
+
+## B6 見ている元が変わった後の、own でない構造体の分解。見方の欄に名前を付けただけで、使わなくても断る。`_` なら通す(B6b)
+### B6a takes
+struct H { h: &u8, n: u8 }
+fn main() { var x: u8 = 12
+ let y = H(&x, 14)
+ x = 17
+ let H(h, n) = y
+ print("{n}") }
+### B6b takes
+struct H { h: &u8, n: u8 }
+fn main() { var x: u8 = 12
+ let y = H(&x, 14)
+ x = 17
+ let H(_, n) = y
+ print("{n}") }
+## B7 リストの要素が `&mut` の時。要素の先を変えるために借りている間に、リストの数を読む、足す、空にする。
+## 数を読む、変えるのが、要素の先まで見る、変える事と数えられている。B7b では、添字の検査が数を読む
+### B7a takes
+fn main() { var a: u8 = 1
+ var b: u8 = 2
+ var l: [..3]&mut u8
+ let _ = l.push(&mut a)
+ let y = &mut l[0].*
+ let _ = l.push(&mut b)
+ y.* = 3 }
+### B7b takes
+fn main() { var a: u8 = 1
+ var b: u8 = 2
+ var l: [..3]&mut u8
+ let _ = l.push(&mut a)
+ let y = &mut l[0].*
+ l[0] = &mut b
+ y.* = 3 }
+### B7c takes
+fn main() { var a: u8 = 1
+ var l: [..3]&mut u8
+ let _ = l.push(&mut a)
+ let y = &mut l[0].*
+ l.clear()
+ y.* = 3 }
+## B8 `&mut` の欄を持つ構造体から、その欄だけを取り出す `let y = x.f`。「cannot be moved out of a field」と断る。
+## 所有者でない構造体なら、規則7の文ではどちらとも読める
+### B8 takes
+struct S { f: &mut u8, g: u8 }
+fn main() { var b: u8 = 1
+ var x: S = S(&mut b, 13)
+ var y: &mut u8 = x.f
+ y.* = 2 }
+## B9 クロージャが、`&x` を持つ構造体 `y` を関数に渡し、`x` が所有者への参照の時。終わりに「'x' is gone where 'o' is still used」
+### B9 takes
+own struct O { f: []u8, g: u8 } drop c
+struct H { h: & &O, n: u8 }
+fn c(o: O) { let O(_, g) = o }
+fn eat(a: H) { }
+fn run(f: &fn()) { }
+fn main() { var o: O = O("bb", 13)
+ var x: &O = &o
+ var y: H = H(&x, 16)
+ run(|| { eat(y) }) }
+
+## E. 決めるとよい小さい所
+## E3 渡してしまったリスト(写せない要素)を `x.clear()` する。Rust版も核も通す。規則7の「渡した後は、値を入れるまで使えない」なら断る
+### E3 no 7
+fn main() { var b: u8 = 1
+ var x: [..3]&mut u8
+ let _ = x.push(&mut b)
+ var y: [..3]&mut u8 = x
+ x.clear()
+ y[0].* = 2 }

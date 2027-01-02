@@ -1,0 +1,307 @@
+AWs-p/some x[1]/chg x/none/clo2
+Ab-l/addrm x[0]/give x[0]/look/actbrk
+Ab-l/hold x[1]/change x/pass/line
+Ab-p/each x/eachm x/none/loop
+Ab-p/eachmut x/see x[1]/none/actcont
+Ab-p/eachmut x/see x[1]/none/actcont ~Chain
+Au-g/eachmut x/chg x/write/end
+Au-g/id x[0]/addrm x[0]/look/actbrk
+Au-g/id x[0]/addrm x[0]/look/actbrk ~Same
+Au-p/some x[1]/set x[1]/pass/clo2
+ESu-l/id x!.g/see x/pass/actcont
+KMb-p/addrm x!/addr x!.*/pass/actcont
+KMb-p/as x?/see x!.*/look/back
+KMb-p/val x?.*/chg x/pass/if
+KPu-p/addr x!!/give x?/none/clo2
+KPu-p/addr x!/set x?!/look/keepl
+KPu-p/addr x?/chg x?!/none/else
+KPu-p/val x!/change x?!/look/brk
+KSu-p/id x!/twom x!.g/look/brk
+KSu-p/ring x/give x?.g/ringset/end
+Kf-l/holdm x/read x?/write/loop
+Ku-p/holdm x/set x!/write/while
+Ku-p/idm x/val x/again/clo
+Ku-p/idm x/val x/again/clo ~Same
+LLf-p/partm x/len x[1]/again/early
+LLs-p/eachmut x[1]/len x[0]/pass/end
+LLs-p/partm x[0]/len x[1]/pass/cont
+LSu-g/eachmut x/change x[0].f/write/else
+LWf-p/id x[0]/mix x[0]/look/actcont
+LWf-p/idm x[0]/two x[1]/look/cont
+Lb-l/id x/pop x/pass/brk
+Lb-l/val x[1]/swap x[1]/look/late
+Ls-l/cutm x/val x[1]/look/cont
+Ls-l/partm x/push x/again/brk
+Ls-p/cut x[1]/twom x/look/clo
+Ls-p/cut x[1]/twom x/look/clo ~Same
+Ls-p/eachmut x/set x/write/brk
+Ls-p/eachmut x/set x/write/brk ~Chain
+Ls-p/pick x/pop x/pass/actcont
+Ls-p/pick x[1]/eachm x/look/else ~Count
+Ls-p/some x[0]/twom x/look/line
+Lu-g/each x/chg x/look/brk
+Lu-g/id x/eachm x/none/actcont
+Lu-p/hold x[0]/pop x/apart/actcont
+MRb-p/addr x.*.*/chg x/pass/cloall
+MRu-l/addr x.*.*/give x/look/twice
+MVu-l/pick x.*[0]/val b2[0]/pass/actcont
+MVu-p/val x.*[1]/addrm x/pass/twice
+MWf-l/each x.*/val b2[1]/pass/clo
+MWf-l/idm x.*/val b4[0]/look/end
+MWf-l/none/give b4[0]/none/actcont
+Mb-p/addrm x.*/renew x/pass/else
+Mb-p/addrm x.*/val x/look/line
+Mb-p/idm x.*/set x/none/else
+Ms-p/addrm x.*/swap x/look/give
+Ms-p/some x/swap x/pass/actbrk
+Mu-l/pick x.*/swap x/look/line
+Mu-p/addr x.*/renew x/look/actbrk
+Mu-p/hold x.*/val x/pass/if
+NPb-p/addrm x/is x.f/look/keepl
+Nb-p/addrm x.g/swap x.g/look/cloall
+Nb-p/addrm x/same x.f/pass/twice
+Nb-p/addrm x/same x.f/pass/twice ~Stars
+Nb-p/inner x/set x/pass/loop
+Nb-p/pick x/put x/look/clo
+Nb-p/ring x.f/mix x.f/none/twice
+Nb-p/val x.f/put x.f/look/clo
+Ns-l/hold x.g/swap x.g/self/loop
+Nu-l/id x/two x.g/look/give
+Nu-l/idm x/give x.g/write/brk
+Nu-l/idm x/give x.g/write/brk ~NoType
+OMu-p/id x.f.*/apart x/look/line
+ONf-p/idm x.f/swap x.g/again/line
+OOb-p/val x/read x/none/else
+OVf-l/id x.f/read x.g/none/ret
+OVf-l/some x.f/addr x.g/look/keepl
+OVf-l/some x.f/read x/none/twice
+OWb-l/val x/give x.g/none/actbrk
+OWb-p/partm x.f/len x.f/look/give
+Os-l/holdm x.g/change x.f/look/actbrk
+Os-l/val x/two x.g/look/actcont
+Ou-p/hold x.g/addr x.f/self/actbrk
+Ou-p/hold x.g/addr x.f/self/actbrk ~Block
+PEf-p/holdm x/mix x!/none/ret
+PMb-l/as x?/case x/pass/actbrk
+PMs-g/idm x!.*/addrm x!/look/back
+PMs-g/some x!.*/step x!/look/esle
+PMs-g/some x!/two x!/pass/else
+PRb-p/pick x!/addr x?/none/twice
+PRb-p/ring x?/set x!/none/brk
+PWb-p/case x/chg x![1]/again/actbrk
+PWu-p/addr x?[1]/set x!/none/loop
+PWu-p/ring x![0]/val x!/pass/loop
+Pb-l/some x?/addrm x!/pass/cont
+Pb-l/some x?/addrm x!/pass/cont ~Block
+Pb-p/none/same x?/none/clo2
+Pb-p/pick x?/swap x!/look/line
+Pb-p/val x!/addrm x!/pass/cloall
+Ps-p/hold x!/swap x!/pass/cont
+Ps-p/hold x!/swap x!/pass/cont ~NoType
+Pu-g/some x?/set x/pass/fnval
+Pu-g/val x/set x!/none/actbrk
+Pu-l/some x!/is x/look/keepl
+RWb-l/as x/chg x/pass/cloall
+Rb-l/on x/addr x.*/look/out
+Rb-p/addr x.*/set x.*/pass/cloall
+Rb-p/some x.*/feed x/look/actbrk
+Rs-p/id x.*/step x/pass/clo2
+SAs-g/ring x/set x/look/both
+SWb-l/addrm x.f[0]/step x.f/none/back
+Sb-l/hold x.g/two x.f/self/while
+Sb-l/idm x.f/addrm x/look/twice
+VAb-p/ring x[0][1]/read x/ringnew/while
+VMu-p/cut x/mix x[0].*/look/cont
+VMu-p/none/mix x[0].*/none/actbrk
+VMu-p/val x[0].*/chg x/pass/while
+VMu-p/val x[0].*/give x[0]/none/ret
+VRb-l/ring x[0]/change b6/look/while
+VSs-g/addrm x[1]/mix Gb2[0].g/look/loop
+VSs-g/hold x[0]/chg x[0].f/look/while
+VSs-g/id x[0].g/swap x[0]/look/while
+VSs-g/id x[1]/mix x[0].g/look/esle
+VSs-g/ring x/addr x[0].f/look/cloall
+VSs-g/ring x/step x[0].f/pass/end
+VVb-g/partm x/set Gb6/look/twice
+Vb-p/id x[1]/swap x/pass/cont
+Vb-p/id x[1]/swap x/pass/cont ~Same
+Vb-p/val x/read x[0]/look/givew
+Vb-p/val x/read x[0]/look/givew ~IfValue
+Vf-l/eachmut x/read x[0]/none/if
+Vf-l/partm x/two x/none/while
+Vs-p/cut x[0]/addrm x/look/both
+Vs-p/cut x[0]/addrm x/look/both ~Block
+Vs-p/each x/two x[1]/look/givew
+Vs-p/ring x[0]/each x[1]/look/clo
+Vs-p/val x[1]/addr x[0]/pass/clo
+Vs-p/val x[1]/addr x[0]/pass/clo ~Block
+Vu-l/hold x[0]/give x[1]/self/if
+Vu-l/ring x/read x[0]/ringtake/clo
+Vu-p/id x[1]/two x[1]/look/givew
+WLb-g/each x[1]/chg Gb2[0]/look/loop
+WLb-g/id x[0][0]/give x[0][1]/pass/else
+WLb-g/id x[0][0]/mix Gb2/none/ret
+WLb-g/part x[1]/give x/none/back
+WLb-g/part x[1]/pop x[0]/pass/early
+WLb-g/pick x[1]/chg Gb2[0][0]/look/keepp
+WLb-p/addr x[0]/see x[0]/look/keepg
+WLb-p/part x/push x[0]/pass/actcont
+WLb-p/partm x/val x[0][0]/write/early
+WLb-p/pick x/see x[0]/none/cloall
+WLb-p/ring x[0]/val x[0]/look/keepl
+WLb-p/some x[0]/chg x[0]/none/else
+WLs-l/part x/addr x[1]/none/cont
+WPb-l/holdm x/is b2[0]/look/if
+WWs-l/pick x[0][1]/give b2[1]/pass/esle
+Ws-l/idm x/swap b2[0]/none/actcont
+Ws-p/addr x/see x[1]/look/keepg
+Ws-p/cutm x/renew x/pass/early
+Ws-p/idm x[0]/give x/none/back
+Wu-l/pick x[0]/swap x/look/if
+Wu-p/idm x[0]/val x/pass/if
+Wu-p/idm x[0]/val x/pass/if ~Same
+Wu-p/none/give x/none/while
+Wu-p/part x/read x[1]/look/givew
+b-g/holdm x/val x/write/actcont
+b-g/holdm x/val x/write/actcont ~Block
+b-g/idm x/set x/write/actbrk
+b-g/idm x/twom x/again/back
+b-g/pick x/change x/pass/actcont
+b-g/ring x/none/ringnew/ret
+b-g/ring x/none/ringnew/ret ~Same
+b-l/none/mix x/none/clo
+b-l/ring x/none/ringnew/cont
+b-p/addrm x/read x/look/back
+b-p/addrm x/read x/look/keepp
+b-p/pick x/read x/look/keepp
+deep-u8/mut/block
+deep-u8/mut/change
+deep-u8/ref/block
+deep-u8/ref/change
+deep-u8/st/block
+deep-u8/st/change
+ends-ownref0/block/after
+ends-ownref0/if/after
+ends-ownref0/loop/after
+ends-ownref0/over/after
+ends-ownref1/over/after
+ends-ownslice0/over/after
+inlist-10/clear/look
+inlist-11/clear/look
+new-u/arg/plain/look
+new-u/arg/plain/none
+new-u/arg/struct/look
+order-call/chg/set
+order-call/look/set
+other-var0/new/early
+other-var0/old/early
+other-var0/old/late
+owner-own0/enum/first/apart
+owner-own0/enum/first/end
+owner-own0/enum/first/ret
+owner-own0/enum/first/set
+owner-own0/enum/late/call
+owner-own0/enum/late/end
+owner-own0/list/first/call
+owner-own0/list/first/end
+owner-own0/list/first/ret
+owner-own1/enum/first/loop
+owner-own1/list/first/loop
+owner-own1/var/first/loop
+s-g/holdm x/chg x/pass/cloall
+s-g/holdm x/see x/apart/twice
+s-g/idm x/each x/again/while
+s-g/ring x/see x/ringnew/if
+s-g/val x/val x/look/late
+s-l/addr x/step x/pass/twice
+s-l/cut x/chg x/look/twice
+s-l/holdm x/len x/write/actbrk
+s-l/id x/see x/look/give
+s-l/idm x/addrm x/pass/actbrk
+s-l/pick x/two x/look/keepg
+s-p/cut x/addrm x/look/both
+s-p/cut x/each x/look/givew
+s-p/cut x/swap x/look/line
+s-p/hold x/two x/look/give
+s-p/val x/addrm x/look/keepg
+steps-list0/0/0/0
+steps-list0/0/0/1
+steps-list0/0/0/None
+steps-list0/0/0/a
+steps-list0/0/0/b
+steps-list0/0/0/c
+steps-list0/0/1/0
+steps-list0/0/1/a
+steps-list0/0/1/c
+steps-list1/0/0/None
+steps-list1/0/0/c
+steps-list1/0/1/c
+steps-st0/0/0/0
+steps-st0/0/1/1
+steps-st0/0/None/1
+steps-st0/1/0/0
+steps-st0/1/1/1
+steps-st1/0/0/0
+stored-Asg/cut/x/arg
+stored-Asg/cut/x/own
+stored-Asg/part/x/arg
+stored-Asg/set/x[0]/arg
+stored-Lsg/cut/x/text
+stored-Lsg/mut/x[0]/text
+stored-Lsg/part/x/text
+stored-Lsp/cut/x/arg
+stored-Lsp/cut/x/own
+stored-Lsp/cut/x/text
+stored-MAsp/cut/x_*/arg
+stored-MAsp/part/x_*/arg
+stored-MAsp/set/x_*[0]/arg
+stored-Psg/mut/x!/text
+stored-Psg/set/x!/text
+stored-Psg/swap/x!/text
+stored-VNAsp/cut/x[0]_f/text
+stored-VNAsp/part/x[0]_f/text
+stored-VNAsp/set/x[0]_f[0]/text
+stored-Wsg/cut/x/arg
+stored-Wsg/cut/x/own
+stored-Wsg/part/x/arg
+stored-Wsl/cut/x/arg
+stored-Wsp/cut/x/text
+stored-Wsp/part/x/text
+taken-ref0/a/old
+taken-ref1/a/old
+taken-ref1/x/old
+two-arr/call1/none/p
+two-arr/here0/none/p
+two-slice/call1/b/p
+two-slice/call1/none/p
+two-slice/here0/b/p
+two-slice/here0/none/p
+two-u8/call0/a/p
+two-u8/call0/b/s
+two-u8/call1/a/p
+two-u8/call1/a/s
+two-u8/call1/b/p
+two-u8/here0/b/p
+u-l/addr x/addr x/look/give
+u-l/addr x/chg x/look/keepg
+u-l/addr x/chg x/none/actcont
+u-l/addr x/read x/look/give
+u-l/addr x/read x/look/give ~NoType
+u-l/addrm x/addr x/none/actcont
+u-l/addrm x/val x/look/back
+u-l/id x/see x/look/out
+u-l/idm x/give x/again/if
+u-l/pick x/none/look/keepp
+u-l/ring x/give x/look/out
+u-l/val x/see x/look/late
+u-p/addrm x/addr x/pass/clo2
+u-p/addrm x/put x/look/actbrk
+u-p/hold x/change x/look/keepp
+u-p/hold x/put x/look/back
+u-p/hold x/put x/pass/esle
+u-p/hold x/set x/look/keepc
+u-p/hold x/swap x/self/else
+u-p/pick x/put x/look/clo2
+u-p/pick x/see x/look/keepc
+u-p/ring x/chg x/ringnew/if
+u-p/some x/two x/pass/cloall
