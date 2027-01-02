@@ -900,8 +900,6 @@ fn programs_for_the_bare_board() {
     for (n, s) in &programs {
         let want = output(&ku::compile_for(s, &small(), t).unwrap());
         for level in ["-O0", "-O1", "-O2"] {
-            // The heading of arena.ku leaves out what its `drop` names, for FUZIX as well: that is not of here.
-            if *n == "nodes" && level == "-O0" { continue }
             let after = commanded(&ku, &d, &[level, "-t", "multicomp", &format!("{n}.ku")]).unwrap_or_else(|e| panic!("{n}: {}", e.0));
             let got = output(&Image::board(after[&format!("{n}.bin")].clone()));
             // An index outside says where that was, which is another place here.
