@@ -152,6 +152,11 @@ mkdir /usr/lib/ku/lib /usr/lib/ku/heads
 cp /usr/games/kit/ku* /usr/games/kit/parts /usr/games/kit/code /usr/games/kit/facts /usr/lib/ku
 cp /usr/games/kit/lib/* /usr/lib/ku/lib
 cp /usr/games/kit/heads/* /usr/lib/ku/heads
+mkdir /usr/lib/ku/multicomp
+mkdir /usr/lib/ku/multicomp/lib /usr/lib/ku/multicomp/heads
+cp /usr/games/kit/multicomp/parts /usr/games/kit/multicomp/code /usr/games/kit/multicomp/facts /usr/lib/ku/multicomp
+cp /usr/games/kit/multicomp/lib/* /usr/lib/ku/multicomp/lib
+cp /usr/games/kit/multicomp/heads/* /usr/lib/ku/multicomp/heads
 cp /usr/games/ku /usr/games/tku /usr/bin
 sync
 ```

@@ -50,6 +50,7 @@ area of Circle(5) = 75
 | `-O0` `-O1` `-O2` | Compiles fast (the default), in between, makes fast programs |
 | `-o NAME` | The name of the result |
 | `-R` | Do not stop when an index is out of range |
+| `-t multicomp` | Makes a program that needs no system, `NAME.bin`: it is put at `$1000` and started there, with the ROM off |
 | `-S` | Write the instructions too, with the lines of the source, to `NAME.lst` |
 
 ## 2. Edit and run in TurboKu

@@ -55,6 +55,7 @@ NitrOS-9のROMとディスクは、再配布の許可がはっきりしないの
 | 範囲チェック | `--test ranges`、`--test selfhost ranges`、`--test compare indexes`、`no_way_to_an_element` |
 | Rust版の最適化、生成コード | `--test programs`、`--test fuzz`、`--test order`、`--test compare answers` |
 | ku版のステージ（`self/`） | `--test selfhost compiles_itself`、`--test selfhost what_is_too_large`、`--test selfhost the_stack`、`--test selfhost random`、`--test stages`、`--test compare` |
+| アセンブラ: `src/text.rs`、`src/parts.rs`、`self/asm`、`self/link` | `--test asm`、`--test fuzix`、`--test os9`、`--test selfhost functions_in_assembly`、`--test selfhost programs_for_the_bare_board` |
 | ライブラリ（`lib/`） | `--test collections`、`--test chains`、`--test nodes`、`--test marks`、`--test selfhost library` |
 | FUZIXとのやり取り、`src/fuzix.rs` | `--test fuzix`、`--test os9`、`--test samples` |
 | `tku` | `--test tku` |

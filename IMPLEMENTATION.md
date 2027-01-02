@@ -254,20 +254,21 @@ The ku version decides whether to inline a small function by the size of its tre
 It is in `self/`. To fit in 64KB with room to spare it is split into small programs (stages) that run one after another. Once compiled with the Rust version, it can rebuild itself from then on.
 
 ```
-ku [-O0 | -O1 | -O2] [-R] [-k] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
-ku -c [-L FOLDER] [FILE.ku | PROJECT]
+ku [-O0 | -O1 | -O2] [-R] [-k] [-t TARGET] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
+ku -c [-t TARGET] [-L FOLDER] [FILE.ku | PROJECT]
 ku -p [PROJECT]
-ku -l [-L FOLDER]
+ku -l [-t TARGET] [-L FOLDER]
 ```
 
-`PROJECT` is a folder with a `ku.toml` (written as in chapter 16), or the current folder if nothing is given. It follows the dependencies and their dependencies, compiles everything, and puts the result at `PROJECT/build/NAME`. The only `target` is `fuzix`. `-R` removes the range checks (chapter 27). `-c` only looks for mistakes and makes nothing. Functions and variables that `main` does not use are checked with and without it. Only in the files that come with ku those are left out without it: the tests of this repository look at all of them. `-p` compiles nothing and prints, one per line, the name of the file that would be made, the source folder, and the library folders (`tku` uses it to find the file of a mistake). The stages of the compiler can be compiled in this form too, as in `ku self/parse`. `-k` only matters under NitrOS-9: without it the program is in one file with `kur` there (`OS9.md`, 3).
+`PROJECT` is a folder with a `ku.toml` (written as in chapter 16), or the current folder if nothing is given. It follows the dependencies and their dependencies, compiles everything, and puts the result at `PROJECT/build/NAME`. `target` is `fuzix` or `multicomp` (without a system); for a single file `-t` says it (`fuzix` if it is not there). For `multicomp` the result is called `NAME.bin`. `-R` removes the range checks (chapter 27). `-c` only looks for mistakes and makes nothing. Functions and variables that `main` does not use are checked with and without it. Only in the files that come with ku those are left out without it: the tests of this repository look at all of them. `-p` compiles nothing and prints, one per line, the name of the file that would be made, the source folder, and the library folders (`tku` uses it to find the file of a mistake). The stages of the compiler can be compiled in this form too, as in `ku self/parse`. `-k` only matters under NitrOS-9: without it the program is in one file with `kur` there (`OS9.md`, 3).
 
-`FOLDER` is where the stages, parts and library are, `/usr/lib/ku` if not given. `ku kit FOLDER` in the Rust version prepares all of it.
+`FOLDER` is where the stages, parts and library are, `/usr/lib/ku` if not given. `ku kit FOLDER` in the Rust version prepares all of it. For a target other than `fuzix`, its parts and its library are in `FOLDER/TARGET/`: `parts`, `lib/`, and what `ku -l -t TARGET` makes of these, `heads/`, `code` and `facts`. The stages are the same for all. `parts` says which addresses there are and whether there is a header, so no stage knows the name of a target.
 
 | Program | Folder | Job | Size (compiled with `-O2`) |
 |---|---|---|---|
 | `ku` | `self/ku` | Reads the arguments and `ku.toml`, and starts the first stage | 7KB |
 | `ku-lex` | `self/lex` | Splits the source into tokens, checks the grammar, follows `use`, and replaces numeric constants by their values | 14KB |
+| `ku-asm` | `self/asm` | Makes code of the functions in a program's own `.s` files (chapter 20). Only when there are any: `ku-lex` starts it in front of the next stage | 13KB |
 | `ku-decl` | `self/decl` | Reads all declarations: what names mean, types, constants, parameters and results of functions, first values of variables. Writes what it has in memory to a file | 26KB |
 | `ku-parse` | `self/parse` | Reads what the functions do and decides types there. Writes what it has in memory to a file | 39KB |
 | `ku-borrow` | `self/borrow` | Makes a file of trees from that. Then checks that the original does not change while a view of it, such as a slice, is alive, and that no view outlives it (chapter 26) | 37KB |
@@ -296,6 +297,16 @@ if try_(site, k, o, a, b) && better { mem.stay(m) }     // but this is to stay
 A stage replaces itself with the next through `execve`, so only one is in memory at a time. The commands have the form `ku-lex t main FOLDER... -- ku-decl t k k1 -- ku-parse k t k0 k1 -- ku-borrow k0 t k k1 -- ku-lower k k1 -- ku-gen k1 out -- ku-link out parts`; what follows a `--` is what is started next. They can also be run by hand one at a time.
 
 FUZIX accepts up to 494 bytes of arguments in all for `execve`. So `ku` writes the arguments of the later stages in short form. `*lower` right after a `--` means "`ku-lower` in the same folder as the present stage"; `*.k1` elsewhere means "the first argument of the present stage with everything after its last dot replaced by `.k1`". The side that starts a stage (`self/common/src/next.ku`) turns them back into the full names. The name of the result can be up to 76 characters.
+
+### Parts and functions in assembly
+
+`parts` has what runs first, `panic`, the routines for multiplying and others, each as code with its name and a table of where addresses are in it and of what. The form is at the top of `src/parts.rs`.
+
+Of a program's own functions `ku-asm` makes `OUT.a`, in the same form. When a file that is not of the library has an `extern fn`, `ku-lex` starts `ku-asm` with all that it got itself. That one starts the next stage when it is done and adds `-a` at the end of the arguments, by which `ku-link` knows that there is `OUT.a`. So for a program without assembly neither the stages nor their arguments change.
+
+- `ku-asm` says at once when there is no `.s` file or no `name:`. A mistake inside of a function is written into `OUT.a`, and `ku-link` tells it only when the function is used: nobody knows that before.
+- All branches begin as short ones, and those that do not reach become long, until nothing changes any more. That the code is that of the Rust version (`src/text.rs`) is checked by `tests/asm.rs`, with every instruction in every form and with functions made by chance.
+- A program can have 200 of them, and with the parts they have to fit into what `ku-link` has free, less 8KB.
 
 ### The library made ahead
 
@@ -445,7 +456,7 @@ It starts with `K`, the version number 1 and the number of symbols (2 bytes), fo
 
 An expression is one byte with the kind (low 6 bits) and the size (high 2 bits, 1 or 2), followed by its value and children in order. The numbers of the kinds are in `self/common/src/tree.ku`. After a call that does not return comes `NEVER` (16), and the later stages make nothing beyond it. In this form 32-bit values are already split into two of 16 bits. The Rust version can read and write the same file (`src/irfile.rs`), so the stages can be swapped one at a time for checking.
 
-The last stage is given three files. `OUT.t` has the instructions, `OUT.r` the pairs of a place to fill and what it refers to, and `OUT.s` the address, size and so on of each symbol. `ku-link` deletes them when it has read them.
+The last stage is given three files. `OUT.t` has the instructions, `OUT.r` the pairs of a place to fill and what it refers to, and `OUT.s` the address, size and so on of each symbol. `ku-link` deletes them when it has read them, and `OUT.a` with them.
 
 ### Measurements
 

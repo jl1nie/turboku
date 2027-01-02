@@ -28,6 +28,8 @@ one() {
 all() {
 	mkdir "$2"
 	cp -r "$w/kit/lib" "$w/kit/parts" "$w/kit/ku-debug" "$2/"
+	mkdir "$2/multicomp"
+	cp -r "$w/kit/multicomp/lib" "$w/kit/multicomp/parts" "$2/multicomp/"
 	pids=
 	for p in ku lex asm decl parse tree borrow lower opt gen gen2 cache link list pack tku; do
 		case $p in
@@ -39,7 +41,9 @@ all() {
 	done
 	for p in $pids; do wait "$p"; done
 	# the library made ahead, by these
-	(cd "$2" && "$ku" run --max 20000000000 ku -- -l -L .) > "$2.log" 2>&1 || { cat "$2.log" >&2; return 1; }
+	for t in fuzix multicomp; do
+		(cd "$2" && "$ku" run --max 20000000000 ku -- -l -t $t -L .) > "$2.log" 2>&1 || { cat "$2.log" >&2; return 1; }
+	done
 }
 all "$w/kit" "$w/new1"
 all "$w/new1" "$w/new2"

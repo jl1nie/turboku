@@ -20,7 +20,7 @@ from=/usr/lib/ku
 for n in 1 2
 do
 	echo "=== $n: made by $from"
-	for p in lex decl parse tree borrow lower opt gen gen2 cache link list pack ku
+	for p in lex asm decl parse tree borrow lower opt gen gen2 cache link list pack ku
 	do
 		case $p in
 		ku) name=ku;;

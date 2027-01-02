@@ -55,6 +55,7 @@ This was tried on Linux on x86-64. It takes about 200 MB of disk besides Rust it
 | Range checks | `--test ranges`, `--test selfhost ranges`, `--test compare indexes`, `no_way_to_an_element` |
 | The optimizations and the code of the Rust version | `--test programs`, `--test fuzz`, `--test order`, `--test compare answers` |
 | A stage of the ku version (`self/`) | `--test selfhost compiles_itself`, `--test selfhost what_is_too_large`, `--test selfhost the_stack`, `--test selfhost random`, `--test stages`, `--test compare` |
+| The assembler: `src/text.rs`, `src/parts.rs`, `self/asm`, `self/link` | `--test asm`, `--test fuzix`, `--test os9`, `--test selfhost functions_in_assembly`, `--test selfhost programs_for_the_bare_board` |
 | The library (`lib/`) | `--test collections`, `--test chains`, `--test nodes`, `--test marks`, `--test selfhost library` |
 | How FUZIX is reached, `src/fuzix.rs` | `--test fuzix`, `--test os9`, `--test samples` |
 | `tku` | `--test tku` |
