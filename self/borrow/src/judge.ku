@@ -240,7 +240,8 @@ fn more_steps(n: u8, e: Shared<event.Ev>, how_: u8, way: Option<Shared<event.Way
     var k = n
     for p in e.from.follow(|p| p.next) {
         let f = in_it(e, p.at)
-        let how = if f & event.INNER != 0 { inner(how_) } else { how_ | f }
+        var how = if f & event.INNER != 0 { inner(how_) } else { how_ | f }
+        if only_looks(e, p.at) { how = how & ~63 | event.LOOKS }
         var j: u8 = 0
         while j != k && !is_step(&steps[j], p.at, how, way) { j += 1 }
         if j == k {
@@ -250,6 +251,13 @@ fn more_steps(n: u8, e: Shared<event.Ev>, how_: u8, way: Option<Shared<event.Way
         }
     }
     return k
+}
+// A closure that only looks at what the variable leads to.
+fn only_looks(e: Shared<event.Ev>, at: u16) -> bool {
+    if let Def(_, ref d) = e && let Def(v, _) = ev(at) {
+        for s in &d.srcs { if let Closure(id) = s.of { for u in event.uses(closure(id)) { if u.v == v { return !u.change } } } }
+    }
+    return false
 }
 // INNER if what comes from there is only in the value that this leads to, OUT if it was copied out of
 // what that leads to.
@@ -401,13 +409,19 @@ fn meets(i: u16, e: Shared<event.Ev>, v: Shared<event.Var>) {
         }
         Def(x, d) => {
             if e.mask & mask != 0 { itself(e, v, d.srcs) }
-            if after(i, v) && x != v { row(i, e, v, true, false) }
+            if after(i, v) && x != v && !of_one(x, v) { row(i, e, v, true, false) }
         }
         Call(f) => {
             if after(i, v) { looks_at(f, e.line, v) }
         }
         _ => {}
     }
+}
+// Two names of one pattern lead to two places.
+fn of_one(x: Shared<event.Var>, v: Shared<event.Var>) -> bool {
+    let Some(a) = x.leads else { return false }
+    let Some(b) = v.leads else { return false }
+    return a.id != 0 && a.id == b.id
 }
 // own: what a value changes counts where it is made; change: all of it does.
 fn row(i: u16, e: Shared<event.Ev>, v: Shared<event.Var>, own_: bool, change: bool) {
@@ -642,6 +656,7 @@ fn gives(i: u16) {
 // change: what is there changes now.
 fn leads(i: u16, e: Shared<event.Ev>, change: bool) {
     sum(i, &mut mine)
+    let deep = if let At(a) = e { a.part & event.DEEP != 0 } else { false }
     for l in &there(&mut mine) {
         e.mask |= bit(l.of)
         var changes = change
@@ -649,7 +664,7 @@ fn leads(i: u16, e: Shared<event.Ev>, change: bool) {
             d.how |= event.CHANGES
             changes = true
         }
-        if let Global(n) = l.of { facts.does(n, changes, true) }
+        if let Global(n) = l.of { facts.does(n, changes, l.part >= event.DEEP || deep) }
     }
 }
 // ---- marks ----

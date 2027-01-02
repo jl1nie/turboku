@@ -1427,7 +1427,7 @@ fn gets_one(s: Shared<fr.St>) {
         declare(v)
         place(a)
         if it.how & ASKS != 0 {
-            if sy.k(it.ty) == sy.LIST { length(s.b) }
+            if sy.k(it.ty) == sy.LIST { length(s) }
             return
         }
         let whole = it.way == None && it.how & PART == 0
@@ -1440,14 +1440,23 @@ fn gets_one(s: Shared<fr.St>) {
     place(a)
     let g = all_waiting(id)
     if it.how & ASKS != 0 {
-        if sy.k(it.ty) == sy.LIST { length(s.b) }
+        if sy.k(it.ty) == sy.LIST { length(s) }
         return
     }
     fills(false, g, false)
 }
 // How many are in a list changes: one more, which was put there just now, one less, or none.
-fn length(e: Shared<fr.Node>) {
+fn length(s: Shared<fr.St>) {
+    let e = s.b
     if e.op == fr.ADD { return }
+    // Of one that was given away there is nothing to clear.
+    if e.op == fr.CONST && s.op == fr.SET && let Some(v) = it.x && is_there(v) && (gave(state[slot(v)]) || has(of_var(v)) & OWNER != 0 && !known(state[slot(v)]) && !lost(state[slot(v)])) {
+        if !quiet {
+            s.op = fr.EXPR
+            s.a = e
+        }
+        return
+    }
     if it.how & MAY == 0 { wrong(TO_READ) }
     if e.op == fr.SUB {
         // The last one is taken out: what it has must not look at the list.

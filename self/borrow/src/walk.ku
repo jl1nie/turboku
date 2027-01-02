@@ -654,7 +654,8 @@ fn lend(t: u8) -> u8 {
     lent_in = None
     if let Via(v) = it.of {
         let from = top
-        touch(&it, false)
+        // The names of one pattern lead to places beside each other.
+        if pattern == 0 { touch(&it, false) }
         inner_from(from)
         if Some(v.of) != event.now {
             lent_in = Some(v)
@@ -789,7 +790,17 @@ fn operands(op: u8) {
         load.num()
         load.num()
     }
-    drop(load.byte())
+    let from = top
+    let t = ex(load.byte())
+    top = from
+    if (op == ELEM || op == ADD) && to_change(t) != 0 {
+        // Where the elements end that somebody goes over: how many there are was his before that.
+        let was = still
+        still = true
+        drop(load.byte())
+        still = was
+        return
+    }
     if op == LAND || op == LOR {
         let b = jump(new event.Ev.Branch(lines.line, 0, None, 0))
         let was = were()
@@ -841,7 +852,9 @@ fn copied(from: u8, p: &Place, t: u8) -> bool {
         top = from
         if let Via(v) = p.of { push(event.Root.From(v), 0, 0) }
         direct = !is_global(it.of) || t & (KIND | VIEWS) != SLICE
-        if direct { push(it.of, it.part | event.DEEP, how(t) & 1) }
+        // What is only to read behind what a slice leads to, nobody can change that way.
+        let stays = it.part & event.DEEP != 0 && !opens(t) && t & (KIND | VIEWS) != SLICE | VIEWS
+        if direct && !stays { push(it.of, it.part | event.DEEP, how(t) & 1) }
         source = COPY
         return true
     }
@@ -866,6 +879,7 @@ fn loaded(from: u8, op: u8, part: u8, gone: bool) -> u8 {
     // A number has nothing of anybody else.
     if t & KIND < PTR { p.whole = true }
     let writes = t & (KIND | HALF | 32) == PTR | HALF | 32 || how(t) == event.WRITES
+    if writes && !looks && let Local(v) = p.of { foreign(v, true) }
     let own_ = t & OWNS != 0 && !pointer(t)
     if own_ { goes_away(&p, whole) }
     // What is behind a pointer has what the variable has to which that leads. A copy that nobody
@@ -936,7 +950,9 @@ fn pair(t: u8) -> u8 {
     direct = false
     // A part of what a pointer leads to: nothing is read yet, but later nobody could tell.
     ex(op)
-    if how(t) == event.WRITES && !reading && source == LEND && let Some(v) = lent_in { foreign(v, true) }
+    if how(t) == event.WRITES && !reading && source == LEND {
+        if let Some(v) = lent_in { foreign(v, true) } else if let Via(v) = it.of { by_name(v, true) }
+    }
     let s = solid
     let text = empty
     last = 1
@@ -1208,6 +1224,8 @@ fn begins(v: Shared<event.Var>, from: u8, whole: bool) {
         if reading && h == event.WRITES && v.name == names.NOBODY { h = event.LOOKS }
         // A parameter goes to where closures find it: it is still the same one.
         if v.off != names.NOBODY && top != from && let Value(w) = stack[from].of { v.no = w.no }
+        // Who gets it to write through may do that.
+        if h == event.WRITES || to_change(v.ty) != 0 { for s in &pushed(from) { if let Value(w) = s.of { foreign(w, true) } } }
         define(v, from, h, whole)
     }
 }
