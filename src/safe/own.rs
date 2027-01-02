@@ -204,7 +204,14 @@ impl Own<'_, '_> {
         }
         Ok(())
     }
+    /// The compiler moves it on to the next element, or asks whether that is the last one: this is no use of the name.
+    fn moves_on(&self, p: &Place) -> bool {
+        matches!((p.root, &p.ty), (Root::Var(v), Ty::Ptr(_)) if p.way.is_empty() && self.f.vars.get(v).is_some_and(|x| x.walks))
+    }
     fn at(&mut self, s: &State, p: &Place, e: &Ev) -> Res<()> {
+        if self.moves_on(p) {
+            return Ok(());
+        }
         if let Root::Var(v) = p.root { self.look(s, v, e) } else { Ok(()) }
     }
     /// A variable gives its value away.
@@ -219,6 +226,9 @@ impl Own<'_, '_> {
     }
     /// The value goes somewhere from here. Only a variable as a whole can give one away.
     fn hand(&mut self, s: &mut State, p: &Place, to: V, e: &Ev) -> Res<()> {
+        if self.moves_on(p) {
+            return Ok(());
+        }
         let (own, solo) = (self.f.cx.own(&p.ty), self.f.cx.solo(&p.ty));
         // One without a name is only another way to look at a slice.
         let look = to < self.own.len() && self.f.vars[to].kind == Kind::Made && !own;
@@ -410,7 +420,7 @@ impl Own<'_, '_> {
     /// The next turn has what the first one had: nothing less, and what is more is dropped.
     fn again(&mut self, s: &State, first: &State, head: usize, i: usize) -> Res<()> {
         for v in 0..self.own.len() {
-            if self.begun[v] > head {
+            if self.begun[v] > head || self.f.vars[v].walks {
                 continue;
             }
             if self.moves[v] && s.gone[v] && !first.gone[v] {

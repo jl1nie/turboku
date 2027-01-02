@@ -593,3 +593,78 @@ fn main() { var b: [2]bool
    return y.b[n] })}") }
   print(" ")
   for y in (&x).rev() { print("{run(|| { return y.a })}") } } }
+# 18.4 書き込める要素を、別の名前や関数に渡す。元の名前はその後使えない
+= 334 334
+fn up(p: &mut u8) { p.* += 1 }
+fn main() { var x: [3]u8
+ for y in &mut x { y.* = 0 }
+ for (n, y) in (&mut x).enumerate() { up(y)
+  let k = y
+  k.* += u8(n) }
+ for y in (&mut x).rev() { let k = y
+  k.* += 1
+  up(k) }
+ x[1] -= 1
+ x[2] -= 1
+ print("{x[0]}{x[1]}{x[2]} ")
+ var o: Option<&mut u8> = None
+ for (n, y) in (&mut x).enumerate() { o = Some(y) }
+ if let Some(p) = o { p.* += 0 }
+ print("{x[0]}{x[1]}{x[2]}") }
+! 4 moved
+fn main() { var x: [3]u8
+ for (n, y) in (&mut x).enumerate() { let k = y
+  k.* = 1
+  y.* = 1 } }
+! 4 borrow
+fn main() { var x: [3]u8
+ for (n, y) in (&mut x).enumerate() { let k = y
+  k.* = 1
+  x[0] = 1
+  k.* = 1 } }
+# 18.4 見て回る物は、ループの前に1度だけ作る。そこで呼ぶ関数も1度だけ呼ぶ
+= itttittittk2k3l2k0l3l3k3
+fn k(n: u8) -> usize { print("k")
+ return usize(n) }
+fn id(a: &mut [3]u8) -> &mut [3]u8 { print("i")
+ return a }
+fn li(a: &mut [..3]u8) -> &mut [..3]u8 { print("l")
+ return a }
+fn see(s: []u8) -> usize { return s.len }
+fn main() { var x: [3]u8
+ var w: [2]u8
+ var m: [2][3]u8
+ var l: [..3]u8
+ var ls: [2][..3]u8
+ l.push(1)
+ l.push(2)
+ for y in id(&mut x).rev() { print("t") }
+ for (y, z) in id(&mut x).zip(&w) { print("t") }
+ for (y, z) in (&w).zip(id(&mut x)) { print("t") }
+ var n: u8 = 0
+ for (y, z) in m[k(1)].zip(&w) { n += 1 }
+ print("{n}{m[k(1)].map(|y| 1).sum()}{see(&li(&mut l).*)}{see(&ls[k(1)])}")
+ l.push(3)
+ n = 0
+ for y in li(&mut l).* { n += 1 }
+ print("{n}")
+ print("{li(&mut l).*.count()}{m[k(1)].len}") }
+# 5.3 参照そのものはループの対象にできない。参照の先を書く
+= 6 6 321 9
+fn sum(p: &[3]u8) -> u8 { var s: u8 = 0
+ for y in p.* { s += y }
+ print("{s} ")
+ s = 0
+ for y in &p.* { s += y.* }
+ print("{s} ")
+ for y in p.rev() { print("{y}") }
+ return s }
+fn up(p: &mut [3]u8) { for y in &mut p.* { y.* += 1 } }
+fn main() { var x: [3]u8
+ for (n, y) in (&mut x).enumerate() { y.* = u8(n) + 1 }
+ let _ = sum(&x)
+ up(&mut x)
+ print(" {x.sum()}") }
+! 1 list | 1 type
+fn f(p: &[3]u8) { for y in p { } }
+fn main() { }

@@ -126,6 +126,10 @@ impl FnCx<'_> {
         }
         out.splice(at..at, first);
     }
+    /// What is called to find this place is called before, and once.
+    pub(crate) fn pinned(&mut self, e: TE, out: &mut Vec<TS>) -> TE {
+        if e.place() && e.acts() { self.place_once(e, out) } else { e }
+    }
     /// `write`: its elements may be changed. Whatever leads to them says so from here on, through all steps.
     fn source(&mut self, e: &Expr, write: bool, out: &mut Vec<TS>) -> Res<Option<Src>> {
         if let EK::Range(lo, hi) = &e.k {
@@ -148,6 +152,7 @@ impl FnCx<'_> {
         }
         let a = self.expr(e)?;
         let a = self.there(a);
+        let a = self.pinned(a, out);
         Ok(Some(match self.res(&a.ty) {
             Ty::Arr(n, t) => {
                 if !a.place() {
@@ -714,7 +719,8 @@ impl FnCx<'_> {
     fn shows(&mut self, p: TE, t: &Rc<Ty>, places: u8) -> TE {
         let ty = Ty::Lent(t.clone(), places == 2);
         if let TEK::Local(v) = p.k {
-            self.vars[v].ty = ty.clone()
+            self.vars[v].ty = ty.clone();
+            self.vars[v].walks = true
         }
         TE { ty, ..p }
     }

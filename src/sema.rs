@@ -315,6 +315,8 @@ pub(crate) struct LVar {
     pub param: bool,
     /// A closure inside uses it, so it lives in memory with the others of its kind.
     pub caught: bool,
+    /// The name of an element, which the compiler moves on with each turn.
+    pub walks: bool,
     /// A pointer that stays what it is: a number in the source.
     number: Option<u16>,
 }
@@ -1690,7 +1692,7 @@ pub(crate) struct FnCx<'a> {
 }
 impl LVar {
     pub fn new(name: &str, ty: Ty, line: u32, level: usize) -> LVar {
-        LVar { name: name.into(), kind: Kind::Named, ty, mutable: true, addr_taken: false, line, lent: Lend::No, level, param: false, caught: false, number: None }
+        LVar { name: name.into(), kind: Kind::Named, ty, mutable: true, addr_taken: false, line, lent: Lend::No, level, param: false, caught: false, walks: false, number: None }
     }
     pub fn in_memory(&self) -> bool {
         self.addr_taken || self.caught
@@ -2203,7 +2205,7 @@ impl<'a> FnCx<'a> {
     }
     pub(crate) fn declare(&mut self, name: &str, ty: Ty, mutable: bool, line: u32) -> V {
         let kind = if name == ".m" { Kind::Kept } else if name.starts_with('.') { Kind::Made } else if name.ends_with("$p") { Kind::Walks } else { Kind::Named };
-        self.vars.push(LVar { name: name.into(), kind, ty, mutable, addr_taken: false, line, lent: Lend::No, level: self.level, param: false, caught: false, number: None });
+        self.vars.push(LVar { name: name.into(), kind, ty, mutable, addr_taken: false, line, lent: Lend::No, level: self.level, param: false, caught: false, walks: false, number: None });
         let v = self.vars.len() - 1;
         self.scope.last_mut().unwrap().push((name.into(), v));
         v
@@ -2881,6 +2883,7 @@ impl<'a> FnCx<'a> {
                     Ty::Arr(n, t) => (n, t),
                     Ty::Slice(t, _) => (0, t),
                     Ty::List(_, t) => {
+                        a = self.pinned(a, out);
                         a = self.items(&a, false)?;
                         (0, t)
                     }
@@ -3467,10 +3470,16 @@ impl<'a> FnCx<'a> {
                     match self.res(&a.ty) {
                         Ty::Arr(n, _) => {
                             // A closure that only asks for that uses nothing from outside.
-                            let (vars, clos) = seen.unwrap();
-                            self.vars.iter_mut().zip(vars).for_each(|(v, was)| v.caught = was);
-                            self.clos.iter_mut().zip(clos).for_each(|(c, was)| c.caught.truncate(was));
-                            return self.expr(&Expr { k: EK::Int(n as i64), line });
+                            if !a.acts() {
+                                let (vars, clos) = seen.unwrap();
+                                self.vars.iter_mut().zip(vars).for_each(|(v, was)| v.caught = was);
+                                self.clos.iter_mut().zip(clos).for_each(|(c, was)| c.caught.truncate(was));
+                            }
+                            // What is called on the way is called all the same.
+                            let mut first = vec![];
+                            self.pinned(a, &mut first);
+                            let n = self.expr(&Expr { k: EK::Int(n as i64), line })?;
+                            return Ok(after(first, n));
                         }
                         Ty::Slice(..) => return te(TEK::Half(Box::new(a), false), Ty::Usize),
                         Ty::List(..) => return te(TEK::Cast(Box::new(self.count(&a))), Ty::Usize),
@@ -3761,7 +3770,10 @@ impl<'a> FnCx<'a> {
             return Ok(None);
         }
         if let TEK::Addr(a, _) = &e.k {
-            return self.items(a, false).map(Some);
+            let mut first = vec![];
+            let a = self.pinned((**a).clone(), &mut first);
+            let x = self.items(&a, false)?;
+            return Ok(Some(after(first, x)));
         }
         self.raw_at(e);
         let mut first = Vec::new();
@@ -3834,7 +3846,7 @@ impl<'a> FnCx<'a> {
         e
     }
     /// A list or other place to use more than once.
-    fn place_once(&mut self, e: TE, first: &mut Vec<TS>) -> TE {
+    pub(crate) fn place_once(&mut self, e: TE, first: &mut Vec<TS>) -> TE {
         fn fixed(e: &TE) -> bool {
             match &e.k {
                 TEK::Local(_) | TEK::Global(_) => true,
@@ -4842,7 +4854,8 @@ impl<'a> FnCx<'a> {
                     let (p, n) = self.wide(a)?;
                     (self.simple(p), Some(n))
                 } else {
-                    (self.addr(a)?, None)
+                    let p = self.addr(a)?;
+                    (if p.has_call() { self.simple(p) } else { p }, None)
                 };
                 // The end is fixed when the array has a fixed address.
                 let end = match &base.k {
