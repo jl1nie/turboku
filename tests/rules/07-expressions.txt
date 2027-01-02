@@ -539,3 +539,11 @@ fn main() {
     let p: *u16 = &a as *u16
     print("{p == &a as *u16} {&b as *u16 == p}")
 }
+# 7.1 長い式も、ふつうの時間で訳せる
+= 30 30 226
+fn main() { var b: [8]u8
+ var w: [8]u16
+ for p in &mut b { p.* = 1 }
+ for p in &mut w { p.* = 1 }
+ var i: u8 = 1
+ print("{b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7] + b[i & 7]} {w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7] + w[i & 7]} {b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7] - b[i & 7]}") }

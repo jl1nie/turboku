@@ -175,6 +175,8 @@ struct Gen<'a> {
     lp: Vec<(usize, usize)>,
     tables: Vec<(usize, Vec<usize>)>,
     depth: u32,
+    /// How often `best` was asked for the expression at hand.
+    tried: u32,
     small: bool,
     ret: Abi,
 }
@@ -388,7 +390,7 @@ fn build(p: &Program, abis: &[Abi], f: &Func, regs: &[(V, R)], me: &Abi, o: &Opt
     let mut g = Gen {
         p, abis, vars: &f.vars, loc: vec![None; f.vars.len()], ins: vec![], slots: vec![],
         f: Some(Facts::default()), nz: None, push: 0, labels: 0, temps: vec![], at: HashMap::new(),
-        w: 1.0, lp: vec![], tables: vec![], depth: 0, small: o.size >= 20.0, ret: me.clone(),
+        w: 1.0, lp: vec![], tables: vec![], depth: 0, tried: 0, small: o.size >= 20.0, ret: me.clone(),
     };
     for (v, r) in regs {
         g.loc[*v] = Some(*r)
@@ -555,9 +557,10 @@ impl Gen<'_> {
     fn best(&mut self, alts: &[&dyn Fn(&mut Self) -> bool]) -> bool {
         let s = self.snap();
         let mut win: Option<(f32, Vec<Ins>, Snap, Vec<Slot>)> = None;
+        self.tried = if self.depth == 0 { 1 } else { self.tried + 1 };
         self.depth += 1;
         for a in alts {
-            if self.depth > 3 && win.is_some() {
+            if (self.depth > 3 || self.hurry()) && win.is_some() {
                 break;
             }
             if a(self) {
@@ -580,11 +583,15 @@ impl Gen<'_> {
         self.at = e.at;
         true
     }
+    /// Who tries out everything needs twice as long with each term of a long sum. After so many the first that works will do,
+    /// and nothing is tried that may not.
+    fn hurry(&self) -> bool { self.depth > 0 && self.tried > 4000 }
     /// Whether `operand(b)` can work after computing `a`; a cheap look before trying.
     fn plain(&self, b: &Ex, a: &Ex) -> bool {
         match &b.k {
             K::Int(_) | K::Addr(..) | K::Local(_) => true,
             K::Lo(z) | K::Hi(z) => matches!(z.k, K::Local(_)),
+            _ if self.hurry() => false,
             K::Zext(z) => self.plain(z, a),
             K::Bin(Op::Shl, z, n) => n.as_int() == Some(8) && b.w == 2 && self.plain(&opt::lo((**z).clone()), a),
             K::Load(p) => {
@@ -1090,10 +1097,10 @@ impl Gen<'_> {
                     Some(m) => self.emit("lda", m),
                     None => {
                         let t = self.temp();
-                        self.ev(b);
                         self.emit("stb", Arg::Slot(t, 0));
-                        self.ev(a);
-                        self.emit("lda", Arg::Slot(t, 0));
+                        self.ev(b);
+                        self.emit("tfr", Arg::Pair(R::B, R::A));
+                        self.emit("ldb", Arg::Slot(t, 0));
                         self.free(t)
                     }
                 }
@@ -1380,6 +1387,9 @@ impl Gen<'_> {
                             true
                         },
                         &|g| {
+                            if g.hurry() {
+                                return false;
+                            }
                             g.two_words(a, b);
                             g.help("__mul16");
                             // The routine's time, which the estimate cannot see.
@@ -1568,12 +1578,18 @@ impl Gen<'_> {
     /// a in D and b in X.
     fn two_words(&mut self, a: &Ex, b: &Ex) {
         let one = |g: &mut Self| {
+            if g.hurry() {
+                return false;
+            }
             g.ev(a);
             let n = g.ins.len();
             g.to_x(b);
             !g.ins[n..].iter().any(|i| crate::asm::fx(i).defs & 3 != 0)
         };
         let two = |g: &mut Self| {
+            if g.hurry() {
+                return false;
+            }
             g.to_x(b);
             let n = g.ins.len();
             g.ev(a);
@@ -1704,12 +1720,18 @@ impl Gen<'_> {
             return self.two_words(a, x);
         }
         let one = |g: &mut Self| {
+            if g.hurry() {
+                return false;
+            }
             g.ev(a);
             let n = g.ins.len();
             g.to_x(x);
             !g.ins[n..].iter().any(|i| crate::asm::fx(i).defs & crate::asm::B != 0)
         };
         let two = |g: &mut Self| {
+            if g.hurry() {
+                return false;
+            }
             g.to_x(x);
             let n = g.ins.len();
             g.ev(a);

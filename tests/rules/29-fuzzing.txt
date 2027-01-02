@@ -567,3 +567,29 @@ fn go(b: bool) { let x = mk()
 fn main() { var n: u8 = 0
  if n == 1 { go(true) }
  print("ok") }
+# 18.4 書き込みで見て回る間は、要素を使わない時も、元の物を見られない
+! 2 borrow
+fn main() { var x: [..3]u8
+ for (n, y) in (&mut x).enumerate() { let m = x.len } }
+! 2 borrow
+fn main() { var x: [3]u8
+ for y in (&mut x).rev() { let m = x[0] } }
+! 3 borrow
+var g: [2]u8
+fn main() { var x: [3]u8
+ for (n, y) in g.filter(|n| n > 6).zip(&mut x) { let m = x[0] } }
+# 18.4 見て回る要素を、クロージャの中で使う
+= 11 22 22 33 33
+struct S { a: u8, b: [2]u8 }
+fn run(f: &fn() -> u8) -> u8 { return f() }
+fn main() { var b: [2]bool
+ var x: [2]S
+ for p in &mut b { p.* = true }
+ for p in &mut x { p.a = 1 }
+ for (n, y) in (&b).enumerate() { print("{run(|| { return u8(y.*) })}") }
+ for k in 0..2 { print(" ")
+  for (n, y) in (&mut x).enumerate() { print("{run(|| { y.a += 1
+   y.b[n] = y.a
+   return y.b[n] })}") }
+  print(" ")
+  for y in (&x).rev() { print("{run(|| { return y.a })}") } } }
