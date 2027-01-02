@@ -597,6 +597,14 @@ if (&keys).any(|k| k.id == n) { ... }               // the elements are not copi
 - Nothing needs to be written after a `panic`. It can end a function that returns a value. Owned values still held are not cleaned up.
 - A test that stops under `ku test` has failed, and the text it wrote is shown.
 
+### When the stack runs out
+
+Variables of functions and the way back from calls are on the stack. A program stops with `stack overflow`, like a `panic`, before the stack reaches the variables of the program or memory from `os.memory`, `heap` and `arena`.
+
+- Only functions that can come back to themselves look at the stack, directly, through others, or through a function that is a value. Of each such round one function does, each time it begins. All others are neither slower nor larger.
+- What the others need is known when the program is compiled. If there is not that much, it is a mistake then.
+- A function in assembly is counted by its `pshs`, `puls`, `leas n,s` and calls. One that moves S in another way has to leave enough room itself. So has one at a fixed address, such as in a ROM.
+
 ## 20. `main`, and functions written in assembly
 
 ### Arguments and the exit code
@@ -747,7 +755,7 @@ A slice, or a reference such as `&x`, is only a window onto memory somewhere els
 
 ### The rules
 
-**Whoever keeps to these eight rules does not break memory, as long as no `unsafe { }` does it.** Only the stack is left out: it is not checked (see `unsafe fn`, below). For these rules the compiler looks at one function at a time, and of what that calls at the type only. So a change inside of a function never breaks a rule in another one.
+**Whoever keeps to these eight rules does not break memory, as long as no `unsafe { }` does it.** When the stack runs out, the program stops before anything is written over (chapter 19). For these rules the compiler looks at one function at a time, and of what that calls at the type only. So a change inside of a function never breaks a rule in another one.
 
 1. **While a variable is being viewed, it is not changed.** While it is viewed with `&mut`, it is not even read. And a view does not outlive the original.
 
@@ -896,7 +904,7 @@ unsafe { poke(0x0400, 7) }
 2. **In its body the `unsafe { }` is written as well.** The mark in front of `fn` is for those who call it.
 3. A function that gives nodes memory of your own (chapter 28) is named with `unsafe` in front, `new unsafe room.take`. Which memory a node gets is said there, and nobody checks that no other one has it.
 
-The mark goes in front of `fn`, behind `pub`; a function in assembly always has one (chapter 20). A function pointer made from such a function has the same type as any other. **A function that takes a pointer and gives back a view needs the mark:** it can be given the address of any variable, and nobody knows how much is behind it. Only the stack is left out of all this: nowhere in the language is it checked. A function that calls itself too deeply, or arrays inside of functions that are too large, write over what lies below the stack, variables or memory from `os.memory`, and the program goes on. A function that gives back memory of your own, for it to be used for something else, needs the mark too (chapter 28). The library marks what needs it (`LIBRARY.md`, 18 and 20).
+The mark goes in front of `fn`, behind `pub`; a function in assembly always has one (chapter 20). A function pointer made from such a function has the same type as any other. **A function that takes a pointer and gives back a view needs the mark:** it can be given the address of any variable, and nobody knows how much is behind it. A function that gives back memory of your own, for it to be used for something else, needs the mark too (chapter 28). The library marks what needs it (`LIBRARY.md`, 18 and 20).
 
 **Do not put values of owned types in raw memory such as an arena.** (The nodes of chapter 28 cannot hold any.) Only variables and the values inside them are cleaned up, so values in memory that an arena takes back are not. Also, `p.* = v` overwrites, so it first cleans up what was there before; in memory where nothing has been put yet, that would clean up a garbage value.
 
@@ -1087,4 +1095,4 @@ interrupt fn up() { count += 1 }            // error: count is any other var
 
 - While an `atomic { }` works for long, interrupts are late. One that waits for what an interrupt changes never ends. Wait outside, as with `while atomic { n } == 0 {}`.
 - It is no error to use the registers of a device (a `*T`, in `unsafe { }`) from both sides. Where the order matters, put the side of the program into `atomic { }`.
-- A function for interrupts uses the stack below whatever function is running.
+- A function for interrupts uses the stack below whatever function is running. Room for it is always left (chapter 19).

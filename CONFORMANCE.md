@@ -66,7 +66,8 @@ Random programs mixing slices, lists, iterators, `min` and others were compared 
 
 `ku run` and `ku test` run programs in an environment that imitates the calls of FUZIX. The check of the header, the stack at start-up, passing through `swi`, and the numbers and errors were taken from the source of FUZIX.
 
-- It also stops on mistakes that would be hard to notice on the real machine: reads and writes outside the program, and use of places that nobody sets to 0. After every instruction it destroys the 12 bytes below the stack as well (to check that an interrupt may come at any time).
+- It also stops on mistakes that would be hard to notice on the real machine: reads and writes outside the program, and use of places that nobody sets to 0. After every instruction it destroys the 12 bytes below the stack as well (to check that an interrupt may come at any time), and it stops when the stack comes nearer than that to the end of the memory in use, however a program was made.
+- **Not the same yet:** only the Rust version puts the check of the stack (`LANGUAGE.md`, 19) into programs. Those of the ku version still write over their variables.
 - For `ku run`, files are only those inside the current folder. `..`, and links that lead outside, give "not permitted".
 - For `ku test`, files exist only in memory and each test starts with none.
 - What is imitated is what the functions in the tables of chapter 20 of `LIBRARY.md` use. Calling any other number with `sys` stops, saying that it cannot be imitated.
