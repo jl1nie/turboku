@@ -953,3 +953,36 @@ fn main() { var l: [..4]bool
  let _ = g.push(S(5, (1, 2)))
  let _ = g.push(S(5, (1, 2)))
  if l[0] { print("{g.len} {g[1].a}") } }
+# 18.4 follow から始まる検査は、条件の中にも書ける
+= 1 1 1 1 3 2 2 1 1 1 1
+use arena
+var trees: arena.Arena
+var room: [60]u8
+struct N { v: u8, next: Option<Shared<N>> } new trees
+fn f0(x: Option<Shared<N>>) -> u8 { if x.follow(|v| v.next).any(|v| v.v == 2) { return 1 }
+ return 0 }
+fn f1(x: Option<Shared<N>>) -> u8 { if x.follow(|v| v.next).map(|v| v.v).any(|v| v == 3) { return 1 }
+ return 0 }
+fn f2(x: Option<Shared<N>>) -> u8 { if x.follow(|v| v.next).filter(|v| v.v > 1).any(|v| v.v == 3) { return 1 }
+ return 0 }
+fn f3(x: Option<Shared<N>>) -> u8 { if x.follow(|v| v.next).any(|v| v.v == 2) && x.follow(|v| v.next).any(|v| v.v == 3) { return 1 }
+ return 0 }
+fn f4(x: Option<Shared<N>>) -> u8 { var n: u8 = 0
+ while x.follow(|v| v.next).any(|v| v.v == n + 1) { n += 1 }
+ return n
+ return 0 }
+fn f5(x: Option<Shared<N>>) -> u8 { if let Some(v) = x.follow(|v| v.next).find(|v| v.v == 2) { return v.v }
+ return 0 }
+fn f6(x: Option<Shared<N>>) -> u8 { if let Some(v) = x.follow(|v| v.next).find(|v| v.v == 2) && v.v == 2 && x.follow(|w| w.next).any(|w| w.v == v.v + 1) { return v.v }
+ return 0 }
+fn f7(x: Option<Shared<N>>) -> u8 { if (0..9).zip(x.follow(|v| v.next)).any(|(i, v)| v.v == 2 && i == 1) { return 1 }
+ return 0 }
+fn f8(x: Option<Shared<N>>) -> u8 { if (0..9).filter(|i| i > 2).zip(x.follow(|v| v.next)).any(|(i, v)| v.v == 2 && i == 4) { return 1 }
+ return 0 }
+fn f9(x: Option<Shared<N>>) -> u8 { if x.follow(|v| v.next).enumerate().any(|(i, v)| v.v == 2 && i == 1) { return 1 }
+ return 0 }
+fn f10(x: Option<Shared<N>>) -> u8 { if false { return 9 } else if x.follow(|v| v.next).any(|v| v.v == 2) { return 1 } else { return 2 }
+ return 0 }
+fn main() { unsafe { arena.give(&mut trees, &mut room) }
+ let x = Some(new N(1, Some(new N(2, Some(new N(3, None))))))
+ print("{f0(x)} {f1(x)} {f2(x)} {f3(x)} {f4(x)} {f5(x)} {f6(x)} {f7(x)} {f8(x)} {f9(x)} {f10(x)}") }
