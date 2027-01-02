@@ -6,7 +6,7 @@ def judge(n):
     """In parts, side by side."""
     ls = open(n + '.core').read().splitlines(True); k = max(1, (len(ls) + J - 1) // J); ps = []
     for i in range(0, len(ls), k): p = f'{n}.core.{i}'; open(p, 'w').writelines(ls[i:i + k]); ps.append(p)
-    def go(p): r = subprocess.run([W + '/judge', p], capture_output=True, text=True); os.remove(p); return r.stdout + ('' if r.returncode == 0 else f'? judge ended with {r.returncode}\n')
+    def go(p): r = subprocess.run([os.environ.get('JUDGE', W + '/judge'), p], capture_output=True, text=True); os.remove(p); return r.stdout + ('' if r.returncode == 0 else f'? judge ended with {r.returncode}\n')
     with cf.ThreadPoolExecutor(J) as x: return [l.split('\t') for o in x.map(go, ps) for l in o.splitlines()]
 def ku(n, rust=None, runs=True): return [l.split('\t') for l in subprocess.run([rust or W + '/rust/release/ku-fuzz', n + '.ku'] + ([] if runs else ['check']), capture_output=True, text=True).stdout.splitlines()]
 

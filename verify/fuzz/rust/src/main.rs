@@ -1,5 +1,6 @@
-//! ku-fuzz PROGRAMS [check]: for each program (`### NAME`, then its text) what the Rust compiler says, and what the program does,
+//! ku-fuzz PROGRAMS [check | core]: for each program (`### NAME`, then its text) what the Rust compiler says, and what the program does,
 //! with and without the search for better code: `NAME<tab>takes, or the mistakes<tab>done and the numbers that it told, or stop`.
+//! `core`: instead of that, the program in the core's form, as the compiler has unfolded it for its judge.
 //! It tells numbers by putting them into `Told`, `Many` of them (lang.py).
 use ku::codegen::{Inline, Options};
 use ku::link::Image;
@@ -44,7 +45,19 @@ fn run(i: &Image, max: u64) -> String {
     // Who stops by a check or `panic` has not come back from `main`.
     if cpu.s == top { format!("done{told}") } else { "stop".into() }
 }
-fn one(src: &str, runs: bool) -> (String, String) {
+fn core(src: &str) -> (String, String) {
+    let places = ku::modules::Places { target: ku::project::TARGETS[0].files, ..Default::default() };
+    let j = match ku::modules::load("", src, &places) {
+        Ok(m) => ku::judged(&m),
+        Err(e) => return (format!("outside: {e}"), "stops".into()),
+    };
+    (j.core.unwrap_or_else(|e| format!("outside: {e}")), if j.takes { "takes" } else if j.stops { "stops" } else { "refuses" }.into())
+}
+fn one(src: &str, how: &str) -> (String, String) {
+    if how == "core" {
+        return core(src);
+    }
+    let runs = how != "check";
     let t = &ku::project::TARGETS[0];
     let p = match ku::front_for(src, t) {
         Ok(p) => p,
@@ -60,7 +73,7 @@ fn one(src: &str, runs: bool) -> (String, String) {
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let text = std::fs::read_to_string(&a[1]).unwrap();
-    let runs = a.get(2).is_none_or(|x| x != "check");
+    let how = a.get(2).map_or("", |x| x);
     let cases: Vec<(&str, &str)> = text.split("### ").skip(1).map(|c| c.split_once('\n').unwrap()).collect();
     std::panic::set_hook(Box::new(|_| {}));
     let next = AtomicUsize::new(0);
@@ -70,7 +83,7 @@ fn main() {
         for _ in 0..jobs {
             std::thread::Builder::new().stack_size(64 << 20).spawn_scoped(s, || {
                 while let Some((i, (n, t))) = { let i = next.fetch_add(1, Ordering::Relaxed); cases.get(i).map(|c| (i, c)) } {
-                    let (v, r) = catch_unwind(AssertUnwindSafe(|| one(t, runs))).unwrap_or(("PANIC".into(), "-".into()));
+                    let (v, r) = catch_unwind(AssertUnwindSafe(|| one(t, how))).unwrap_or(("PANIC".into(), "-".into()));
                     let l = format!("{n}\t{}\t{}\n", v.replace('\n', " | "), r.replace('\n', "\\n"));
                     all.lock().unwrap()[i] = l
                 }
