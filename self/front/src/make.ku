@@ -101,7 +101,7 @@ pub fn found_in(n: Shared<fr.Node>, t: u8) -> u8 {
     let k = sy.k(t)
     // Which of the two is only to read.
     let only = u16(k != sy.SLICE) * 2
-    if k != sy.SLICE && sy.lent(t) == 0 || sy.n(sy.res(t)) == only || !is_place(n) || !is_read(n, false) { return t }
+    if k != sy.SLICE && sy.lent(t) == 0 || sy.n(sy.res(t)) == only || !fr.is_place(n) || !is_read(n, false) { return t }
     return sy.make(k, sy.to(t), 0, only)
 }
 pub fn if_of(a: Shared<fr.Node>) -> Shared<fr.If> {
@@ -188,11 +188,10 @@ pub fn integer(n: Shared<fr.Node>) {
     if kind(n) == sy.ANY { sy.unify(kinds.unknown(sy.INT), n.ty) }
     if !kinds.is_int(n.ty) { spot.bad(why.EXPECTED_AN_INTEGER) }
 }
-pub fn is_place(n: Shared<fr.Node>) -> bool { return n.op >= fr.LOCAL && n.op <= fr.DEREF }
 // One that somebody made, not of a value that is only being made.
 pub fn is_lasting(p: Shared<fr.Node>) -> bool {
     var n = p
-    var place = is_place(n)
+    var place = fr.is_place(n)
     if !place { return false }
     loop {
         match n.op {
@@ -237,7 +236,7 @@ pub fn viewed(t: u8, n: Shared<fr.Node>) -> Shared<fr.Node> {
 fn seen_as(w: u8, n: Shared<fr.Node>) -> Shared<fr.Node> {
     var t = w
     // The next stage has to know that somebody may write there: that is 2 and not 0.
-    if is_place(n) && sy.n(sy.res(w)) == 0 { t = sy.make(sy.SLICE, sy.to(w), 0, 2) }
+    if fr.is_place(n) && sy.n(sy.res(w)) == 0 { t = sy.make(sy.SLICE, sy.to(w), 0, 2) }
     if n.op == fr.LOCAL { return part(n, 0, t) }
     n.ty = t
     return n
@@ -313,7 +312,7 @@ pub fn behind(l: Option<Shared<fr.St>>, n: Shared<fr.Node>) -> Shared<fr.Node> {
 }
 // A place with this value.
 pub fn placed(n: Shared<fr.Node>) -> Shared<fr.Node> {
-    if is_place(n) { return n }
+    if fr.is_place(n) { return n }
     firm(n)
     let v = fresh(n.ty, fr.VADDR)
     let d = behind(Some(init(fr.local(v), n)), fr.one(fr.ADDR, kinds.ptr(n.ty), fr.local(v)))
@@ -324,7 +323,7 @@ pub fn simple(n: Shared<fr.Node>) -> bool {
     return n.op == fr.LOCAL || n.op == fr.GLOB || n.op == fr.CONST || n.op == fr.DEREF && (n.a.op == fr.LOCAL || n.a.op == fr.CONST || n.a.op == fr.OFF && n.a.a.op == fr.LOCAL)
 }
 // In a new variable. For a slice to write through that is only another way to look at it.
-pub fn kept(n: Shared<fr.Node>, out: &mut List) -> Shared<fr.Node> { return keep(n, out, is_place(n) && sy.has(n.ty, sy.SOLO)) }
+pub fn kept(n: Shared<fr.Node>, out: &mut List) -> Shared<fr.Node> { return keep(n, out, fr.is_place(n) && sy.has(n.ty, sy.SOLO)) }
 // The same for what goes on from there.
 pub fn given(n: Shared<fr.Node>, out: &mut List) -> Shared<fr.Node> { return keep(n, out, false) }
 fn keep(n: Shared<fr.Node>, out: &mut List, looks: bool) -> Shared<fr.Node> {
@@ -341,7 +340,7 @@ pub fn once(n: Shared<fr.Node>, out: &mut List) -> Shared<fr.Node> {
 }
 pub fn place_once(n: Shared<fr.Node>, out: &mut List) -> Shared<fr.Node> {
     if simple(n) { return n }
-    if !is_place(n) { return kept(n, out) }
+    if !fr.is_place(n) { return kept(n, out) }
     let v = fresh(kinds.ptr(n.ty), 0)
     starts(out, fr.local(v), address(n))
     return fr.one(fr.DEREF, n.ty, fr.local(v))
@@ -407,7 +406,7 @@ pub fn writable(n: Shared<fr.Node>) {
         // Of an element the next stage but one says it.
         if lent(n.a) == sy.READ && n.a.op != fr.ADDR && n.a.op != fr.ELEM && n.a.op != fr.ADD { spot.bad(why.ONLY_TO_READ) }
     }
-    if !is_place(n) { spot.bad(why.THIS_CANNOT_BE) }
+    if !fr.is_place(n) { spot.bad(why.THIS_CANNOT_BE) }
 }
 // Keeps the bits that the type has.
 pub fn cut(e: Shared<fr.Node>, ty: u8) {

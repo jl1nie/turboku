@@ -128,7 +128,7 @@ fn binding(l: &mut make.List) {
             if ops.is_closure() { spot.bad(why.A_CLOSURE_NEEDS) }
             let e = make.written(expr.expr())
             make.firm(e)
-            if named == token.NONE && make.is_place(e) && sy.has_owner(e.ty) { spot.bad(why.LET_GOES) }
+            if named == token.NONE && fr.is_place(e) && sy.has_owner(e.ty) { spot.bad(why.LET_GOES) }
             value = Some(make.leads_to(e))
             t = sy.plain(e.ty)
             if t == sy.VOID { spot.bad(why.THIS_GIVES_NOTHING) }
@@ -185,7 +185,7 @@ fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
         fields = s.list
     } else if sy.k(t) != sy.TUPLE || sy.n(t) != u16(k) { spot.bad(why.THAT_IS_NOT) }
     let p = make.place_once(e, l)
-    let place = make.is_place(e)
+    let place = fr.is_place(e)
     if let Some(s) = of && s.flags & sy.OWN != 0 { make.leaves(p, place) }
     var off: u16 = 0
     for i in 0..k {
@@ -383,7 +383,7 @@ fn alike(all: Option<Shared<fr.St>>, last: Option<Shared<fr.St>>, again: Option<
     return b == None
 }
 fn where(e: Shared<fr.Node>) -> u16 {
-    if make.is_place(e) { return e.val }
+    if fr.is_place(e) { return e.val }
     return e.a.val
 }
 // One more to compare to. What stands there twice would be counted twice, and another one left out.

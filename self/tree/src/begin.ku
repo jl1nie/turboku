@@ -1,35 +1,73 @@
 // What a variable without a first value begins with. ku-parse only says where; the statements for it come here, where
-// there is room for them.
+// there is room for them. The trees are made by hand: make.ku and ops.ku would bring all that ku-parse knows with them.
 use mem
 use sy
 use fr
 use kinds
-use make
-use ops
 
+// What is made goes behind the last one.
+var head: Option<Shared<fr.St>>
+var last: Option<Shared<fr.St>>
+fn add(n: Shared<fr.St>) {
+    if let Some(k) = last { k.next = Some(n) } else { head = Some(n) }
+    last = Some(n)
+}
+fn gets(op: u8, to: Shared<fr.Node>, from: Shared<fr.Node>) -> Shared<fr.St> {
+    let s = fr.as_st(fr.bare(op, 0))
+    s.a = to
+    s.b = from
+    return s
+}
+fn part(n: Shared<fr.Node>, off: u16, ty: u8) -> Shared<fr.Node> {
+    let r = fr.one(n.op, ty, n.a)
+    r.val = n.val + off
+    return r
+}
+fn two(op: u8, ty: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node> {
+    let n = fr.as_two(fr.one(op, ty, a))
+    n.b = b
+    return kinds.of_two(n)
+}
+var level: u8
+fn temp(ty: u8) -> Shared<fr.Node> {
+    sy.seen(ty)
+    let v = new fr.Var(fr.LOCAL, ty, None, 0, 0, None, None, 0, level, 0, 0, 0)
+    v.me = Some(v)
+    if let Some(k) = fr.fun.newest { k.more = Some(v) }
+    fr.fun.newest = Some(v)
+    return fr.local(v)
+}
+fn zero(n: Shared<fr.Node>, ty: u8) { add(gets(fr.SET, if ty == 0 { n } else { part(n, 0, ty) }, fr.constant(if ty == 0 { n.ty } else { ty }, 0))) }
 // Lists in a new variable start with nothing in them. Of arrays, and what has some, nobody looks
 // whether something was put there before it is read. So that it is a value of its type all the
 // same, slices, enums and bools start as in a global: empty, the first variant, false.
-fn nothing(l: &mut make.List, n: Shared<fr.Node>) {
+fn nothing(n: Shared<fr.Node>) {
     mem.deep()
-    let t = make.typed(n)
+    let t = sy.res(n.ty)
     let k = sy.k(t)
     if sy.niche(t) != 0 {
-        make.sets(l, n, make.made(t, None, 1))
+        let c = fr.as_call(fr.bare(fr.MAKE, t))
+        c.args = None
+        let none = kinds.of_call(c)
+        none.val = 1
+        add(gets(fr.SET, n, none))
         return
     }
-    let zero = match k {
-        sy.LIST => Some(ops.count(n))
-        sy.BOOL => Some(n)
-        sy.SLICE => Some(make.part(n, 2, sy.USIZE))
-        sy.ENUM => Some(make.tag(n))
-        _ => None
-    }
-    if let Some(z) = zero { ops.change(l, z, 0) }
-    if k == sy.TUPLE {
-        let first = sy.to(t)
-        nothing(l, make.part(n, 0, first))
-        nothing(l, make.part(n, sy.size(first), sy.other(t)))
+    match k {
+        sy.LIST => {
+            if n.op == fr.LOCAL { fr.as_var(n.a).flags |= fr.VADDR }
+            zero(n, if sy.n(t) > 255 { sy.USIZE } else { sy.U8 })
+        }
+        sy.BOOL => zero(n, 0)
+        sy.SLICE => zero(part(n, 2, sy.USIZE), 0)
+        sy.ENUM => zero(n, sy.U8)
+        sy.TUPLE => {
+            let first = sy.to(t)
+            nothing(part(n, 0, first))
+            nothing(part(n, sy.size(first), sy.other(t)))
+        }
+        sy.ARR => elements(n, t)
+        _ => {}
     }
     if k == sy.STRUCT || k == sy.ENUM {
         var rest = sy.sym(t).list
@@ -40,39 +78,47 @@ fn nothing(l: &mut make.List, n: Shared<fr.Node>) {
         }
         for f in rest.follow(sy.behind) {
             let q = sy.subst(f.ty, t)
-            nothing(l, make.part(n, off, q))
+            nothing(part(n, off, q))
             off += sy.size(q)
         }
     }
-    if k == sy.ARR {
-        let e = sy.to(t)
-        var b = make.List(None, None)
-        let p = make.temp(kinds.ptr(e))
-        nothing(&mut b, fr.one(fr.DEREF, e, p))
-        if b.head == None { return }
-        let from = make.address(n)
-        from.ty = p.ty
-        make.starts(l, p, from)
-        // Behind the last one there may be another variable: it is no part of this address.
-        let end = make.temp(p.ty)
-        make.starts(l, end, ops.ahead(p, make.word(sy.n(t))))
-        let r = make.looping(b.head)
-        r.a = Some(make.compare(fr.NE, p, end))
-        r.step = Some(make.set(p, ops.ahead(p, make.word(1))))
-        make.add(l, kinds.of_loop(r))
-    }
 }
+fn elements(n: Shared<fr.Node>, t: u8) {
+    let e = sy.to(t)
+    let before = head
+    let at = last
+    head = None
+    last = None
+    let p = temp(kinds.ptr(e))
+    nothing(fr.one(fr.DEREF, e, p))
+    let body = head
+    head = before
+    last = at
+    if body == None { return }
+    if n.op == fr.LOCAL { fr.as_var(n.a).flags |= fr.VADDR }
+    add(gets(fr.INIT, p, fr.one(fr.ADDR, p.ty, n)))
+    // Behind the last one there may be another variable: it is no part of this address.
+    let end = temp(p.ty)
+    add(gets(fr.INIT, end, ahead(p, sy.n(t) * sy.size(e))))
+    let r = fr.as_loop(fr.as_st(fr.bare(fr.LOOP, 0)))
+    r.body = body
+    r.a = Some(two(fr.NE, sy.BOOL, p, end))
+    r.step = Some(gets(fr.SET, p, ahead(p, sy.size(e))))
+    add(kinds.of_loop(r))
+}
+fn ahead(p: Shared<fr.Node>, n: u16) -> Shared<fr.Node> { return two(fr.ADD, p.ty, p, fr.constant(sy.USIZE, n)) }
 // All of a function.
 pub fn all() {
     for s in fr.whole.begin.follow(|s| kinds.as_if(s).other) {
         // What it needs comes behind the variable.
         let v = fr.as_var(s.a.a)
         let rest = v.more
-        make.level = v.how
+        level = v.how
         fr.fun.newest = v.me
-        var l = make.List(None, None)
-        nothing(&mut l, s.a)
-        kinds.as_if(s).then = l.head
+        head = None
+        last = None
+        nothing(s.a)
+        kinds.as_if(s).then = head
         if let Some(k) = fr.fun.newest { k.more = rest }
     }
 }

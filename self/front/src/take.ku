@@ -130,7 +130,7 @@ pub fn pass_on(x: Shared<fr.Node>) -> Shared<fr.Node> {
     if !same && !gives { spot.bad(why.THIS_FUNCTION_CANNOT) }
     if option && gives && with == None { spot.bad(why.NONE_SAYS) }
     var l = make.List(None, None)
-    let place = make.is_place(e)
+    let place = fr.is_place(e)
     let v = make.place_once(e, &mut l)
     let q = sy.to(t)
     var y = make.held(v)
@@ -172,7 +172,7 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
     while lex.eat('.') { n = lex.id() }
     let v = ops.variant(s, n)
     var rest = sy.values(v)
-    let leaves = stays && spot.all.owners && !make.is_place(from)
+    let leaves = stays && spot.all.owners && !fr.is_place(from)
     if leaves { none_left(s, v, t) }
     // A pointer has no tag in front of it.
     var off = u16(sy.niche(t) == 0)
@@ -208,7 +208,7 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
                 }
                 make.bind(binds, fr.local(make.declare(q, x, flags | change)), a)
                 if sy.moves(q) {
-                    make.leaves(e, make.is_place(from))
+                    make.leaves(e, fr.is_place(from))
                     named = true
                 }
             } else if sy.has_owner(q) {

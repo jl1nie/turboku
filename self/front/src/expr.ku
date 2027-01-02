@@ -594,7 +594,7 @@ fn primary() -> Shared<fr.Node> {
 }
 // A condition leaves nothing with an owner that has no name. The line where one did it, or 0.
 pub var rest: u16
-fn no_place(e: Shared<fr.Node>) -> bool { return e.ty != fr.LIT && sy.has_owner(make.typed(e)) && !make.is_place(e) }
+fn no_place(e: Shared<fr.Node>) -> bool { return e.ty != fr.LIT && sy.has_owner(make.typed(e)) && !fr.is_place(e) }
 fn rest_of(e: Shared<fr.Node>) { if e.ty == fr.LIT || !sy.has_owner(make.typed(e)) { rest = spot.line } }
 fn member(x: Shared<fr.Node>, n: u16) -> Shared<fr.Node> {
     var a = make.there(x)
@@ -725,7 +725,7 @@ fn brackets(x: Shared<fr.Node>) -> Shared<fr.Node> {
     if lex.eat(token.DOTS) {
         var hi: Option<Shared<fr.Node>> = None
         if lex.tok != ']' { hi = Some(expr()) }
-        if ops.holds(make.typed(e)) && !make.is_place(e) { spot.bad(why.ONLY_WHAT_HAS) }
+        if ops.holds(make.typed(e)) && !fr.is_place(e) { spot.bad(why.ONLY_WHAT_HAS) }
         r = ops.slice(e, lo, hi, make.acts != was, true)
     } else if let Some(i) = lo { r = ops.index(e, i, make.acts != was) }
     lex.want(']')
@@ -746,7 +746,7 @@ pub fn unary() -> Shared<fr.Node> {
     }
     var e = primary()
     loop {
-        if make.is_place(e) && make.kind(e) >= sy.PTR {
+        if fr.is_place(e) && make.kind(e) >= sy.PTR {
             e.ty = make.found_in(e, e.ty)
             if lex.tok != '.' && lex.tok != '[' && lex.tok != token.AT { goes_away(e) }
         }

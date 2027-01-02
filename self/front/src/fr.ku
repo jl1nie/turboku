@@ -219,3 +219,4 @@ fn next_arm(w: &mut EachArm) -> Option<Shared<Arm>> {
     w.on = true
     return w.at
 }
+pub fn is_place(n: Shared<Node>) -> bool { return n.op >= LOCAL && n.op <= DEREF }
