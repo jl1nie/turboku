@@ -4,7 +4,7 @@
 //
 // CODE is what ku-code has written. Only what the start of the program leads to goes into OUT. PARTS has what
 // is written in assembly (src/m68k/parts.rs says how). With - the files of the other stages, OUT.j, OUT.k,
-// OUT.k0 and OUT.k1, go as well.
+// OUT.k0 and OUT.k1, go as well. When CODE is - too, that is all.
 //
 // This one only runs where there is enough memory: both files are in it at once.
 use con
@@ -444,6 +444,10 @@ fn main(args: [][]u8) -> u8 {
     if args.len < 4 {
         con.write("ku-elf CODE OUT PARTS [-]\n")
         return 1
+    }
+    if str.eq(args[1], "-") {
+        clean(args[2])
+        return 0
     }
     rest = os.memory(0)
     let begin = (&rest[0]) as usize

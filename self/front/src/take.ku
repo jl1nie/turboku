@@ -69,7 +69,7 @@ pub fn is_error(r: u8) -> bool {
 }
 // The Error that `v`, which has no value, becomes.
 fn wrong(v: Shared<fr.Node>, option: bool, same: bool, with: Option<Shared<fr.Node>>) -> Shared<fr.Node> {
-    var code = make.word(0)
+    var code = fr.constant(sy.U16, 0)
     if same { code = make.part(v, ops.CODE, sy.U16) } else {
         if !option {
             let w = sy.res(sy.other(v.ty))

@@ -33,7 +33,7 @@ fn values(l: Option<Shared<sy.Field>>, of: u8, short: bool) -> Option<Shared<fr.
             make.item(&mut r, given(sy.subst(f.ty, of)))
             rest = sy.behind(f)
             if short && rest != None && lex.tok == ')' {
-                make.item(&mut r, make.word(0))
+                make.item(&mut r, fr.constant(sy.U16, 0))
                 break
             }
             if rest != None { lex.comma() }
@@ -546,7 +546,7 @@ pub fn shown(e: Shared<fr.Node>) -> Shared<fr.Node> {
         x = ops.cast(x, t)
         if f >> 8 == token.CON { return ops.calls_with(f, x, None) }
     }
-    if f != 0 { x = ops.calls_with(f, x, Some(make.word(u16(how) << 8 | wide))) }
+    if f != 0 { x = ops.calls_with(f, x, Some(fr.constant(sy.U16, u16(how) << 8 | wide))) }
     if into { return x }
     return ops.calls_with(token.CON << 8 | token.WRITE, x, None)
 }

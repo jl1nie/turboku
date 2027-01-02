@@ -172,7 +172,7 @@ pub fn kit68(to: &std::path::Path) -> Result<(), String> {
     let bad = |e: std::io::Error| e.to_string();
     std::fs::create_dir_all(to.join("lib")).map_err(bad)?;
     let t = project::target("netbsd")?;
-    for (d, n) in [("ku", "ku"), ("lex", "ku-lex"), ("decl", "ku-decl"), ("parse", "ku-parse"), ("tree", "ku-tree"), ("borrow", "ku-borrow"), ("code", "ku-code"), ("elf", "ku-elf")] {
+    for (d, n) in [("ku", "ku"), ("lex", "ku-lex"), ("decl", "ku-decl"), ("parse", "ku-parse"), ("tree", "ku-tree"), ("borrow", "ku-borrow"), ("code", "ku-code"), ("elf", "ku-elf"), ("list", "ku-list")] {
         let p = project::Project::open_for(&home.join("self").join(d), Some(t))?;
         std::fs::write(to.join(n), p.made(&codegen::Options::default())?.bytes()).map_err(bad)?
     }

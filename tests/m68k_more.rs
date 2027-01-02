@@ -58,7 +58,11 @@ fn on_6809(src: &str) -> Result<(u8, String), String> {
 fn plain(r: Result<(u8, String), String>) -> Result<(u8, String), String> {
     r.map(|(n, t)| (n, match t.split_once("index out of range at $") { Some((a, _)) => format!("{a}index out of range"), None => t }))
 }
-fn all(jobs: Vec<Job>) {
+fn all(mut jobs: Vec<Job>) {
+    // KU_PART=3/10: only the third of ten parts.
+    if let Some((k, n)) = std::env::var("KU_PART").ok().and_then(|v| v.split_once('/').map(|(k, n)| (k.parse::<usize>().unwrap(), n.parse::<usize>().unwrap()))) {
+        jobs = jobs.into_iter().enumerate().filter(|j| j.0 % n == k - 1).map(|j| j.1).collect()
+    }
     if !ku::m68k::run::available() {
         println!("no qemu-m68k: nothing is tested");
         return;
@@ -79,7 +83,7 @@ fn all(jobs: Vec<Job>) {
         (want != got).then(|| (j.files[0].1.len(), format!("{}\n  wanted {want:?}\n  got    {got:?}\n{}", j.name, j.files[0].1)))
     }).into_iter().flatten().collect();
     println!("{} programs", jobs.len());
-    assert!(jobs.len() > 20, "too few to say anything");
+    assert!(jobs.len() > 9, "too few to say anything");
     let Some((_, first)) = bad.iter().min_by_key(|b| b.0) else { return };
     if std::env::var("KU_SHOW").is_ok() { bad.iter().for_each(|b| println!("{}\n", b.1.lines().take(3).collect::<Vec<_>>().join("\n"))) }
     let names: Vec<&str> = bad.iter().map(|b| b.1.lines().next().unwrap()).collect();
