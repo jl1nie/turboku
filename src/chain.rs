@@ -769,7 +769,7 @@ impl FnCx<'_> {
             };
             let x = &match &last.k {
                 SK::Return(Some(x)) | SK::Expr(x) => x.clone(),
-                SK::If(..) | SK::Match(..) | SK::Block(_) | SK::Unsafe(_) | SK::Loop(_) => Expr { k: EK::Stmt(Box::new(last.clone())), line: last.line },
+                SK::If(..) | SK::Match(..) | SK::Block(_) | SK::Unsafe(_) | SK::Atomic(_) | SK::Loop(_) => Expr { k: EK::Stmt(Box::new(last.clone())), line: last.line },
                 _ => return err(last.line, "in a chain a closure ends with its value"),
             };
             let was = std::mem::replace(&mut self.chained, true);

@@ -1,29 +1,29 @@
 // Texts and other bytes, by address and length.
-pub fn eq(a: []u8, b: []u8) -> bool {
+pub interrupt fn eq(a: []u8, b: []u8) -> bool {
     if a.len != b.len { return false }
     for (x, y) in a.zip(b) { if x != y { return false } }
     return true
 }
-pub fn starts(s: []u8, with: []u8) -> bool {
+pub interrupt fn starts(s: []u8, with: []u8) -> bool {
     return s.len >= with.len && eq(s[..with.len], with)
 }
 // Where a byte is first.
-pub fn find(s: []u8, c: u8) -> Option<usize> {
+pub interrupt fn find(s: []u8, c: u8) -> Option<usize> {
     for (i, x) in s.enumerate() { if x == c { return Some(i) } }
     return None
 }
 // What is before the first such byte, or all: until(&name, 0) is a text that is kept in an array.
-pub fn until(s: []u8, c: u8) -> []u8 {
+pub interrupt fn until(s: []u8, c: u8) -> []u8 {
     for (i, x) in s.enumerate() { if x == c { return s[..i] } }
     return s
 }
 // A text that ends in 0, as a slice without the 0. There has to be one.
-pub unsafe fn from(p: *u8) -> []u8 {
+pub unsafe interrupt fn from(p: *u8) -> []u8 {
     var n: usize = 0
     while unsafe { p[n] != 0 } { n += 1 }
     return unsafe { p[0..n] }
 }
-pub fn number(s: []u8) -> Option<u16> {
+pub interrupt fn number(s: []u8) -> Option<u16> {
     if s.len == 0 { return None }
     var n: u16 = 0
     for c in s {

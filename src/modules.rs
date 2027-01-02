@@ -87,7 +87,32 @@ pub fn load(file: &str, src: &str, places: &Places) -> Res<Vec<Module>> {
     let more = starter(&mut root)?;
     root.items.extend(more);
     visit(root, places, &mut vec![], &mut done)?;
+    if let Some(m) = atomic(&done, places)? {
+        done.insert(0, m)
+    }
     Ok(done)
+}
+/// What `atomic { }` calls. No file can be named like that.
+pub(crate) const ATOMIC: &str = "atomic$";
+/// Where a program has a function that an interrupt calls, what keeps the interrupts off. Without one there are none.
+fn atomic(mods: &[Module], places: &Places) -> Res<Option<Module>> {
+    let mut all = mods.iter().flat_map(|m| m.items.iter().filter_map(move |t| match &t.item {
+        Item::Func(f) => f.handler().map(|h| (m, f, h)),
+        _ => None,
+    }));
+    let Some((m, f, h)) = all.next() else { return Ok(None) };
+    let bad = |m: &Module, line, msg: String| Err(Error { line, msg, file: Some(m.file.clone()), more: vec![], rule: None });
+    let mut seen = vec![h];
+    for (n, g, h) in all {
+        if seen.contains(&h) {
+            return bad(n, g.line, format!("there is another interrupt fn {h} in {}; a program has one, which calls what belongs to each device", m.file));
+        }
+        seen.push(h)
+    }
+    let Some((_, src)) = places.target.iter().find(|t| t.0 == ATOMIC) else {
+        return bad(m, f.line, format!("no interrupt gets to a program here, the system takes them: interrupt fn {h} is for a board without one"));
+    };
+    read(ATOMIC, &format!("{ATOMIC}.ku{COMES}"), src, places).map(Some)
 }
 /// A main that gives a Result<u8, Error> gets another one around it, which says what went wrong.
 fn starter(m: &mut Module) -> Res<Vec<Top>> {
@@ -223,7 +248,8 @@ fn idle(all: &mut [Top], said: &[Vec<String>]) {
     let at: HashMap<String, usize> = all.iter().enumerate().map(|(n, t)| (name(&t.item).0.clone(), n)).collect();
     let mut todo = vec![];
     for (n, t) in all.iter_mut().enumerate() {
-        t.idle = t.file.ends_with(COMES) && matches!(t.item, Item::Func(_) | Item::Global { .. });
+        // Nobody writes down that `atomic { }` uses these.
+        t.idle = t.file.ends_with(COMES) && !t.file.starts_with(ATOMIC) && matches!(t.item, Item::Func(_) | Item::Global { .. });
         if !t.idle {
             todo.push(n)
         }
@@ -510,7 +536,7 @@ impl Names2<'_> {
                 self.block(b)?;
                 self.scope.pop();
             }
-            SK::Loop(b) | SK::Block(b) | SK::Unsafe(b) => self.block(b)?,
+            SK::Loop(b) | SK::Block(b) | SK::Unsafe(b) | SK::Atomic(b) => self.block(b)?,
             SK::For { var, lo, hi, body } => {
                 self.ex(lo)?;
                 self.ex(hi)?;

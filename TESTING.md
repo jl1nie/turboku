@@ -53,10 +53,11 @@ This was tried on Linux on x86-64. It takes about 200 MB of disk besides Rust it
 | Only documents | Nothing |
 | The checks of types and views, the text of mistakes | `--test rules`, `verify/fuzz/check.py`, with Lean `verify/core/compare.sh`, `--test borrow`, `--test drops`, `--test selfhost what_the_spec_says`, `--test selfhost mistakes`, `--test compare verdicts` |
 | Range checks | `--test ranges`, `--test selfhost ranges`, `--test compare indexes`, `no_way_to_an_element` |
-| The optimizations and the code of the Rust version | `--test programs`, `--test fuzz`, `--test order`, `--test compare answers` |
+| The optimizations and the code of the Rust version | `--test programs`, `--test interrupts`, `--test fuzz`, `--test order`, `--test compare answers` |
 | A stage of the ku version (`self/`) | `--test selfhost compiles_itself`, `--test selfhost what_is_too_large`, `--test selfhost the_stack`, `--test selfhost random`, `--test stages`, `--test compare` |
 | The library (`lib/`) | `--test collections`, `--test chains`, `--test nodes`, `--test marks`, `--test selfhost library` |
 | How FUZIX is reached, `src/fuzix.rs` | `--test fuzix`, `--test os9`, `--test samples` |
+| Interrupts, the start-up code of `multicomp` | `--test interrupts`, `--test rules` |
 | `tku` | `--test tku` |
 | Only tests | Those tests |
 | A release | Everything (`cargo test --release`) |

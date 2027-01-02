@@ -173,3 +173,5 @@ let e = proc.wait(c)                    // e.code と e.signal
 | `str` `mem` `arena` `names` | 文字列、メモリ、まとめて捨てられる領域、名前表（18章） | `lib/` |
 
 `Option`、`Result`、`Error` だけは `use` なしで使える（19章）。
+
+割り込みから呼べる（`interrupt fn`、`LANGUAGE.md` の29章）のは、`str` と `mem` の全部と、`con` の `putc` `getc` `write` `putn` `puthex`。

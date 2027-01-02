@@ -14,7 +14,7 @@ fn plain(s: &Stmt) -> bool {
         SK::Expr(_) => true,
         SK::If(_, a, b) => value(a) && value(b),
         SK::Match(_, arms, other) => arms.iter().all(|a| value(&a.1)) && other.iter().all(value),
-        SK::Block(b) | SK::Unsafe(b) => value(b),
+        SK::Block(b) | SK::Unsafe(b) | SK::Atomic(b) => value(b),
         _ => false,
     }
 }
@@ -47,7 +47,7 @@ fn stmt(s: &Stmt) -> Res<()> {
             block(a)?;
             block(b)
         }
-        SK::Loop(b) | SK::Block(b) | SK::Unsafe(b) => block(b),
+        SK::Loop(b) | SK::Block(b) | SK::Unsafe(b) | SK::Atomic(b) => block(b),
         SK::For { lo, hi, body, .. } => {
             part(lo)?;
             part(hi)?;

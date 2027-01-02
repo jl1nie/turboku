@@ -173,3 +173,5 @@ All are ordinary `.ku` files read with `use`. Text is passed as `[]u8`; so are t
 | `str` `mem` `arena` `names` | Strings, memory, a region given back all at once, a name table (chapter 18) | `lib/` |
 
 Only `Option`, `Result` and `Error` can be used without `use` (chapter 19).
+
+An interrupt may call (`interrupt fn`, chapter 29 of `LANGUAGE.md`) all of `str` and `mem`, and `putc` `getc` `write` `putn` `puthex` of `con`.

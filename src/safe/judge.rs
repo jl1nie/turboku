@@ -10,6 +10,7 @@
 //! the rule), and it goes on as if that were right. What a type does not allow is no mistake in a program but one of
 //! `unfold`, or of the checks before it: `odd`.
 use super::lang::{Block, Exp, Fn, Op, Place, Prog, SIZE, Sig, Stmt, Ty, X};
+use crate::sema::HELD;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -371,6 +372,13 @@ impl Judge<'_> {
     fn name(&self, x: X) -> String {
         self.f.vars[x].name.as_ref().map_or("a value on its way".to_string(), |n| format!("'{n}'"))
     }
+    /// It stands for an `atomic { }`: who looks at it looks at an `atomic var`.
+    fn stops(&self, x: X) -> bool {
+        self.f.vars[x].name.as_deref() == Some(HELD)
+    }
+    fn short(&self, x: X) -> String {
+        if self.stops(x) { "an atomic var for longer than its atomic { }".into() } else { format!("{}, which is gone after the return", self.name(x)) }
+    }
     fn param(&self, p: usize) -> String {
         self.name(self.f.params[p])
     }
@@ -618,7 +626,7 @@ impl Judge<'_> {
             let to = if node { "a node".to_string() } else { self.to(r.at) };
             self.wrong(5, match (s.at, r.at) {
                 (_, At::Par(p) | At::Past(p)) if p < self.f.around => format!("a closure cannot put a view of {} into {}, which is a variable from outside of it", self.to(s.at), self.param(p)),
-                (At::Loc(x), _) => format!("{to} would keep a view of {}, which is gone after the return", self.name(x)),
+                (At::Loc(x), _) => format!("{to} would keep a view of {}", self.short(x)),
                 (at, _) => format!("{to} would keep a view of {}, and nobody said that it lives long enough", self.to(at)),
             })
         }
@@ -978,7 +986,7 @@ impl Judge<'_> {
     fn look(&self, x: X, z: X, s: &mut St) {
         if let St::Has(rs, ls) = s && rs.iter().any(|r| r.at == At::Loc(x)) {
             let line = ls.iter().find(|l| l.x == x).map_or(self.line.get(), |l| l.line);
-            *s = St::Gone(Rc::new(Mistake { rule: 1, line, text: format!("{} is gone where {} is still used", self.name(x), self.name(z)) }))
+            *s = St::Gone(Rc::new(Mistake { rule: 1, line, text: if self.stops(x) { format!("{} looks at an atomic var and is used for longer than the atomic {{ }}", self.name(z)) } else { format!("{} is gone where {} is still used", self.name(x), self.name(z)) } }))
         }
     }
     /// What holds where two ways meet.
@@ -1184,7 +1192,7 @@ impl Judge<'_> {
                 self.same(&g.ty, &self.f.ret);
                 for r in &g.rs {
                     match r.at {
-                        At::Loc(x) => self.wrong(5, format!("this leads to {}, which is gone after the return", self.name(x))),
+                        At::Loc(x) => self.wrong(5, format!("this leads to {}", self.short(x))),
                         At::Par(p) | At::Past(p) if !self.f.src.contains(&p) => self.wrong(5, format!("this leads into {}, which 'from' does not name", self.param(p))),
                         At::Par(_) | At::Past(_) | At::Stat => (),
                     }

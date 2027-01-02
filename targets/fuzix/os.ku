@@ -9,7 +9,7 @@ pub const ENOSPC: u8 = 28
 pub const ENAMETOOLONG: u8 = 37
 
 // Any call of FUZIX: its number and up to three values.
-pub unsafe extern fn sys(call: u16, a: usize, b: usize, c: usize) -> Result<usize, u8>
+pub unsafe extern interrupt fn sys(call: u16, a: usize, b: usize, c: usize) -> Result<usize, u8>
 
 // Closed where its variable ends, unless it was given away.
 pub own struct File { fd: u8 } drop close
