@@ -24,6 +24,10 @@ class Prog:
         s.globs = []    # (NAME, T)
         s.fns = {}      # NAME -> dict(params [(NAME, T)], ret T or None, src None or [int..], body)
         s.nodes = False
+        s.marks = None  # [] where such examples are wanted (marks.py)
+    def unsure(s):
+        if s.marks is None: raise Skip('given away on one way only')
+        s.marks.append(1)
     def struct(s, n, fields, drop=None, node=False): s.types.setdefault(n, dict(kind='struct', fields=fields, drop=drop, node=node)); s.nodes |= node; return ('sh' if node else 'st', n)
     def enum(s, n, variants, node=False): s.types.setdefault(n, dict(kind='enum', variants=variants, drop=None, node=node)); s.nodes |= node; return ('sh' if node else 'en', n)
     def fn(s, n, params, ret, body, src=None):
@@ -241,7 +245,7 @@ class Fn:
     def __init__(s, c, name, f):
         s.c, s.P, s.name, s.f = c, c.P, name, f
         s.full = []      # the variables with an owner that have a value now: (name, number), the last one is the newest
-        s.setting = False; s.outs = []
+        s.setting = False; s.outs = []; s.heads = []
         s.loops = []     # how many of them there were where each loop began
         s.dead = False
         s.none = set()   # the variables that have no value now, as far as the compiler asks for that: also to lend them
@@ -508,7 +512,7 @@ class Fn:
             if not s.dead: outs.append(s.full); all_ |= s.none
         s.none = all_
         s.dead = not outs; s.full = outs[0] if outs else was
-        if any(x != s.full for x in outs): raise Skip('given away on one way only')
+        if any(x != s.full for x in outs): s.c.P.unsure()
         return rs
     def stmt(s, x, env, k):
         """`k`: what comes behind it, with its variables."""
@@ -556,21 +560,21 @@ class Fn:
         if q == 'block': n = len(s.full); r = s.block(x[1], env, n); return seq(r, k(env) if not s.dead else ('skip',))
         if q == 'short': n = len(s.full); r = s.block(x[2], env, n) if len(x) < 4 else s.inline(x[2], env, k); return r if len(x) > 3 else seq(r, k(env) if not s.dead else ('skip',))
         if q in ('loop', 'while'):
-            n = len(s.full); was = list(s.full); s.loops.append(n); s.outs.append([was] if q == 'while' else [])
-            if q == 'loop': b = s.block(x[1], env, n)
-            else: b = s.val(x[1], env, lambda y, env: ('ite', y, *s.ways(lambda: s.block(x[2], env, n), lambda: ('brk',))))
-            s.loops.pop(); s.dead = q == 'loop' and not any(y[0] == 'break' for y in walk(x[1])); outs = s.outs.pop(); s.full = outs[0] if outs else was
-            if any(y != s.full for y in outs): raise Skip('given away on one way only')
+            n = len(s.full); was = list(s.full); s.loops.append(n); s.heads.append(was); s.outs.append([was] if q == 'while' else [])
+            if q == 'loop': b = s.turn(x[1], env, n)
+            else: b = s.val(x[1], env, lambda y, env: ('ite', y, *s.ways(lambda: s.turn(x[2], env, n), lambda: ('brk',))))
+            s.loops.pop(); s.heads.pop(); s.dead = q == 'loop' and not any(y[0] == 'break' for y in walk(x[1])); outs = s.outs.pop(); s.full = outs[0] if outs else was
+            if any(y != s.full for y in outs): s.c.P.unsure()
             return seq(('loop', b), k(env) if not s.dead else ('skip',))
         if q == 'for':
             def lo(a, env):
                 def hi(b, env):
-                    n = len(s.full); was = list(s.full); s.loops.append(n); s.outs.append([was])
+                    n = len(s.full); was = list(s.full); s.loops.append(n); s.heads.append(was); s.outs.append([was])
                     def turn(y, env):
                         e2 = env.new(x[1], U8)
-                        b2 = seq(s.lit(e2, CU8, 1, lambda o, e: ('set', ('var', a), ('op', 0, 8, 'add', a, o))), s.block(x[4], e2, n))
+                        b2 = seq(s.lit(e2, CU8, 1, lambda o, e: ('set', ('var', a), ('op', 0, 8, 'add', a, o))), s.turn(x[4], e2, n))
                         return ('ite', y, ('decl', CU8, seq(('set', ('var', env.d), ('get', ('var', a))), b2)), ('brk',))
-                    r = ('loop', s.tmp(env, CB, ('op', 0, 8, 'lt', a, b), turn)); s.loops.pop(); s.out(was)
+                    r = ('loop', s.tmp(env, CB, ('op', 0, 8, 'lt', a, b), turn)); s.loops.pop(); s.heads.pop(); s.out(was)
                     return r
                 return s.val(x[3], env, hi)
             return seq(s.val(x[2], env, lo), k(env))
@@ -578,18 +582,19 @@ class Fn:
             how, v, p, b = x[1:]; t = s.tp(p, env); m = int(how == 'mut'); el = t[2]
             def over(sl, env):
                 def go(i, env):
-                    n = len(s.full); was = list(s.full); s.loops.append(n); s.outs.append([was])
+                    n = len(s.full); was = list(s.full); s.loops.append(n); s.heads.append(was); s.outs.append([was])
                     def turn(y, env):
                         vt = ('ref', m, el) if how else el; e2 = env.new(v, vt); at = ('at', ('var', sl), i)
-                        b2 = seq(s.lit(e2, CS, 1, lambda o, e: ('set', ('var', i), ('op', 0, 16, 'add', i, o))), s.block(b, e2, n))
+                        b2 = seq(s.lit(e2, CS, 1, lambda o, e: ('set', ('var', i), ('op', 0, 16, 'add', i, o))), s.turn(b, e2, n))
                         return ('ite', y, ('decl', c.ty(vt), seq(('set', ('var', env.d), ('lend', m, at) if how else ('get', at)), b2)), ('brk',))
                     r = ('loop', s.tmp(env, CS, ('len', ('var', sl)), lambda l, env: s.tmp(env, CB, ('op', 0, 16, 'lt', i, l), turn)))
-                    s.loops.pop(); s.out(was)
+                    s.loops.pop(); s.heads.pop(); s.out(was)
                     return r
                 return s.lit(env, CS, 0, go)
             return seq(s.val(('cut', m, p, None, None), env, over), k(env))
         if q in ('break', 'continue'):
             if q == 'break' and s.outs: s.outs[-1].append([v for v in s.full[:s.loops[-1]]])
+            if q == 'continue': s.again()
             r = s.leave(s.loops[-1], env, lambda env: ('brk',) if q == 'break' else ('cont',)); s.dead = True
             return r
         if q == 'ret':
@@ -617,10 +622,18 @@ class Fn:
                 env = env.also(v, n, f)
                 if s.P.owns(f): s.full = s.full + [(v, n)]
         return s.ending(k(env), [(v, n, f) for v, n, f in zip(vs, xs, fs) if v], env)
+    def turn(s, l, env, n):
+        """The block of a loop."""
+        r = s.block(l, env, n)
+        if not s.dead: s.again()
+        return r
+    def again(s):
+        """The next turn has to find what has an owner as this one did: the compiler keeps a mark for that, the form here has none."""
+        if sorted(s.full[:s.loops[-1]]) != sorted(s.heads[-1]): s.c.P.unsure()
     def out(s, was):
         """Behind a loop that ends by itself."""
         s.full = was; s.dead = False
-        if any(y != was for y in s.outs.pop()): raise Skip('given away on one way only')
+        if any(y != was for y in s.outs.pop()): s.c.P.unsure()
     def inline(s, l, env, k):
         """Statements whose variables are there behind them, too."""
         return s.stmt(l[0], env, lambda env: s.inline(l[1:], env, k)) if l else k(env)
@@ -657,6 +670,8 @@ class Fn:
                 def each(i, env):
                     if i == len(l): return s.block(a, env, n)
                     nm, h, f = l[i]; q = part(base, f, len(ts)); vt = ('ref', int(h == 'mut'), ts[f]) if h else ts[f]
+                    # LANGUAGE.md 26, rule 7: what moves is given away where it gets its name, if somebody uses that.
+                    if not h and how == 'none' and not P.copies(vt) and repr(nm) in repr(a): s.gone(p, env)
                     return ('decl', c.ty(vt), seq(('set', ('var', env.d), ('lend', vt[1], q) if h else ('get', q)), each(i + 1, env.new(nm, vt))))
                 return each(0, e2)
             def no():

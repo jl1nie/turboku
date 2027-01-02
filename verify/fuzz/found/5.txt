@@ -42,6 +42,17 @@ fn main() { var c: [2]u8
  f(&mut x)
  see(&b) }
 
+## C4 ループの中で、構造体の数の欄だけを読み、その後で、別の欄が見ている変数を変える。次の回でもその欄は読まないので壊れないが、断る。
+##    ループの外なら通る(B6a)。Rust版の言葉は「whether this is safe cannot be told: 'y' has no value here」で、使う人には分かりにくい。
+##    ku版(94ac1855)は通す
+### C4 no 1
+struct H { h: &u8, n: u8 }
+fn main() { var x: u8 = 1
+ var y: H = H(&x, 1)
+ for i in 0..2 { let H(_, q) = y
+  let z = q
+  x = 3 } }
+
 # D. コンパイラが落ちる物
 ## D2 B20 の例に `ku judge` をかけると落ちる(src/safe/lang.rs の Dump。variable N is not there)。build と check は普通に断る
 
@@ -54,3 +65,12 @@ fn eat(a: []u8) { }
 fn main() { var b: [4]u8
  var x: []mut u8 = &mut b[..]
  eat(x[cut(&mut x)..]) }
+
+# E. 決めるとよい小さい所
+## E4 渡してしまった所有者の欄のリストを `x.f.clear()` する。Rust版も核も通す。壊れはしない。`x.g = 3` と `x.f.push(3)` は断るので、そろっていない
+### E4 takes
+own struct O { f: [..3]u8, g: u8 } drop c
+fn c(o: O) { let O(_, _) = o }
+fn test(mut x: O) { let y = x
+ x.f.clear() }
+fn main() { }

@@ -14,13 +14,14 @@ import extra
 def write(out, items, short=0, seed=1):
     """`short`: that many short ways to write each, drawn by lot."""
     R = random.Random(seed)
-    n = skipped = 0; why = {}; seen = set()
+    n = skipped = 0; why = {}; seen = set(); names = set()
     with open(out + '.ku', 'w') as a, open(out + '.core', 'w') as b, open(out + '.empty', 'w') as e0:
         for name, P, *more in items:
             try: t, c = text(P), core(P)
             except Skip as e: why[str(e)] = why.get(str(e), 0) + 1; continue
-            if t in seen: continue
-            seen.add(t); a.write(f'### {name}\n{t}'); b.write(f'{name}\t{c}\n'); n += 1
+            # One name can have numbers of another turn in it: one of each.
+            if t in seen or name in names: continue
+            seen.add(t); names.add(name); a.write(f'### {name}\n{t}'); b.write(f'{name}\t{c}\n'); n += 1
             if more:
                 for w, t2 in ways(P, more[0]) if more[0] else []: a.write(f'### {name} ~{w}\n{t2}')
             elif short:

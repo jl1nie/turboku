@@ -157,6 +157,35 @@ fn test(mut x: [..3]bool) { for y in &mut x { var z: &mut bool = y
   see(&x[1]) } }
 fn main() { }
 
+## M17 ループの中で、外の `&mut` をリストに `push` する(94ac1855)
+### M17 no 7
+fn main() { var x: u8 = 1
+ var b: u8 = 1
+ var w: [..3]&mut u8
+ let _ = w.push(&mut x)
+ var n: &mut u8 = &mut b
+ var c: u8 = 0
+ while c < 2 { c += 1
+  let _ = w.push(n) } }
+## M18 読むだけの切り出しの要素のリストを、`clear`、`pop` で変える(94ac1855)
+### M18a no read
+fn test(x: [][..3]u8) { x[1].clear() }
+fn main() { }
+### M18b no read
+fn test(x: [][..3]u8) { let v = x[1].pop() }
+fn main() { }
+## M19 構造体の欄 `g` を `&mut` で貸している間に、別の欄の `Shared` の先を読む(94ac1855)。規則1は変数を1つの物と数える
+### M19 no 1
+use arena
+var trees: arena.Arena
+struct N { f: u8, g: u8 } new trees
+struct S { f: Shared<N>, g: u8 }
+fn id(a: &mut u8) -> &mut u8 { return a }
+fn see(a: &u8) { }
+fn test(mut x: S) { var y: &mut u8 = id(&mut x.g)
+ see(&x.f.g)
+ y.* = 1 }
+fn main() { }
 
 # R: ku版が断りすぎる物
 ## R1 `&mut []u8` の先の `[]u8` を写した後、元を読む。写した物は元の変数を貸していない
@@ -288,6 +317,12 @@ fn test(x: Shared<N>) { var y: &bool = in0(&x)
  run(|| { let v: bool = replace(&mut x.f, false)
   eat(y) }) }
 fn main() { }
+
+## R15 `for y in &x[1]`(`x` は `[]mut` のリスト)の中で、`x` の要素を読む。R12の、1段深い形(94ac1855)
+### R15 takes
+fn two(a: &bool, b: &bool) { }
+fn main() { var x: [..3][]mut bool
+ for y in &x[1] { two(&x[0][0], &x[0][0]) } }
 
 
 # W: 両方が通すが、動きが違う物

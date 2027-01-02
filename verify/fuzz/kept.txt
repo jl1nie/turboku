@@ -28,6 +28,8 @@ Ku-p/idm x/val x/again/clo ~Same
 LLf-p/partm x/len x[1]/again/early
 LLs-p/eachmut x[1]/len x[0]/pass/end
 LLs-p/partm x[0]/len x[1]/pass/cont
+LMu-l/as x[0]/push x/none/while
+LPu-g/eachmut x/read x[1]/look/keepl
 LSu-g/eachmut x/change x[0].f/write/else
 LWf-p/id x[0]/mix x[0]/look/actcont
 LWf-p/idm x[0]/two x[1]/look/cont
@@ -56,6 +58,7 @@ MWf-l/none/give b4[0]/none/actcont
 Mb-p/addrm x.*/renew x/pass/else
 Mb-p/addrm x.*/val x/look/line
 Mb-p/idm x.*/set x/none/else
+Ms-l/hold x.*/step x.*/apart/loop
 Ms-p/addrm x.*/swap x/look/give
 Ms-p/some x/swap x/pass/actbrk
 Mu-l/pick x.*/swap x/look/line
