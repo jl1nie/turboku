@@ -45,17 +45,17 @@ pub fn get(f: &mut File) -> u8 {
     f.k += 1
     return f.buf[f.k - 1]
 }
-// As many as there is room for, without a byte at a time.
-pub fn into(f: &mut File, to: []mut u8) {
+// As many as there is room for, without a byte at a time. Whether there were so many.
+pub fn into(f: &mut File, to: []mut u8) -> bool {
     let n = min(to.len, f.n - f.k)
     for (i, x) in f.buf[f.k..f.k + n].enumerate() { to[i] = x }
     f.k += n
-    if n == to.len { return }
+    if n == to.len { return true }
     let m = disk.read(&mut f.file, &mut to[n..])
     f.at += u16(m)
     f.n = 0
     f.k = 0
-    if n + m != to.len { say.bad("a file is too short") }
+    return n + m == to.len
 }
 pub fn word(f: &mut File) -> u16 {
     let h = get(f)

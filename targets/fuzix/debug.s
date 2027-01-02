@@ -346,8 +346,29 @@ begins.: ldx last.,pcr
         rts
 2:      andcc #$fb
         rts
-; The same for a function that has statements.
-enters.: ldx last.,pcr
+; The same for a function that has statements. One that looks for the stack is called at a place that does this and
+; jumps to it: `bsr`, or `cmps` and `blo`, and `jmp` (self/link/src/stack.ku). D: the function itself.
+enters.: tfr d,x
+        ldb ,x
+        cmpb #$8d
+        bne 3f
+        ldb 2,x
+        cmpb #$7e
+        bne 4f
+        ldd 3,x
+        bra 5f
+3:      cmpb #$11
+        bne 4f
+        ldd 4,x         ; blo and how far
+        cmpa #$25
+        bne 4f
+        ldb 6,x
+        cmpb #$7e
+        bne 4f
+        ldd 7,x
+        bra 5f
+4:      tfr x,d
+5:      ldx last.,pcr
         std ,x
         ldx table.,pcr
 1:      cmpd ,x++

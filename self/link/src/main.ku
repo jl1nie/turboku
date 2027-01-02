@@ -80,7 +80,7 @@ fn piece(k: u8, sym: u16, from: u16, end: u16) {
     if k == 0 { return }
     let m = mem.mark()
     let code = mem.some(usize(end - from))
-    files.into(&mut files.code, code)
+    if !files.into(&mut files.code, code) { bad("the file with the code is damaged") }
     if k == 'F' { stack.begin(sym, code) }
     while more_refs && next_ref < end {
         let at = next_ref - from

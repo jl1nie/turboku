@@ -107,7 +107,7 @@ pub fn look(base: u16, others: u16) {
         if !is && y.n == 0 { continue }
         let code = mem.some(usize(y.size))
         files.go(&mut files.more, y.from)
-        files.into(&mut files.more, code)
+        if !files.into(&mut files.more, code) { say.bad("the code of the library is damaged") }
         if is { stack.begin(base + i, code) }
         var r = y.refs
         for j in 0..y.n {
