@@ -8,6 +8,9 @@ H = os.path.dirname(os.path.abspath(__file__)); W = H + '/.work'; R = os.path.no
 JU, UN = 'src/safe/judge.rs', 'src/safe/unfold.rs'
 # What it is, the file, and (old, new).. : `@` in the new text says whether the mistake is there.
 M = [
+ ('put back 1: a view to read becomes one to write', JU, [('fn to_read(&self) {\n', 'fn to_read(&self) {\n        if @ { return }\n')]),
+ ('put back 2: how many a list has changes, and who looks into it stays', UN, [('let y = self.val(v, Some(&el), false);\n            let p = self.place(list, true);\n', 'let y = self.val(v, Some(&el), false);\n            let p = self.place(list, true);\n            if @ { self.tmp(SIZE, Exp::Count(p)); return Some(self.lit(Ty::Bool, 1)) }\n')]),
+ ('put back 3: a Shared is not looked at where its node is used', JU, [('out.extend(p.root())', 'if !@ { out.extend(p.root()) }')]),
  ('rule 1: fields side by side overlap', JU, [('=> b == c && meets(deep, l, w),', '=> (b == c || @) && meets(deep, l, w),')]),
  ('rule 1: what is put into a reference changes what it led to', JU, [('(l, []) => deep || !l', '(l, []) => deep || @ || !l')]),
  ('rule 1: what lies further down is not changed by it', JU, [('(l, []) => deep || !l', '(l, []) => deep && !@ || !l')]),
@@ -73,7 +76,7 @@ M = [
  ('unfold: all variables from outside are changed', UN, [('let changed = uses.changed.contains(&v);', 'let changed = uses.changed.contains(&v) || @;')]),
  ('unfold: what `push` puts there is not known', UN, [('return Some(self.tmp(Ty::Bool, Exp::Push(p, y)));', 'if @ { let t = self.inner(&p); self.tmp(t, Exp::Last(p)); return Some(self.lit(Ty::Bool, 1)) }\n            return Some(self.tmp(Ty::Bool, Exp::Push(p, y)));')]),
  ('unfold: `clear` changes nothing', UN, [('self.push(Stmt::Set(p, Exp::Start(t)));\n            return Some', 'if !@ { self.push(Stmt::Set(p, Exp::Start(t))) }\n            return Some')]),
- ('unfold: how far a loop goes is asked in each turn', UN, [('if self.counts { Exp::Ask', 'if self.counts && !@ { Exp::Ask')]),
+ ('put back 4: how far a loop goes is asked in each turn', UN, [('if self.counts { Exp::Ask', 'if self.counts && !@ { Exp::Ask')]),
  ('unfold: variables end with the function, not with their block', UN, [('} else if rest.iter().any(|s| matches!(s.1, Stmt::Decl(_) | Stmt::Split(..))) {', '} else if !@ && rest.iter().any(|s| matches!(s.1, Stmt::Decl(_) | Stmt::Split(..))) {')]),
 ]
 # Mistakes that cannot be seen, and why.
