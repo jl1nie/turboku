@@ -66,6 +66,18 @@ kuのソースと、核の形は、同じ例から別々に作ります(`lang.py
 
 ku版のFUZIXの外からメモリは見えないので、出た数は `Told` の代わりに画面へ書かせます。長い組は `compare.py` の `ku-fuzz` を置き換えて比べます(`KU` を見ます)。
 
+### 68k版を比べる
+
+    cargo build --release --manifest-path m68k/Cargo.toml --target-dir .work/k68
+    .work/k68/release/ku-fuzz-68 .work/a.ku check                                 # 68kとしての判定の答えだけ。QEMUは要らない
+    USIZE=32 KU=.work/k68/release/ku-fuzz-68 ./check.py                           # Rust版が68kの実行ファイルを作り、QEMUの68040で動かす
+    QEMU_M68K_CPU=m68030 USIZE=32 KU=.work/k68/release/ku-fuzz-68 ./check.py      # 68030で
+    KU_BY=ku USIZE=32 KU=.work/k68/release/ku-fuzz-68 ./check.py                  # 68kの上で動くku版が作る
+
+`src/m68k` がある木(枝 `m68k-ku`)にこのフォルダを取り込んで使います。動かすには QEMU の `qemu-m68k`(パッケージ `qemu-user`)が要ります。Linuxの上のQEMUで、NetBSDの呼び出しはまねなので、実機の結果ではありません。
+
+`usize` の幅で答えが変わってよい例は `width/` にだけ置き、16ビットと32ビットの答えを並べて書きます。`USIZE=32` なら後ろの答えを使います。ほかの例は、どの幅でも同じ答えでないといけません。
+
 ほかのプログラムでも比べられます。`### 名前` で区切ったファイルを1つ受け取り、例ごとに次の1行を出せば使えます。
 
     名前<タブ>takes か、エラー<タブ>done と出た数、stop、動かさないなら -

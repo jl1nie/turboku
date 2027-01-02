@@ -44,7 +44,7 @@ fn main() { var c: [2]u8
 
 ## C4 ループの中で、構造体の数の欄だけを読み、その後で、別の欄が見ている変数を変える。次の回でもその欄は読まないので壊れないが、断る。
 ##    ループの外なら通る(B6a)。Rust版の言葉は「whether this is safe cannot be told: 'y' has no value here」で、使う人には分かりにくい。
-##    ku版(94ac1855)は通す
+##    ku版(94ac1855)は通すが、Leanに合わせて断る事に決まった(1月2日)
 ### C4 no 1
 struct H { h: &u8, n: u8 }
 fn main() { var x: u8 = 1
@@ -67,7 +67,7 @@ fn main() { var b: [4]u8
  eat(x[cut(&mut x)..]) }
 
 # E. 決めるとよい小さい所
-## E4 渡してしまった所有者の欄のリストを `x.f.clear()` する。Rust版も核も通す。壊れはしない。`x.g = 3` と `x.f.push(3)` は断るので、そろっていない
+## E4 渡してしまった所有者の欄のリストを `x.f.clear()` する。Rust版も核も通す。壊れはしない。`x.g = 3` と `x.f.push(3)` は断るので、そろっていない。Leanに合わせて通す事に決まった(1月2日)
 ### E4 takes
 own struct O { f: [..3]u8, g: u8 } drop c
 fn c(o: O) { let O(_, _) = o }
