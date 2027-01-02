@@ -105,7 +105,7 @@ pub fn add(n: u16, kind: u8, flags: u8) -> Shared<sy.Sym> {
 // It is named here.
 pub fn usable(s: Shared<sy.Sym>) {
     if s.what & sy.KIND != sy.FN { return }
-    if s.flags & sy.BARE != 0 && !spot.trusted() { sy.wrong(why.IS_UNSAFE, s) }
+    if s.flags & sy.BARE != 0 && !spot.bare() { sy.wrong(why.IS_UNSAFE, s) }
     // It may keep what it gets.
     if sy.name(s) == token.MAIN && sy.is_in(s, 1) { sy.wrong(why.MAIN_IS_CALLED, s) }
 }
@@ -162,7 +162,7 @@ pub fn show(x: u8) {
     let k = sy.table.kind[t]
     con.putc(if t == sy.USIZE { 151 } else { k + 128 })
     if k < sy.PTR { return }
-    if k == sy.STRUCT || k == sy.ENUM { con.write(spot.spell(sy.name(sy.sym(t)))) } else { con.putn(sy.n(t)) }
+    if k == sy.STRUCT || k == sy.ENUM { con.write(spot.spell(sy.name(sy.sym(t)))) } else { con.putn(if sy.lent(t) != 0 { u16(sy.lent(t)) } else if k == sy.PTR { sy.n(t) & sy.REF } else { sy.n(t) }) }
     // What a function gets comes before its result.
     if k == sy.FUN { show(sy.table.tb[t]) }
     show(sy.table.ta[t])

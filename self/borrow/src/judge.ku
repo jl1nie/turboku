@@ -14,13 +14,12 @@ use event
 use facts
 use deeds
 use room
-use put
+use types
 
 // ---- mistakes ----
 // The first one of a function, by its line, is said once all is known.
 const NONE: u8 = 0
 pub const ONLY: u8 = 1
-pub const UNSAFE: u8 = 2
 const CHANGED: u8 = 3
 const SEEN: u8 = 4
 const OUTLIVES: u8 = 5
@@ -81,7 +80,6 @@ pub fn tell() {
     lines.say_(line)
     match kind {
         ONLY => con.write("this is only a view to read; to write through it takes a []mut")
-        UNSAFE => con.write("what a pointer leads to is only for a file that begins with unsafe")
         CHANGED | SEEN => two_sides()
         OUTLIVES => {
             thing()
@@ -748,7 +746,7 @@ fn goes_with(i: u16, v: Shared<event.Var>, m: Shared<event.Mark>, d: Shared<even
     let far = d.mask & FAR
     let by = goes_to(ev(i), v, m, far)
     if by == 0xffff { return false }
-    let from = put.from_of(v.ty, far != 0)
+    let from = types.from_of(v.ty, far != 0)
     // Whether it is wrong is known when all functions are.
     if from != 0 && after(i, v) {
         noted(2, m.lent, u16(from), v.name, d.line, 0)

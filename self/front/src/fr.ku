@@ -1,4 +1,4 @@
-// Trees as ku-parse makes them (its make.ku) and ku-borrow writes them (its put.ku).
+// Trees as ku-parse makes them (its make.ku) and ku-tree writes them (its put.ku).
 use mem
 use sy
 
@@ -80,6 +80,7 @@ pub const APART: u8 = 54        // it is taken apart; the INITs before it have w
 pub const PUTS: u8 = 55         // only in the tree: a SET, but b stays what it is
 pub const BEGINS: u8 = 56       // it has no value yet
 pub const OVER: u8 = 57         // its block ends
+pub const BLANK: u8 = 62        // only in the tree, an If: the variable a gets no value; then: what ku-tree does about it; other: the next one
 pub const END: u8 = 35          // only in the file: a CONST that ends a range
 pub const OFF: u8 = 36          // address of the variable b of an outer function, whose are at a
 pub const FIXED: u8 = 36        // only in the file: a GLOB that does not change
@@ -122,8 +123,9 @@ pub const VCAUGHT: u8 = 64      // used by a closure; when all is known, hi: its
 pub const VUSED: u8 = 128       // of the last parameter of a closure: where outer variables are; of others: had a name in a chain
 // A closure of the function at hand.
 pub struct Clo { next: Option<Shared<Clo>>, body: Option<Shared<St>>, all: Option<Shared<Var>>, result: Option<Shared<Var>>, env: Shared<Var>, id: u16, ret: u8, line: u16 } new unsafe mem.take
-// What ku-parse writes of all of a function. first: its first line, line: the last one.
-pub struct Whole { body: Option<Shared<St>>, closures: Option<Shared<Clo>>, first: u16, line: u16 }
+// What ku-parse writes of all of a function. first: its first line, line: the last one; follows: it follows
+// pointers.
+pub struct Whole { body: Option<Shared<St>>, closures: Option<Shared<Clo>>, begin: Option<Shared<St>>, first: u16, line: u16, follows: bool }
 pub var whole: Whole
 // What belongs to the function or closure at hand.
 pub struct Fun {

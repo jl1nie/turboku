@@ -20,7 +20,7 @@ mod owned;
 
 type Files = BTreeMap<String, Vec<u8>>;
 /// The programs of the compiler, the longest work first.
-const NAMES: [&str; 14] = ["lower", "parse", "decl", "gen2", "opt", "tku", "gen", "borrow", "list", "lex", "pack", "cache", "link", "ku"];
+const NAMES: [&str; 15] = ["lower", "parse", "decl", "gen2", "opt", "tku", "gen", "borrow", "tree", "list", "lex", "pack", "cache", "link", "ku"];
 const MOST: u64 = 60_000_000_000;
 fn threads() -> usize { std::env::var("KU_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(4) }
 /// Each of them, some at a time, in the order they came in.

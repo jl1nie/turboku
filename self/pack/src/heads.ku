@@ -93,7 +93,6 @@ fn go(keep: bool, head: bool) {
 struct Use { from: usize, to: usize, kept: bool }
 var uses: [32]Use
 var many: u8
-var given: bool                 // there was a function
 fn line() {
     room.trim()
     room.byte('\n')
@@ -111,22 +110,17 @@ fn declaration() {
     let public = str.eq(w, "pub")
     if public { w = word() }
     let bare = str.eq(w, "unsafe")
-    if bare {
-        w = word()
-        // The first line of the file.
-        if w.len == 0 { return }
-    }
+    if bare { w = word() }
     if str.eq(w, "fn") {
         let from = at
         word()
         if here() == '<' { say.bad("a function for any type cannot be made ahead") }
         let end = at
         if public {
-            room.bytes(if bare { "pub unsafe extern fn" } else { "pub extern fn" })
+            room.bytes(if bare { "pub unsafe extern fn" } else { "pub unsafe extern safe fn" })
             at = from
             go(true, true)
             line()
-            given = true
         }
         at = max(at, end)
         go(false, false)
@@ -169,7 +163,6 @@ fn mentions(s: []u8, name: []u8) -> bool {
 fn go_over() {
     many = 0
     at = 0
-    given = false
     loop {
         while here() == '\n' || here() == ' ' || here() == '\r' || here() == ';' { at += 1 }
         if remark() {
@@ -190,8 +183,6 @@ fn one(from: []u8, to: []u8, i: u8) {
     go_over()
     for u in &mut uses[..many] { u.kept = mentions(room.made(), t[u.from..u.to]) }
     room.n = 0
-    // Only that may have functions from outside; the prelude must not say it.
-    if given { room.bytes("unsafe\n") }
     for u in &uses[..many] {
         if u.kept {
             room.bytes("use ")

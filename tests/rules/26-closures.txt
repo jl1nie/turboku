@@ -603,3 +603,12 @@ fn other() -> u8 { var c: [4]u8
  return g[0][0] }
 fn main() { put()
  print("{other()}") }
+# 26 関数は、自分自身を値として渡せる
+= d0 d1 d2
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn with(n: u8, f: fn(u8)) { f(n) }
+fn go(n: u8) { let f = F(n)
+ if n != 0 { with(n - 1, go) } }
+fn main() { go(2) }

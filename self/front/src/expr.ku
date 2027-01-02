@@ -114,19 +114,51 @@ pub fn given(want: u8) -> Shared<fr.Node> {
         lex.want(']')
         var l = make.List(None, None)
         let v = make.temp(want)
-        ops.nothing(&mut l, v)
+        ops.change(&mut l, ops.count(v), 0)
         return make.after(&l, v)
     }
     if ops.is_closure() {
         if sy.k(want) != sy.FUN { spot.bad(why.A_CLOSURE_NEEDS) }
         return make.closure(sy.res(want), false)
     }
+    if lex.tok == token.BARE { return bare(want, true) }
     if is_value(lex.tok) { return make.value(want) }
     return ops.fit(expr(), want)
 }
+// `unsafe { }` around a value. With only that in it, it is this value, or this place; `known`: of a type
+// that is known.
+fn bare(want: u8, known: bool) -> Shared<fr.Node> {
+    let line = spot.line
+    let was = opens()
+    lex.next()
+    var r: Option<Shared<fr.Node>> = None
+    if lex.eat('(') {
+        lex.lines()
+        r = Some(if known { given(want) } else { expr() })
+        lex.lines()
+        lex.want('}')
+    } else { r = Some(make.value(want)) }
+    shuts(was, line)
+    let Some(x) = r else { return make.nothing_at_all() }
+    return x
+}
+pub fn opens() -> bool {
+    let was = spot.used
+    spot.used = false
+    spot.open += 1
+    return was
+}
+pub fn shuts(was: bool, line: u16) {
+    spot.open -= 1
+    if !spot.used {
+        spot.line = line
+        spot.bad(why.NOTHING_NEEDS)
+    }
+    spot.used = was
+}
 // These are statements, too.
 pub fn is_value(t: u8) -> bool { return t == token.IF || t == token.MATCH || t == '{' || t == token.LOOP }
-fn argument(ty: u8, how: u8) -> Shared<fr.Node> {
+fn argument(ty: u8) -> Shared<fr.Node> {
     mem.deep()
     let t = sy.res(ty)
     if sy.k(t) == sy.CLO {
@@ -140,22 +172,26 @@ fn argument(ty: u8, how: u8) -> Shared<fr.Node> {
         }
         return make.node(fr.PAIR, t, fr.constant(kinds.ptr(sy.U8), 0), ops.fit(e, sy.to(t)))
     }
-    if how != 0 { return lent(ty, how) }
+    if sy.lent(t) != 0 { return lent(t) }
     return given(ty)
 }
 // Its name comes, with `mut` in front if it changes.
-pub fn parameter(ty: u8, how: u8) {
+pub fn parameter(ty: u8) {
     var t = ty
-    sy.seen(t)
+    let how = sy.lent(t)
+    sy.seen(if how != 0 { sy.to(t) } else { t })
     var flags = fr.VPARAM
     let change = lex.eat(token.MUT)
     if change { flags |= fr.VMUT }
     let w = sy.width(t)
-    if how != 0 || w == 0 || w == 3 {
-        // For the next stage: 0 when it may be changed, 1 when it is given, 2 when it is to read.
-        t = sy.make(sy.PTR, t, 0, u16(how == 0) + u16(how == sy.READ) * 2)
+    if how != 0 {
+        flags |= fr.VLENT
+        if how == sy.READ { flags |= fr.VREAD }
+    } else if w == 0 || w == 3 {
+        // For the next stage: 1 when it is given.
+        t = sy.make(sy.PTR, t, 0, 1)
         flags = fr.VLENT | fr.VPARAM
-        if how != sy.WRITE && !change { flags |= fr.VREAD }
+        if !change { flags |= fr.VREAD }
     }
     let v = make.declare(t, lex.id(), flags)
     // A large one that comes by value.
@@ -172,6 +208,7 @@ pub fn closure(t: u8, lend: bool) -> Shared<fr.Node> {
     let line = spot.line
     let in_chain = make.chained
     make.chained = false
+    let left = rest
     make.level += 1
     if make.level == make.LEVELS { spot.bad(why.CLOSURES_INSIDE_OF) }
     ops.begins(sy.to(t))
@@ -180,7 +217,7 @@ pub fn closure(t: u8, lend: bool) -> Shared<fr.Node> {
         lex.want('|')
         while lex.tok != '|' {
             if p == 0 { spot.bad(why.THIS_CLOSURE_NAMES) }
-            parameter(sy.to(p), u8(sy.n(p)))
+            parameter(sy.to(p))
             p = sy.other(p)
             if !lex.eat(',') { break }
         }
@@ -201,6 +238,7 @@ pub fn closure(t: u8, lend: bool) -> Shared<fr.Node> {
     make.level -= 1
     fr.fun = outer
     make.chained = in_chain
+    rest = left
     let f = ops.function(s, t)
     if !lend { return f }
     var at = fr.constant(kinds.ptr(sy.U8), 0)
@@ -221,7 +259,7 @@ pub fn call_value(e: Shared<fr.Node>) -> Shared<fr.Node> {
     var p = sy.other(f)
     while p != 0 {
         if lex.tok == ')' { spot.bad(why.A_VALUE_IS) }
-        make.item(&mut r, argument(sy.to(p), u8(sy.n(p))))
+        make.item(&mut r, argument(sy.to(p)))
         p = sy.other(p)
         if p != 0 { lex.comma() }
     }
@@ -234,11 +272,22 @@ fn marked(how: u8) -> Shared<fr.Node> {
     if decl.by() != how { spot.bad(why.IS_LENT_HERE + how) }
     return unary()
 }
-fn lent(ty: u8, how: u8) -> Shared<fr.Node> {
+fn lent(t: u8) -> Shared<fr.Node> {
+    let how = sy.lent(t)
+    // One that was made before goes on.
+    if lex.tok != '&' {
+        let was = sy.owns
+        let x = if lex.tok == token.BARE { bare(t, false) } else if is_value(lex.tok) { make.value(t) } else { expr() }
+        if make.lent(x) == 0 { spot.bad(why.IS_LENT_HERE + how) }
+        // Lent on, it stays where it is.
+        if x.op == fr.LOCAL { sy.owns = was }
+        return ops.passes(x, t)
+    }
     let e = marked(how)
     if !make.is_lasting(e) { spot.bad(why.NEEDS_SOMETHING_IN) }
-    make.same(e, ty)
-    return take.where_is(e, e, how, u16(how == sy.READ) * 3 + 1)
+    make.same(e, sy.to(t))
+    if how == sy.WRITE { make.writable(e) }
+    return ops.goes_to(e, how)
 }
 fn call(s: Shared<sy.Sym>) -> Shared<fr.Node> {
     var r = make.Items(None, None)
@@ -246,8 +295,8 @@ fn call(s: Shared<sy.Sym>) -> Shared<fr.Node> {
     var p = sy.params(s)
     while sy.at(p) != 0 {
         if lex.tok == ')' { sy.wrong(why.TAKES_MORE_THAN, s) }
-        p = sy.param(p)
-        make.item(&mut r, argument(sy.pty, sy.phow))
+        make.item(&mut r, argument(sy.at(p)))
+        p += 1
         if sy.at(p) != 0 { lex.comma() }
     }
     lex.closes()
@@ -315,7 +364,11 @@ var lending: bool               // what comes is lent on
 pub fn builtin(n: u16) -> Shared<fr.Node> {
     lex.left()
     var l = make.List(None, None)
-    let a = if n == token.REPLACE { marked(sy.WRITE) } else { expr() }
+    let a = if n != token.REPLACE { expr() } else if lex.tok == '&' { marked(sy.WRITE) } else {
+        let x = expr()
+        if make.lent(x) != sy.WRITE { spot.bad(why.IS_LENT_HERE + sy.WRITE) }
+        make.there(x)
+    }
     var r = a
     match n {
         token.MIN | token.MAX => {
@@ -342,7 +395,9 @@ pub fn builtin(n: u16) -> Shared<fr.Node> {
             }
         }
         token.PANIC => {
-            make.add(&mut l, make.does(fr.PANIC, ops.fit(a, kinds.ptr(sy.U8))))
+            // The 0 behind it ends it.
+            if a.op != fr.PAIR || a.a.op != fr.STR { spot.bad(why.PANIC_TAKES) }
+            make.add(&mut l, make.does(fr.PANIC, a.a))
             r = fr.constant(sy.VOID, 0)
         }
         token.ASSERT => {
@@ -365,7 +420,7 @@ fn name(n: u16) -> Shared<fr.Node> {
     if let Some(v) = look(n) {
         let r = reach(v)
         if !may && sy.k(v.ty) == sy.CLO { spot.wrong(why.CALL_OR_LEND, n) }
-        if v.flags & fr.VLENT != 0 { return fr.one(fr.DEREF, sy.to(v.ty), r) }
+        if v.flags & fr.VLENT != 0 && v.lo == 1 { return fr.one(fr.DEREF, sy.to(v.ty), r) }
         return r
     }
     if lex.tok == '.' {
@@ -399,15 +454,15 @@ pub fn written(into: bool) -> Shared<fr.Node> {
     while !lex.eat(')') {
         var e = to
         if lex.tok == token.STR {
-            e = ops.text()
-            if fr.as_text(e).text.len == 0 { continue }
-            e = ops.fit(e, bytes)
+            e = ops.quoted()
+            if fr.as_two(e).b.val == 0 { continue }
             if !into { e = ops.calls_with(token.CON << 8 | token.WRITE, e, None) }
         } else {
             if lex.tok != '{' { spot.bad(why.TAKES_A_TEXT) }
             lex.next()
-            let x = expr()
+            let x = make.there(expr())
             make.firm(x)
+            make.raw(x)
             e = fr.one(fr.SHOW, sy.VOID, x)
             shows = Some(new Show(shows, e, spot.line))
             if into {
@@ -478,7 +533,8 @@ fn primary() -> Shared<fr.Node> {
     match t {
         token.NUM | token.TRUE | token.FALSE => {}
         token.NULL => spot.bad(why.THERE_IS_NO_NULL)
-        token.STR => return ops.text()
+        token.STR => return ops.quoted()
+        token.BARE => return bare(kinds.unknown(sy.ANY), false)
         token.PRINT | token.FORMAT => return make.printed(t == token.FORMAT)
         token.SIZEOF => {
             lex.next()
@@ -514,15 +570,17 @@ fn primary() -> Shared<fr.Node> {
     lex.next()
     return r
 }
+// A condition leaves nothing with an owner that has no name. The line where one did it, or 0.
+pub var rest: u16
+fn no_place(e: Shared<fr.Node>) -> bool { return e.ty != fr.LIT && sy.has_owner(make.typed(e)) && !make.is_place(e) }
+fn rest_of(e: Shared<fr.Node>) { if e.ty == fr.LIT || !sy.has_owner(make.typed(e)) { rest = spot.line } }
 fn member(x: Shared<fr.Node>, n: u16) -> Shared<fr.Node> {
-    var a = x
+    var a = make.there(x)
     if n == token.LEN {
-        if a.op == fr.STR { return fr.number(0, u16(fr.as_text(a).text.len)) }
-        var t = make.typed(a)
-        if sy.k(t) == sy.PTR && sy.k(sy.to(t)) != sy.STRUCT {
-            a = make.deref(a)
-            t = make.typed(a)
-        }
+        if a.op == fr.PAIR && a.a.op == fr.STR { return fr.number(0, fr.as_two(a).b.val) }
+        // How long an array is stands in its type: nothing is read.
+        if make.kind(a) != sy.PTR || sy.k(sy.to(a.ty)) != sy.ARR { a = make.behind_it(a) } else { a = make.deref(a) }
+        let t = make.typed(a)
         match sy.k(t) {
             sy.ARR => return fr.number(0, sy.n(t))
             sy.SLICE => return ops.piece(a, 2, sy.USIZE)
@@ -530,7 +588,7 @@ fn member(x: Shared<fr.Node>, n: u16) -> Shared<fr.Node> {
             _ => {}
         }
     }
-    if make.kind(a) == sy.PTR { a = make.deref(a) }
+    a = make.behind_it(a)
     let t = make.typed(a)
     let k = sy.k(t)
     if k == sy.LIST { return make.asked(a, n) }
@@ -594,18 +652,21 @@ pub fn list_call(a: Shared<fr.Node>, what: u16) -> Shared<fr.Node> {
     lex.closes()
     return make.after(&l, r)
 }
+// Behind `&` or `&mut`.
+fn address(e: Shared<fr.Node>, how: u8) -> Shared<fr.Node> {
+    var p = e
+    if make.is_lasting(e) {
+        p = make.address(e)
+        p.ty = sy.lent_to(e.ty, how)
+    } else {
+        if make.kind(e) != sy.SLICE { spot.bad(why.NEEDS_SOMETHING_IN) }
+        p = fr.one(fr.PLACES, sy.VOID, e)
+    }
+    p.val = u16(how)
+    return p
+}
 // With the sign t before it.
 fn before(t: u8, e: Shared<fr.Node>) -> Shared<fr.Node> {
-    if t == '&' {
-        if !make.is_lasting(e) {
-            if make.kind(e) == sy.SLICE { return fr.one(fr.PLACES, sy.VOID, e) }
-            spot.bad(why.NEEDS_SOMETHING_IN)
-        }
-        if sy.has_owner(e.ty) { spot.bad(why.THE_ADDRESS_OF) }
-        let p = make.address(e)
-        p.val = 1
-        return p
-    }
     if t == '!' {
         make.expect(e, sy.BOOL)
         if e.op == fr.CONST {
@@ -633,7 +694,8 @@ fn before(t: u8, e: Shared<fr.Node>) -> Shared<fr.Node> {
     if t == '~' { op = fr.NOT }
     return fr.one(op, e.ty, e)
 }
-fn brackets(e: Shared<fr.Node>) -> Shared<fr.Node> {
+fn brackets(x: Shared<fr.Node>) -> Shared<fr.Node> {
+    let e = make.there(x)
     let was = make.acts
     var r = e
     var lo: Option<Shared<fr.Node>> = None
@@ -647,42 +709,52 @@ fn brackets(e: Shared<fr.Node>) -> Shared<fr.Node> {
     lex.want(']')
     return r
 }
+// The stage that looks after such values has to see where it goes.
+fn goes_away(e: Shared<fr.Node>) { if e.ty != fr.LIT && sy.has(e.ty, sy.SOLO) { sy.owns = true } }
 pub fn unary() -> Shared<fr.Node> {
     mem.deep()
     let t = lex.tok
     if t == '-' || t == '~' || t == '!' || t == '&' {
         lex.next()
-        let change = t == '&' && lex.eat(token.MUT)
-        let e = before(t, unary())
-        if change { e.val = 2 }
-        return e
+        if t == '&' {
+            let how = sy.READ + u8(lex.eat(token.MUT))
+            return address(unary(), how)
+        }
+        return before(t, unary())
     }
     var e = primary()
     loop {
-        if make.is_place(e) && make.kind(e) >= sy.ARR {
+        if make.is_place(e) && make.kind(e) >= sy.PTR {
             e.ty = make.found_in(e, e.ty)
-            // The stage that looks after such values has to see where it goes.
-            if sy.has(e.ty, sy.SOLO) { sy.owns = true }
+            if lex.tok != '.' && lex.tok != '[' && lex.tok != token.AT { goes_away(e) }
         }
         match lex.tok {
             token.AT => {
                 lex.next()
-                if !kinds.raw(e.ty) { spot.bad(why.WORKS_ON_POINTERS) }
+                if make.lent(e) == 0 && !kinds.raw(e.ty) { spot.bad(why.WORKS_ON_POINTERS) }
+                make.raw(e)
                 e = make.deref(e)
             }
             '.' => {
+                let left = no_place(e)
                 lex.next()
                 if lex.tok == token.NUM {
                     e = ops.nth(e, lex.num)
                     lex.next()
                 } else {
                     let n = lex.id()
-                    if n >= u16(token.MAP) && n <= u16(token.POSITION) && lex.tok == '(' && chain.goes(e, u8(n)) { e = make.step(e, u8(n)) } else { e = member(e, n) }
+                    if n >= u16(token.MAP) && n <= u16(token.POSITION) && lex.tok == '(' && chain.goes(e, u8(n)) {
+                        goes_away(e)
+                        e = make.step(e, u8(n))
+                    } else { e = member(e, n) }
                 }
+                if left { rest_of(e) }
             }
             '[' => {
+                let left = no_place(e)
                 lex.next()
                 e = brackets(e)
+                if left { rest_of(e) }
             }
             '(' => e = make.called(e)
             '?' => {
@@ -744,11 +816,21 @@ pub fn let_(alone: bool) -> Shared<fr.Node> {
     c.ty = fr.COND
     return c
 }
+pub var free: bool               // the next one belongs to a value: what it leaves ends with that
 pub fn condition() -> Shared<fr.Node> {
+    let may = free
+    free = false
     let was = owned
     owned = false
     find = false
+    let before = rest
+    rest = 0
     var c = expr_or_let()
+    if rest != 0 && !may {
+        spot.line = rest
+        spot.bad(why.THE_REST)
+    }
+    rest = before
     if !find {
         take.there = make.List(None, None)
         take.gone = take.there

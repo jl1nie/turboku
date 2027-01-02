@@ -89,6 +89,27 @@ fn carries(f: Shared<sy.Field>, last: Option<Shared<sy.Field>>, size: u16) -> Sh
     f.step = sy.VALUES
     return field(last, size)
 }
+// The values of a variant: first those that all have, with names in the first one.
+fn variant(f: Shared<sy.Field>, names: []u16, types: []u8) {
+    var value: Option<Shared<sy.Field>> = None
+    for i in 0..names.len {
+        let v = carries(f, value, if f.ty == 0 { 4 } else { 2 })
+        value = Some(v)
+        v.ty = types[i]
+        if f.ty == 0 { v.name = names[i] }
+    }
+    // They are told from the others by this.
+    for v in sy.values(f).follow(sy.behind) { v.step |= sy.COMMON }
+    if !lex.eat('(') { return }
+    while lex.tok != ')' {
+        // It is there before its type is read, which may put others behind it.
+        let v = carries(f, value, 2)
+        value = Some(v)
+        v.ty = decl.ty()
+        if !lex.eat(',') { break }
+    }
+    lex.right()
+}
 fn members(s: Shared<sy.Sym>) {
     var last: Option<Shared<sy.Field>> = None
     // The fields that all variants have.
@@ -132,26 +153,7 @@ fn members(s: Shared<sy.Sym>) {
             f.ty = decl.ty()
         } else {
             f.ty = i
-            // Its values: first those that all have, with names in the first one.
-            var value: Option<Shared<sy.Field>> = None
-            for j in 0..many {
-                let v = carries(f, value, if i == 0 { 4 } else { 2 })
-                value = Some(v)
-                v.ty = types[j]
-                if i == 0 { v.name = names[j] }
-            }
-            // They are told from the others by this.
-            for v in sy.values(f).follow(sy.behind) { v.step |= sy.COMMON }
-            if lex.eat('(') {
-                while lex.tok != ')' {
-                    // It is there before its type is read, which may put others behind it.
-                    let v = carries(f, value, 2)
-                    value = Some(v)
-                    v.ty = decl.ty()
-                    if !lex.eat(',') { break }
-                }
-                lex.right()
-            }
+            variant(f, names[..many], types[..many])
             i += 1
         }
         if !lex.eat(',') { lex.stmt_end() }
@@ -163,10 +165,13 @@ fn members(s: Shared<sy.Sym>) {
 }
 // Behind `new`: what gives so many bytes for a node.
 fn giver(of_mark: bool) -> Shared<sy.Sym> {
+    let sure = told(token.UNSAFE)
     let n = lex.id()
+    spot.open += 1
     let Some(f) = decl.meant(n) else { spot.wrong(why.IS_NOT_DEFINED, n) }
+    spot.open -= 1
     now(f)
-    if !spot.may(sy.file(f)) { spot.wrong(why.GIVES_TO_NODES, n) }
+    if !sure { spot.wrong(why.GIVES_TO_NODES, n) }
     let p = sy.params(f)
     if f.what & sy.KIND == sy.FN && f.ty == kinds.ptr(sy.U8) && (of_mark || sy.at(p) == sy.USIZE && sy.at(p + 1) == 0) { return f }
     sy.wrong(why.GIVES_BYTES, f)
@@ -178,9 +183,8 @@ fn given(s: Shared<sy.Sym>, n: u16, how: u8) -> Shared<sy.Sym> {
     syms.usable(f)
     now(f)
     let p = sy.params(f)
-    if f.what & sy.KIND == sy.FN && sy.at(p) != 0 && sy.at(sy.param(p)) == 0 && sy.phow == how {
-        if how == 0 { if sy.pty == s.ty { return f } }
-        else if sy.res(sy.pty) == s.ty && sy.k(f.ty) == sy.ENUM && sy.name(sy.sym(f.ty)) == token.OPTION { return f }
+    if f.what & sy.KIND == sy.FN && sy.at(p) == (if how == 0 { s.ty } else { sy.lent_to(s.ty, how) }) && sy.at(p + 1) == 0 {
+        if how == 0 || sy.k(f.ty) == sy.ENUM && sy.name(sy.sym(f.ty)) == token.OPTION { return f }
     }
     spot.wrong(why.TAKES_THAT_STRUCT + u8(how != 0), n)
 }
@@ -226,85 +230,83 @@ fn types_of(s: Shared<sy.Sym>) {
     if kind == sy.CONST || kind == sy.TYPE { part(s) } else if kind != sy.FN { s.flags |= sy.READY }
     make.open(s)
     match kind {
-        sy.FN => {
-            lex.left()
-            let list = syms.end()
-            while lex.tok != ')' {
-                lex.eat(token.MUT)
-                lex.id()
-                lex.want(':')
-                let t = decl.lent_type()
-                if decl.how != 0 { also(sy.LENT + decl.how) }
-                also(t)
-                if !lex.eat(',') { break }
-            }
-            also(0)
-            lex.right()
-            if lex.eat(token.ARROW) { if lex.eat('!') { s.flags |= sy.NEVER } else { s.ty = decl.ty() } }
-            if lex.tok == token.LEADS {
-                s.flags |= sy.SAID
-                also(u8(lex.num))
-                also(255)
-                also(255)
-                lex.next()
-            }
-            if s.flags & sy.EXT != 0 { lex.over() }
-            shared(s, list)
-            s.flags |= sy.READY
-            return
-        }
-        sy.GLOBAL => {
-            if lex.eat(':') { s.ty = decl.ty() }
-            if lex.eat('=') { s.flags |= sy.INIT }
-            if sy.has(s.ty, sy.STARTS) { sy.wrong(why.STARTS_AS_ZEROS, s) }
-            if s.flags & sy.INIT == 0 && kinds.points(s.ty) { sy.wrong(why.HOLDS_POINTERS, s) }
-            if s.ty == sy.VOID {
-                if s.flags & sy.INIT == 0 { sy.wrong(why.NEEDS_A_TYPE, s) }
-                // The type is that of the value.
-                let was = lex.here()
-                let first = lex.name
-                if let Some(x) = decl.made() && x.val == 0 { s.ty = x.ty }
-                else {
-                    lex.return_to(&was)
-                    lex.name = first
-                    let e = make.expr()
-                    make.firm(e)
-                    if e.op == fr.MAKE { sy.wrong(why.NEEDS_A_TYPE, s) }
-                    s.ty = if sy.k(e.ty) == sy.INT { sy.sure(e.ty) } else { make.typed(e) }
-                }
-            }
-            if s.flags & sy.INIT == 0 { lex.over() }
-            // One that is too large is told here.
-            sy.size(s.ty)
-            return
-        }
-        sy.CONST => {
-            var t = sy.VOID
-            if lex.eat(':') { t = decl.ty() }
-            lex.want('=')
-            let n = make.exact(t)
-            lex.over()
-            if t == sy.VOID && n.ty != fr.LIT { t = n.ty }
-            s.ty = t
-            if fr.how(n) != 0 { s.flags |= sy.MUT }
-            s.pos = n.val
-            if fr.high(n) != 0 {
-                s.flags |= sy.LONG
-                s.pos = syms.end()
-                two(fr.high(n))
-                two(n.val)
-            }
-            s.flags &= ~sy.USED
-            return
-        }
+        sy.FN => function(s)
+        sy.GLOBAL => global(s)
+        sy.CONST => constant(s)
         _ => {
             members(s)
             s.flags &= ~sy.USED
             // It may still be needed: see main.
             if s.flags & sy.NODE == 0 && !spot.all.owners { s.pos = 0 }
-            return
         }
     }
+}
+fn function(s: Shared<sy.Sym>) {
+    lex.left()
+    let list = syms.end()
+    while lex.tok != ')' {
+        lex.eat(token.MUT)
+        lex.id()
+        lex.want(':')
+        also(decl.lent_type())
+        if !lex.eat(',') { break }
+    }
+    also(0)
+    lex.right()
+    if lex.eat(token.ARROW) { if lex.eat('!') { s.flags |= sy.NEVER } else { s.ty = decl.ty() } }
+    if lex.tok == token.LEADS {
+        s.flags |= sy.SAID
+        also(u8(lex.num))
+        also(255)
+        also(255)
+        lex.next()
+    }
+    if s.flags & sy.EXT != 0 { lex.over() }
+    shared(s, list)
+    s.flags |= sy.READY
+}
+fn global(s: Shared<sy.Sym>) {
+    if lex.eat(':') { s.ty = decl.ty() }
+    if lex.eat('=') { s.flags |= sy.INIT }
+    if sy.has(s.ty, sy.STARTS) { sy.wrong(why.STARTS_AS_ZEROS, s) }
+    if s.flags & sy.INIT == 0 && kinds.points(s.ty) { sy.wrong(why.HOLDS_POINTERS, s) }
+    if s.ty == sy.VOID {
+        if s.flags & sy.INIT == 0 { sy.wrong(why.NEEDS_A_TYPE, s) }
+        // The type is that of the value.
+        let was = lex.here()
+        let first = lex.name
+        if let Some(x) = decl.made() && x.val == 0 { s.ty = x.ty }
+        else {
+            lex.return_to(&was)
+            lex.name = first
+            let e = make.expr()
+            make.firm(e)
+            if e.op == fr.MAKE { sy.wrong(why.NEEDS_A_TYPE, s) }
+            s.ty = if sy.k(e.ty) == sy.INT { sy.sure(e.ty) } else { make.typed(e) }
+        }
+    }
+    if s.flags & sy.INIT == 0 { lex.over() }
+    if sy.has(s.ty, sy.KEPT) { spot.bad(why.ONLY_NUMBERS) }
+    // One that is too large is told here.
+    sy.size(s.ty)
+}
+fn constant(s: Shared<sy.Sym>) {
+    var t = sy.VOID
+    if lex.eat(':') { t = decl.ty() }
+    lex.want('=')
+    let n = make.exact(t)
+    lex.over()
+    if t == sy.VOID && n.ty != fr.LIT { t = n.ty }
+    s.ty = t
+    if fr.how(n) != 0 { s.flags |= sy.MUT }
+    s.pos = n.val
+    if fr.high(n) != 0 {
+        s.flags |= sy.LONG
+        s.pos = syms.end()
+        two(fr.high(n))
+        two(n.val)
+    }
+    s.flags &= ~sy.USED
 }
 // It is being read from here on, which must not need itself.
 fn part(s: Shared<sy.Sym>) {

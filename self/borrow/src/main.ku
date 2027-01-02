@@ -3,7 +3,7 @@
 //
 //     ku-borrow IN TOKENS TREES OUT [-l FACTS | -a FACTS]
 //
-// First it writes the trees (`trees`), then it only reads them. OUT is where mistakes go. What the
+// comes behind ku-tree, which has written the trees, and has left in IN what it knows of nodes. OUT is where mistakes go. What the
 // functions of the library do with its variables is written with -l, when it is made ahead, and
 // read with -a.
 use con
@@ -22,8 +22,7 @@ use facts
 use given
 use walk
 use judge
-use trees
-use put
+use types
 
 // Not in main, as a mistake leads back there.
 var ids: u16
@@ -114,7 +113,7 @@ fn functions() {
 fn begins() {
     walk.nodes = ids + given.count
     judge.nodes = walk.nodes
-    facts.start(walk.nodes + u16(put.nodes) + 1)
+    facts.start(walk.nodes + u16(types.count()) + 1)
     mem.settle_kept()
     mem.settle()
     oops.caught = true
@@ -137,16 +136,10 @@ fn main(args: [][]u8) -> u8 {
         con.write("ku-borrow IN TOKENS TREES OUT [-l FACTS | -a FACTS]\n")
         return 1
     }
-    // A little less than ku-parse leaves for the stack: what that has ends lower.
-    mem.start(1344, 150)
+    mem.start(4352, 200)
     oops.me = args[0]
     oops.out = args[4]
-    trees.make(args[1], args[2], args[3])
-    // Until here that was the difference in size between ku-parse and this stage, whatever the program
-    // is: image.common wants 256 bytes. What comes now needs more for a larger program.
-    let between = mem.least
-    mem.least = 0xffff
-    mem.anew(4352 - 1344)
+    types.load(args[1])
     room.start()
     names.start(args[2])
     load.open(args[3])
@@ -169,15 +162,13 @@ fn main(args: [][]u8) -> u8 {
     functions()
     load.close()
     if facts.wanted || writes {
-        facts.end(ids, u16(mem.least), u16(between))
+        facts.end(ids, u16(mem.least))
         looks(args)
     }
     if oops.count != 0 { oops.finish() }
     if next.at(args, next_) { next.go(args, next_) }
     con.putn(u16(mem.least))
-    con.write(" bytes were free, ")
-    con.putn(u16(between))
-    con.write(" for the trees\n")
+    con.write(" bytes were free\n")
     return 0
 }
 // How the next record begins.
@@ -201,7 +192,7 @@ fn heading() {
         }
     }
 }
-fn code() -> bool { return letter == 'F' || letter == 'U' || letter == 'L' }
+fn code() -> bool { return letter == 'F' || letter == 'U' || letter == 'L' || letter == 'V' }
 fn record() {
     if !code() {
         skip(letter)
@@ -217,7 +208,7 @@ fn record() {
     let to = mem.bytes(held)
     for i in 0..held { to[i] = names.text[i] }
     lines.name = to
-    fun(letter == 'U', id)
+    fun(letter == 'U' || letter == 'V', id)
 }
 fn skip(k: u8) {
     match k {
