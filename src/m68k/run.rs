@@ -830,7 +830,21 @@ impl World {
             let Some(mut up) = self.parents.pop() else {
                 return Ok(match status & 127 {
                     0 => End::Exit((status >> 8) as u8),
-                    s => End::Signal { signal: s, pc: get(&m.gdb.regs()?, PC) },
+                    s => {
+                    let r = m.gdb.regs()?;
+                    if std::env::var("KU68K_TRACE").is_ok() {
+                        // Who called: the frames lie behind each other from a6 on.
+                        eprintln!("registers {r:x?}");
+                        let mut a = get(&r, 14);
+                        for _ in 0..40 {
+                            let Some(b) = m.read(a, 8)? else { break };
+                            let w = |n: usize| u32::from_be_bytes(b[n..n + 4].try_into().unwrap());
+                            eprintln!("called from {:#x}", w(4));
+                            a = w(0)
+                        }
+                    }
+                        End::Signal { signal: s, pc: get(&r, PC) }
+                    }
                 });
             };
             if let Some(old) = up.machine.take() {

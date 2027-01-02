@@ -6,8 +6,9 @@ use sy
 // what it needs: see `bare`.
 pub struct Node { op: u8, ty: u8, a: Shared<Node>, val: u16 } new unsafe mem.take
 pub struct Two { op: u8, ty: u8, a: Shared<Node>, b: Shared<Node>, val: u16, len: u16 } new unsafe mem.take // the last two: only of an ELEM
-// how: 1 below zero, 2 the end of a range, 3 any type may cut it; high: the word above.
-pub struct Const { op: u8, ty: u8, high: u16, val: u16, how: u8 } new unsafe mem.take
+// how: 1 below zero, 2 the end of a range, 3 any type may cut it; high: the word above, as long as an
+// address, because `val` has to lie where a Node has it.
+pub struct Const { op: u8, ty: u8, high: usize, val: u16, how: u8 } new unsafe mem.take
 pub struct Text { op: u8, ty: u8, text: []u8 } new unsafe mem.take
 pub struct Call { op: u8, ty: u8, args: Option<Shared<Item>>, what: Shared<sy.Sym> } new unsafe mem.take // MAKE, with val, and CALLV as well
 pub struct Do { op: u8, ty: u8, first: Option<Shared<St>>, b: Shared<Node> } new unsafe mem.take
@@ -152,15 +153,17 @@ pub fn bare(op: u8, ty: u8) -> Shared<Node> {
     as_st(n).next = None
     n.val = 0
     // What is behind these.
-    for i in (6..size).rev() { unsafe { p[i] = 0 } }
+    for i in (4 + mem.WORD..size).rev() { unsafe { p[i] = 0 } }
     return n
 }
+const TWO: usize = 2 + mem.WORD * 2
 pub fn bytes(op: u8) -> usize {
-    if op < ELEM { return 6 + usize(op == CONST) }
-    if op == ELEM || op >= IF && op <= UNTIL { return 10 + usize(op == LOOP) }
-    if op == INIT || op == APART { return 9 }
-    if op == CHAIN { return 27 }
-    return 6 + usize(op == SET || op == MATCH) * 2
+    if op < ELEM { return TWO + usize(op == CONST) }
+    if op == ELEM { return TWO + 4 }
+    if op >= IF && op <= UNTIL { return TWO + mem.WORD * 2 + usize(op == LOOP) }
+    if op == INIT || op == APART { return TWO + mem.WORD + 1 }
+    if op == CHAIN { return TWO + mem.WORD * 9 + 3 + mem.PAD }
+    return TWO + usize(op == SET || op == MATCH) * mem.WORD
 }
 pub fn one(op: u8, ty: u8, a: Shared<Node>) -> Shared<Node> {
     let n = bare(op, ty)
@@ -200,7 +203,7 @@ pub fn constant(ty: u8, v: u16) -> Shared<Node> {
     return n
 }
 pub fn how(n: Shared<Node>) -> u8 { return unsafe { ((&n) as *Shared<Const>).*.how } }
-pub fn high(n: Shared<Node>) -> u16 { return unsafe { ((&n) as *Shared<Const>).*.high } }
+pub fn high(n: Shared<Node>) -> u16 { return u16(unsafe { ((&n) as *Shared<Const>).*.high }) }
 pub fn local(v: Shared<Var>) -> Shared<Node> { return unsafe { ((&v) as *Shared<Node>).* } }
 
 // Going over lists with `for`, from l on. The next one is looked for when it is asked for: what a

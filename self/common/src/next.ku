@@ -50,7 +50,7 @@ fn put(s: []u8) {
 pub fn go(args: [][]u8, k: usize) -> ! {
     let rest = args[k + 1..]
     let list = mem.at(mem.begin()) as *usize
-    unsafe { texts = &mut mem.at(mem.begin())[(rest.len + 1) * 2..1200] }
+    unsafe { texts = &mut mem.at(mem.begin())[(rest.len + 1) * mem.WORD..1200] }
     // The first name is in the folder of this program, and up to the next `--` they may be short.
     var before = up_to(args[0], '/')
     var mine = true
@@ -67,7 +67,7 @@ pub fn go(args: [][]u8, k: usize) -> ! {
         if before.len != 0 { before = before[..before.len - 1] }
     }
     unsafe { list[rest.len] = 0 }
-    let _ = unsafe { os.sys(23, list[0], list as usize, (&list[rest.len]) as usize) }
+    let _ = unsafe { os.sys(os.SYS_EXECVE, list[0], list as usize, (&list[rest.len]) as usize) }
     say.where = ""
     say.bad("cannot start the next stage")
 }

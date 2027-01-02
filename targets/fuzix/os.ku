@@ -8,6 +8,8 @@ pub const EINVAL: u8 = 22
 pub const ENOSPC: u8 = 28
 pub const ENAMETOOLONG: u8 = 37
 
+// Starting another program in place of this one.
+pub const SYS_EXECVE: u16 = 23
 // Any call of FUZIX: its number and up to three values.
 pub unsafe extern fn sys(call: u16, a: usize, b: usize, c: usize) -> Result<usize, u8>
 
@@ -187,7 +189,7 @@ pub fn execv(name: []u8, args: [][]u8) -> Result<usize, u8> {
         k += 1
     }
     unsafe { list[args.len] = 0 }
-    return unsafe { named(23, name, list as usize, (&list[args.len]) as usize) }
+    return unsafe { named(SYS_EXECVE, name, list as usize, (&list[args.len]) as usize) }
 }
 // Ends the program here. From main, returning the number is enough.
 pub fn exit(code: u8) -> ! {

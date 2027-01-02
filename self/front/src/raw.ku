@@ -74,7 +74,8 @@ fn begin_of(name: []u8) -> usize {
 // Before anything else is kept.
 pub fn start() {
     // ku-tree has something of its own before all that: see image.common there.
-    let from = max(max(begin_of("ku-parse"), begin_of("ku-tree") + 512), mem.begin())
+    var from = mem.begin() + 1024
+    if mem.BASE == 0 { from = max(max(begin_of("ku-parse"), begin_of("ku-tree") + 512), mem.begin()) }
     mem.keep(from - mem.begin())
     spot.all.from = u16(from)
 }
@@ -85,7 +86,7 @@ pub fn leave(to: usize) {
     spot.all.size = u16(to) - spot.all.from
     write((&spot.all) as *u8, sizeof(spot.All))
     types(0, spot.all.types)
-    write(usize(spot.all.from) as *u8, spot.all.size)
+    write((usize(spot.all.from) + mem.BASE) as *u8, spot.all.size)
     file.closes(u16(at >> 16), u16(at), 4)
 }
 
@@ -107,7 +108,7 @@ pub fn read(path: []u8) {
     part(&mut sy.table.ta[..n])
     part(&mut sy.table.tb[..n])
     unsafe { part(&mut ((&sy.table.tn) as *u8)[0..n * 2]) }
-    let from = usize(spot.all.from)
+    let from = usize(spot.all.from) + mem.BASE
     if from < mem.begin() { wrong() }
     mem.keep(from - mem.begin())
     part(&mut mem.bytes(usize(spot.all.size)))

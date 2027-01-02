@@ -332,7 +332,7 @@ fn symbol(s: Shared<sy.Sym>) -> Shared<fr.Node> {
             let n = fr.number(u8(s.flags & sy.MUT != 0), s.pos)
             if s.flags & sy.LONG != 0 {
                 n.val = sy.word(s.pos + 2)
-                fr.as_num(n).high = sy.word(s.pos)
+                fr.as_num(n).high = usize(sy.word(s.pos))
             }
             if s.ty != sy.VOID { n.ty = s.ty }
             return n
@@ -584,7 +584,7 @@ fn primary() -> Shared<fr.Node> {
         }
     }
     let r = fr.number(0, lex.num)
-    fr.as_num(r).high = lex.high
+    fr.as_num(r).high = usize(lex.high)
     if t == token.NUM { r.ty = lex.kind } else {
         make.cut(r, sy.BOOL)
         r.val = u16(t == token.TRUE)

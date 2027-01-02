@@ -404,8 +404,8 @@ fn room(more: u8) -> Shared<Snap> {
     let n = usize(count + more)
     let k = usize(more)
     unsafe {
-        let all = mem.take(n * 2) as *Option<Shared<Set>>
-        let whos = mem.take(k * 2) as *Option<Shared<fr.Var>>
+        let all = mem.take(n * mem.WORD) as *Option<Shared<Set>>
+        let whos = mem.take(k * mem.WORD) as *Option<Shared<fr.Var>>
         return new Snap(false, count, count, &mut all[0..n], &mut whos[0..k])
     }
 }
@@ -701,6 +701,7 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
             return lends(&i, sy.n(sy.res(e.ty)) == 1, has(e.ty))
         }
         fr.CALL | fr.CALLV => return call(e)
+        fr.SHOW => return value(e.a, lend)
         fr.MAKE => {
             let id = begins()
             for a in fr.items(fr.as_call(e).args) { waits(id, value(a.a, false)) }

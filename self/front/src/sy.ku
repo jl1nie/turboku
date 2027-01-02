@@ -84,7 +84,10 @@ const FREE: u8 = 32             // of a struct or enum: nothing in it has an own
 // for the last; and VALUES, or COMMON of a value that all variants have: they come first, and
 // in the first variant they have names.
 pub struct Field { ty: u8, step: u8, name: u16 } new unsafe mem.keep
-pub fn field_at(p: u16) -> Shared<Field> { return unsafe { ((&p) as *Shared<Field>).* } }
+pub fn field_at(p: u16) -> Shared<Field> {
+    let at = usize(p) + mem.BASE
+    return unsafe { ((&at) as *Shared<Field>).* }
+}
 pub fn place(f: Shared<Field>) -> u16 { return u16((&f.ty) as usize) }
 pub const VALUES: u8 = 1
 pub const COMMON: u8 = 1
@@ -119,12 +122,15 @@ pub struct Sym {
     drops: Option<Shared<Sym>>
 } new unsafe mem.keep
 // Each has a number, which types and the next stage know it by.
-pub fn of(n: u16) -> Shared<Sym> { return unsafe { ((&n) as *Shared<Sym>).* } }
+pub fn of(n: u16) -> Shared<Sym> {
+    let at = usize(n) + mem.BASE
+    return unsafe { ((&at) as *Shared<Sym>).* }
+}
 // Parameters are bytes one behind the other, 0 at the end: their types. If SAID there are a bit for each
 // that the result leads into and two bytes more: see image.id in ku-tree.
 pub fn params(s: Shared<Sym>) -> u16 { return s.pos }
-pub fn at(p: u16) -> u8 { return unsafe { (usize(p) as *u8).* } }
-pub fn word(p: u16) -> u16 { return unsafe { (usize(p) as *u16).* } }
+pub fn at(p: u16) -> u8 { return unsafe { ((usize(p) + mem.BASE) as *u8).* } }
+pub fn word(p: u16) -> u16 { return unsafe { ((usize(p) + mem.BASE) as *u16).* } }
 // Where those bits are.
 pub fn said(s: Shared<Sym>) -> u16 {
     var p = params(s)

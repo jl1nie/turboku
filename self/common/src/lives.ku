@@ -9,7 +9,7 @@ use load
 pub struct Life { v: Shared<tree.Var>, home: Option<Shared<Span>>, until: Option<Shared<Span>> }
 // A loop: the numbers of its first and last statement. Or a branch in one: `first` is 0.
 pub struct Span { up: Option<Shared<Span>>, first: u16, last: u16 } new unsafe mem.take
-const EACH: u16 = 6
+const EACH: u16 = sizeof(Life)
 // Room for so many, which `gone` gives back.
 pub fn room(n: u16) -> []mut Life { return unsafe { &mut (mem.keep(usize(n * EACH)) as *Life)[0..n] } }
 pub fn gone(n: u16) { mem.give(usize(n * EACH)) }

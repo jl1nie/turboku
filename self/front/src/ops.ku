@@ -15,7 +15,7 @@ use decl
 pub fn whole(n: Shared<fr.Node>) -> u32 { return u32(fr.high(n)) << 16 | u32(n.val) }
 pub fn becomes(c: Shared<fr.Const>, x: u32) {
     c.val = u16(x)
-    c.high = u16(x >> 16)
+    c.high = usize(u16(x >> 16))
 }
 // Without its sign.
 fn size_of(n: Shared<fr.Node>) -> u32 {
@@ -65,7 +65,7 @@ fn fold(op: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node> {
         fr.REM => x %= y
         fr.AND | fr.OR | fr.XOR => {
             c.val = bits(op, c.val, b.val)
-            c.high = bits(op, c.high, fr.high(b))
+            c.high = usize(bits(op, u16(c.high), fr.high(b)))
             neg = bits(op, u16(p), u16(q)) != 0
             c.how = u8(neg)
             x = size_of(a)

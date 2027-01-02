@@ -7,8 +7,8 @@ use token
 pub struct Name { next: Option<Shared<Name>>, consts: Option<Shared<Const>>, n: u16, tok: u8, len: u8, used: u8, file: u8 } new unsafe room
 // A constant whose value is a number, in the file `file`.
 pub struct Const { next: Option<Shared<Const>>, file: u8, public: bool, ty: u8, val: u16 } new unsafe mem.take
-const SIZE: u8 = 10             // of a Name
-const LEN: u8 = 7               // where `len` is in it
+const SIZE: u8 = u8(mem.WORD) * 2 + 6             // of a Name
+const LEN: u8 = u8(mem.WORD) * 2 + 3               // where `len` is in it
 var heads: [64]Option<Shared<Name>>
 var first: usize
 pub var count: u16

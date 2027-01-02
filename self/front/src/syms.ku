@@ -12,7 +12,7 @@ use sy
 // How large one is: a global, a function or a constant, and a type.
 const SMALL: u16 = 4
 const SIZE: u16 = 6
-const LARGE: u16 = 13
+const LARGE: u16 = 7 + u16(mem.WORD) * 3 + u16(mem.PAD)
 // One that no name leads to, for a closure.
 pub fn unnamed(id: u16) -> Shared<sy.Sym> {
     let s = sy.of(u16(mem.take(usize(SIZE)) as usize))
@@ -27,7 +27,7 @@ fn room(s: Shared<sy.Sym>) -> u16 {
     let k = s.what & sy.KIND
     if k == sy.GLOBAL { return SMALL }
     if k != sy.TYPE { return SIZE }
-    if s.flags & (sy.OWN | sy.NODE) == 0 { return LARGE - 2 }
+    if s.flags & (sy.OWN | sy.NODE) == 0 { return LARGE - u16(mem.WORD) }
     return LARGE
 }
 // Each has a number, which types and the next stage know it by.

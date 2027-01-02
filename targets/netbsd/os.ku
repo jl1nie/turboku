@@ -23,7 +23,7 @@ const SYS_BREAK: u16 = 17
 const SYS_GETPID: u16 = 20
 const SYS_DUP: u16 = 41
 pub const SYS_IOCTL: u16 = 54
-const SYS_EXECVE: u16 = 59
+pub const SYS_EXECVE: u16 = 59
 pub const SYS_DUP2: u16 = 90
 const SYS_GETRUSAGE: u16 = 117
 const SYS_RENAME: u16 = 128
@@ -209,9 +209,12 @@ pub fn grow(n: usize) -> Result<usize, u8> {
     return Ok(p)
 }
 // Memory for a program that wants to have all at once: as much as the system gives, and no more than
-// 16 MB. The stack is somewhere else, so nothing has to be kept for it.
+// 16 MB. The stack is somewhere else, so nothing has to be kept for it. It begins at 0x80000 in every
+// program that ends before that, so what one leaves to the next may have addresses in it.
+const FIRST: usize = 0x80000
 pub fn memory(keep: usize) -> []mut u8 {
     let _ = keep
+    if let Ok(p) = grow(0) && p < FIRST { let _ = grow(FIRST - p) }
     var n: usize = 0x1000000
     while n >= 0x10000 {
         if let Ok(p) = grow(n) { return unsafe { &mut (p as *u8)[0..n] } }
