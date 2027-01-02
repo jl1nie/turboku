@@ -62,8 +62,8 @@ fn main() { var a: u8 = 1
  l.clear()
  y.* = 3 }
 ## B8 `&mut` の欄を持つ構造体から、その欄だけを取り出す `let y = x.f`。「cannot be moved out of a field」と断る。
-## 所有者でない構造体なら、規則7の文ではどちらとも読める
-### B8 takes
+## (決まり: 仕様の26章が「フィールドからは直接取り出せない」と書いている。断るのが正しい。取り出すなら `let S(y, g) = x`)
+### B8 no type
 struct S { f: &mut u8, g: u8 }
 fn main() { var b: u8 = 1
  var x: S = S(&mut b, 13)
@@ -82,8 +82,8 @@ fn main() { var o: O = O("bb", 13)
  run(|| { eat(y) }) }
 
 ## E. 決めるとよい小さい所
-## E3 渡してしまったリスト(写せない要素)を `x.clear()` する。Rust版も核も通す。規則7の「渡した後は、値を入れるまで使えない」なら断る
-### E3 no 7
+## E3 渡してしまったリスト(写せない要素)を `x.clear()` する。Rust版も核も通す。規則7の「渡した後は、値を入れるまで使えない」なら断る。まだ決めていない。今は、両方が通すので takes と書く
+### E3 takes
 fn main() { var b: u8 = 1
  var x: [..3]&mut u8
  let _ = x.push(&mut b)

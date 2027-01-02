@@ -9,6 +9,15 @@ lean.txt: example, the sum of its form in the core, what the rules say, what the
 import os, sys, subprocess, hashlib, collections
 import compare, gen
 H = os.path.dirname(os.path.abspath(__file__)); W = H + '/.work'; F = W + '/kept'
+def found():
+    """The programs in found/: what is right stands behind their names."""
+    right = {}
+    with open(W + '/found.ku', 'w') as o:
+        for f in sorted(os.listdir(H + '/found')):
+            for l in open(f'{H}/found/{f}'):
+                if l.startswith('### '): n, v = l[4:].rstrip('\n').split(' ', 1); right[n] = v; o.write(f'### {n}\n')
+                elif not l.startswith('#'): o.write(l)
+    return {l[0]: f'found: {right[l[0]]} is right, and the compiler says: {l[1]}' for l in compare.ku(W + '/found', os.environ.get('KU')) if (l[1] == 'takes') != (right[l[0]] == 'takes')}
 # Where both are right, or where it is about something that the rules of the core do not ask.
 RIGHT = ('both ', 'only the compiler refuses: ')
 def main(cmd):
@@ -25,6 +34,7 @@ def main(cmd):
         b, _, form = l[0].partition(' ~'); _, v, run = lean[b]; s = compare.sort(b, v, run, l[1], l[2], b in none); t[s if s.startswith('both take') else 'both refuse' if s.startswith('both') else s] += 1
         if not s.startswith(RIGHT): now[l[0]] = s; text[l[0]] = f'  Lean: {v}; {run}\n  compiler: {l[1]}; {l[2]}'
     for s, c in t.most_common(): print(f'{c:6} {s}')
+    more = found(); now |= more; text |= {n: '' for n in more}
     if t.total() < len(sums): sys.exit('not all of them have an answer')
     if cmd == 'open':
         with open(H + '/open.txt', 'w') as o: o.writelines(f'{n}\t{s}\n' for n, s in sorted(now.items()))

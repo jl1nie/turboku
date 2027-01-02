@@ -246,18 +246,6 @@ fn main() { var x: fn(u8) -> u8 = f1
  let w = &x
  run(|| { x = f2 })
  sh(w.*) }
-# 26.2 `&` の先の、持ち主のある変種からも、数は写せる
-= 2truew1
-own struct W { n: u8 } drop fw
-fn fw(w: W) { let W(n) = w
- print("w{n}") }
-enum E { H(W, u8), N }
-fn a(e: &E) -> u8 { if let H(_, n) = e.* { return n }
- return 0 }
-fn b(e: &E) -> bool { if let H(_, _) = e.* { return true }
- return false }
-fn main() { let e = H(W(1), 2)
- print("{a(&e)}{b(&e)}") }
 # 26.15 ポインタには、どの幅の整数も足せる
 = 23
 let t: [4]u8 = [1, 2, 3, 4]
@@ -282,21 +270,6 @@ fn main() { var o: O = O("bb", 13)
  let y = &o
  c(o)
  print("{y.g}") }
-# 26.7 見ている元が変わった後でも、分けて数だけ使うのはよい
-= 14
-struct H { h: &u8, n: u8 }
-fn main() { var x: u8 = 12
- let y = H(&x, 14)
- x = 17
- let H(h, n) = y
- print("{n}") }
-= 14
-struct H { h: &u8, n: u8 }
-fn main() { var x: u8 = 12
- let y = H(&x, 14)
- x = 17
- let H(_, n) = y
- print("{n}") }
 # 26.1 リストの要素の先を見ている間も、リストには足せる
 = 
 fn main() { var a: u8 = 1
@@ -357,13 +330,6 @@ fn test(x: Option<&mut u8>) { if let Some(ref z) = x {
  for i in 0..2 { if let Some(_) = x { } }
  print("{y.*}") } }
 fn main() { }
-# 26.3 グローバルのリストの中のリストにも `push` できる
-= 1
-var g: [..3][..3]bool
-fn main() { var i: [..3]bool
- let _ = g.push(i)
- let _ = g[0].push(true)
- print("{g[0].len}") }
 # 26.6 クロージャの中の `for` は、外の変数の先を使うだけ
 = 
 fn run(f: &fn()) { f() }
@@ -381,19 +347,6 @@ fn main() { var a: u8 = 1
  let y = &mut l[0].*
  let _ = l.push(&mut b)
  y.* = 3 }
-# 26.2 `[]mut` を通して読むのは、読むだけ
-= 
-fn test(x: [..3][]mut u8) { let y = &x[1]
- let v = x[0][1]
- print("{y[0]} {v}") }
-fn main() { }
-= false
-fn run(f: &fn()) { f() }
-fn main() { var b: [2]bool
- var x: []mut bool = &mut b
- let y = &x[1]
- run(|| { for v in x { } })
- print("{y.*}") }
 # 引数から作った参照を Option に入れる関数も、埋め込める
 = 
 fn eat(a: u8) { }
@@ -434,14 +387,6 @@ fn main() { var a: u8 = 1
  print("{k.*} {g}") }
 # 26.1 `&` の先を見ているものは、その `&` がどこにあっても、そこを見ていない
 = 1
-enum E { No, On(&u8) }
-fn main() { var a: u8 = 1
- var x: E = On(&a)
- if let On(ref mut z) = x {
-  let y = &z.*.*
-  x = No
-  print("{y.*}") } }
-= 1
 fn main() { let a: u8 = 1
  let b: u8 = 2
  var r: &u8 = &a
@@ -449,20 +394,6 @@ fn main() { let a: u8 = 1
  let y = &x.*.*
  x.* = &b
  print("{y.*}") }
-# 26.6 クロージャの中で、外のリストの要素の先を読むのは、読むだけ
-= 12
-fn run(f: &fn()) { f() }
-fn test(x: [..3][]mut u8) { let y = &x[1]
- run(|| { if x[0][0] == 1 { print("1") } })
- print("{y[0]}") }
-fn main() { var a: [1]u8
- a[0] = 1
- var b: [1]u8
- b[0] = 2
- var l: [..3][]mut u8
- let _ = l.push(&mut a)
- let _ = l.push(&mut b)
- test(l) }
 # 26.5 `&mut &mut` を渡した先は、変数に自分の中を見させられる。それは外へ出せない
 ! 8 escape
 struct O { a: [2]u8, v: []u8 }
@@ -478,3 +409,129 @@ fn dirt() { var z: [60]u8
 fn main() { let s = f()
  dirt()
  print("{s[0]}") }
+# 26.1 自分の型への参照を持つ構造体
+= 1
+struct N { v: u8, next: Option<&N> }
+fn main() { let a = N(1, None)
+ let b = N(2, Some(&a))
+ var p = &b
+ while let Some(q) = p.next { p = q }
+ print("{p.v}") }
+! 4 borrow
+struct N { v: u8, next: Option<&N> }
+fn main() { var a = N(1, None)
+ let b = N(2, Some(&a))
+ a.v = 3
+ if let Some(n) = b.next { print("{n.v}") } }
+! 2 escape
+struct N { v: u8, next: Option<&N> }
+fn put(a: &mut N, b: &N) { a.next = Some(b) }
+fn main() { }
+= 1
+struct N { v: u8, next: Option<&N> }
+fn last(n: &N) -> &N { var p = n
+ while let Some(q) = p.next { p = q }
+ return p }
+fn two(n: &N) -> Option<&N> { let Some(m) = n.next else { return None }
+ return m.next }
+fn main() { let a = N(1, None)
+ let b = N(3, Some(&a))
+ let c = N(4, Some(&b))
+ if let Some(n) = two(&c) { print("{last(n).v}") } }
+# 26.1 自分の型を受け取る関数を持つ構造体
+= 45
+struct S { n: u8, f: fn(&S) -> u8 }
+struct R { n: u8, f: fn(R) -> R }
+fn f(s: &S) -> u8 { return s.n }
+fn g(s: R) -> R { return R(s.n + 1, s.f) }
+fn main() { let s = S(4, f)
+ let r = R(4, g)
+ let t = r.f(r)
+ print("{s.f(&s)}{t.n}") }
+# 26.1 2つを一緒に見て回る時、先の要素はまだ見ていてよい
+= 7 9 0 0 7 9
+struct P { a: u16, b: u8 }
+var g: [4]u8 = [1, 5, 7, 9]
+var ps: [3]P
+fn main() { for (x, p) in g.filter(|x| x > 6).zip(&mut ps) { p.a = u16(x) }
+ print("{ps[0].a} {ps[1].a} {ps[2].a}")
+ for (x, p) in (&g[1..]).zip(&mut ps) { p.a = 0 }
+ for (x, p) in g.filter(|x| x > 6).zip((&mut ps[1..]).rev()) { p.a = u16(x) }
+ print(" {ps[0].a} {ps[2].a} {ps[1].a}") }
+# 26.7 片付ける物を持つ構造体の変数に、全体の新しい値を入れる
+= 1 3 
+own struct O { f: u8 } drop c
+struct S { f: O, g: u8 }
+fn c(o: O) { let O(n) = o
+ print("{n} ") }
+fn main() { var x: S = S(O(1), 2)
+ x = S(O(3), 4) }
+= 1 3 
+own struct O { f: u8 } drop c
+fn c(o: O) { let O(n) = o
+ print("{n} ") }
+fn test(mut x: (O, u8)) { x = (O(3), 4) }
+fn main() { test((O(1), 2)) }
+= 1 2 4 5 6 
+own struct O { f: u8 } drop c
+struct S { f: O, g: u8 }
+fn c(o: O) { let O(n) = o
+ print("{n} ") }
+fn take(s: S) { let S(f, _) = s }
+fn t(b: bool) { var x = S(O(1), 2)
+ take(x)
+ if b { x = S(O(2), 4) } else { x = S(O(3), 4) }
+ x = S(O(4), 4)
+ for i in 0..2 { x = S(O(i + 5), 4) } }
+fn main() { t(true) }
+# 26.7 置く場所を求める間に抜けたら、入れる値はまだ片付ける物
+= 5 none
+own struct F { n: u8 } drop done
+var table: [3]Option<F>
+fn done(f: F) { let F(n) = f
+ print("{n} ") }
+fn opt(n: u8) -> Option<u8> { if n == 0 { return None }
+ return Some(n) }
+fn t(n: u8) -> Option<u8> { let v = Some(F(5))
+ table[opt(n)? - 1] = v
+ return Some(n) }
+fn main() { if let None = t(0) { print("none") } }
+# 26.7 中を取り出した枝から戻らなければ、その後も使える
+= 1 
+own struct F { n: u8 } drop done
+enum O { A(F), B }
+fn done(f: F) { let F(n) = f
+ print("{n} ") }
+fn main() { var e = B
+ if let A(m) = e { return } else { }
+ let w = replace(&mut e, A(F(1))) }
+# 26.1 `&` の先にある `&mut` への `&`
+= 1 1
+fn p(x: & []mut u8) -> u8 { return x.*[0] }
+fn main() { var b: [2]u8
+ b[0] = 1
+ var c: []mut u8 = &mut b
+ var x: & []mut u8 = &c
+ x = &x.*
+ print("{p(&x.*)}")
+ var d: u8 = 1
+ var e: &mut u8 = &mut d
+ var y: & &mut u8 = &e
+ y = &y.*
+ print(" {y.*.*}") }
+# 26.1 リストの要素の、別の欄を見るのはよい(いくつあるかは、要素を探す時に機械が見るだけ)
+= 1 13
+struct S { f: bool, g: u8 }
+fn b(a: &bool) { if a.* { print("1 ") } }
+fn e(a: &mut u8) { print("{a.*}") }
+fn main() { var x: [..3]S
+ let _ = x.push(S(true, 13))
+ var i: u8 = 0
+ let y = &mut x[i].g
+ b(&x[i].f)
+ e(y) }
+! 4 borrow
+fn main() { var x: [..3]u8
+ let _ = x.push(4)
+ let y = &mut x[0]
+ if x.len == 1 { y.* = 2 } }

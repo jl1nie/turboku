@@ -3,6 +3,6 @@ use arena
 use os
 
 var pool: arena.Arena
-pub fn start() { unsafe { pool = arena.new(os.memory(1024)) } }
+pub fn start() { unsafe { arena.give(&mut pool, os.memory(1024)) } }
 pub fn take(n: usize) -> *u8 { return arena.take(&mut pool, n) }
-pub fn mark() -> arena.Mark { return unsafe { arena.mark(&mut pool) } }
+pub fn mark() -> arena.Mark { return arena.mark(&mut pool) }

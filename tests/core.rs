@@ -64,7 +64,9 @@ fn judged(c: &Case, dir: &Path) -> String {
     let (said, form) = match load(c, dir) {
         Ok(m) => {
             let j = ku::judged(&m);
-            (j.to_string(), j.core.unwrap_or_else(|e| format!("outside: {e}")))
+            let said = j.to_string();
+            let form = j.core.unwrap_or_else(|e| format!("outside: {e}"));
+            (said, if form.contains("( again ") { "outside: a type that leads to itself".into() } else { form })
         }
         Err(e) => (format!("stops {e}"), "outside: not read".into()),
     };
@@ -175,7 +177,8 @@ fn what_the_core_says() {
             whys.entry(format!("{rust}, {core}: {}", kind(w))).or_insert((0, name.as_str())).0 += 1
         }
         if rust == "takes" && core == "refuses" {
-            wrong.push(name.as_str())
+            // There it is the other form that is not right (see the head of the file).
+            if !name.contains("30-other-form") { wrong.push(name.as_str()) }
         }
     }
     for ((rust, core), n) in &sums {

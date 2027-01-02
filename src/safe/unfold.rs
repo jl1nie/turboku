@@ -35,6 +35,7 @@ enum Key {
     Text(u32),
     Node(bool, usize),
 }
+
 /// The program as far as it is unfolded, and which number there is for what.
 #[derive(Default, Debug)]
 pub(crate) struct Core {
@@ -42,7 +43,14 @@ pub(crate) struct Core {
     /// A mistake was told before: what is wrong there is unfolded as if it were right.
     pub early: bool,
     ids: HashMap<Key, usize>,
+    /// The types that lead to themselves, by their numbers.
+    recs: Vec<T>,
+    /// The signatures that are being unfolded and those in which they came up again, and their numbers if so.
+    sigs: Vec<(FnTy, Option<usize>)>,
 }
+
+/// More types than this do not lead to each other in any program.
+const MOST: usize = 300;
 
 /// Where a pointer to elements leads.
 enum Base {
@@ -357,8 +365,8 @@ impl<'a> Unfold<'a, '_, '_> {
             T::I32 => WIDE,
             T::Bool => Ty::Bool,
             T::Void => Ty::Unit,
-            T::Lent(t, m) => Ty::Ref(*m, Rc::new(self.ty(t))),
-            T::Slice(t, m) => Ty::Slice(*m, Rc::new(self.ty(t))),
+            T::Lent(t, m) => Ty::Ref(*m, Rc::new(self.there(t))),
+            T::Slice(t, m) => Ty::Slice(*m, Rc::new(self.there(t))),
             T::Arr(n, t) => Ty::Arr(*n, Rc::new(self.ty(t))),
             T::List(n, t) => Ty::List(*n, Rc::new(self.ty(t))),
             T::Ref(t) => Ty::Node(self.node(t)),
@@ -376,6 +384,44 @@ impl<'a> Unfold<'a, '_, '_> {
             }
             T::Param(_) | T::Var(_) => Ty::Unit,
         }
+    }
+    /// The type where a reference leads. One that has references to itself in it gets a number.
+    fn there(&mut self, t: &T) -> Ty {
+        let t = self.f.res(t);
+        if let Some(n) = self.c.recs.iter().position(|r| *r == t) {
+            return Ty::Rec(n);
+        }
+        let (mut all, mut n) = (self.leads_to(&t), 0);
+        while n < all.len() && n < MOST && all[n] != t {
+            for x in self.leads_to(&all[n]) {
+                if !all.contains(&x) {
+                    all.push(x)
+                }
+            }
+            n += 1
+        }
+        if n == all.len() {
+            return self.ty(&t);
+        }
+        if n == MOST {
+            self.f.cx.mistake(None, self.line, "this type leads to other ones without end".to_string());
+            return Ty::Unit;
+        }
+        let n = self.c.recs.len();
+        self.c.recs.push(t.clone());
+        self.c.prog.recs.push(Ty::Unit);
+        self.c.prog.recs[n] = self.ty(&t);
+        Ty::Rec(n)
+    }
+    /// The types of what is right inside of this, and of where it leads. Nodes and functions have numbers anyway.
+    fn leads_to(&self, t: &T) -> Vec<T> {
+        let l = match t {
+            T::Struct(i, a) => self.f.cx.structs[*i].fields.iter().map(|f| subst(&f.1, a)).collect(),
+            T::Enum(i, a) => self.f.cx.enums[*i].variants.iter().flat_map(|v| &v.1).map(|t| subst(t, a)).collect(),
+            T::Arr(_, t) | T::List(_, t) | T::Lent(t, _) | T::Slice(t, _) => vec![(**t).clone()],
+            _ => vec![],
+        };
+        l.iter().map(|t| self.f.res(t)).collect()
     }
     /// What nodes of this type have in all variants, and in each.
     fn node(&mut self, t: &T) -> usize {
@@ -402,13 +448,28 @@ impl<'a> Unfold<'a, '_, '_> {
         n
     }
     /// The number of a signature. What is given back may look where the closure and the parameters do.
-    fn sig(&mut self, s: &FnTy) -> usize {
-        let params = self.fields(s.params.iter().cloned());
-        let ret = self.ty(&s.ret);
+    fn sig(&mut self, from: &FnTy) -> usize {
+        // One may be given a struct in which there is one of its type.
+        if let Some(at) = self.c.sigs.iter().position(|o| o.0 == *from) {
+            let all = &mut self.c.prog.sigs;
+            return *self.c.sigs[at].1.get_or_insert_with(|| {
+                all.push(Sig { params: vec![], ret: Ty::Unit, src: vec![] });
+                all.len() - 1
+            });
+        }
+        self.c.sigs.push((from.clone(), None));
+        let params = self.fields(from.params.iter().cloned());
+        let ret = self.ty(&from.ret);
         let views = |t: &Ty| !matches!(t, Ty::Fn(false, _)) && !plain(t);
         let src = if plain(&ret) { vec![] } else { [0].into_iter().chain((0..params.len()).filter(|i| views(&params[*i])).map(|i| i + 1)).collect() };
         let s = Sig { params, ret, src };
         let all = &mut self.c.prog.sigs;
+        let at = self.c.sigs.iter().position(|o| o.0 == *from).unwrap();
+        if let Some(n) = self.c.sigs[at].1 {
+            all[n] = s;
+            return n;
+        }
+        self.c.sigs.remove(at);
         all.iter().position(|x| *x == s).unwrap_or_else(|| {
             all.push(s);
             all.len() - 1
@@ -490,7 +551,8 @@ impl<'a> Unfold<'a, '_, '_> {
     fn block(&mut self, f: impl FnOnce(&mut Self)) -> Block {
         let (out, halves) = (std::mem::take(&mut self.out), self.halves.clone());
         f(self);
-        self.halves = halves;
+        // One that got a value as a whole in there is whole.
+        self.halves = halves.into_iter().filter(|(x, h)| self.halves.get(x) == Some(h)).collect();
         std::mem::replace(&mut self.out, out)
     }
     /// What was unfolded since there is a block, and its variables end: but those that `keep` says are declared before it.
@@ -514,7 +576,7 @@ impl<'a> Unfold<'a, '_, '_> {
     /// The type of a place.
     fn pty(&self, p: &Place) -> Ty {
         let of = |t: &Ty| match t {
-            Ty::Ref(_, t) | Ty::Slice(_, t) | Ty::Arr(_, t) | Ty::List(_, t) => (**t).clone(),
+            Ty::Ref(_, t) | Ty::Slice(_, t) | Ty::Arr(_, t) | Ty::List(_, t) => self.c.prog.open(t).clone(),
             t => unreachable!("nothing is in a {t:?}: {p:?}"),
         };
         match p {
@@ -947,8 +1009,7 @@ impl<'a> Unfold<'a, '_, '_> {
             TEK::Replace(to, v) => {
                 let p = if let TEK::Addr(p, _) = &to.k { p } else { to };
                 let t = self.ety(p);
-                let x = self.val(v, Some(&t), false);
-                let mut q = self.place(p, true);
+                let (x, mut q) = self.value_for(v, &t, p);
                 if let (Ty::Ref(_, u), false) = (self.pty(&q), self.pty(&q) == self.vars[x].ty) && *u == self.vars[x].ty {
                     q = Place::Deref(Box::new(q))
                 }
@@ -1012,7 +1073,10 @@ impl<'a> Unfold<'a, '_, '_> {
             }
             TEK::Check(a, b, _) => {
                 let x = self.val(a, None, false);
-                self.val(b, None, false);
+                // How many there are is looked at by the machine itself, where the element or the part is wanted.
+                if !quiet(b) {
+                    self.val(b, None, false);
+                }
                 x
             }
             TEK::Show(a, _, more) => {
@@ -1023,9 +1087,13 @@ impl<'a> Unfold<'a, '_, '_> {
             }
         }
     }
+    /// What is in it, or where it leads.
+    fn inside(&self, t: &Ty) -> Option<Ty> {
+        if let Ty::Ref(_, t) | Ty::Slice(_, t) | Ty::Arr(_, t) | Ty::List(_, t) = t { Some(self.c.prog.open(t).clone()) } else { None }
+    }
     fn inner(&self, p: &Place) -> Ty {
         let (Ty::Arr(_, t) | Ty::List(_, t) | Ty::Slice(_, t)) = self.pty(p) else { unreachable!("no elements") };
-        (*t).clone()
+        self.c.prog.open(&t).clone()
     }
     /// The list whose length this is, as a word.
     fn length(&self, e: &'a TE) -> Option<&'a TE> {
@@ -1033,13 +1101,17 @@ impl<'a> Unfold<'a, '_, '_> {
     }
     /// The type of a place, as it is declared: behind an `&` the tree says `[]T` of a `[]mut T`.
     fn ety(&mut self, e: &'a TE) -> Ty {
-        let inner = |t: Ty| match t {
-            Ty::Ref(_, t) | Ty::Slice(_, t) | Ty::Arr(_, t) | Ty::List(_, t) => Some((*t).clone()),
-            _ => None,
-        };
         let t = match &e.k {
             TEK::Local(v) => self.at.get(v).cloned().map(|p| self.pty(&p)),
-            TEK::Deref(a) if matches!(self.f.res(&a.ty), T::Lent(..)) => inner(self.ety(a)),
+            TEK::Deref(a) if let T::Lent(to, _) = self.f.res(&a.ty) => {
+                // A name that walks over elements leads to all of them.
+                if matches!(a.k, TEK::Local(v) if self.off.contains_key(&v)) {
+                    Some(self.ty(&to))
+                } else {
+                    let t = self.ety(a);
+                    self.inside(&t)
+                }
+            }
             TEK::Field(a, n) if let T::Struct(i, _) = self.f.res(&a.ty) && !self.is_node(&T::Struct(i, Rc::new(vec![]))) => {
                 let (t, of) = (self.ety(a), self.f.cx.structs[i].fields.len());
                 let mut t = if let Ty::Own(_, t) = t { (*t).clone() } else { t };
@@ -1053,7 +1125,10 @@ impl<'a> Unfold<'a, '_, '_> {
                 }
                 Some(t)
             }
-            TEK::Index(a, _, true) if self.room(a).is_none() => inner(self.ety(a)),
+            TEK::Index(a, _, true) if self.room(a).is_none() => {
+                let t = self.ety(a);
+                self.inside(&t)
+            }
             _ => None,
         };
         t.unwrap_or_else(|| self.ty(&e.ty))
@@ -1528,18 +1603,33 @@ impl<'a> Unfold<'a, '_, '_> {
             if let (Some(o), Some(n)) = (self.off.get(v).copied(), off) {
                 self.push(Stmt::Set(Place::Var(o), Exp::Get(Place::Var(n))))
             }
-            let y = match &b {
-                // Another one of the same.
-                Base::Slice(q) if *q == p => self.reborrow(p.clone(), m),
-                Base::Arr(Place::Deref(q), _) if **q == p => self.reborrow(p.clone(), m),
-                _ => self.pointer(b, m),
-            };
+            // Another one of the same: it still has to be there.
+            if matches!(&b, Base::Slice(q) if *q == p) || matches!(&b, Base::Arr(Place::Deref(q), _) if **q == p) {
+                let t = self.pty(&p);
+                if t.copy() {
+                    self.tmp(t, Exp::Get(p));
+                }
+                return;
+            }
+            let y = self.pointer(b, m);
             return self.push(Stmt::Set(p, Exp::Get(Place::Var(y))));
         }
-        let x = self.val(e, Some(&t), false);
-        let p = self.place(l, true);
+        let (x, p) = self.value_for(e, &t, l);
         self.line = if l.line > 0 { l.line } else { self.line };
+        if let Place::Var(v) = p {
+            self.halves.remove(&v);
+        }
         self.push(Stmt::Set(p, Exp::Get(Place::Var(x))))
+    }
+    /// A value and the place where it goes. What has an owner, or waits in a variable of the compiler, stays there until
+    /// the place is found: it is dropped from there if a `?` leaves before.
+    fn value_for(&mut self, e: &'a TE, t: &Ty, l: &'a TE) -> (X, Place) {
+        if matches!(e.k, TEK::Local(v) if self.f.vars[v].kind != Kind::Named || self.f.vars[v].name.starts_with('.') || t.owns()) {
+            let p = self.place(l, true);
+            return (self.val(e, Some(t), false), p);
+        }
+        let x = self.val(e, Some(t), false);
+        (x, self.place(l, true))
     }
     fn cond(&mut self, c: &'a TE, yes: &'a [TS], no: &'a [TS], g: Option<&Goal<'a>>) {
         if let (Some(more), None) = (conditions(c), g) {
@@ -1673,9 +1763,11 @@ impl<'a> Unfold<'a, '_, '_> {
         // Where each variant has each of its values: a way of more than one has its names by that.
         let at: Vec<Vec<u32>> = (0..self.f.cx.enums[*id].variants.len()).map(|j| self.f.cx.layout(&t, Some(j), e.line).map_or(vec![], |l| l.0)).collect();
         // Who takes what one variant holds has all of it: then there is nothing in the others, and that is the end of them
-        // too. In a variable of the source that is said where it ends on each way, in a `match` of its own for that.
-        let takes = arms.iter().flat_map(|a| &a.1).any(|n| self.f.vars[n.0].lent == Lend::No && self.vty(n.0).owns());
-        let over = !node && takes && matches!(&p, Place::Var(x) if !self.named.contains(x) || !full && o.iter().all(|s| matches!(s, TS::Point(_))));
+        // too. In a variable of the source that is said where it ends on each way, in a `match` of its own for that; if
+        // nobody comes back who took it, it goes on.
+        let takers: Vec<&Arm> = arms.iter().filter(|a| a.1.iter().any(|n| self.f.vars[n.0].lent == Lend::No && self.vty(n.0).owns())).collect();
+        let ends = !full && o.iter().all(|s| matches!(s, TS::Point(_))) && !takers.iter().all(|a| leaves(&a.2));
+        let over = !node && !takers.is_empty() && matches!(&p, Place::Var(x) if !self.named.contains(x) || ends);
         self.line = if e.line > 0 { e.line } else { self.line };
         let b = self.arms(&p, node, &at, arms, o, full, g, over);
         self.out.extend(b)
@@ -1953,7 +2045,7 @@ fn plain(t: &Ty) -> bool {
         Ty::Int(..) | Ty::Bool | Ty::Unit | Ty::Node(_) | Ty::Fn(false, _) => true,
         Ty::Pair(a, b) | Ty::Alt(a, b) => plain(a) && plain(b),
         Ty::Arr(_, t) | Ty::List(_, t) | Ty::Own(_, t) => plain(t),
-        Ty::Ref(..) | Ty::Slice(..) | Ty::Fn(true, _) => false,
+        Ty::Ref(..) | Ty::Slice(..) | Ty::Fn(true, _) | Ty::Rec(_) => false,
     }
 }
 fn arrays(t: &Ty) -> bool {
