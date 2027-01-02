@@ -13,6 +13,7 @@
 //! - A closure is a function that gets the variables from outside first.
 //! - A change of a list that is none of `push`, `pop` and `clear` is `last`, which changes all of it.
 use super::lang::{BITS, SIZE, Block, Exp, Fn, Node, Op, Place, Prog, Sig, Stmt, Ty, Var, X};
+use super::uses::{Changes, Uses};
 use crate::ast::{BinOp, Lend, UnOp};
 use crate::ir::V;
 use crate::sema::{FnCx, FnTy, Kind, TE, TEK, TS, Ty as T, subst};
@@ -43,20 +44,6 @@ pub(crate) struct Core {
     ids: HashMap<Key, usize>,
 }
 
-/// What a function or a closure does with its variables.
-#[derive(Default)]
-struct Uses {
-    /// It, or what it leads to, is changed.
-    changed: HashSet<V>,
-    /// What it leads to is.
-    leads: HashSet<V>,
-    /// It gets another value, or a part of it does, or it is lent to be changed.
-    set: HashSet<V>,
-    /// It is given away as a whole.
-    given: HashSet<V>,
-    /// A reference to the variable itself is made.
-    lent: HashSet<V>,
-}
 /// Where a pointer to elements leads.
 enum Base {
     Arr(Place, u32),
@@ -84,8 +71,7 @@ struct Unfold<'a, 'b, 'c> {
     f: &'a FnCx<'b>,
     c: &'c mut Core,
     me: usize,
-    /// What the pointers of the compiler get first.
-    inits: &'c HashMap<V, &'a TE>,
+    who: &'c Changes<'a, 'b>,
     /// Names of a pattern that are used behind their block too.
     later: &'c HashSet<V>,
     /// Names that nobody uses.
@@ -121,17 +107,18 @@ struct Unfold<'a, 'b, 'c> {
 /// The function and the closures in it, each with its number.
 pub(crate) fn all(f: &FnCx, body: &[TS], me: usize, flags: &HashSet<V>, c: &mut Core) -> Vec<(usize, Fn)> {
     let brk = [TS::Break];
-    let mut look = Look { f, inits: HashMap::new(), all: HashMap::new(), here: HashMap::new() };
+    let who = Changes::new(f, body);
+    let mut look = Look { f, all: HashMap::new(), here: HashMap::new() };
     look.list(body);
     f.clos.iter().for_each(|k| look.list(&k.body));
     let (later, idle) = (look.later(), look.idle());
     let sig = &f.cx.sigs[me];
     let params: Vec<V> = (0..f.vars.len()).filter(|v| f.vars[*v].param && f.vars[*v].level == 0).collect();
     let mut u = Unfold {
-        f, c, me, inits: &look.inits, later: &later, idle: &idle, flags, uses: Uses::default(), vars: vec![], at: HashMap::new(), off: HashMap::new(), counts: false, quiet: false, alias: HashMap::new(), halves: HashMap::new(), named: HashSet::new(), out: vec![], line: 0, brk: &brk, ret: Ty::Unit,
+        f, c, me, who: &who, later: &later, idle: &idle, flags, uses: Uses::default(), vars: vec![], at: HashMap::new(), off: HashMap::new(), counts: false, quiet: false, alias: HashMap::new(), halves: HashMap::new(), named: HashSet::new(), out: vec![], line: 0, brk: &brk, ret: Ty::Unit,
         after: vec![], made: vec![],
     };
-    u.uses = u.uses_of(body);
+    u.uses = u.who.of(body);
     u.ret = u.ty(&sig.ret);
     let id = u.function(me);
     let main = f.cx.roots.contains(&me);
@@ -165,7 +152,6 @@ pub(crate) fn all(f: &FnCx, body: &[TS], me: usize, flags: &HashSet<V>, c: &mut 
 
 struct Look<'a, 'b> {
     f: &'a FnCx<'b>,
-    inits: HashMap<V, &'a TE>,
     /// How often each variable is named, and how often of that in the block that a pattern gives it to.
     all: HashMap<V, usize>,
     here: HashMap<V, usize>,
@@ -183,10 +169,6 @@ impl<'a> Look<'a, '_> {
             self.stmt(s)
         }
     }
-    /// A name for each element, which the compiler moves on.
-    fn walks(&self, v: V, e: &TE) -> bool {
-        matches!((self.f.res(&self.f.vars[v].ty), self.f.res(&e.ty)), (T::Lent(..), T::Ptr(_)))
-    }
     /// The same, and it is the block of these names.
     fn with(&mut self, names: &[V], b: &'a [TS]) {
         let was: Vec<usize> = names.iter().map(|v| self.all.get(v).copied().unwrap_or(0)).collect();
@@ -196,9 +178,6 @@ impl<'a> Look<'a, '_> {
         }
     }
     fn stmt(&mut self, s: &'a TS) {
-        if let TS::Init(l, e) | TS::Set(l, e) = s && let TEK::Local(v) = l.k && (self.f.vars[v].kind != Kind::Named || self.walks(v, e)) {
-            self.inits.entry(v).or_insert(e);
-        }
         if let TS::MatchE(e, arms, o, _) = s {
             self.ex(e);
             for (_, names, b) in arms {
@@ -268,7 +247,7 @@ fn conditions(c: &TE) -> Option<Vec<&TE>> {
     go(c, &mut out).then_some(out)
 }
 /// All expressions and blocks right inside of a statement.
-fn inside(s: &TS) -> (Vec<&TE>, Vec<&[TS]>) {
+pub(super) fn inside(s: &TS) -> (Vec<&TE>, Vec<&[TS]>) {
     match s {
         TS::Update(a, b) | TS::Init(a, b) | TS::Set(a, b) => (vec![a, b], vec![]),
         TS::Expr(a) | TS::Take(a, _) => (vec![a], vec![]),
@@ -285,7 +264,7 @@ fn inside(s: &TS) -> (Vec<&TE>, Vec<&[TS]>) {
     }
 }
 /// The expressions right inside of one.
-fn parts(e: &TE) -> Vec<&TE> {
+pub(super) fn parts(e: &TE) -> Vec<&TE> {
     match &e.k {
         TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) | TEK::Func(_) | TEK::Closure(_) | TEK::At(_) | TEK::Is(..) | TEK::Empty => vec![],
         TEK::Deref(a) | TEK::Field(a, _) | TEK::Un(_, a) | TEK::Cast(a) | TEK::Addr(a, _) | TEK::Plain(a) | TEK::Half(a, _) | TEK::Panic(a) | TEK::Do(_, a) => vec![a],
@@ -354,175 +333,6 @@ fn product(mut l: Vec<Ty>) -> Ty {
 }
 
 impl<'a> Unfold<'a, '_, '_> {
-    // ---- Who is changed ----
-
-    fn uses_of(&self, b: &[TS]) -> Uses {
-        let mut u = Uses::default();
-        self.use_list(b, &mut u);
-        u
-    }
-    fn use_list(&self, b: &[TS], u: &mut Uses) {
-        b.iter().for_each(|s| self.use_stmt(s, u))
-    }
-    fn use_stmt(&self, s: &TS, u: &mut Uses) {
-        match s {
-            TS::Init(l, e) | TS::Set(l, e) => {
-                let named = matches!(l.k, TEK::Local(v) if self.f.vars[v].kind == Kind::Named);
-                let made = matches!(l.k, TEK::Local(v) if self.f.vars[v].kind != Kind::Named);
-                if let (TS::Init(..), true, TEK::Local(v)) = (s, made && e.place(), &l.k) && self.inits.get(v).is_some_and(|x| std::ptr::eq(*x, e)) {
-                    // What is done with it by that name says what is done to it.
-                    self.use_place(e, u)
-                } else {
-                    self.use_val(e, !named && made, u)
-                }
-                if !matches!((s, &l.k), (TS::Init(..), TEK::Local(_))) {
-                    self.change(l, u);
-                    self.use_place(l, u)
-                }
-            }
-            TS::Update(l, e) => {
-                self.use_val(e, false, u);
-                self.change(l, u)
-            }
-            TS::Each(p, _, a, ..) => {
-                if matches!(self.f.res(&self.f.vars[*p].ty), T::Lent(_, true)) {
-                    self.all_change(a, u)
-                }
-                if a.place() { self.use_place(a, u) } else { self.use_val(a, true, u) }
-                let (_, b) = inside(s);
-                b.into_iter().for_each(|b| self.use_list(b, u));
-                // What walks over it may be for writing.
-                if u.leads.contains(p) {
-                    self.all_change(a, u)
-                }
-            }
-            TS::Take(e, names) => self.use_names(e, names, u),
-            TS::MatchE(e, arms, o, _) => {
-                for (_, names, b) in arms {
-                    self.use_names(e, names, u);
-                    self.use_list(b, u)
-                }
-                self.use_list(o, u);
-                self.use_place(e, u)
-            }
-            s => {
-                let (e, b) = inside(s);
-                e.into_iter().for_each(|e| self.use_val(e, false, u));
-                b.into_iter().for_each(|b| self.use_list(b, u))
-            }
-        }
-    }
-    fn use_names(&self, e: &TE, names: &[(V, usize)], u: &mut Uses) {
-        for (v, _) in names {
-            match self.f.vars[*v].lent {
-                Lend::Write => self.change(e, u),
-                Lend::Read => (),
-                Lend::No if self.f.cx.solo(&self.f.res(&self.f.vars[*v].ty)) => self.change(e, u),
-                Lend::No => (),
-            }
-        }
-        self.use_place(e, u)
-    }
-    /// The places and values in it, which is a place itself.
-    fn use_place(&self, e: &TE, u: &mut Uses) {
-        match &e.k {
-            TEK::Local(_) | TEK::Global(_) => (),
-            TEK::Deref(a) | TEK::Field(a, _) | TEK::Half(a, _) | TEK::Addr(a, _) => self.use_place(a, u),
-            TEK::Index(a, i, _) => {
-                self.use_place(a, u);
-                self.use_val(i, false, u)
-            }
-            TEK::Do(b, x) if x.place() => {
-                self.use_list(b, u);
-                self.use_place(x, u)
-            }
-            _ => self.use_val(e, true, u),
-        }
-    }
-    /// `lend`: it is only lent to who gets it.
-    fn use_val(&self, e: &TE, lend: bool, u: &mut Uses) {
-        let t = self.f.res(&e.ty);
-        if e.place() {
-            if self.f.cx.solo(&t) {
-                self.lead(e, u);
-                if let TEK::Local(v) = e.k && !lend {
-                    u.given.insert(v);
-                }
-            }
-            return self.use_place(e, u);
-        }
-        match &e.k {
-            TEK::Addr(a, m) => {
-                if *m {
-                    self.change(a, u)
-                }
-                if let TEK::Local(v) = a.k {
-                    u.lent.insert(v);
-                }
-                self.use_place(a, u)
-            }
-            TEK::Slice(p, n) => {
-                if let T::Slice(_, true) = t {
-                    self.lead(p, u)
-                }
-                self.use_val(p, true, u);
-                self.use_val(n, false, u)
-            }
-            TEK::Half(a, _) => self.use_place(a, u),
-            TEK::Replace(p, v) => {
-                self.change(p, u);
-                self.use_place(p, u);
-                self.use_val(v, false, u)
-            }
-            TEK::Do(b, x) => {
-                self.use_list(b, u);
-                self.use_val(x, lend, u)
-            }
-            TEK::Closure(n) => self.use_list(&self.f.clos[*n].body, u),
-            TEK::Call(_, a) | TEK::CallP(_, a) | TEK::Show(_, _, a) => {
-                if let TEK::CallP(f, _) | TEK::Show(f, ..) = &e.k {
-                    self.use_val(f, true, u)
-                }
-                a.iter().for_each(|a| self.use_val(a, true, u))
-            }
-            // Only whether there is something.
-            TEK::Cast(a) if a.place() && matches!(self.f.res(&a.ty), T::Enum(..)) => self.use_place(a, u),
-            _ => parts(e).into_iter().for_each(|e| self.use_val(e, false, u)),
-        }
-    }
-    /// This place gets another value, or a part of it does.
-    fn change(&self, e: &TE, u: &mut Uses) {
-        match &e.k {
-            TEK::Local(v) => {
-                u.changed.insert(*v);
-                u.set.insert(*v);
-            }
-            TEK::Field(a, _) | TEK::Index(a, _, true) => self.change(a, u),
-            TEK::Index(a, _, false) | TEK::Deref(a) => self.lead(a, u),
-            TEK::Addr(a, _) => self.change(a, u),
-            _ => self.lead(e, u),
-        }
-    }
-    /// Elements of this are changed.
-    fn all_change(&self, e: &TE, u: &mut Uses) {
-        if let T::Slice(..) = self.f.res(&e.ty) { self.lead(e, u) } else { self.change(e, u) }
-    }
-    /// What this view or pointer leads to is changed, or what is found in it does.
-    fn lead(&self, e: &TE, u: &mut Uses) {
-        match &e.k {
-            _ if matches!(self.f.res(&e.ty), T::Ref(_)) => (),
-            TEK::Local(v) => {
-                u.changed.insert(*v);
-                if u.leads.insert(*v) && let Some(i) = self.inits.get(v) {
-                    self.lead(i, u)
-                }
-            }
-            TEK::Addr(a, _) => self.change(a, u),
-            TEK::Field(a, _) | TEK::Index(a, ..) | TEK::Deref(a) | TEK::Half(a, _) | TEK::Slice(a, _) | TEK::Bin(BinOp::Add | BinOp::Sub, a, _) | TEK::Do(_, a) | TEK::Plain(a) | TEK::Cast(a) => self.lead(a, u),
-            _ => (),
-        }
-    }
-
     // ---- Types ----
 
     fn id(&mut self, k: Key, make: impl FnOnce(&mut Self) -> usize) -> usize {
@@ -1466,7 +1276,7 @@ impl<'a> Unfold<'a, '_, '_> {
         let c = &self.f.clos[n];
         let mut vs: Vec<V> = vec![];
         c.caught.iter().for_each(|v| if !vs.contains(&v.0) { vs.push(v.0) });
-        let uses = self.uses_of(&c.body);
+        let uses = self.who.of(&c.body);
         let (mut xs, mut inner, mut at) = (vec![], vec![], HashMap::new());
         for v in vs {
             let Some(p) = self.at.get(&v).cloned() else { continue };
@@ -1488,7 +1298,7 @@ impl<'a> Unfold<'a, '_, '_> {
         let params = inner.iter().map(|x| x.ty.clone()).chain(s.params.iter().cloned()).collect();
         let f = self.id(Key::Closure(self.me, n), |u| {
             let id = u.new_fn(Sig { params, ret: s.ret.clone(), src: src.clone() });
-            let mut v = Unfold { vars: inner, at, off: HashMap::new(), counts: false, quiet: false, alias: HashMap::new(), halves: HashMap::new(), uses, ret: s.ret.clone(), out: vec![], after: vec![], made: vec![], named: HashSet::new(), f: u.f, c: &mut *u.c, me: u.me, inits: u.inits, later: u.later, idle: u.idle, flags: u.flags, line: u.line, brk: u.brk };
+            let mut v = Unfold { vars: inner, at, off: HashMap::new(), counts: false, quiet: false, alias: HashMap::new(), halves: HashMap::new(), uses, ret: s.ret.clone(), out: vec![], after: vec![], made: vec![], named: HashSet::new(), f: u.f, c: &mut *u.c, me: u.me, who: u.who, later: u.later, idle: u.idle, flags: u.flags, line: u.line, brk: u.brk };
             let mut ps: Vec<X> = (0..m).collect();
             for (p, t) in u.f.clos[n].params.iter().zip(&s.params) {
                 let x = v.var(t.clone(), Some(*p));
@@ -1553,7 +1363,7 @@ impl<'a> Unfold<'a, '_, '_> {
             }
             // The tree may still name one behind its end: it ends behind that.
             if !ended.is_empty() {
-                let mut found = Look { f: self.f, inits: HashMap::new(), all: HashMap::new(), here: HashMap::new() };
+                let mut found = Look { f: self.f, all: HashMap::new(), here: HashMap::new() };
                 found.list(&l[n..]);
                 value.into_iter().for_each(|e| found.ex(e));
                 let (later, now): (Vec<V>, Vec<V>) = ended.into_iter().partition(|v| found.all.contains_key(v));

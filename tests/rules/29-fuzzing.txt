@@ -463,3 +463,18 @@ fn main() { var a: [1]u8
  let _ = l.push(&mut a)
  let _ = l.push(&mut b)
  test(l) }
+# 26.5 `&mut &mut` を渡した先は、変数に自分の中を見させられる。それは外へ出せない
+! 8 escape
+struct O { a: [2]u8, v: []u8 }
+fn g(x: &mut &mut O) { x.*.v = x.*.a[..] }
+fn f() -> []u8 from static { var a: [2]u8
+ a[0] = 65
+ var b = O(a, "xy")
+ var r = &mut b
+ g(&mut r)
+ return b.v }
+fn dirt() { var z: [60]u8
+ for v in &mut z { v.* = 90 } }
+fn main() { let s = f()
+ dirt()
+ print("{s[0]}") }

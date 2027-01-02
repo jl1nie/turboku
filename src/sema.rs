@@ -3864,7 +3864,7 @@ impl<'a> FnCx<'a> {
     }
     /// Whether this variable may have another value once those are worked out.
     fn moves_on(&self, v: V, then: &[&TE]) -> bool {
-        (self.vars[v].addr_taken || self.vars[v].caught) && then.iter().any(|e| e.calls()) || then.iter().any(|e| crate::safe::trace::trace(self, &[TS::Expr((*e).clone())]).changes(self, v))
+        (self.vars[v].addr_taken || self.vars[v].caught) && then.iter().any(|e| e.calls()) || then.iter().any(|e| crate::safe::uses::changed(self, e).contains(&v))
     }
     fn slice(&mut self, a: TE, lo: Option<&Expr>, hi: Option<&Expr>, line: u32) -> Res<TE> {
         let lo = lo.map(|e| self.end(e)).transpose()?;

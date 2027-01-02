@@ -557,8 +557,10 @@ impl Judge<'_> {
         self.lost(&ls, x);
         if self.owned(x) && rs.iter().any(|r| r.at == At::Loc(x)) {
             rs.retain(|r| r.at != At::Loc(x));
+            if !ls.iter().any(|l| l.x == x && !l.way.contains(&Step::Deref)) {
             // A function that got a `&mut` of a `&mut` of it can have put that there.
-            self.wrong(1, format!("{} is given away, and what goes with it may look at it", self.name(x)))
+                self.wrong(1, format!("{} is given away, and what goes with it may look at it", self.name(x)))
+            }
         }
         if t.again() { self.touch(a, Some(x), &[], false, true) } else { self.give(a, x) }
         Given { rs: of_val(&t, rs), ls, ty: t }
