@@ -76,7 +76,7 @@ fn given_with(s: Shared<sy.Sym>) {
             // A mark: nodes with memory from there go with it.
             s.more = g
             spot.all.marks = true
-        } else { s.drops = g }
+        } else { s.drops = if spot.all.kinds && let Some(a) = g && a.what & sy.KIND == sy.GLOBAL { kinds_of(s, a) } else { g } }
     }
     if next != 0 { s.more = Some(given(s, next, sy.WRITE)) }
     if drops != 0 { s.drops = Some(given(s, drops, 0)) }
@@ -163,13 +163,28 @@ fn members(s: Shared<sy.Sym>) {
     given_with(s)
     lex.over()
 }
-// Behind `new`: what gives so many bytes for a node.
+// What an arena knows of each variant of a type lies in a variable without a name.
+fn kinds_of(s: Shared<sy.Sym>, a: Shared<sy.Sym>) -> Option<Shared<sy.Sym>> {
+    let Some(k) = syms.of_arena(token.A_KIND) else { return Some(a) }
+    var n: u16 = 0
+    for v in s.list.follow(sy.behind) { n += 1 }
+    let all = sy.of(u16(mem.keep(6) as usize))
+    all.what = sy.GLOBAL
+    all.low = 0
+    all.flags = sy.READY | sy.MUT | sy.KINDS
+    all.pos = syms.number(a)
+    all.ty = sy.make(sy.ARR, k.ty, 0, if sy.k(s.ty) == sy.STRUCT { 1 } else { n })
+    return Some(all)
+}
+// Behind `new`: the arena, or what gives so many bytes for a node.
 fn giver(of_mark: bool) -> Shared<sy.Sym> {
     let sure = told(token.UNSAFE)
     let n = lex.id()
     spot.open += 1
-    let Some(f) = decl.meant(n) else { spot.wrong(why.IS_NOT_DEFINED, n) }
+    let Some(f) = decl.meant(n) else { spot.wrong(if sure { why.IS_NOT_DEFINED } else { why.HAS_TO_BE_AN }, n) }
     spot.open -= 1
+    // That it is one is seen to when all types are known.
+    if !sure && !of_mark && f.what & sy.KIND == sy.GLOBAL { return f }
     now(f)
     if !sure { spot.wrong(why.GIVES_TO_NODES, n) }
     let p = sy.params(f)
@@ -286,7 +301,6 @@ fn global(s: Shared<sy.Sym>) {
         }
     }
     if s.flags & sy.INIT == 0 { lex.over() }
-    if sy.has(s.ty, sy.KEPT) { spot.bad(why.ONLY_NUMBERS) }
     // One that is too large is told here.
     sy.size(s.ty)
 }
@@ -300,6 +314,8 @@ fn constant(s: Shared<sy.Sym>) {
     s.ty = t
     if fr.how(n) != 0 { s.flags |= sy.MUT }
     s.pos = n.val
+    // See lib/arena.ku.
+    if !spot.all.kinds && sy.name(s) == token.MARKS && spot.name_of(sy.file(s)) == token.ARENA { s.pos = 0 }
     if fr.high(n) != 0 {
         s.flags |= sy.LONG
         s.pos = syms.end()

@@ -76,9 +76,11 @@ fn nodes(last: u16) {
                 make.open(s)
                 sy.wrong(why.A_NODE_CANNOT, s)
             }
-            if s.flags & sy.NODE != 0 && sy.inner(s, s.ty, sy.KEPT) {
+            if s.flags & sy.NODE != 0 && let Some(f) = s.drops && f.what & sy.KIND == sy.GLOBAL {
+                let a = sy.lies_in(f)
                 make.open(s)
-                spot.bad(why.ONLY_NUMBERS)
+                heads.now(a)
+                if !sy.is_arena(a.ty) || a.flags & sy.MUT == 0 { sy.wrong(why.HAS_TO_BE_AN, a) }
             }
             if s.val == 0 {
                 for v in s.list.follow(sy.behind) {

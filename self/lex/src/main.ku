@@ -349,7 +349,7 @@ fn main(args: [][]u8) -> u8 {
     }
     let l = put.low
     let h = put.high
-    save.byte(put.count)
+    save.byte(put.count | u8(put.marks) << 7)
     for i in 0..put.count {
         if let Some(n) = lex.files[i] { save.word(n.n) }
         save.word(files[i].high)

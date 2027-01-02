@@ -72,7 +72,9 @@ pub fn start(path: []u8) {
     disk.go(&mut spot.tokens, spot.all.text_at, 0)
     empty()
     base = 0 - u16(at as usize)
-    let n = take()
+    let k = take()
+    let n = k & 127
+    spot.all.kinds = k != n
     spot.all.many = n
     spot.all.files = mem.keep(usize(n + 1) * sizeof(spot.File)) as *spot.File
     for f in &mut unsafe { spot.all.files[..n] } {

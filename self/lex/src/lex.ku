@@ -7,7 +7,7 @@ use token
 use names
 
 let given: []u8 = "? min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by follow sum count fold any all find position con fmt putc str putn write digits long yes one from "
-let more: []u8 = "fill add end Error failed drop unsafe static new Shared usize ref safe "
+let more: []u8 = "fill add end Error failed drop unsafe static new Shared usize ref safe arena Arena take take_of Kind mark MARKS "
 let words: []u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern print format "
 
 fn list(s: []u8, word: u8) {

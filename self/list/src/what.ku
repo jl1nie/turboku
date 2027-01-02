@@ -176,6 +176,6 @@ pub let texts: [178][]u8 = [
     "a part with an owner has no name here; give it one, and it goes at the end of the block",
     "nothing in here needs unsafe { }",
     "panic takes a text in quotes",
-    "in a global variable or a node a list can only hold integers",
+    "has to be an arena: var x: arena.Arena",
     "the rest of this has an owner and is left without a name; take it with let on the line before",
 ]

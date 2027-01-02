@@ -162,4 +162,13 @@ pub const SHARED: u16 = 57
 pub const USIZE: u16 = 58
 pub const REF: u16 = 59         // a word only in front of a name in a pattern
 pub const SAFE: u16 = 60        // a word only behind `unsafe extern`
+// Of lib/arena.ku: the file, its type, what `new` calls, what it gets with that, and what the program has to name for
+// that to be so.
+pub const ARENA: u16 = 61
+pub const AN_ARENA: u16 = 62
+pub const TAKE: u16 = 63
+pub const TAKE_OF: u16 = 64
+pub const A_KIND: u16 = 65
+pub const MARK: u16 = 66
+pub const MARKS: u16 = 67
 pub const FILES: u8 = 32

@@ -8,6 +8,7 @@ use sy
 use syms
 use texts
 use file
+use raw
 use fr
 use kinds
 use make
@@ -73,6 +74,27 @@ fn first(x: Shared<fr.Node>, act: bool, out: &mut make.List) {
         if e.op == fr.MAKE { first(e, act, out) } else if e.op != fr.CONST && (act || !still(e)) { a.a = if x.op == fr.MAKE || sy.k(e.ty) != sy.SLICE { make.given(e, out) } else { make.kept(e, out) } }
     }
 }
+// Gives the memory for x. In an arena it may have pieces for each kind.
+fn gives(f: Shared<sy.Sym>, size: Shared<fr.Node>, x: Shared<fr.Node>) -> Shared<fr.Node> {
+    if f.what & sy.KIND == sy.FN { return ops.calls(f, ops.these(size, None)) }
+    var l: Option<Shared<fr.Item>> = ops.these(size, None)
+    var n = token.TAKE
+    if f.flags & sy.KINDS != 0 {
+        n = token.TAKE_OF
+        raw.kinds(f, sy.sym(x.ty))
+        l = Some(new fr.Item(l, whole(f, sy.to(f.ty), max(x.val, 1) - 1)))
+    }
+    let a = sy.lies_in(f)
+    let Some(g) = syms.of_arena(n) else { spot.bad(why.THE_FILE_OF) }
+    return ops.calls(g, Some(new fr.Item(l, whole(a, a.ty, 0))))
+}
+// The address of element i of a variable, to change it.
+fn whole(s: Shared<sy.Sym>, t: u8, i: u16) -> Shared<fr.Node> {
+    if s.flags & sy.KINDS == 0 { sy.use_(s) }
+    let g = fr.one(fr.GLOB, t, kinds.of_sym(s))
+    g.val = i * sy.size(t)
+    return fr.one(fr.ADDR, sy.lent_to(t, sy.WRITE), g)
+}
 // Behind `new`: the values first, then the memory, and then they go there.
 fn new() -> Shared<fr.Node> {
     let before = make.acts - make.makes
@@ -84,7 +106,7 @@ fn new() -> Shared<fr.Node> {
     let act = make.acts - make.makes != before
     first(x, act, &mut l)
     let p = make.temp(sy.make(sy.PTR, x.ty, 0, sy.REF))
-    if let Some(f) = sy.sym(x.ty).drops { make.starts(&mut l, p, make.taken_as(p.ty, ops.calls(f, ops.these(size, None)))) }
+    if let Some(f) = sy.sym(x.ty).drops { make.starts(&mut l, p, make.taken_as(p.ty, gives(f, size, x))) }
     make.starts(&mut l, fr.one(fr.DEREF, x.ty, p), x)
     return make.after(&l, p)
 }

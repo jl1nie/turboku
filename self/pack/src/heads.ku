@@ -127,7 +127,7 @@ fn declaration() {
         return
     }
     if str.eq(w, "var") || str.eq(w, "let") {
-        if public { say.bad("a variable for others cannot be made ahead") }
+        if public { apart = true }
         go(false, false)
         return
     }
@@ -137,7 +137,10 @@ fn declaration() {
     if !str.eq(w, "own") { nodes(start) }
     line()
 }
-// Nobody could tell a program which nodes the functions of the library change.
+// Nobody could tell a program which nodes the functions of the library change, nor which variables. A file with
+// these stays as it is, and every program that uses it compiles it.
+var apart: bool
+var whole: u32                  // those: a bit for each
 fn nodes(start: usize) {
     let end = at
     while at > start && t[at - 1] != '}' { at -= 1 }
@@ -145,7 +148,7 @@ fn nodes(start: usize) {
     while at > start {
         let w = word()
         if w.len == 0 { break }
-        if new { say.bad("what new makes cannot be made ahead") }
+        if new { apart = true }
         new = str.eq(w, "new")
     }
     at = end
@@ -180,6 +183,7 @@ fn one(from: []u8, to: []u8, i: u8) {
     t = room.all(path[..n], 12000)
     // The first time only to know what is mentioned.
     room.start(12000)
+    apart = false
     go_over()
     for u in &mut uses[..many] { u.kept = mentions(room.made(), t[u.from..u.to]) }
     room.n = 0
@@ -191,12 +195,18 @@ fn one(from: []u8, to: []u8, i: u8) {
         }
     }
     go_over()
+    if apart {
+        whole |= u32(1) << i
+        room.n = 0
+        room.bytes(t)
+    }
     let k = joined(to, str.until(&names[i], 0))
     room.write(path[..k])
     t = ""
     say.where = ""
 }
 pub fn make(all: []u8, from: []u8, to: []u8) {
+    var marks = false
     list(from)
     let _ = os.mkdir(to, 0x1ff)
     for i in 0..count { one(from, to, i) }
@@ -204,11 +214,13 @@ pub fn make(all: []u8, from: []u8, to: []u8) {
     room.start(1000)
     for i in 0..count {
         let n = str.until(&names[i], 0)
-        if str.eq(n, "prelude.ku") { continue }
+        if str.eq(n, "prelude.ku") || whole >> i & 1 != 0 { continue }
+        if str.eq(n, "arena.ku") { marks = true }
         room.bytes("use ")
         room.bytes(n[..n.len - 3])
         room.byte('\n')
     }
-    room.bytes("fn main() { }\n")
+    // What a program with marks needs of an arena is there too: that goes by whether this is named.
+    if marks { room.bytes("fn main() { let _ = arena.mark }\n") } else { room.bytes("fn main() { }\n") }
     room.write(all)
 }

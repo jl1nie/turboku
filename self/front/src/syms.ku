@@ -147,6 +147,11 @@ pub fn file_of(n: u16) -> u8 {
     }
     return sy.NOWHERE
 }
+// That one of lib/arena.ku.
+pub fn of_arena(n: u16) -> Option<Shared<sy.Sym>> {
+    for f in 0..spot.all.many { if spot.name_of(f) == token.ARENA { return find(f, n) } }
+    return None
+}
 // The name behind 'file.', which must be public.
 pub fn there(f: u8) -> Shared<sy.Sym> {
     let n = lex.id()

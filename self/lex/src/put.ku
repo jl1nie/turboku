@@ -177,6 +177,7 @@ fn name(as_it_is: bool) -> bool {
     return true
 }
 // `file.NAME`
+pub var marks: bool             // the program names arena.mark
 fn named_file(m: Shared<names.Name>) {
     let f = file_of(m)
     lex.next()
@@ -194,6 +195,7 @@ fn named_file(m: Shared<names.Name>) {
     named(m)
     b('.')
     if lex.tok == token.NAME {
+        if m.n == token.ARENA && lex.word == token.MARK { marks = true }
         named(lex.name())
         lex.next()
     }

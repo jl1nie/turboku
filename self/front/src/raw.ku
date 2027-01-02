@@ -42,6 +42,26 @@ pub fn known(kind: u8, s: Shared<sy.Sym>) {
     file.word(if s.what & sy.KIND == sy.FN { sy.params(s) } else { u16(s.ty) })
 }
 
+// The same for what an arena knows of the type `of`. It is called like that, and a dot.
+pub fn kinds(s: Shared<sy.Sym>, of: Shared<sy.Sym>) {
+    if s.flags & sy.DONE != 0 { return }
+    s.flags |= sy.DONE
+    var all: [132]u8
+    var n: usize = 0
+    for i in 0..2 {
+        for c in spot.spell(if i == 0 { spot.name_of(sy.file(of)) } else { sy.name(of) }) {
+            all[n] = c
+            n += 1
+        }
+        all[n] = '.'
+        n += 1
+    }
+    file.byte('G')
+    file.word(syms.number(s))
+    file.text(all[..n])
+    file.word(u16(s.ty))
+}
+
 // Where the memory of another stage in the same folder begins; 0 if it is not there.
 fn begin_of(name: []u8) -> usize {
     let k = oops.me.len + name.len

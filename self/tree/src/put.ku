@@ -117,7 +117,8 @@ const KNOWN: usize = OWN + usize(NODES) * 2
 fn giver(s: Shared<sy.Sym>) -> u8 {
     if s.flags & sy.DONE != 0 { return own_[image.node_of(s)] }
     var i: u8 = 0
-    if let Some(f) = s.drops {
+    if let Some(g) = s.drops {
+        let f = sy.lies_in(g)
         while i != some && givers[i] != image.id(f) { i += 1 }
         if i == some {
             if i == GIVERS { spot.bad(why.TOO_MANY_AT) }

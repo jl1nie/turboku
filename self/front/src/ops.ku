@@ -104,7 +104,7 @@ pub fn cast(x: Shared<fr.Node>, ty: u8) -> Shared<fr.Node> {
     var from = sy.INT
     if n.ty != fr.LIT { from = make.kind(n) }
     if make.lent(n) != 0 {
-        if sy.has_owner(sy.to(n.ty)) { spot.bad(why.THE_ADDRESS_OF) }
+        if n.op == fr.ADDR && sy.has_owner(sy.to(n.ty)) { spot.bad(why.THE_ADDRESS_OF) }
         // Where a text starts.
         n = if n.op == fr.ADDR && n.a.op == fr.DEREF && n.a.a.op == fr.STR && n.a.val == 0 { n.a.a } else { make.taken_as(kinds.ptr(sy.to(n.ty)), n) }
     }

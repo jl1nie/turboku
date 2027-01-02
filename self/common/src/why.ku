@@ -175,5 +175,5 @@ pub const LEFT_WITHOUT: u8 = 172
 pub const HAS_NO_NAME: u8 = 173
 pub const NOTHING_NEEDS: u8 = 174
 pub const PANIC_TAKES: u8 = 175
-pub const ONLY_NUMBERS: u8 = 176
+pub const HAS_TO_BE_AN: u8 = 176
 pub const THE_REST: u8 = 177

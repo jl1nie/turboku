@@ -77,11 +77,6 @@ pub fn walk(n: u16, s: Shared<fr.Node>, how: u8, r: Shared<fr.Loop>, l: &mut mak
     r.step = Some(make.set(p, ops.ahead(p, fr.number(0, 1))))
     return p
 }
-fn copied(t: u8) {
-    let k = sy.k(t)
-    let w = sy.width(t)
-    if w == 0 || w == 3 || k == sy.STRUCT || k == sy.TUPLE { spot.bad(why.THE_ELEMENTS_ARE) }
-}
 const NUMBERS: u8 = 0           // 0, 1, 2 and so on: they go in front of what was there
 const BETWEEN: u8 = 1           // from a to below b
 const ITEMS: u8 = 2             // b elements from a on
@@ -156,7 +151,6 @@ fn source(c: Shared<links.Chain>, x: Shared<fr.Node>) {
         c.before = l
         let q = sy.to(p.ty)
         if sy.has_owner(q) || !s.places && sy.has(q, sy.SOLO) { spot.bad(why.THESE_ELEMENTS_HAVE) }
-        if !s.places { copied(q) }
         s.kind = ITEMS
         s.a = p.a
         s.a.ty = if s.places { sy.lent_to(q, u8(e.val)) } else { ops.first_of(p.a) }

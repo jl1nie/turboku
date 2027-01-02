@@ -27,12 +27,13 @@ pub struct All {
     most: u16, enums: u16       // see syms.ku
     types: u8                   // those that stay grow up from the start of sy.table
     owners: bool, nodes: bool, marks: bool  // there is an own struct, something that `new` makes, own structs with which nodes go
+    kinds: bool                 // what lies in an arena has pieces of its own for each kind: see lib/arena.ku
     mistakes: u8, wrong: u8     // how many so far, and functions that are looked at in any case
     from: u16, size: u16        // what is in memory
     ids: u16                    // see file.ids
     begin: u32, list: u16       // the first values: where they are, and how long the list of them is
 }
-pub var all = All(say.NOWHERE as *File, 0, say.NOWHERE as *Table, 0, 0, 0, 0, 0, 0, 0, 0, false, false, false, 0, 0, 0, 0, 0, 0, 0)
+pub var all = All(say.NOWHERE as *File, 0, say.NOWHERE as *Table, 0, 0, 0, 0, 0, 0, 0, 0, false, false, false, false, 0, 0, 0, 0, 0, 0, 0)
 pub fn name_of(f: u8) -> u16 { return unsafe { all.files[f].name } }
 pub var file: u8                // the one being read
 // The text of a name, until the next is asked for or the next token comes.

@@ -463,13 +463,7 @@ fn uses(e: Shared<fr.Node>, take: bool, maybe: bool, later: bool) {
         }
         Local(_, _, _) | Glob(_, _) | Deref(_, _, _) => place(e, take, maybe)
         Used(_, v) => note(event.LOOK, u16(v))
-        Addr(p, gives) => {
-            if let Glob(k, _) = p { closures(k) } else {
-                // Behind a pointer nobody knows who gives it a value.
-                if gives && !maybe && is_local(p) { note(event.EMPTY, in_(p)) }
-                ex(p, false, maybe, false)
-            }
-        }
+        Addr(p, _) => if let Glob(k, _) = p { closures(k) } else { ex(p, false, maybe, false) }
         Call(ref c) => items(c.args, maybe, false, true)
         Make(_, l) => items(l, maybe, later, false)
         Un(a, _) => ex(a, true, maybe, false)

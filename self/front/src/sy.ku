@@ -3,6 +3,7 @@
 use spot
 use oops
 use why
+use token
 use con
 use mem
 use say
@@ -75,6 +76,7 @@ pub const INIT: u8 = 32
 pub const SAID: u8 = 32         // of a function: there is a `from`
 pub const DONE: u8 = 64         // of a function or variable: it is in the program
 pub const BARE: u8 = 128        // of a function: only `unsafe { }` may use it
+pub const KINDS: u8 = 128       // of a variable without a name: what an arena, whose number is in `pos`, knows of a type
 const FREE: u8 = 32             // of a struct or enum: nothing in it has an owner
 
 // A value of a variant (to step), a field, or a variant (ty: its number). They lie one behind
@@ -411,6 +413,14 @@ pub fn has_owner(x: u8) -> bool { return spot.all.owners && has(x, OWNER) }
 // Whoever has such a value put somewhere has it no more: one with an owner, and one with a slice to
 // write through in it, as only one may write there.
 pub fn moves(x: u8) -> bool { return has(x, SOLO) || has_owner(x) }
+// Of a type made by `new`: the arena, or what gives the memory.
+pub fn lies_in(f: Shared<Sym>) -> Shared<Sym> { return if f.what & KIND == GLOBAL && f.flags & KINDS != 0 { of(f.pos) } else { f } }
+// The one of lib/arena.ku.
+pub fn is_arena(t: u8) -> bool {
+    if k(t) != STRUCT { return false }
+    let s = sym(res(t))
+    return name(s) == token.AN_ARENA && spot.name_of(file(s)) == token.ARENA
+}
 // What may be in a type.
 pub const OWNER: u8 = 0
 pub const VIEW: u8 = 1          // a slice, a &T, or a function that is lent
@@ -420,7 +430,6 @@ pub const TURNS: u8 = 3         // an enum with values: they may become somethin
 pub const MORE: u8 = 5          // anything that not all bytes are a value of
 pub const SOLO: u8 = 6          // a slice to write through or a &mut T: there is only one of it
 pub const LISTS: u8 = 7         // a list of what has an owner, come by a type parameter
-pub const KEPT: u8 = 9          // a list of something else than numbers
 pub const STARTS: u8 = 12       // zeros are a value with an owner
 pub fn has(x: u8, what: u8) -> bool {
     mem.deep()
@@ -435,7 +444,6 @@ pub fn has(x: u8, what: u8) -> bool {
     // It may have come by a type parameter.
     if q == LIST {
         if what == LISTS { return has(first, OWNER) }
-        if what == KEPT { return has(first, MORE) }
         if what == OWNER && has(first, what) { spot.bad(why.A_LIST_CANNOT) }
     }
     if q == ARR || q == LIST { return what == ARRAY || (what == VIEW || what == SOLO || q == ARR) && has(first, what) }
@@ -446,7 +454,8 @@ pub fn has(x: u8, what: u8) -> bool {
     // OWNER, ENDS or STARTS.
     if what & 3 == 0 {
         if s.flags & FREE != 0 { return false }
-        if q == STRUCT && s.flags & OWN != 0 {
+        // One without memory is an arena too.
+        if q == STRUCT && s.flags & OWN != 0 && (what != STARTS || !is_arena(t)) {
             if what != ENDS { return true }
             if let Some(f) = s.drops { use_(f) }
         }
