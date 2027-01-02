@@ -688,12 +688,14 @@ fn reaches(x: u8, from: u16, want: u8) -> bool {
 }
 // Where the reference in this place leads, or the slice that it is half of. p: the type it has in the tree.
 // Who goes to a node looks at all of the variable that leads there.
+var opens: bool                 // what comes first in an enum: that is which one it is
 fn follow(p: u8) {
     let slice = sy.k(it.ty) == sy.SLICE
     let to = sy.to(if slice { it.ty } else { p })
     let how = if slice { sy.READ + u8(sy.n(sy.res(it.ty)) == 1) } else { lent(it.ty) }
     if !slice && sy.n(sy.res(p)) & sy.REF != 0 {
-        touch(it.x, None, false, true)
+        // Who opens a node has the Shared first; for anything else the whole variable is looked at.
+        touch(it.x, if opens { it.way } else { None }, false, true)
         anywhere(to, MAY | NODE)
         return
     }
@@ -773,7 +775,10 @@ fn place(e: Shared<fr.Node>) {
     if let Some(v) = outer(e) { at_hand(v) } else if e.op == fr.LOCAL { at_hand(fr.as_var(e.a)) } else if e.op == fr.GLOB {
         let s = fr.as_sym(e.a)
         anywhere(s.ty, u8(s.flags & sy.MUT != 0))
-    } else if e.op == fr.DEREF { where(e.a) } else {
+    } else if e.op == fr.DEREF {
+        opens = e.val == 0 && sy.k(sy.to(e.a.ty)) == sy.ENUM
+        where(e.a)
+    } else {
         // A value without a place.
         let s = value(e, false)
         anywhere(e.ty, MAY)
@@ -786,6 +791,8 @@ fn place(e: Shared<fr.Node>) {
 // What a pointer leads to.
 fn where(p: Shared<fr.Node>) {
     mem.deep()
+    let was = opens
+    opens = false
     match p.op {
         fr.ADDR => place(p.a)
         fr.ADD | fr.SUB | fr.ELEM => {
@@ -817,7 +824,9 @@ fn where(p: Shared<fr.Node>) {
                 return
             } }
             place(p)
+            opens = was
             follow(p.ty)
+            opens = false
         }
         fr.STR => it = Pi(sy.U8, with(stat(), None), None, None, None, FREE)
         _ => leads_to(p)
@@ -1196,14 +1205,15 @@ fn walk(l: Option<Shared<fr.St>>) {
                 if s.a.op != fr.LOCAL { use_place(s.a) }
                 if s.op == fr.INIT && made {
                     let v = fr.as_var(s.a.a)
-                    v.id = 0
+                    v.id &= WAITS
                     starts = Some(new Use(starts, v, 0, Some(s.b), None))
                 } else {
                     use_change(s.a)
                     if s.a.op == fr.LOCAL && lent(s.a.ty) == sy.WRITE && lent(s.b.ty) == 0 && sy.k(s.b.ty) == sy.PTR { use_lead(s.b) }
                 }
-                if made && is_view(fr.as_var(s.a.a)) { use_calm(s.b) } else { use_value(s.b, false) }
+                if made && is_view(fr.as_var(s.a.a)) && fr.as_var(s.a.a).id & WAITS == 0 { use_calm(s.b) } else { use_value(s.b, false) }
             }
+            fr.BEGINS => fr.as_var(s.a.a).id = WAITS
             fr.EXPR | fr.PANIC => use_value(s.a, false)
             fr.RETURN => if let Some(a) = fr.as_ret(s).a { use_value(a, false) }
             fr.IF => {
@@ -1229,6 +1239,7 @@ fn walk(l: Option<Shared<fr.St>>) {
 // A view that only the compiler has is one to read if nothing is changed by it, whatever its type says.
 const CHANGES_IT: u16 = 256     // in the id of a variable
 const USES_IT: u16 = 512
+const WAITS: u16 = 1024         // for what an if, a match, a loop or a block gives
 var calm_: bool                 // what comes is for one of those
 fn is_view(v: Shared<fr.Var>) -> bool { return sy.k(v.ty) == sy.SLICE || sy.k(v.ty) == sy.PTR }
 fn is_calm(v: Shared<fr.Var>) -> bool { return is_made(v) && is_view(v) && v.id & CHANGES_IT == 0 }
