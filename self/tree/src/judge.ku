@@ -219,7 +219,7 @@ fn push(v: Option<Shared<fr.Var>>, s: Option<Shared<Set>>) {
     who[count] = v
     state[count] = s
     began[count] = spot.line
-    if let Some(x) = v { x.id = x.id & CHANGES_IT | u16(count) }
+    if let Some(x) = v { x.id = x.id & (CHANGES_IT | USES_IT) | u16(count) }
     count += 1
 }
 fn declare(v: Shared<fr.Var>) { if !is_there(v) && (v.flags & fr.VADDR != 0 || has(of_var(v)) & (VIEW | OWNER) != 0) { push(Some(v), nothing) } }
@@ -284,6 +284,8 @@ const AFTER_RETURN: u8 = 14
 const KEPT_SHORT: u8 = 15
 const KEPT_LONG: u8 = 16
 const BY_CLOSURE: u8 = 17
+const TWICE: u8 = 18
+const NOT_TAKEN: u8 = 19
 const MORE: u8 = 128            // it is lent to be changed
 fn say(n: u8) { spot.tell(why.RULES + n) }
 // What is said of `of`, or by `far` of what it leads to, and then of `by` and what was lent for that on line `from`.
@@ -321,13 +323,14 @@ fn meeting(l: Shared<Item>, change: bool) -> u8 { return (if change { CHANGES } 
 
 // ---- two ways to one thing do not meet ----
 // The variable is used from there on: to be changed, if `change`. Whoever looks there and may not is lost.
+var giving: bool                // all of it is given away
 fn touch(x: Option<Shared<fr.Var>>, way: Option<Shared<Way>>, change: bool, deep: bool) {
     let Some(v) = x else { return }
     for i in 0..count {
         for s in state[i].follow(|s| s.rest) {
             let l = s.item
             if is_loan(l) && l.of == x && (change || l.what & CHANGE != 0) && meets(deep, l.way, way) {
-                state[i] = Some(of_why(meeting(l, change), x, l.way, who[i], l.line))
+                state[i] = Some(of_why(if giving && who[i] == None { TWICE } else { meeting(l, change) }, x, if giving && who[i] == None { None } else { l.way }, who[i], l.line))
                 break
             }
         }
@@ -362,7 +365,9 @@ fn look(v: Shared<fr.Var>, ends: bool) {
 }
 fn give(v: Shared<fr.Var>, ends: bool) {
     if ends && has(of_var(v)) & OWNER != 0 { look(v, false) }
+    giving = !ends && has(of_var(v)) & (SOLO | OWNER) != 0
     touch(Some(v), None, true, true)
+    giving = false
     if let Some(i) = slot(v) { state[i] = nothing }
 }
 // It is given away, and what goes with it looks into it: that one would look where nothing is any more.
@@ -374,14 +379,40 @@ fn stays(v: Shared<fr.Var>, s: Option<Shared<Set>>) {
 fn clean(v: Shared<fr.Var>, i: u8) {
     if has(of_var(v)) & OWNER == 0 { return }
     if let Some(s) = state[i] && kind(s.item) == NOTHING { return }
+    let t = of_var(v)
+    if sees(t) {
+        let s = now(v)
+        stays(v, s)
+        gets(has(t), t, s)
+    }
+    give(v, true)
+}
+// The same where it ends by itself: that is said of the line where it was declared.
+fn clean_up(v: Shared<fr.Var>, i: u8) {
     let was = spot.line
     spot.line = began[i]
-    let s = now(v)
-    stays(v, s)
-    let t = of_var(v)
-    gets(has(t), t, s)
-    give(v, true)
+    clean(v, i)
     spot.line = was
+}
+// Who cleans up something in it gets a reference with that.
+fn sees(x: u8) -> bool {
+    mem.deep()
+    let t = sy.res(x)
+    if has(t) & (OWNER | VIEW) != OWNER | VIEW { return false }
+    match sy.sure(t) {
+        sy.STRUCT => {
+            let s = sy.sym(t)
+            return s.flags & sy.OWN != 0 || any_sees(s.list, t)
+        }
+        sy.ENUM => for v in sy.fields(sy.sym(t).list) { if any_sees(sy.values(v), t) { return true } }
+        sy.TUPLE => return sees(sy.to(t)) || sees(sy.other(t))
+        _ => return sees(sy.to(t))
+    }
+    return false
+}
+fn any_sees(l: Option<Shared<sy.Field>>, of: u8) -> bool {
+    for f in sy.fields(l) { if sees(sy.subst(f.ty, of)) { return true } }
+    return false
 }
 // The variables from n on end, the last one first.
 fn end(n: u8) {
@@ -389,7 +420,7 @@ fn end(n: u8) {
         let i = count - 1
         let w = who[i]
         if let Some(v) = w {
-            clean(v, i)
+            clean_up(v, i)
             count = i
             look(v, true)
         }
@@ -414,23 +445,38 @@ fn save() -> Shared<Snap> {
     joins(s)
     return s
 }
+fn only_here(there: Shared<Snap>) -> bool {
+    var some = false
+    for i in (0..there.n).rev() {
+        if let Some(v) = who[i] && there.all[i] == nothing && state[i] != nothing && has(of_var(v)) & OWNER != 0 {
+            clean_up(v, i)
+            some = true
+        }
+    }
+    return some
+}
 // What holds here holds there, too; nothing more is done here.
 fn joins(to: Shared<Snap>) {
     if gone { return }
     end(to.n)
+    if to.live && spot.all.owners {
+        // Who is given away on one way only is cleaned up on the other.
+        let m = mem.mark()
+        let here = save()
+        back(to)
+        if only_here(here) { for i in 0..to.n { to.all[i] = state[i] } }
+        back(here)
+        only_here(to)
+    }
     for i in 0..to.n {
-        if !to.live { to.all[i] = state[i] } else { to.all[i] = meet(who[i], to.all[i], state[i]) }
+        if !to.live { to.all[i] = state[i] } else { to.all[i] = meet(to.all[i], state[i]) }
     }
     to.live = true
 }
-fn meet(v: Option<Shared<fr.Var>>, a: Option<Shared<Set>>, b: Option<Shared<Set>>) -> Option<Shared<Set>> {
+fn meet(a: Option<Shared<Set>>, b: Option<Shared<Set>>) -> Option<Shared<Set>> {
     if a == b { return a }
     let no = known(a) == false && lost(a) == None
-    if no || known(b) == false && lost(b) == None {
-        // Who has it still cleans it up there.
-        if let Some(x) = v && has(of_var(x)) & OWNER != 0 { used(if no { b } else { a }) }
-        return nothing
-    }
+    if no || known(b) == false && lost(b) == None { return nothing }
     if !known(a) { return a }
     if !known(b) { return b }
     return both(a, b)
@@ -754,7 +800,9 @@ fn found() -> Option<Shared<Set>> {
 fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
     mem.deep()
     let calm = calm_
+    let on = stays_on
     calm_ = false
+    stays_on = false
     match e.op {
         fr.CONST | fr.STR | fr.HERE | fr.OFF => return None
         fr.LOCAL | fr.GLOB | fr.DEREF => {
@@ -763,6 +811,7 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
                 return lends(!calm && lent(e.ty) == sy.WRITE, has(e.ty))
             }
             place(e)
+            stays_on = on
             return taken(if calm { TO_LOOK } else { e.ty }, lend)
         }
         fr.ADDR => {
@@ -775,6 +824,7 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
                 place(e.a)
                 it.how |= PART
                 it.ty = e.ty
+                stays_on = on
                 return taken(if calm { TO_LOOK } else { e.ty }, lend)
             }
             if lent(e.ty) != 0 && lent(e.a.ty) != 0 {
@@ -801,6 +851,7 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
         fr.DO => {
             list(fr.as_do(e).first)
             calm_ = calm
+            stays_on = on
             return value(fr.as_do(e).b, lend)
         }
         fr.SHOW => {
@@ -827,7 +878,7 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
         return lends(!calm && lent(e.ty) == sy.WRITE, has(e.ty))
     }
     // Where something ends that somebody goes over was looked for when that was lent.
-    if (e.op == fr.ADD || e.op == fr.SUB) && lent(e.a.ty) != 0 { return None }
+    if (e.op == fr.ADD || e.op == fr.SUB || e.op == fr.ELEM) && lent(e.a.ty) != 0 { return None }
     asked(e.a)
     if e.op >= fr.LAND { asked(fr.as_two(e).b) }
     return None
@@ -871,6 +922,8 @@ fn asked(e: Shared<fr.Node>) {
 const TO_LOOK: u8 = 0
 var half: Option<Shared<fr.Var>>    // the last variable that a part was taken from, so that the rest went too,
 var halves: Option<Shared<Set>>     // and what it had
+var stays_on: bool              // what comes is only a name for it
+var popped: bool                // it is no more in the list
 fn taken(want: u8, lend: bool) -> Option<Shared<Set>> {
     if it.how & ASKS != 0 {
         touch(it.x, it.way, false, false)
@@ -887,13 +940,20 @@ fn taken(want: u8, lend: bool) -> Option<Shared<Set>> {
     }
     let s = found()
     let moves = has(it.ty) & (SOLO | OWNER) != 0
-    if !moves || it.x == None {
+    let Some(v) = it.x else {
+        if moves && !stays_on { tell(NOT_TAKEN, spot.line, None, false, None, 0) }
+        return s
+    }
+    if !moves {
         touch(it.x, it.way, false, true)
         return s
     }
-    let Some(v) = it.x else { return s }
     let whole = it.way == None && it.how & PART == 0
-    if whole { stays(v, s) } else if refs(it.way) != 0 || (if let Some(w) = it.way { w.elems } else { 0 }) != 0 { return s } else if half != Some(v) || slot_is_known(v) {
+    if whole { stays(v, s) } else if refs(it.way) != 0 || (if let Some(w) = it.way { w.elems } else { 0 }) != 0 {
+        if !stays_on && !popped { tell(NOT_TAKEN, spot.line, None, false, None, 0) }
+        popped = false
+        return s
+    } else if half != Some(v) || slot_is_known(v) {
         half = None
         let all = now(v)
         stays(v, all)
@@ -964,7 +1024,8 @@ fn call(e: Shared<fr.Node>) -> Option<Shared<Set>> {
         state[i] = nothing
         let t = has(a.a.ty)
         if t & DEEP != 0 { gets(t, a.a.ty, s) }
-        if w & from & VIEW != 0 { r = both(r, if t & DEEP != 0 { both(s, beyond(s)) } else { s }) }
+        let all = if t & DEEP != 0 { both(s, beyond(s)) } else { s }
+        if w & from & VIEW != 0 { r = both(r, all) }
         from = from >> 1 | from & 128
         i += 1
     }
@@ -1032,8 +1093,11 @@ fn walk(l: Option<Shared<fr.St>>) {
                     let v = fr.as_var(s.a.a)
                     v.id = 0
                     starts = Some(new Start(starts, v, s.b))
-                } else { use_change(s.a) }
-                use_place(s.a)
+                } else {
+                    use_change(s.a)
+                    if s.a.op == fr.LOCAL && lent(s.a.ty) == sy.WRITE && lent(s.b.ty) == 0 && sy.k(s.b.ty) == sy.PTR { use_lead(s.b) }
+                }
+                if s.a.op != fr.LOCAL { use_place(s.a) }
                 if made && is_view(fr.as_var(s.a.a)) { use_calm(s.b) } else { use_value(s.b, false) }
             }
             fr.EXPR | fr.PANIC => use_value(s.a, false)
@@ -1060,6 +1124,7 @@ fn walk(l: Option<Shared<fr.St>>) {
 }
 // A view that only the compiler has is one to read if nothing is changed by it, whatever its type says.
 const CHANGES_IT: u16 = 256     // in the id of a variable
+const USES_IT: u16 = 512
 var calm_: bool                 // what comes is for one of those
 fn is_view(v: Shared<fr.Var>) -> bool { return sy.k(v.ty) == sy.SLICE || sy.k(v.ty) == sy.PTR }
 fn is_calm(v: Shared<fr.Var>) -> bool { return is_made(v) && is_view(v) && v.id & CHANGES_IT == 0 }
@@ -1099,7 +1164,8 @@ fn use_value(e: Shared<fr.Node>, lend: bool) {
         fr.LOCAL | fr.GLOB | fr.DEREF => {
             if has(e.ty) & SOLO != 0 {
                 use_lead(e)
-                if let Some(v) = outer(e) && !lend { use_(v, GIVEN) }
+                // Of the half of a slice only where it leads is asked.
+                if let Some(v) = outer(e) && !lend && sy.k(v.ty) == sy.k(e.ty) { use_(v, GIVEN) }
             }
             use_place(e)
         }
@@ -1137,8 +1203,12 @@ fn use_place(e: Shared<fr.Node>) {
         if e.a.op != fr.LOCAL { use_(v, 0) }
         return
     }
+    if e.op == fr.LOCAL { fr.as_var(e.a).id |= USES_IT }
     if e.op == fr.LOCAL || e.op == fr.GLOB || e.op == fr.OFF { return }
-    if e.op == fr.DEREF || e.op == fr.ADDR || e.op == fr.CAST && make.is_place(e.a) { use_place(e.a) } else if e.op == fr.ELEM || e.op == fr.ADD || e.op == fr.SUB {
+    if e.op == fr.DO {
+        walk(fr.as_do(e).first)
+        use_place(fr.as_do(e).b)
+    } else if e.op == fr.DEREF || e.op == fr.ADDR || e.op == fr.CAST && make.is_place(e.a) { use_place(e.a) } else if e.op == fr.ELEM || e.op == fr.ADD || e.op == fr.SUB {
         use_place(e.a)
         use_value(fr.as_two(e).b, false)
     } else { use_value(e, true) }
@@ -1242,7 +1312,7 @@ fn stmt(s: Shared<fr.St>) {
         }
         fr.OVER => if let Some(i) = slot(fr.as_var(s.a.a)) {
             let v = fr.as_var(s.a.a)
-            clean(v, i)
+            clean_up(v, i)
             who[i] = None
             state[i] = nothing
             look(v, true)
@@ -1263,9 +1333,9 @@ fn stmt(s: Shared<fr.St>) {
 // Who takes an own struct apart has all of it, whatever is in it.
 fn apart(v: Shared<fr.Var>) {
     let t = of_var(v)
-    if sy.k(t) != sy.STRUCT || sy.sym(sy.res(t)).flags & sy.OWN == 0 || !slot_is_known(v) { return }
-    stays(v, now(v))
-    give(v, false)
+    if sy.k(t) != sy.STRUCT { return }
+    if let Some(i) = slot(v) && known(state[i]) { stays(v, state[i]) }
+    if has(t) & (SOLO | OWNER) != 0 { give(v, false) } else { touch(Some(v), None, false, true) }
 }
 fn gets_one(s: Shared<fr.St>) {
     let a = s.a
@@ -1281,14 +1351,20 @@ fn gets_one(s: Shared<fr.St>) {
             return
         }
         var g: Option<Shared<Set>> = None
-        if lent(v.ty) != 0 && lent(s.b.ty) == 0 && sy.k(s.b.ty) == sy.PTR && v.lo != 1 {
+        if s.op == fr.INIT && s.val == 1 && v.name != 0 && v.id & USES_IT == 0 && v.flags & (fr.VLENT | fr.VCAUGHT) == 0 && has(v.ty) & OWNER == 0 && make.is_place(s.b) {
+            // Nobody uses that name: what it looks at may be gone.
+            place(s.b)
+            touch(it.x, it.way, false, true)
+        } else if lent(v.ty) != 0 && lent(s.b.ty) == 0 && sy.k(s.b.ty) == sy.PTR && v.lo != 1 {
             // An address that the compiler made for it.
             where(s.b)
             g = lends(!is_calm(v) && lent(v.ty) == sy.WRITE, has(v.ty))
         } else {
             calm_ = is_calm(v)
+            stays_on = s.op == fr.INIT && s.val == 1
             g = value(s.b, is_made(v))
             calm_ = false
+            stays_on = false
         }
         declare(v)
         place(a)
@@ -1319,7 +1395,8 @@ fn length(e: Shared<fr.Node>) {
         it.ty = sy.to(it.ty)
         itself(found(), true)
     }
-    touch(it.x, it.way, true, e.op == fr.SUB)
+    popped = e.op == fr.SUB
+    touch(it.x, it.way, true, popped)
 }
 fn itself(s: Option<Shared<Set>>, deep: bool) { for x in s.follow(|s| s.rest) { if is_loan(x.item) && x.item.of == it.x && meets(deep, x.item.way, it.way) { tell(meeting(x.item, true), spot.line, it.x, is_far(it.x, x.item.way), it.x, x.item.line) } } }
 // A value is put into a place. whole: that is a variable.
@@ -1351,7 +1428,7 @@ fn swap(s: Shared<fr.St>, n: Shared<fr.St>) {
 fn returns(a: Option<Shared<fr.Node>>) {
     let id = begins()
     waits(id, if let Some(e) = a { value(e, false) } else { None })
-    for i in (0..count).rev() { if let Some(v) = who[i] { clean(v, i) } }
+    for i in (0..count).rev() { if let Some(v) = who[i] { clean_up(v, i) } }
     for x in all_waiting(id).follow(|s| s.rest) {
         let i = x.item
         if kind(i) == LOCAL { tell(AFTER_RETURN, spot.line, i.of, false, None, 0) } else if (kind(i) == PARAM || kind(i) == PAST) && let Some(v) = i.of && !is_named(v) { tell(NOT_NAMED, spot.line, i.of, true, None, 0) }
@@ -1544,7 +1621,7 @@ fn grows(head: Shared<Snap>) -> bool {
     end(head.n)
     var more = false
     for i in 0..head.n {
-        let s = meet(who[i], head.all[i], state[i])
+        let s = meet(head.all[i], state[i])
         if s != head.all[i] {
             head.all[i] = s
             more = true
