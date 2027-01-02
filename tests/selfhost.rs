@@ -1158,7 +1158,7 @@ fn programs_with_the_library_made_ahead() {
     // One whose result leads into what it gets.
     let from = "use con\nuse os\nvar a: u8\nfn list() {\n    let Ok(d) = os.open(\".\", os.READ) else { return }\n    var one: [os.NAME]u8\n    while let Ok(s) = os.readdir(&d, &mut one) {\n        if s.len == 0 { break }\n        con.write(s)\n    }\n}\nfn main() {\n    if a != 0 { list() }\n    con.putn(u16(a))\n}\n";
     // What drops an arena is no name that others can use, but the heading has to have it.
-    let ends = "use arena\nuse con\nvar a: arena.Arena\nfn main() {\n    arena.start(&mut a, 300)\n    let n = arena.left(&a)\n    let b = arena.bytes(&mut a, 40)\n    b[39] = 2\n    con.putn(u16(n - arena.left(&a)) + b[39])\n}\n";
+    let ends = "use arena\nuse con\nvar a: arena.Arena\nfn main() {\n    arena.start(&mut a, 300)\n    let n = arena.left(&a)\n    let b = arena.bytes(&mut a, 40)\n    b[39] = 2\n    con.putn(u16(n - arena.left(&a)) + u16(b[39]))\n}\n";
     for src in [lots, &hello, vars, none, from, ends] {
         let there = run(&Image::fuzix(make(src, None).unwrap()), &["main"]).unwrap();
         assert_eq!(there, run(&with(c, &[("main", src)], 0).unwrap(), &["main"]).unwrap());
