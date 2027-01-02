@@ -1,14 +1,15 @@
 | System calls that need more than C can say.
 	.text
 
-| int fork_raw(void): d0 and d1 as the kernel leaves them, into r.
+| pipe_raw, fork_raw: d0 and d1 as the kernel leaves them, into r; d1 was 77.
 	.globl pipe_raw, fork_raw
 pipe_raw:
 	moveq #42,%d0
 	jra 1f
 fork_raw:
 	moveq #2,%d0
-1:	trap #0
+1:	moveq #77,%d1
+	trap #0
 	movem.l %d0-%d1,r
 	scs %d1
 	and.l #1,%d1

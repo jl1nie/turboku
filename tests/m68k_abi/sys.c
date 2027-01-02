@@ -37,7 +37,7 @@ int cmain(void)
 	fd = sys(5, name, 0x0a02, 0600);  /* O_RDWR|O_CREAT|O_EXCL */
 	line("open-new-carry", r.carry);
 	was = r;
-	line("a0-is-d0-on-success", was.a0 == was.d0);
+	line("a0-kept-on-success", was.a0 == 0x11111111);
 	line("d1-kept-on-success", was.d1 == 0x22222222);
 	sys(5, name, 0x0a02, 0600);
 	show("open-exclusive-again"), put("\n");
@@ -65,16 +65,15 @@ int cmain(void)
 	put("pipe-read-end-is-d0="), put(buf), put("\n");
 	pid = sys(20);
 	fork_raw();
-	if (r.d1) {
-		sys(1, r.d0 == pid ? 3 : 4);
-	}
 	p = r.d0;
 	was = r;
+	if (sys(20) != pid)
+		sys(1, was.d0 == 0 && was.d1 == 77 && !was.carry ? 3 : 4);
 	line("fork-in-parent-carry", was.carry);
 	line("fork-in-parent-d1", was.d1);
 	sys(7, -1, &status, 0, 0);
 	line("wait4-gives-the-child", r.d0 == p);
-	line("child-exit-status-and-d0-is-parent-pid", status >> 8);
+	line("child-has-d0-zero-and-d1-kept", status >> 8);
 
 	/* mmap(addr, len, prot, flags, fd, pad, offset (64 bits)) */
 	p = sys(197, 0, 100, 3, 0x1002, -1, 0, 0, 0);

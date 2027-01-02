@@ -754,6 +754,16 @@ fn elf(f: &[u8]) -> Option<Elf> {
     }
     (!e.segments.is_empty()).then_some(e)
 }
+/// Whether the kernel takes it for a program of NetBSD: a PT_NOTE of at most 1024 bytes that
+/// starts with the note of NetBSD (`netbsd_elf32_signature`). Programs only, not ld.elf_so.
+fn signed(f: &[u8]) -> bool {
+    let word = |at: usize| f.get(at..at + 4).map_or(0, |b| u32::from_be_bytes(b.try_into().unwrap()) as usize);
+    let (phoff, phnum) = (word(28), word(42) & 0xffff);
+    (0..phnum).map(|i| phoff + 32 * i).any(|h| {
+        let (at, size) = (word(h + 4), word(h + 16));
+        word(h) == 4 && (20..=1024).contains(&size) && f.get(at..at + 20).is_some_and(|n| n == b"\0\0\0\x07\0\0\0\x04\0\0\0\x01NetBSD\0\0")
+    })
+}
 
 /// A parent waiting for its child to end.
 struct Parent {
@@ -842,7 +852,7 @@ impl World {
     }
     /// A new address space with the program in it, ready to start.
     fn load(&mut self, image: &[u8], argv: &[Vec<u8>], env: &[Vec<u8>], until: Instant) -> Result<Result<Machine, u32>, String> {
-        let Some(prog) = elf(image).filter(|e| !e.dynamic) else { return Ok(Err(ENOEXEC)) };
+        let Some(prog) = elf(image).filter(|e| !e.dynamic && signed(image)) else { return Ok(Err(ENOEXEC)) };
         let interp = match &prog.interp {
             None => None,
             Some(n) => match self.fs.read(&normal("", n)) {
@@ -946,8 +956,8 @@ impl World {
             let did = self.call(m, p, &mut r, until)?;
             match did {
                 Did::Ok(d0, d1) => {
+                    // a0 stays: only kernels with COMPAT_AOUT_M68K put the result there too.
                     set(&mut r, D0, d0);
-                    set(&mut r, A0, d0);
                     if let Some(d1) = d1 {
                         set(&mut r, D1, d1);
                     }
@@ -1238,7 +1248,6 @@ impl World {
                 self.pid += 1;
                 let mut up = *r;
                 set(&mut up, D0, self.pid);
-                set(&mut up, A0, self.pid);
                 set(&mut up, D1, 0);
                 let sr = get(&up, SR) & !1;
                 set(&mut up, SR, sr);
@@ -1247,7 +1256,8 @@ impl World {
                 (p.ppid, p.pid) = (p.pid, self.pid);
                 p.ended.clear();
                 p.pending.clear();
-                Ok(Ok(Did::Ok(p.ppid, Some(1))))
+                // child_return sets d0 alone.
+                Ok(Ok(Did::Ok(0, None)))
             }
             3 => {
                 let h = ask!(p.fd(a[0]));

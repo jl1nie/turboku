@@ -30,3 +30,10 @@ sys:
 	.globl r, entry
 r:	.space 16
 entry:	.space 64
+
+| Without this note the kernel does not take the file for a program of NetBSD (ENOEXEC).
+	.section .note.netbsd.ident,"a"
+	.align 4
+	.long 7, 4, 1
+	.ascii "NetBSD\0\0"
+	.long 199905

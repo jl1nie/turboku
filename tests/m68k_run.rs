@@ -7,24 +7,26 @@ use std::time::Duration;
 
 const TEXT: u32 = 0x2000;
 
-/// A static executable of one segment, not writable: these words, from 0x2000.
+/// Where the code of `program` starts: behind the headers and the note.
+const START: u32 = TEXT + 140;
+/// A static executable of one segment, not writable, with the note of NetBSD.
 fn program(code: &[u16]) -> Vec<u8> {
     let mut f = b"\x7fELF\x01\x02\x01\0\0\0\0\0\0\0\0\0".to_vec();
     let size = 2 * code.len() as u32;
-    let start = TEXT + 84;
     for v in [2u16, 4] {
         f.extend(v.to_be_bytes());
     }
-    for v in [1, start, 52, 0, 0] {
+    for v in [1, START, 52, 0, 0] {
         f.extend(u32::to_be_bytes(v));
     }
-    for v in [52u16, 32, 1, 0, 0, 0] {
+    for v in [52u16, 32, 2, 0, 0, 0] {
         f.extend(v.to_be_bytes());
     }
-    for v in [1, 0, TEXT, TEXT, 84 + size, 84 + size, 5, 0x2000] {
+    for v in [1, 0, TEXT, TEXT, 140 + size, 140 + size, 5, 0x2000, 4, 116, TEXT + 116, TEXT + 116, 24, 24, 4, 4, 7, 4, 1] {
         f.extend(u32::to_be_bytes(v));
     }
-    assert_eq!(f.len(), 84);
+    f.extend(b"NetBSD\0\0\0\x03\x0c\xe1");
+    assert_eq!(f.len(), 140);
     f.extend(code.iter().flat_map(|w| w.to_be_bytes()));
     f
 }
@@ -45,6 +47,18 @@ fn end(code: &[u16]) -> Result<End, String> {
     memory().run(&program(code), &["t"], &[])
 }
 
+/// The kernel of 1.6.2 refuses a program without its note (seen on the board), so must we.
+#[test]
+fn a_program_without_the_note_is_refused() {
+    let code = [&[0x7407][..], &EXIT_D2].concat();
+    for (at, byte) in [(128, b'n'), (127, 2), (52 + 32 + 3, 5)] {
+        let mut f = program(&code);
+        assert_ne!(f[at], byte);
+        f[at] = byte;
+        let e = memory().run(&f, &["t"], &[]).unwrap_err();
+        assert!(e.contains("errno 8"), "{e}");
+    }
+}
 #[test]
 fn exit_status_by_patched_and_by_breakpoint() {
     if !have_qemu() {
@@ -69,7 +83,7 @@ fn faults_with_their_address() {
     if !have_qemu() {
         return;
     }
-    let at = TEXT + 84 + 2;
+    let at = START + 2;
     // nop; clr.l 0: nothing is mapped at 0.
     assert_eq!(end(&[0x4e71, 0x42b9, 0, 0]), Ok(End::Signal { signal: 11, pc: at }));
     // nop; illegal
