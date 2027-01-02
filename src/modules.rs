@@ -27,6 +27,8 @@ pub struct Places {
     pub target: &'static [(&'static str, &'static str)],
     /// What the name of the first file starts from.
     pub root: PathBuf,
+    /// What stands before the `.s` of texts for this processor: for `m68k` that is name.m68k.s, if it is there.
+    pub asm: &'static str,
 }
 fn read(name: &str, file: &str, src: &str, places: &Places) -> Res<Module> {
     let at = |e: Error| e.in_file(file);
@@ -51,7 +53,10 @@ fn read(name: &str, file: &str, src: &str, places: &Places) -> Res<Module> {
         let bad = |t: String| Err(Error { line: f.line, msg: t, file: Some(file.into()), more: vec![], rule: None });
         if text.is_none() {
             let own = places.target.iter().find(|t| t.0.strip_suffix(".s") == Some(name) && file.ends_with(COMES)).map(|t| t.1.to_string());
-            let p = Path::new(file).with_extension("s");
+            let mut p = Path::new(file).with_extension(format!("{}.s", places.asm));
+            if places.asm.is_empty() || !places.root.join(&p).exists() {
+                p = Path::new(file).with_extension("s")
+            }
             text = Some(match own {
                 Some(t) => t,
                 None => match std::fs::read_to_string(places.root.join(&p)) {

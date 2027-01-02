@@ -41,6 +41,10 @@ pub enum Kind {
     Netbsd,
 }
 impl Target {
+    /// What stands before the `.s` of a text for it.
+    pub fn asm(&self) -> &'static str {
+        if self.kind == Kind::Netbsd { "m68k" } else { "" }
+    }
     pub fn machine(&self) -> &'static Machine {
         if self.kind == Kind::Netbsd { &machine::M68K } else { &machine::M6809 }
     }
@@ -176,7 +180,7 @@ impl Project {
         let target = target(&set.target)?;
         let mut dirs = vec![];
         add(dir, &set, &mut dirs, &mut vec![])?;
-        Ok(Project { dir: dir.into(), set, target, places: Places { dirs, target: target.files, root: dir.into() } })
+        Ok(Project { dir: dir.into(), set, target, places: Places { dirs, target: target.files, root: dir.into(), asm: target.asm() } })
     }
     fn load(&self, file: &Path) -> R<Vec<Module>> {
         let src = text(file)?;

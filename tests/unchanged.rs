@@ -27,7 +27,7 @@ fn the_6809_gets_the_same() {
     let home = Path::new(env!("CARGO_MANIFEST_DIR"));
     let said = |r: Result<Vec<u8>, String>| match r {
         Ok(b) => format!("{} {:016x}", b.len(), sum(&b)),
-        Err(e) => e.lines().next().unwrap_or("").to_string(),
+        Err(e) => e.lines().next().unwrap_or("").replace(concat!(env!("CARGO_MANIFEST_DIR"), "/"), ""),
     };
     let mut jobs: Vec<(String, Box<dyn Fn() -> String + Send + Sync>)> = vec![];
     let mut all = vec![];

@@ -42,7 +42,7 @@ fn load(c: &Case, dir: &Path) -> ku::Res<Vec<ku::modules::Module>> {
     for (n, s) in &c.files[1..] {
         std::fs::write(dir.join(format!("{n}.ku")), s).unwrap()
     }
-    let places = Places { dirs: vec![dir.to_path_buf()], target: ku::project::target("fuzix").unwrap().files, root: dir.to_path_buf() };
+    let places = Places { dirs: vec![dir.to_path_buf()], target: ku::project::target("fuzix").unwrap().files, root: dir.to_path_buf(), ..Default::default() };
     let r = ku::modules::load("main.ku", &c.files[0].1, &places);
     std::fs::remove_dir_all(dir).unwrap();
     r

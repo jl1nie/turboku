@@ -206,7 +206,7 @@ fn one(file: &str, o: &Options, t: &'static Target) -> Result<Built, String> {
 }
 fn checked(file: &str, o: &Options, t: &'static Target) -> Result<Checked, String> {
     let src = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
-    let places = modules::Places { dirs: vec![modules::folder(file)], target: t.files, ..Default::default() };
+    let places = modules::Places { dirs: vec![modules::folder(file)], target: t.files, asm: t.asm(), ..Default::default() };
     project::checked(&modules::load(file, &src, &places).map_err(|e| e.to_string())?, o, t)
 }
 fn fail(m: &str) -> ! {
