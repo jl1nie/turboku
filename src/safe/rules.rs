@@ -922,7 +922,6 @@ pub(crate) fn all(f: &FnCx, t: &[Trace], me: usize, plan: &Plan) {
                 }
                 let Some(s) = &mut s else { continue };
                 j.event(e, s, gone(i));
-                if j.tells && !f.cx.fn_name(me).contains('.') && std::env::var("KU_TRACE").is_ok() { let st: Vec<String> = s.iter().filter(|x| !matches!(x.1, St::Has(h) if h.rs.is_empty() && h.ls.is_empty())).map(|(v, x)| match x { St::Has(h) => format!("{}#{v}={:?}{:?}", j.name(*v), h.rs.iter().map(|r| format!("{:?}{}", r.at, if r.deep { "+" } else { "" })).collect::<Vec<_>>(), h.ls.iter().map(|l| format!("{}{:?}{}", l.x, l.way, if l.change { "!" } else { "" })).collect::<Vec<_>>()), St::Gone(w) => format!("{}#{v} GONE {}", j.name(*v), w.text) }).collect(); eprintln!("{level}:{i} L{} {} gone{:?}\n      {}", e.line, format!("{:?}", e.what).replace("ty: ", "").replace("Place ", "").replace("root: ", "").replace("way: ", "").replace("Void", "-"), gone(i), st.join("  ").replace('"', "")) } // DEBUG
                 for to in e.to.iter().filter(|t| meets[**t]) {
                     let less = if let Some(a) = at.get_mut(to) { Judge::join(a, s) } else { at.insert(*to, s.clone()).is_none() };
                     again |= less && *to <= i
