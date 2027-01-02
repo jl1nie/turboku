@@ -286,6 +286,8 @@ fn holds(v: Shared<event.Var>) {
 
 // A slice, a reference, or what has one in it.
 fn views(t: u8) -> bool { return t & KIND == SLICE || t & (BIG | VIEWS) == 10 | VIEWS || t & (KIND | HALF) == PTR | HALF }
+// A function that is a value: the number of its type, or 0.
+fn sort(t: u8) -> u8 { return if t & KIND == 4 { t >> 4 & 7 } else { 0 } }
 fn pointer(t: u8) -> bool { return t & KIND == PTR }
 fn ref(t: u8) -> bool { return t & LED == LED }
 // A Shared, or a value without views that has one in it.
@@ -594,6 +596,7 @@ fn taken(op: u8, t: u8) -> u8 {
     if rich { through(&it, event.LOOKS) }
     lend(t)
     calm(from, t)
+    if sort(t) != 0 && fun != 0xffff { facts.sort(fun, sort(t)) }
     return t
 }
 // A place that was VIA a variable is where that leads, if anybody knows.
@@ -696,7 +699,7 @@ fn lend(t: u8) -> u8 {
         Solid(_) => solid = true
         _ => {}
     }
-    if made { push(it.of, it.part, to_change(t)) } else if let Global(n) = it.of { push(event.Root.Held(0), u8(n - nodes), 0) }
+    if made { push(it.of, it.part, to_change(t)) } else if let Global(n) = it.of { push(event.Root.Node(n), 0, 0) }
     return t
 }
 fn through(p: &Place, how_: u8) {
@@ -1119,7 +1122,8 @@ fn call(op: u8) -> u8 {
     let first = arguments(n)
     if op == CALLV {
         place_of = None
-        if is_closure(ex(load.byte())) { what = whom() }
+        let t = ex(load.byte())
+        if is_closure(t) { what = whom() } else if sort(t) != 0 { what = deeds.OF_TYPE | u16(sort(t)) }
         top = from
     }
     for a in first.follow(|a| a.next) { if a.fun != 0xffff { facts.pass(what, a.fun) } }
@@ -1129,7 +1133,7 @@ fn call(op: u8) -> u8 {
     hands(giving, what)
     for a in first.follow(|a| a.next) { if a.fun != 0xffff { hands(giving, a.fun) } }
     called(first, what)
-    if what == deeds.VALUE || what & deeds.GETS == 0 { facts.calls(what) }
+    if deeds.is_value(what) || what & deeds.GETS == 0 { facts.calls(what) }
     // Who gets a mark and gives one may give the same.
     giving = was | (if gets_mark { giving } else { 0 })
     last_call = what

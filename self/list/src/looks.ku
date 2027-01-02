@@ -85,13 +85,13 @@ fn read(path: []u8) {
         if w == deeds.END { break }
     }
     facts = mem.words(begin)
-    let values = mem.here()
+    let at = mem.here()
     loop {
         let w = word()
         if w == deeds.END { break }
         keep(w)
     }
-    let v = mem.words(values)
+    let v = mem.words(at)
     for g in &mut givers { g.* = word() }
     for a in &mut arenas { a.* = word() }
     ids = word()
@@ -103,9 +103,15 @@ fn read(path: []u8) {
     for (i, w) in facts.enumerate() { if is_head(w) && w != deeds.END { places[w & deeds.VALUE] = u16(i) + 1 } }
     seen = mem.some(usize(ids))
     for x in &mut seen { x.* = 0 }
-    for f in v { set(f, 8) }
+    values = v
+    for f in v { set(f & deeds.ID, 8) }
 }
 fn is_head(w: u16) -> bool { return w & deeds.HEAD == deeds.HEAD }
+var values: []u16               // with the number of its type in the upper bits
+// Calls f for each that a value of this type may be.
+fn may_be(what: u16, f: &fn(u16)) {
+    for v in values { if deeds.same(u8(v >> deeds.SORT), deeds.sort(what)) { f(v & deeds.ID) } }
+}
 var places: []mut u16           // where the first of a function is, or 0 without any
 fn is_known(id: u16) -> bool { return places[id] != 0 }
 fn words(id: u16) -> []u16 from static {
@@ -139,27 +145,28 @@ fn follow(id: u16) {
         }
     }
 }
-var open_: bool                 // who is called is only known when it runs
+var open_: u8                   // who is called is only known when it runs: a bit for each type
 var stays_: bool                // a look behind a reference: it does not matter where that leads from now on,
 var alone: bool                 // and one to change it: then nobody else may even look at it
 var hit: bool                   // what is looked at is among what is changed
 fn anew(keep: u8) {
     for x in &mut seen { x.* &= keep }
-    open_ = false
+    open_ = 0
     hit = false
 }
 fn changed(id: u16) {
     mem.deep()
-    if id == deeds.VALUE {
-        if open_ { return }
-        open_ = true
-        for i in 0..ids { if is(i, 8) { changed(i) } }
+    if deeds.is_value(id) {
+        let b = 1 << deeds.sort(id)
+        if open_ & b != 0 { return }
+        open_ |= b
+        may_be(id, |i| changed(i))
         return
     }
     if id & deeds.GETS != 0 {
         let f = id & deeds.ID
         if set(f, 128) { return }
-        for p in passes.follow(|p| p.next) { if p.f == f || p.f == deeds.VALUE && is(f, 8) { changed(p.x) } }
+        for p in passes.follow(|p| p.next) { if p.f == f || deeds.is_value(p.f) && is(f, 8) { changed(p.x) } }
         return
     }
     if set(id, 64) { return }
@@ -176,14 +183,14 @@ fn changed(id: u16) {
 // and changes a global that the mark has to do with.
 fn comes_to(id: u16, to: u16) -> bool {
     anew(8)
-    if id != deeds.VALUE { follow(id) }
+    if !deeds.is_value(id) { follow(id) }
     changed(id)
     return is(to, 64)
 }
 // Whether what this function gives may lead into a node, or to a global.
 fn shows(f: u16) -> bool {
     anew(8)
-    if f == deeds.VALUE { for i in 0..ids { if is(i, 8) { follow(i) } } } else if f & deeds.GETS != 0 {
+    if deeds.is_value(f) { may_be(f, |i| follow(i)) } else if f & deeds.GETS != 0 {
         for p in passes.follow(|p| p.next) { if p.f == f & deeds.ID { follow(p.x & deeds.ID) } }
     } else { follow(f) }
     for x in &seen { if x.* & 16 != 0 { return true } }
@@ -210,7 +217,7 @@ fn goes_back(l: Shared<Look>, m: Shared<Look>) -> bool {
         } else if rest & 1 != 0 && comes_to(g, m.of) {
             // 1 is what the one changes, 16 what the other does.
             for x in &mut seen { x.* = x.* & 8 | (x.* & 1) << 4 }
-            open_ = false
+            open_ = 0
             hit = l.of != 0xffff && is(l.of, 16)
             stays_ = false
             alone = false
@@ -223,10 +230,10 @@ fn goes_back(l: Shared<Look>, m: Shared<Look>) -> bool {
     return false
 }
 // The same is among them already: a mark may be made at several places, and go at several.
-fn known(l: Shared<Look>, m: Shared<Look>) -> bool {
+fn known(l: Shared<Look>) -> bool {
     var rest = looks
     while let Some(x) = rest && let Some(y) = x.next {
-        if x.line == l.line && x.name == l.name && y.name == m.name { return true }
+        if x.line == l.line && x.name == l.name { return true }
         rest = y.next
     }
     return false
@@ -238,18 +245,23 @@ fn sift() {
 }
 // Gives the others.
 fn at_marks() -> Option<Shared<Look>> {
-    var rest = looks
-    looks = None
+    var rest: Option<Shared<Look>> = None
+    while let Some(l) = looks {
+        looks = l.next
+        l.next = rest
+        rest = Some(l)
+    }
     var plain: Option<Shared<Look>> = None
-    while let Some(l) = rest {
-        rest = l.next
-        if l.kind & 2 == 0 {
-            l.next = plain
-            plain = Some(l)
-        } else if let Some(m) = rest {
-            rest = m.next
-            if !known(l, m) && goes_back(l, m) {
+    while let Some(m) = rest {
+        rest = m.next
+        if m.kind & 2 == 0 {
+            m.next = plain
+            plain = Some(m)
+        } else if let Some(l) = rest {
+            rest = l.next
+            if !known(l) && goes_back(l, m) {
                 m.next = looks
+                l.next = Some(m)
                 looks = Some(l)
             }
         }
@@ -259,11 +271,10 @@ fn at_marks() -> Option<Shared<Look>> {
 // The ones at the same global go together: what is known not to change it is not followed again.
 // Gives those behind l at another one.
 fn at_global(l: Shared<Look>) -> Option<Shared<Look>> {
-    anew(8)
     some = false
     stays_ = u16(l.kind) & deeds.BEHIND != 0
     alone = u16(l.kind) & deeds.TO_CHANGE != 0
-    if l.kind & 1 != 0 { follow(l.of) } else { set(l.of, 16) }
+    begins(l)
     let some_ = some
     var others: Option<Shared<Look>> = None
     var next = Some(l)
@@ -274,10 +285,26 @@ fn at_global(l: Shared<Look>) -> Option<Shared<Look>> {
             others = Some(x)
             continue
         }
-        if x.what == deeds.ITSELF { hit = some_ } else { changed(x.what) }
+        if x.what == deeds.ITSELF { hit = if x.by == 0 { some_ } else { meets(l, x.by - 1) } } else { changed(x.what) }
         if hit { stays(x) }
+        if x.by != 0 { begins(l) }
     }
     return others
+}
+fn begins(l: Shared<Look>) {
+    anew(8)
+    if l.kind & 1 != 0 { follow(l.of) } else { set(l.of, 16) }
+}
+fn may_lead(id: u16) { if is_known(id) { follow(id) } else { set(id, 16) } }
+// Whether two functions may give something of one global, or the one that global.
+fn meets(l: Shared<Look>, by: u16) -> bool {
+    anew(8)
+    may_lead(by)
+    // 1 is what that one gives, 16 what the other does.
+    for x in &mut seen { x.* = x.* & 8 | (x.* & 16) >> 4 }
+    may_lead(l.of)
+    for x in &seen { if x.* & 17 == 17 { return true } }
+    return false
 }
 fn stays(x: Shared<Look>) {
     x.next = looks

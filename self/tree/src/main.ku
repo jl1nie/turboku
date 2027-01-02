@@ -86,7 +86,10 @@ fn first() {
         file.byte(n)
         match n {
             0 => return
-            254 => file.num(image.id(sy.of(load.word())))
+            254 => {
+                file.num(image.id(sy.of(load.word())))
+                file.byte(put.sort(load.byte()))
+            }
             255 => file.num(load.num() + far)
             _ => copied(u16(n))
         }

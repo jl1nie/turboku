@@ -510,10 +510,11 @@ fn record() -> bool {
         'D' => {
             save.word(load.word())
             loop {
-                // 254: the same, of a function.
+                // 254: the same, of a function, and what ku-borrow asks for.
                 let c = load.byte()
                 if c == 254 {
                     let f = load.num()
+                    load.byte()
                     reach.open(f)
                     save.byte(255)
                     save.num(f)

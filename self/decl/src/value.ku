@@ -156,6 +156,7 @@ fn value(v: Shared<fr.Node>, ty: u8) {
         let f = syms.number(fr.as_sym(e.a.a))
         b(254)
         w(f)
+        b(t)
         halves(mem.bytes(2), 0, f)
         leads += 1
         ends()

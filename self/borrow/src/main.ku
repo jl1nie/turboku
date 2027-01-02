@@ -221,7 +221,7 @@ fn skip(k: u8) {
                 let c = load.byte()
                 if c == 0 { break }
                 // A function in it is a value.
-                if c == 254 { facts.value(load.num()) } else if c == 255 { load.num() } else { for i in 0..c { load.byte() } }
+                if c == 254 { facts.sort(load.num(), load.byte()) } else if c == 255 { load.num() } else { for i in 0..c { load.byte() } }
             }
         }
         'X' => {

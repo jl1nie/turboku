@@ -8,6 +8,7 @@ use say
 const CHANGE: u16 = 0x8000
 const GIVES: u16 = 0x4000
 const VALUE: u16 = 0x3fff
+const OF_TYPE: u16 = 0x3ff0     // and more: the same, with the number of its type
 const ONLY: u16 = 0x2000        // with CHANGE and GIVES: see deeds.ku
 const ID: u16 = 0x1fff
 const HEAD: u16 = 0xc000        // what the next function has begins
@@ -50,7 +51,7 @@ fn follow(f: u16) {
 var open_: bool                 // who is called is only known when it runs
 fn changed(f: u16) {
     mem.deep()
-    if f == VALUE {
+    if f >= OF_TYPE {
         if open_ { return }
         open_ = true
         for i in 0..ids { if word(places + usize(i) * 2) & CHANGE != 0 { changed(i) } }

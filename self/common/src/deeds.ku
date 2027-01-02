@@ -7,6 +7,14 @@ pub const ONLY: u16 = 0x2000    // with CHANGE: it only gets another value, and 
                                 // GIVES: it is only looked at
 pub const ID: u16 = 0x1fff
 pub const VALUE: u16 = 0x3fff   // who is called is only known when it runs
+// The same when its type is known: this, and a number from 1 to 7 that types of functions have from ku-tree. Two may have the same.
+pub const OF_TYPE: u16 = 0x3ff0
+pub fn is_value(f: u16) -> bool { return f & OF_TYPE == OF_TYPE && f < HEAD }
+// Whether a value with the first type may be a function with the other one. 0 is not known.
+pub fn same(a: u8, b: u8) -> bool { return a == 0 || b == 0 || a == b }
+// The one of these words, and of those that say which function is a value.
+pub fn sort(f: u16) -> u8 { return if f == VALUE { 0 } else { u8(f) & 7 } }
+pub const SORT: u8 = 13
 // Of who is called: what this function gets by a parameter for that. Who hands it on has said so by a PASS: three words,
 // with the function that gets it (or VALUE) and what that is.
 pub const GETS: u16 = 0x2000
@@ -21,7 +29,7 @@ pub const BEHIND: u16 = 8
 //     such words, and among them PASS, and LOOK, for a look at a global while something is called: six words and
 //         what is to be said when that is a mistake, as a line
 //     END
-//     the functions that are used as values, END
+//     the functions that are used as values, each with the number of its type in the upper bits, END
 //     what gives the memory of nodes, eight numbers
 //     how many numbers there are for functions and globals, and how many of these are symbols;
 //     how much memory was free

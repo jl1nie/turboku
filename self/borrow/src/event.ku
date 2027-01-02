@@ -96,6 +96,7 @@ pub enum Root {
     Solid(u16)                  // a global that does not change
     Room(Shared<Fun>)               // where the variables are that closures use
     Held(u8)                    // it is from somewhere, while these marks were held: a bit for each; how: the type of the Shared, 0 for a view that a call gave
+    Node(u16)                   // an address in a node, which stays what it is: the number of its type
     Nothing                     // no memory that anybody could change, but not raw
     From(Shared<Var>)               // it was copied out of what this leads to, and has nothing of it
 }

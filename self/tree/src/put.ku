@@ -247,29 +247,30 @@ fn plain(ty: u8) -> u8 {
     }
     return t
 }
-// The first Shared that lies in a value of this type, or 0. Only where there are marks that is of interest.
-fn shared_in(x: u8) -> u8 {
+// The first Shared that lies in a value of this type, or 0. Only where there are marks that is of interest. Or, if `lent`, the
+// first reference.
+fn shared_in(x: u8, lent: bool) -> u8 {
     mem.deep()
     let t = sy.res(x)
     match sy.k(t) {
-        sy.PTR => return if sy.n(t) & sy.REF != 0 { t } else { 0 }
-        sy.ARR | sy.LIST => return shared_in(sy.to(t))
+        sy.PTR => return if lent && sy.lent(t) != 0 || !lent && sy.n(t) & sy.REF != 0 { t } else { 0 }
+        sy.ARR | sy.LIST => return shared_in(sy.to(t), lent)
         sy.TUPLE => {
-            let r = shared_in(sy.to(t))
-            return if r != 0 { r } else { shared_in(sy.other(t)) }
+            let r = shared_in(sy.to(t), lent)
+            return if r != 0 { r } else { shared_in(sy.other(t), lent) }
         }
-        sy.STRUCT => return first_shared(sy.sym(t).list, t)
+        sy.STRUCT => return first_shared(sy.sym(t).list, t, lent)
         sy.ENUM => for v in sy.fields(sy.sym(t).list) {
-            let r = first_shared(sy.values(v), t)
+            let r = first_shared(sy.values(v), t, lent)
             if r != 0 { return r }
         }
         _ => {}
     }
     return 0
 }
-fn first_shared(l: Option<Shared<sy.Field>>, of: u8) -> u8 {
+fn first_shared(l: Option<Shared<sy.Field>>, of: u8, lent: bool) -> u8 {
     for f in sy.fields(l) {
-        let r = shared_in(sy.subst(f.ty, of))
+        let r = shared_in(sy.subst(f.ty, of), lent)
         if r != 0 { return r }
     }
     return 0
@@ -291,6 +292,25 @@ fn leading(t: u8) -> u8 {
     }
     return p
 }
+// Functions that are values have the number of their type with it: calls of one go only to those.
+pub fn sort(fun: u8) -> u8 {
+    var h = mix(sy.to(fun))
+    var a = sy.other(fun)
+    while a != 0 {
+        h = h * 5 + mix(sy.to(a))
+        a = sy.other(a)
+    }
+    return h % 7 + 1
+}
+// A number that types have that are the same. Those of a function have others in each.
+fn mix(x: u8) -> u8 {
+    mem.deep()
+    let t = sy.res(x)
+    let k = sy.k(t)
+    if k < sy.PTR { return k }
+    let n = if k == sy.PTR { sy.n(t) & (sy.REF | 3) } else { sy.n(t) }
+    return ((k + u8(n) + u8(n >> 8)) * 3 + mix(sy.to(t))) * 3 + mix(sy.other(t))
+}
 fn type(ty: u8) {
     let t = plain(ty)
     let k = sy.sure(t)
@@ -302,18 +322,26 @@ fn type(ty: u8) {
         b(sy.BOOL)
         return
     }
+    if k == sy.FUN {
+        b(sy.U16 | sort(t) << 4)
+        return
+    }
     if is_ptr(t) {
         b(leading(t))
         return
     }
     var o: u8 = 0
     if sy.owns && sy.has_owner(t) { o = 128 }
-    let inner_ = if spot.all.marks { shared_in(t) } else { 0 }
+    let inner_ = if spot.all.marks { shared_in(t, false) } else { 0 }
     // Of who has no views in it: there is a Shared.
     let has = u8(inner_ != 0) << 4
     match sy.width(t) {
         1 => b(sy.U8 | o)
-        2 => b(if inner_ != 0 && o == 0 { leading(inner_) } else { sy.U16 | o })
+        2 => {
+            // What has one pointer and nothing else goes like that.
+            let p = if o != 0 { 0 } else if inner_ != 0 { inner_ } else { shared_in(t, true) }
+            b(if p != 0 { leading(p) } else { sy.U16 | o })
+        }
         3 => b(SMALL | o | (if views(t) { 64 | turns(t) } else { has }))
         4 => if k == sy.CLO { b(SLICE | 32) } else { b(SLICE | (if sy.n(t) == 2 { 96 } else { u8(sy.n(t)) << 6 }) | turns(t)) }
         _ => {
