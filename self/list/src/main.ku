@@ -54,6 +54,7 @@ fn main(args: [][]u8) -> u8 {
     if args.len > 3 && args[2].len == 2 && args[2][0] == '-' {
         oops.me = args[0]
         oops.out = args[3]
+        oops.start()
         looks.all(args)
         for k in 4..args.len { if next.at(args, k) { next.go(args, k) } }
         con.putn(looks.free)

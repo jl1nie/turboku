@@ -145,8 +145,12 @@ fn used(p: usize) {
     let f = of(p)
     if f != NONE && word(p) == 0 { take(f) }
 }
-// Never less than nothing: some take away the address to come back to.
-fn down(n: u16) { d -= min(d, n) }
+// Some take away the address to come back to, and go there.
+var gone: bool
+fn down(n: u16) {
+    if n > d { gone = true }
+    d -= min(d, n)
+}
 fn lea(n: u16) { if n >= 0x8000 { d += 0 - n } else { down(n) } }
 // Behind an operand with an index, and what that does to S.
 fn indexed(p: usize) -> usize {
@@ -173,6 +177,7 @@ var table: u16                  // the ways of a match
 fn way(from: usize) {
     var p = from
     table = NONE
+    gone = false
     d = (deep[p] & ~WAIT) - 1
     while p < code.len {
         let was = deep[p]
@@ -185,6 +190,8 @@ fn way(from: usize) {
         if two {
             op = byte(p)
             p += 1
+            // With lds the stack is somewhere else: who does that has seen to it.
+            if op & 0xcf == 0xce { return }
         }
         match op >> 4 {
             0 | 9 | 13 => p = if op == 0x0e { 0 } else { p + 1 }
@@ -244,7 +251,7 @@ fn row_3(op: u8, q: usize) -> usize {
 fn at_index(op: u8, q: usize) -> usize {
     let next = indexed(q)
     if op == 0x6e {
-        if table != NONE { ways() } else { call(count, d) }
+        if table != NONE { ways() } else if !gone { call(count, d) }
         return 0
     }
     if op == 0xad {
@@ -490,18 +497,27 @@ pub fn also(main: u16, n: u16) {
     back[f] = if asks(f) { max(back[f], n) } else { n }
     state[f] |= ASKS
 }
-pub const GROUP: u8 = 14             // so many may jump to the same place
-// Where each of them asks, from `here` on. Gives where that ends.
-pub fn lay(here: u16) -> u16 {
+// Each of them has a place where it is called instead: there it asks, and goes on. These are in groups, with what they
+// share in front, as a short branch has to get there. When there are many, and all want to see the same, only one in
+// each group looks: that takes 12 cycles more, and 5 bytes each in place of 9.
+pub var small: bool
+const MANY: u16 = 16
+pub var group: u8                   // so many are in one
+// Where that is, from `here` on. same: all want the same. Gives where that ends.
+pub fn lay(here: u16, same: bool, main: u16) -> u16 {
+    var n: u16 = 0
+    for f in order[..done] { if asks(f) { n += 1 } }
+    small = same && n > MANY && !asks(row_of[main])
+    group = if small { 24 } else { 14 }
     var to = here
     var k: u8 = 0
     for f in order[..done] {
         if !asks(f) { continue }
-        if k == 0 { to += 3 }
+        if k == 0 { to += if small { 10 } else { 3 } }
         next[f] = to
-        to += 9
+        to += if small { 5 } else { 9 }
         k += 1
-        if k == GROUP { k = 0 }
+        if k == group { k = 0 }
     }
     return to
 }

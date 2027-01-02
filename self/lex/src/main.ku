@@ -309,6 +309,7 @@ fn main(args: [][]u8) -> u8 {
     lex.dirs = args[3..k]
     oops.me = args[0]
     oops.out = args[1]
+    oops.start()
     put.number(names.intern("prelude"))
     put.number(names.intern(args[2]))
     save.open(args[1], 0)

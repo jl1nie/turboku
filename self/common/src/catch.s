@@ -1,3 +1,7 @@
+; D: where the stack is to be; X: who goes on there.
+alone:  pshs d
+        lds ,s
+        jmp ,x
 ; X: where the way back is kept: the address, S, U, Y.
 keep:   puls d
         std ,x

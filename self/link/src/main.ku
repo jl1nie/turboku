@@ -242,7 +242,7 @@ var full: u16
 // Gives everything a place behind the functions, which end at `end`: who asks, the parts, the code of the
 // library, variables without a value. Gives where that ends.
 fn lay(end: u16, variables: u16) -> u16 {
-    var here = stack.lay(end)
+    var here = stack.lay(end, moves, main_)
     if moves {
         limit = here
         here += 2
@@ -261,30 +261,37 @@ fn lay(end: u16, variables: u16) -> u16 {
     rest = last - top
     return last
 }
+// cmps #n, or what is at n; blo to what is k bytes before the one that is behind this.
+fn look(n: u16, at: bool, k: u8) {
+    files.put(0x11)
+    files.put(if at { 0xbc } else { 0x8c })
+    files.word_to(n)
+    files.put(0x25)
+    files.put(0 - k)
+}
+fn jump(to: u16) {
+    files.put(0x7e)
+    files.word_to(to)
+}
 fn gates(last: u16) {
     var k: u8 = 0
     for f in stack.all() {
         if !stack.asks(f) { continue }
         if k == 0 {
-            files.put(0x7e)
-            files.word_to(parts.place[says])
+            jump(parts.place[says])
+            if stack.small {
+                look(limit, true, 9)
+                files.put(0x39)
+            }
         }
         let w = stack.number[f]
-        // cmps #end+want, or cmps limit; blo; jmp
-        files.put(0x11)
-        if moves && w != main_ {
-            files.put(0xbc)
-            files.word_to(limit)
-        } else {
-            files.put(0x8c)
-            files.word_to(last + stack.wants(f))
-        }
-        files.put(0x25)
-        files.put(0xf7 - k * 9)
-        files.put(0x7e)
-        files.word_to(if w < symbols { address(w) } else if w < ahead_ { parts.place[w - parts_] } else { ahead.address(w - ahead_) })
+        if stack.small {
+            files.put(0x8d)
+            files.put(0xf7 - k * 5)
+        } else if moves && w != main_ { look(limit, true, 9 + k * 9) } else { look(last + stack.wants(f), false, 9 + k * 9) }
+        jump(if w < symbols { address(w) } else if w < ahead_ { parts.place[w - parts_] } else { ahead.address(w - ahead_) })
         k += 1
-        if k == stack.GROUP { k = 0 }
+        if k == stack.group { k = 0 }
     }
     if moves { files.word_to(last + stack.most) }
 }

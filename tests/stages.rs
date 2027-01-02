@@ -92,7 +92,7 @@ fn many(kind: &str, n: u64, make: &(dyn Fn(u64) -> String + Sync)) {
                         ran.fetch_add(r as u64, Relaxed);
                     }
                     // These functions are longer than any a person writes.
-                    Err(e) if e.contains("out of memory") || e.contains("too deep") => {
+                    Err(e) if e.contains("out of memory") || e.contains("stack overflow") => {
                         if std::env::var("KU_WHY").is_ok() {
                             eprintln!("{k}: {e}")
                         }

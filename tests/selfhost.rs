@@ -17,8 +17,6 @@ mod programs;
 mod long;
 #[path = "common/limits.rs"]
 mod limits;
-#[path = "common/stack.rs"]
-mod stack;
 #[path = "common/closures.rs"]
 mod closures;
 #[path = "common/owned.rs"]
@@ -689,7 +687,7 @@ fn one(seed: u64) -> Result<bool, String> {
     let (i, tree) = match with_tree(&compiler().0, &[("main", &src)], (seed % 3) as u8) {
         Ok(i) => i,
         // These functions are longer than any a person writes.
-        Err(e) if e.contains("out of memory") || e.contains("too deep") => return Ok(false),
+        Err(e) if e.contains("out of memory") || e.contains("stack overflow") => return Ok(false),
         Err(e) => return Err(format!("{e}\n{src}")),
     };
     let got = run(&i, &["x"]).map_err(|e| format!("{e}\n{src}"))?;
@@ -1418,7 +1416,7 @@ fn an_end_is_seen() {
         ("pool.back(m)\n let r = pool.take(30)\n for i in 0..30 { r[i] = 0 }", true),
         ("pool.back(m)\n p[0] = 1", false),
     ] {
-        let src = format!("use pool\nuse arena\nfn main() {{ unsafe {{ pool.start(2000, 80)\n let k = pool.keep(5)\n let m = pool.mark()\n let q = pool.take(10)\n let p = pool.take(10)\n for i in 0..10 {{ p[i] = 0 }}\n {what}\n }} }}\n");
+        let src = format!("use pool\nuse arena\nfn main() {{ unsafe {{ pool.start(2000)\n let k = pool.keep(5)\n let m = pool.mark()\n let q = pool.take(10)\n let p = pool.take(10)\n for i in 0..10 {{ p[i] = 0 }}\n {what}\n }} }}\n");
         let i = with(&compiler().0, &[("main", &src), ("pool", &own), ("say", &say)], 0).unwrap();
         let mut w = World { fences: true, ..World::default() };
         let r = w.run(&i, None, &["x"], 60_000_000).map(|e| e.b);
@@ -1518,7 +1516,7 @@ fn random(count: &str, many: u64, make: impl Fn(u64) -> Option<(String, String)>
                 let Some((src, want)) = make(k) else { continue };
                 match with(fenced(), &[("main", &src)], (k % 3) as u8) {
                     Ok(i) => assert_eq!(run(&i, &["x"]).unwrap_or_else(|e| panic!("seed {k}: {e}\n{src}")), (0, want), "seed {k}\n{src}"),
-                    Err(e) if e.contains("out of memory") || e.contains("too deep") => eprintln!("seed {k}: {e}"),
+                    Err(e) if e.contains("out of memory") || e.contains("stack overflow") => eprintln!("seed {k}: {e}"),
                     Err(e) => panic!("seed {k}: {e}\n{src}"),
                 }
             });
@@ -2760,46 +2758,6 @@ fn compiles_itself() {
     assert!(said.contains(" functions are as before"), "{said}");
     assert_eq!((said, code), twice(d));
 }
-/// Every function of the stages that comes back to itself asks for the stack on the way, and from
-/// one that asks to the next there is no more on it than the second number of `mem.start` says:
-/// `mem.stack` lies that much above the end of the memory. An interrupt puts 12 bytes there too.
-/// Not looked at: where a mistake is written (in ku-tree that takes more, but there is a gap nobody
-/// uses, and nothing is made after it), and what a function that is a value uses.
-#[test]
-fn the_stack_is_asked_for() {
-    let mut ends: std::collections::BTreeSet<String> = ["range.", "panic.", "oops.begin", "spot.where"].map(String::from).into();
-    let names = ["parse", "decl", "gen2", "lower", "opt", "borrow", "tree", "gen", "lex", "asm", "cache", "link"];
-    for (f, t) in names.iter().flat_map(|n| sources(n)) {
-        for l in t.lines().filter(|l| l.contains("-> !")) {
-            if let Some(n) = l.trim_start_matches("pub ").strip_prefix("fn ") { ends.insert(format!("{f}.{}", n.split('(').next().unwrap())); }
-        }
-    }
-    // One that nobody asks in is found, and what it takes.
-    let turn = |asks: &str| stack::look(&["a.f:", asks, "0103 3406        8  pshs  a,b", "0105 bd0100      8  jsr   a.f", "0108 3586       10  puls  a,b,pc", "", "mem.deep:", "0200 10b30000    8  cmpd  mem.stack", "0204 39          5  rts"].join("\n"), &ends);
-    assert_eq!(turn("").rounds, [["a.f"]]);
-    let f = turn("0100 bd0200      8  jsr   mem.deep");
-    assert_eq!((f.rounds.len(), f.most), (0, 6));
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let bad = std::sync::Mutex::new(vec![]);
-    std::thread::scope(|s| for _ in 0..4 {
-        s.spawn(|| while let Some(n) = names.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-            let files = sources(n);
-            // What it says there itself.
-            let below = files[0].1.lines().filter_map(|l| l.trim().strip_prefix("mem.start(")?.strip_suffix(')')?.split_once(", ")?.1.parse::<i32>().ok()).min().unwrap();
-            let rust = Project::open(&home().join("self").join(n)).unwrap().build(&Options { inline: Inline::Small, ..small() }).unwrap().list();
-            let files: Vec<_> = files.iter().map(|(n, t)| (n.as_str(), t.as_str())).collect();
-            let own = String::from_utf8(listed(n, &files, 2)["out.lst"].clone()).unwrap();
-            for (who, text) in [("by the Rust version", rust), ("by itself with -O2", own)] {
-                let f = stack::look(&text, &ends);
-                eprintln!("ku-{n} {who}: {} functions ask, {} + 12 of {below} bytes: {}{}", f.asking, f.most, f.way, if f.values.is_empty() { String::new() } else { format!("; not looked into: {}", f.values.join(" ")) });
-                for r in f.rounds { bad.lock().unwrap().push(format!("ku-{n} {who}: nobody asks in {}", r.join(" "))) }
-                if f.most + 12 > below { bad.lock().unwrap().push(format!("ku-{n} {who}: {} + 12 bytes and not {below}: {}", f.most, f.way)) }
-            }
-        });
-    });
-    let bad = bad.into_inner().unwrap();
-    assert!(bad.is_empty(), "{}", bad.join("\n"))
-}
 /// Programs that are larger and larger in one way each: where they get too large for the memory or
 /// the stack of a stage, it has to say so. It must not go on with what the stack has run into.
 fn limits(c: &Stages, who: &str) {
@@ -2819,7 +2777,7 @@ fn limits(c: &Stages, who: &str) {
                         true
                     }
                     Err(e) => {
-                        assert!(["something is nested too deep", "out of memory", "too many", "too large"].iter().any(|t| e.contains(t)), "{}: {e}", what(n));
+                        assert!(["stack overflow", "out of memory", "too many", "too large"].iter().any(|t| e.contains(t)), "{}: {e}", what(n));
                         false
                     }
                 }
@@ -2837,7 +2795,7 @@ fn limits(c: &Stages, who: &str) {
         });
     })
 }
-/// Values within values, one deeper each time around where a stage says that it is too deep: until then
+/// Values within values, one deeper each time around where a stage says that there is no more stack: until then
 /// they have to be right. The largest of each kind is looked for, and those around it are tried.
 fn nests(c: &Stages, who: &str) {
     let head = "use con\nstruct T { v: u16, n: *T }\nvar m: [2]u16\nvar a: [8]u16\nfn id(p: *T) -> *T { return p }\nfn f(x: u16) -> u16 { return x + a[1] }\n";
@@ -2863,7 +2821,7 @@ fn nests(c: &Stages, who: &str) {
                             true
                         }
                         Err(e) => {
-                            assert!(["nested too deep", "out of memory"].iter().any(|t| e.contains(t)), "{who} with -O{level}: {n} {name}: {e}");
+                            assert!(["stack overflow", "out of memory"].iter().any(|t| e.contains(t)), "{who} with -O{level}: {n} {name}: {e}");
                             false
                         }
                     }
@@ -2923,7 +2881,7 @@ fn as_many_as_a_byte_counts() {
             for level in [0, 2] {
                 match with(&compiler().0, &[("main", &src)], level) {
                     Ok(i) => assert_eq!(Ok(run(&i, &["x"]).unwrap()), right.as_ref().map_err(|e| e.msg.clone()).cloned(), "{n} {name} with -O{level}"),
-                    Err(e) => assert!(["out of memory", "nested too deep", "too many", "an enum has 1 to 256 variants"].iter().any(|t| e.contains(t)), "{n} {name} with -O{level}: {e}"),
+                    Err(e) => assert!(["out of memory", "stack overflow", "too many", "an enum has 1 to 256 variants"].iter().any(|t| e.contains(t)), "{n} {name} with -O{level}: {e}"),
                 }
             }
         });

@@ -110,9 +110,10 @@ fn main(args: [][]u8) -> u8 {
         return 1
     }
     // A little less than ku-parse leaves for the stack: what that has ends lower.
-    mem.start(1344)
+    mem.start(1400)
     oops.me = args[0]
     oops.out = args[4]
+    oops.start()
     // Only for the texts of names.
     let Ok(f) = os.open(args[2], os.READ) else { say.bad("cannot open the tokens") }
     spot.tokens = Some(f)

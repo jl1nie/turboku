@@ -107,6 +107,8 @@ impl<'a> Graph<'a> {
                     (op, a) if i.is_branch() || matches!(op, "tail" | "jmp") => match self.place(a) {
                         Some(t) if self.starts.contains(&t) => self.calls(n, t, deep),
                         Some(t) => open.push((t, deep)),
+                        // Nothing is left there of this one, and not where it was called: it goes back.
+                        None if op == "jmp" && deep < 0 => {}
                         None if op == "jmp" && !i.succ.is_empty() => for l in &i.succ { open.push((self.places[format!("{}.{l}", self.inside[p]).as_str()], deep)) },
                         None if matches!(a, Arg::Imm(_) | Arg::Ext(Sym::Abs, _)) => {}
                         None => self.nodes[n].values = self.nodes[n].values.max(Some(deep)),
@@ -114,7 +116,8 @@ impl<'a> Graph<'a> {
                     _ => {}
                 }
                 self.nodes[n].own = self.nodes[n].own.max(most).max(deep);
-                if i.ends() || i.op == "rti" { break }
+                // With `lds` the stack is somewhere else: who does that has seen to it.
+                if i.ends() || matches!(i.op, "rti" | "lds") { break }
                 p += 1
             }
         }

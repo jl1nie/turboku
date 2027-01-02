@@ -78,10 +78,11 @@ fn main(args: [][]u8) -> u8 {
     if args.len < 5 {
         return 1
     }
-    mem.start(1452)
+    mem.start(1560)
     oops.me = args[0]
     lex.open(args[2])
     oops.out = args[4]
+    oops.start()
     raw.read(args[1])
     let last = spot.all.last
     decl.ready = true

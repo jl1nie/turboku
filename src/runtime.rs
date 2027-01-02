@@ -319,21 +319,12 @@ pub const HELPERS: &[(&str, &str)] = &[
     ("range.", "
         puls d
         subd #1
-        leas -30,s
-        leau ,s
-        pshs d
+        leau at.,pcr
+        pshs b
+        bsr 3f
+        puls a
+        bsr 3f
         leax idx.,pcr
-1:      lda ,x+
-        beq 2f
-        sta ,u+
-        bra 1b
-2:      lda ,s
-        bsr 3f
-        lda 1,s
-        bsr 3f
-        clr ,u
-        leas 2,s
-        leax ,s
         jsr panic.
 3:      pshs a
         lsra
@@ -349,7 +340,8 @@ pub const HELPERS: &[(&str, &str)] = &[
         daa
         sta ,u+
         rts
-idx.:   fcb 105,110,100,101,120,32,111,117,116,32,111,102,32,114,97,110,103,101,32,97,116,32,36,0
+idx.:   fcb 105,110,100,101,120,32,111,117,116,32,111,102,32,114,97,110,103,101,32,97,116,32,36
+at.:    fcb 48,48,48,48,0
     "),
 ];
 /// Routines that work like functions: see `Base::Help`.

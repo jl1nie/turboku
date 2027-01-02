@@ -445,6 +445,7 @@ fn main(args: [][]u8) -> u8 {
     lend.start()
     oops.me = args[0]
     oops.out = args[2]
+    oops.start()
     load.open(args[1])
     load.word()
     save.open(args[2], load.word())

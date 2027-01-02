@@ -99,7 +99,7 @@ fn run(i: &Image) -> Result<(u8, String), String> {
     World::default().run(i, None, &["x"], 200_000_000).map(|e| (e.b, String::from_utf8_lossy(&e.said).into_owned()))
 }
 /// What the ku version has less room for; it says so and makes nothing.
-fn large(e: &str) -> bool { ["too many", "out of memory", "too deep", "too large", "too long"].iter().any(|t| e.contains(t)) }
+fn large(e: &str) -> bool { ["too many", "out of memory", "stack overflow", "too large", "too long"].iter().any(|t| e.contains(t)) }
 
 // ---- what they do ----
 /// A difference: whose it is, and what kind.

@@ -141,6 +141,7 @@ fn main(args: [][]u8) -> u8 {
     mem.start(4352)
     oops.me = args[0]
     oops.out = args[4]
+    oops.start()
     types.load(args[1])
     room.start()
     names.start(args[2])

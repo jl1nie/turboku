@@ -3,3 +3,5 @@ pub var place: [4]u16
 // False now, and true each time that `back` leads here again.
 pub unsafe extern safe fn keep(p: *u16) -> bool
 pub unsafe extern safe fn back(p: *u16)
+// Goes on with that function where `at` is the end of the stack: nothing that is below of it is needed any more.
+pub unsafe extern fn alone(at: usize, f: fn()) -> !
