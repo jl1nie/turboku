@@ -70,10 +70,10 @@ pub fn is_error(r: u8) -> bool {
 // The Error that `v`, which has no value, becomes.
 fn wrong(v: Shared<fr.Node>, option: bool, same: bool, with: Option<Shared<fr.Node>>) -> Shared<fr.Node> {
     var code = make.word(0)
-    if same { code = make.part(v, 5, sy.U16) } else {
+    if same { code = make.part(v, ops.CODE, sy.U16) } else {
         if !option {
             let w = sy.res(sy.other(v.ty))
-            if kinds.is_int(w) || w == sy.BOOL || sy.k(w) == sy.ENUM && sy.size(w) == 1 { code = ops.cast(make.part(v, 1, w), sy.U16) } else if with == None { spot.bad(why.DOES_NOT_BECOME) }
+            if kinds.is_int(w) || w == sy.BOOL || sy.k(w) == sy.ENUM && sy.size(w) == 1 { code = ops.cast(make.part(v, sy.fits(1, w), w), sy.U16) } else if with == None { spot.bad(why.DOES_NOT_BECOME) }
         }
     }
     var a = code
@@ -94,7 +94,7 @@ fn failing(v: Shared<fr.Node>, place: bool, option: bool, same: bool, with: Opti
     var n = u16(!option) + 1
     if with == None && same {
         if !option {
-            var x = make.part(v, 1, sy.other(t))
+            var x = make.part(v, sy.fits(1, sy.other(t)), sy.other(t))
             if sy.moves(x.ty) {
                 make.leaves(v, place)
                 let k = make.temp(x.ty)
@@ -191,7 +191,7 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
     var off = u16(sy.niche(t) == 0)
     // What all variants have is read by name.
     while let Some(f) = rest && f.step & sy.COMMON != 0 {
-        off += sy.size(f.ty)
+        off = sy.fits(off, f.ty) + sy.size(f.ty)
         rest = sy.behind(f)
     }
     // Without them it is as with a `_` for each.
@@ -210,6 +210,7 @@ pub fn found(s: Shared<sy.Sym>, e: Shared<fr.Node>, from: Shared<fr.Node>, flags
                 change = u8(lex.eat(token.MUT))
                 x = lex.id()
             }
+            off = sy.fits(off, q)
             var a = make.part(e, off, q)
             if how != 0 {
                 lends = true

@@ -21,15 +21,22 @@ fn nothing(l: &mut make.List, n: Shared<fr.Node>) {
     let zero = match k {
         sy.LIST => Some(ops.count(n))
         sy.BOOL => Some(n)
-        sy.SLICE => Some(make.part(n, 2, sy.USIZE))
+        sy.SLICE => Some(make.part(n, u16(mem.WORD), sy.USIZE))
         sy.ENUM => Some(make.tag(n))
         _ => None
     }
     if let Some(z) = zero { ops.change(l, z, 0) }
     if k == sy.TUPLE {
-        let first = sy.to(t)
-        nothing(l, make.part(n, 0, first))
-        nothing(l, make.part(n, sy.size(first), sy.other(t)))
+        var rest = t
+        var off: u16 = 0
+        for i in 1..sy.n(t) {
+            let q = sy.to(rest)
+            off = sy.fits(off, q)
+            nothing(l, make.part(n, off, q))
+            off += sy.size(q)
+            rest = sy.res(sy.other(rest))
+        }
+        nothing(l, make.part(n, sy.fits(off, rest), rest))
     }
     if k == sy.STRUCT || k == sy.ENUM {
         var rest = sy.sym(t).list
@@ -40,6 +47,7 @@ fn nothing(l: &mut make.List, n: Shared<fr.Node>) {
         }
         for f in rest.follow(sy.behind) {
             let q = sy.subst(f.ty, t)
+            off = sy.fits(off, q)
             nothing(l, make.part(n, off, q))
             off += sy.size(q)
         }

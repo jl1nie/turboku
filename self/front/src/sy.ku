@@ -44,6 +44,8 @@ pub const USIZE: u8 = 10
 pub const REF: u16 = 8
 pub const INSIDE: u16 = 16
 pub const NAMED: u16 = 32
+// What a usize is as wide as here: a U16, or a U32.
+pub const WORD: u8 = u8(mem.WORD) + 2
 pub const TYPES: u16 = 216           // less than NOWHERE; each has 5 bytes
 // What file.ku writes goes by way of `buf`. It is here so that all of this is one piece: when the
 // trees are written, ku-tree has no use for it.
@@ -273,7 +275,7 @@ fn link(t: u8, as_: u8) -> bool {
 }
 // The same; of an integer its size may have been asked for.
 fn decided(t: u8, as_: u8) -> bool {
-    if table.kind[t] == INT && as_ < 10 && size(as_) != 2 { holds(t, if as_ < U16 { BYTE } else { 6 }) }
+    if table.kind[t] == INT && (as_ < 10 || mem.WORD != 2 && as_ == USIZE) && size(as_) != 2 { holds(t, if as_ < U16 { BYTE } else { 6 }) }
     return link(t, as_)
 }
 pub fn unify(x: u8, y: u8) -> bool {
@@ -318,10 +320,38 @@ pub fn subst(t: u8, of: u8) -> u8 {
 // A pointer that is no Shared.
 // Whether values of this type are nodes.
 pub fn is_node(t: u8) -> bool { return (table.kind[t] == STRUCT || table.kind[t] == ENUM) && sym(t).flags & NODE != 0 }
-pub fn sum(l: Option<Shared<Field>>, of: u8) -> u16 {
-    var n: u16 = 0
-    for f in l.follow(behind) { n = both(n, size(subst(f.ty, of))) }
+// Where the last of these fields ends, when there is something up to `from`.
+pub fn sum(l: Option<Shared<Field>>, of: u8, from: u16) -> u16 {
+    var n = from
+    for f in l.follow(behind) {
+        let t = subst(f.ty, of)
+        n = both(fits(n, t), size(t))
+    }
     return n
+}
+// Where a value of this type may begin, from `off` on. Where addresses have four bytes, all that has more
+// than one byte begins at an even one, and its size is even.
+pub fn fits(off: u16, x: u8) -> u16 {
+    if mem.WORD == 2 { return off }
+    return off + u16(off & 1 != 0 && even(x))
+}
+pub fn even(x: u8) -> bool {
+    mem.deep()
+    let t = res(x)
+    let q = sure(t)
+    if table.kind[t] == INT { table.tn[t] |= LAID }
+    if q == ARR || q == LIST && n(t) < 256 { return even(table.ta[t]) }
+    if q == TUPLE { return even(table.ta[t]) || even(table.tb[t]) }
+    if q != STRUCT && q != ENUM { return q >= U16 }
+    if niche(t) != 0 { return true }
+    let s = sym(t)
+    if q == STRUCT { return even_in(s.list, t) }
+    for v in s.list.follow(behind) { if even_in(values(v), t) { return true } }
+    return false
+}
+fn even_in(l: Option<Shared<Field>>, of: u8) -> bool {
+    for f in l.follow(behind) { if even(subst(f.ty, of)) { return true } }
+    return false
 }
 // An enum of two variants, one with a pointer or a function and one with nothing, is kept as
 // that pointer, or 0: gives PTR or FUN then.
@@ -341,7 +371,8 @@ pub fn niche(x: u8) -> u8 {
     return q
 }
 // How a value travels: 1 in B, 2 in D, 3 a small enum in B and X, 4 a slice in D and X;
-// 5 a long number, its low word in D; 0 only in memory.
+// 5 a long number, its low word in D; 0 only in memory. Where addresses have four bytes, 2 is an address
+// too, 3 an enum of which each variant has one number or address at most, and 5 a number of four bytes.
 pub fn width(x: u8) -> u8 {
     mem.deep()
     let t = res(x)
@@ -349,11 +380,22 @@ pub fn width(x: u8) -> u8 {
     if q < U16 { return u8(q != VOID) }
     if q <= I16 || q == PTR { return 2 }
     if q <= I32 { return 5 }
+    if mem.WORD != 2 && (q == STRUCT || q == TUPLE) { return 0 }
     if q == SLICE || q == CLO { return 4 }
     if q == FUN { return 2 }
     if q < TUPLE || q > ENUM || is_node(t) { return 0 }
     if niche(t) != 0 { return 2 }
     let n = size(t)
+    if mem.WORD != 2 {
+        // An enum without values, or one with a number or an address at most in each.
+        for v in sym(t).list.follow(behind) {
+            if let Some(f) = values(v) {
+                let w = width(subst(f.ty, t))
+                if behind(f) != None || w == 0 || w == 3 || w == 4 { return 0 }
+            }
+        }
+        return if n == 1 { 1 } else { 3 }
+    }
     if n > 3 || n == 3 && q != ENUM { return 0 }
     if q == TUPLE { if width(table.ta[t]) == 0 || width(table.tb[t]) == 0 { return 0 } } else {
         let s = sym(t)
@@ -386,9 +428,28 @@ pub fn size(x: u8) -> u16 {
     let q = sure(t)
     if table.kind[t] == INT { table.tn[t] |= LAID }
     if q < U16 { return u16(q != VOID) }
-    if q <= I16 || q == PTR || q == FUN { return 2 }
-    if q <= I32 || q == SLICE || q == CLO { return 4 }
+    if q <= I16 { return 2 }
+    if q == PTR || q == FUN { return u16(mem.WORD) }
+    if q == SLICE || q == CLO { return u16(mem.WORD) * 2 }
+    if q <= I32 { return 4 }
     mem.deep()
+    if mem.WORD != 2 && (q == TUPLE || q == LIST) {
+        // All parts of a tuple lie as in a struct.
+        var end: u16 = 0
+        if q == TUPLE {
+            var rest = t
+            for i in 1..n(t) {
+                end = both(fits(end, table.ta[rest]), size(table.ta[rest]))
+                rest = res(table.tb[rest])
+            }
+            end = both(fits(end, rest), size(rest))
+        } else {
+            let one = size(table.ta[t])
+            if one != 0 && n(t) > 0xfff0 / one { large() }
+            end = both(fits(1 + u16(n(t) > 255), table.ta[t]), one * n(t))
+        }
+        return fits(end, t)
+    }
     if q == TUPLE || q == ARR || q == LIST {
         let one = size(table.ta[t])
         if q == TUPLE { return both(one, size(table.tb[t])) }
@@ -400,16 +461,15 @@ pub fn size(x: u8) -> u16 {
     if q < STRUCT || q > ENUM { spot.bad(why.A_TYPE_IS) }
     let s = sym(t)
     if brief && s.pos != 0 { return s.pos }
-    if niche(t) != 0 { return 2 }
+    if niche(t) != 0 { return u16(mem.WORD) }
     deep += 1
     if deep > 20 { spot.bad(why.A_TYPE_CONTAINS) }
     var n: u16 = 0
-    if q == STRUCT { n = sum(s.list, t) } else {
-        for v in s.list.follow(behind) {
-            n = max(n, sum(values(v), t))
-        }
-        n += 1
+    if q == STRUCT { n = sum(s.list, t, 0) } else {
+        n = 1
+        for v in s.list.follow(behind) { n = max(n, sum(values(v), t, 1)) }
     }
+    n = fits(n, t)
     deep -= 1
     if brief && s.val == 0 { s.pos = n }
     return n

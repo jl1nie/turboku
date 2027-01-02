@@ -57,6 +57,7 @@ const USED: u8 = 61
 const KIND: u8 = 15
 const PTR: u8 = 8
 const SLICE: u8 = 9
+const SMALL: u8 = 10
 const MEMORY: u8 = 11
 const TO_READ: u8 = 32          // of a slice: it is a function that is lent
 const VIEWS: u8 = 64
@@ -77,7 +78,12 @@ fn type() -> u8 {
     asked = false
     let t = load.byte()
     var n: u16 = 0
-    if t & KIND == MEMORY { n = load.word() }
+    if t & KIND == MEMORY {
+        if mem.WORD != 2 { load.word() }
+        n = load.word()
+    }
+    // What its variants have.
+    if mem.WORD != 2 && t & KIND == SMALL { while load.byte() != 255 {} }
     var own_: Option<Shared<event.Own>> = None
     if t & OWNS != 0 && !pointer(t) {
         let k = load.byte()
@@ -695,7 +701,7 @@ fn literal(op: u8, k: u8) {
         solid = true
         return
     }
-    if k == 6 || k == 7 { load.word() }
+    if k == 6 || k == 7 || mem.WORD != 2 && (k == PTR || k & LED == LED) { load.word() }
     last = load.word()
 }
 fn ex(what: u8) -> u8 {
@@ -1527,8 +1533,9 @@ fn refs() {
 fn bytes(t: u8) -> u16 {
     let k = t & KIND
     if k == 1 || k == 2 || k == 3 { return 1 }
+    if mem.WORD != 2 { return if k == SLICE { 8 } else if k == SMALL { 6 } else if k == 4 || k == 5 { 2 } else { 4 } }
     if k == 6 || k == 7 || k == SLICE { return 4 }
-    if k == 10 { return 3 }
+    if k == SMALL { return 3 }
     return 2
 }
 // What a parameter has in it belongs to the caller.

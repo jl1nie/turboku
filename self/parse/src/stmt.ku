@@ -141,7 +141,7 @@ fn binding(l: &mut make.List) {
         make.starts(l, v, e)
         // Nobody has the value.
         if named == token.NONE { make.stay(l, old) }
-        if e.op == fr.CONST && flags & fr.VMUT == 0 && sy.k(t) == sy.PTR {
+        if e.op == fr.CONST && flags & fr.VMUT == 0 && sy.k(t) == sy.PTR && fr.high(e) == 0 {
             fr.as_var(v).lo = 3
             fr.as_var(v).hi = e.val
         }
@@ -199,6 +199,7 @@ fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
             rest = sy.res(sy.other(rest))
         }
         q = make.found_in(e, q)
+        off = sy.fits(off, q)
         let n = names[i] & 0x7fff
         if n != token.NONE {
             make.bind(l, fr.local(make.declare(q, n, flags | u8(names[i] >> 15))), make.part(p, off, q))

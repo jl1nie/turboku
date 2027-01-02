@@ -216,6 +216,7 @@ fn length(s: Shared<Cur>, l: &mut make.List) -> Shared<fr.Node> {
             n = make.kept(make.word(0), l)
             var d = make.taken_as(sy.USIZE, make.node(fr.SUB, s.a.ty, kinds.again(s.b), kinds.again(s.a)))
             if sy.k(s.a.ty) == sy.I8 { d = make.node(fr.AND, sy.USIZE, d, make.word(255)) }
+            if mem.WORD != 2 && sy.k(s.a.ty) == sy.I16 { d = make.node(fr.AND, sy.USIZE, d, make.word(0xffff)) }
             // One more than there are steps before the last one: this fits.
             if s.by != 1 { d = ops.binary(fr.ADD, ops.binary(fr.DIV, ops.binary(fr.SUB, d, make.word(1)), make.word(s.by)), make.word(1)) }
             make.add(l, make.when(make.compare(fr.LT, kinds.again(s.a), kinds.again(s.b)), make.set(n, d)))

@@ -23,6 +23,9 @@ fn n(x: u16) { if x < 128 { b(u8(x)) } else { w(x | 0x8000) } }
 // Only its own file can call it, and there all is checked.
 fn closed(s: Shared<sy.Sym>) -> bool { return s.flags & (sy.PUB | sy.EXT) == 0 }
 fn is_ptr(x: u8) -> bool { return sy.k(x) == sy.PTR || sy.niche(x) == sy.PTR }
+// The address of a function. Where that has four bytes, the next stages are told that it is one.
+fn is_fun(x: u8) -> bool { return mem.WORD != 2 && (sy.k(x) == sy.FUN || sy.niche(x) == sy.FUN) }
+
 fn owner_in(l: Option<Shared<sy.Field>>, of: u8) -> bool { return spot.all.owners && sy.any_in(l, of, sy.OWNER) }
 // The variable that `e` is or is a part of.
 fn holder(e: Shared<fr.Node>) -> Option<Shared<fr.Var>> {
@@ -198,6 +201,12 @@ fn plain(ty: u8) -> u8 {
     }
     return t
 }
+// How large a type is that is in memory. Where that matters, the upper of two words says by its highest bit
+// that it may lie at any address.
+fn sizes(size: u16, even: bool) {
+    if mem.WORD != 2 { w(u16(!even) << 15) }
+    w(size)
+}
 // The byte for a type that is one pointer.
 fn leading(t: u8) -> u8 {
     var p = sy.PTR
@@ -230,25 +239,44 @@ fn type(ty: u8) {
         b(leading(t))
         return
     }
+    if is_fun(t) {
+        b(sy.U32 | 64)
+        return
+    }
     var o: u8 = 0
     if sy.owns && sy.has_owner(t) { o = 128 }
     match sy.width(t) {
         1 => b(sy.U8 | o)
         2 => b(sy.U16 | o)
-        3 => b(SMALL | o)
+        3 => {
+            b(SMALL | o)
+            if mem.WORD != 2 { kinds_in(t) }
+        }
         4 => if k == sy.CLO { b(SLICE | 32) } else { b(SLICE | (if sy.n(t) == 2 { 96 } else { u8(sy.n(t)) << 6 }) | turns(t)) }
         _ => {
             if sy.has(t, sy.VIEW) { o |= 64 | turns(t) }
             // Only what looks after such values asks for it.
             if sy.owns && sy.has(t, sy.SOLO) { o |= 32 }
             b(MEMORY | o)
-            w(sy.size(t))
+            sizes(sy.size(t), sy.even(t))
         }
     }
     if o & 128 != 0 {
         mem.deep()
         owner(t)
     }
+}
+// What each variant of a small enum has: 0, or the type of a number, or PTR. Then 255.
+fn kinds_in(t: u8) {
+    for v in sy.fields(sy.sym(t).list) {
+        var k = sy.VOID
+        if let Some(f) = sy.values(v) {
+            let q = sy.subst(f.ty, t)
+            k = if is_ptr(q) || is_fun(q) { sy.PTR } else if sy.width(q) == 1 && sy.k(q) == sy.ENUM { sy.U8 } else { sy.sure(q) }
+        }
+        b(k)
+    }
+    b(255)
 }
 // What `from` says, and whether it has to.
 fn behind_from(s: Shared<sy.Sym>, first: Option<Shared<fr.Var>>, result: Option<Shared<fr.Var>>) {
@@ -295,6 +323,7 @@ fn parts(l: Option<Shared<sy.Field>>, of: u8, from: u16) {
     var off = from
     for f in sy.fields(l) {
         let q = sy.subst(f.ty, of)
+        off = sy.fits(off, q)
         part(off, q)
         off += sy.size(q)
     }
@@ -333,6 +362,22 @@ fn owner(t: u8) {
     shaped += 1
     let k = sy.k(t)
     let s = sy.sym(t)
+    if mem.WORD != 2 && k == sy.TUPLE {
+        // It goes as a struct: behind the first one the others do not lie as a tuple of their own would.
+        b(sy.STRUCT)
+        b(0)
+        var off: u16 = 0
+        var rest = t
+        for j in 1..sy.n(t) {
+            off = sy.fits(off, sy.to(rest))
+            part(off, sy.to(rest))
+            off += sy.size(sy.to(rest))
+            rest = sy.res(sy.other(rest))
+        }
+        part(sy.fits(off, rest), rest)
+        b(0)
+        return
+    }
     b(k)
     match k {
         sy.STRUCT => {
@@ -396,7 +441,7 @@ var room: u16                   // its size
 fn outer_place(off: u16) {
     b(fr.LOCAL)
     b(MEMORY | 32)
-    w(room)
+    sizes(room, true)
     n(shared)
     n(off)
     more(0)
@@ -428,12 +473,12 @@ fn field(e: Shared<fr.Node>, t: u8) -> u8 {
     if e.op == fr.CAST && sy.k(q) == sy.PTR { q = sy.res(sy.to(q)) }
     if sy.k(t) != sy.STRUCT || q == t { return 0 }
     var i: u8 = 0
-    var off = e.val
+    var at: u16 = 0
     for f in sy.fields(sy.sym(t).list) {
         i += 1
-        let n = sy.size(sy.subst(f.ty, t))
-        if off < n { return i }
-        off -= n
+        let q = sy.subst(f.ty, t)
+        at = sy.fits(at, q) + sy.size(q)
+        if e.val < at { return i }
     }
     return i
 }
@@ -496,6 +541,7 @@ fn text(t: []u8) {
 fn nothing(ty: u8) {
     let m = mem.mark()
     first(fr.constant(ty, 0), fr.CONST)
+    if mem.WORD != 2 { w(0) }
     w(0)
 }
 // The last one that is in it comes in its place, so only those before it need the stack.
@@ -524,7 +570,7 @@ fn ex(all: Shared<fr.Node>) {
         match o {
             fr.CONST => {
                 check(e)
-                if sy.long(e.ty) { w(fr.high(e)) }
+                if sy.long(e.ty) || mem.WORD != 2 && (is_ptr(e.ty) || is_fun(e.ty)) { w(fr.high(e)) }
                 w(e.val)
             }
             fr.STR => text(fr.as_text(e).text)
@@ -691,6 +737,7 @@ fn offsets(first: Option<Shared<fr.Var>>) {
     var o: u16 = 0
     for v in first.follow(|v| v.more) {
         if v.flags & fr.VCAUGHT != 0 {
+            o = sy.fits(o, v.ty)
             v.hi = o
             o += sy.size(v.ty)
         }
@@ -750,7 +797,7 @@ fn table(first: Option<Shared<fr.Var>>, result: Option<Shared<fr.Var>>, env: Opt
     }
     if room != 0 {
         b(MEMORY)
-        w(room)
+        sizes(room, true)
         b(fr.VADDR)
     }
     // Then those that are in there.
@@ -806,7 +853,7 @@ fn one(first: Option<Shared<fr.Var>>, body: Option<Shared<fr.St>>, ret: u8, resu
     room = 0
     for v in first.follow(|v| v.more) {
         let caught = v.flags & fr.VCAUGHT != 0
-        if caught { room += sy.size(v.ty) }
+        if caught { room = sy.fits(room, v.ty) + sy.size(v.ty) }
         if !caught || v.flags & fr.VPARAM != 0 {
             v.id = k
             k += 1
