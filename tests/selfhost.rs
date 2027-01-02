@@ -926,6 +926,23 @@ fn programs_for_the_bare_board() {
     d.insert("w/app/src/main.ku".into(), "var a: [60000]u8\nfn main() { a[1] = 1 }\n".into());
     assert!(commanded(&ku, &d, &["w/app"]).is_ok());
 }
+/// What LANGUAGE 29 says of programs with a function that an interrupt calls, for the bare board.
+#[test]
+fn interrupts() {
+    let (ku, d) = whole_kit();
+    let all: Vec<_> = rules::all().into_iter().filter(|r| rules::bare(&r.files)).collect();
+    assert!(all.len() > 9);
+    let one = |r: &rules::Case, level: &str| {
+        let mut d = d.clone();
+        for (n, t) in &r.files { d.insert(format!("{n}.ku"), t.clone().into()); }
+        let wrong = matches!(r.want, rules::Want::Wrong(..));
+        let after = commanded(&ku, &d, &[if wrong { "-c" } else { level }, "-t", "multicomp", "main.ku"]).map_err(|e| e.0)?;
+        if wrong { return Ok((0, "no mistakes".into())) }
+        ku::run::machine(&Image::board(after["main.bin"].clone()), 5_000_000).map(|e| (0, String::from_utf8_lossy(&e.0).into_owned()))
+    };
+    let bad: Vec<String> = all.iter().flat_map(|r| ["-O0", "-O1", "-O2"].map(|l| rules::judge(r, &one(r, l)).map(|b| format!("[{l}] {b}")))).flatten().collect();
+    assert!(bad.is_empty(), "{} of {}\n{}", bad.len(), all.len(), bad.join("\n"))
+}
 /// Where kur is with the compiler, a program is in one file with it: a module of OS-9.
 #[test]
 fn one_file_with_kur() {
@@ -1431,10 +1448,10 @@ fn nothing_beyond_an_end() {
     the_rules(fenced())
 }
 fn the_rules(c: &Stages) {
-    let all = rules::all();
+    // Those with a function that an interrupt calls: see `interrupts`.
+    let all: Vec<_> = rules::all().into_iter().filter(|r| !rules::bare(&r.files)).collect();
     let one = |r: &rules::Case, level: u8| {
         let files: Vec<_> = r.files.iter().map(|(n, t)| (&**n, &**t)).collect();
-        if rules::bare(&r.files) { return Err("BARE".into()) }
         if matches!(r.want, rules::Want::Wrong(..)) { return all_of_it(c, &files).map(|_| (0, "no mistakes".into())) }
         run(&with(c, &files, level)?, &["x"])
     };

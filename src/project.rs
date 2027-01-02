@@ -50,8 +50,8 @@ pub const TARGETS: &[Target] = &[Target {
         ("con", include_str!("../targets/multicomp/con.ku")),
         ("heap", include_str!("../targets/multicomp/heap.ku")),
         ("heap.s", include_str!("../targets/multicomp/heap.s")),
-        ("atomic$", include_str!("../targets/multicomp/atomic.ku")),
-        ("atomic$.s", include_str!("../targets/multicomp/atomic.s")),
+        ("atomic$", include_str!("../targets/multicomp/atomic$.ku")),
+        ("atomic$.s", include_str!("../targets/multicomp/atomic$.s")),
     ],
 }, Target {
     // FUZIX as set up for the Multicomp board: programs have $0100-$dfff, and it wants

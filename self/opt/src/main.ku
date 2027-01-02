@@ -55,7 +55,8 @@ fn main(args: [][]u8) -> u8 {
                 for i in 0..load.num() { load.byte() }
             }
             'F' => {
-                if whole || str.eq(name, "main") { syms.all[i].flags = syms.NEED }
+                // Or an interrupt calls it: see ku-tree.
+                if whole || str.eq(name, "main") || name.len != 0 && name[name.len - 1] == '.' { syms.all[i].flags = syms.NEED }
                 say.where = name
                 let start = load.here()
                 let b = fun.function()

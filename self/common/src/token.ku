@@ -174,7 +174,7 @@ pub const ATOMIC: u16 = 68      // a word only in front of `var` and {
 pub const INTERRUPT: u16 = 69   // a word only in front of `fn`
 pub const IRQ: u16 = 70         // names of those that the interrupt calls itself
 pub const FIRQ: u16 = 71
-// Of targets/multicomp/atomic.ku: the file, and what keeps the interrupts off.
+// Of targets/multicomp/atomic$.ku: the file, and what keeps the interrupts off.
 pub const GUARD: u16 = 72
 pub const OFF: u16 = 73
 // The variable that is there as long as an `atomic { }` is. No program can write this name.

@@ -53,6 +53,7 @@ fn address(w: u16) -> u16 {
 }
 fn too_much() -> ! { bad("the program needs too much memory") }
 var main_: u16 = 0xffff
+var calls: [2]u16 = [0xffff, 0xffff] // what an IRQ and a FIRQ call
 var gives: bool                 // it has a result
 var gets: bool                  // arguments
 fn record_all() -> u16 {
@@ -94,6 +95,7 @@ fn record_all() -> u16 {
                 r += 1
             }
             'L' => {}               // of ku-list
+            'I' => calls[usize(b & 1)] = a
             'M' => {
                 main_ = a
                 gives = b & 1 != 0
@@ -170,6 +172,8 @@ fn done(size: u16, last: u16, one: bool, wanted: bool) {
     } else if wanted { con.write("; too big for one file with kur") }
     con.write("\n")
 }
+let names: [2][]u8 = ["irq.", "firq."]
+var ints: [2]u8                 // the parts with these names, if they are needed
 fn main(args: [][]u8) -> u8 {
     if args.len < 3 {
         con.write("ku-link OUT PARTS [-] [-m KUR] [CODE] [-a]\n")
@@ -209,6 +213,7 @@ fn main(args: [][]u8) -> u8 {
     }
     let args_ = gets && fuzix()
     if args_ { parts.find("args") }
+    for (i, c) in calls.enumerate() { if c != 0xffff { ints[i] = parts.find(names[i]) } }
     // Where everything is: the code of functions, the parts, variables without a value.
     files.open(&mut files.code, name, 't')
     files.open(&mut files.refs, name, 'r')
@@ -234,14 +239,16 @@ fn main(args: [][]u8) -> u8 {
     let size = here - parts.org()
     if fuzix() { header(size) }
     let entry = address(main_)
+    for (i, c) in calls.enumerate() { if c != 0xffff { parts.made[i + 5] = address(c) } }
     var one = false
     if kur.len != 0 { one = os9.fits(kur, name, size, last) }
     files.create(name)
     if one { os9.begin(size) }
-    // What makes the arguments goes first.
-    parts.write(0, if args_ { parts.place[parts.find("args")] } else { entry })
+    // What makes the arguments goes first, or what lets interrupts come: for a FIRQ, and then for an IRQ.
+    let inner = if ints[0] != 0 { parts.place[ints[0]] } else { entry }
+    parts.write(0, if args_ { parts.place[parts.find("args")] } else if ints[1] != 0 { parts.place[ints[1]] } else { inner })
     functions()
-    for j in 1..parts.count { if parts.need[j] { parts.write(j, entry) } }
+    for j in 1..parts.count { if parts.need[j] { parts.write(j, if j == ints[1] { inner } else { entry }) } }
     ahead.write()
     for j in full..here { files.put(0) }
     if one { os9.end(name) }

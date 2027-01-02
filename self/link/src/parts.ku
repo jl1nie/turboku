@@ -22,7 +22,7 @@ pub var place: [PARTS]u16
 pub var need: [PARTS]bool
 pub var count: u8
 var ours: u8                    // from here on they are of the program
-pub var made: [5]u16            // where it begins, stops, where its variables begin and end, and 0
+pub var made: [7]u16            // where it begins, stops, where its variables begin and end, 0, and what an IRQ and a FIRQ call
 fn number(p: usize) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
 pub fn org() -> u16 { return number(1) }
 pub fn top() -> u16 { return number(3) }
