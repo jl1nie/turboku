@@ -835,7 +835,6 @@ impl<'a> Unfold<'a, '_, '_> {
             TEK::Bin(o @ (BinOp::Add | BinOp::Sub), a, n) => {
                 let (b, off) = self.base(a, w);
                 let x = self.val(n, None, false);
-                let x = self.int(x, false, 16);
                 let o = if *o == BinOp::Add { Op::Add } else { Op::Sub };
                 let x = match off {
                     None if o == Op::Add => x,
