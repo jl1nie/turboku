@@ -192,9 +192,11 @@ fn main() {
             std::fs::write(out, ku::irfile::write(&p, &["main".into()])).unwrap_or_else(|e| fail(&format!("{out}: {e}")))
         }
         // Everything that the compiler for FUZIX needs, in one folder.
+        ["kit", to] if target.is_some_and(|t| t.name == "netbsd") => ku::kit68(Path::new(to)).unwrap_or_else(|e| fail(&e)),
         ["kit", to] => ku::kit(Path::new(to)).unwrap_or_else(|e| fail(&e)),
         // What runs it under NitrOS-9 Level 2.
         ["os9", to] => ku::os9::write(Path::new(to)).unwrap_or_else(|e| fail(&e)),
+        ["parts", out] if target.is_some_and(|t| t.name == "netbsd") => std::fs::write(out, ku::m68k::parts::file()).unwrap_or_else(|e| fail(&format!("{out}: {e}"))),
         ["parts", out] => std::fs::write(out, ku::parts::file(&ku::parts::ours())).unwrap_or_else(|e| fail(&format!("{out}: {e}"))),
         _ => fail(USAGE),
     }

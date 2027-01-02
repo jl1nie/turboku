@@ -1,0 +1,5 @@
+name = "ku-code"
+target = "fuzix"
+
+[deps]
+common = "../common"

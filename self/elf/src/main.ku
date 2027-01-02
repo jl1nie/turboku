@@ -1,0 +1,460 @@
+// The last stage for a 68030 or 68040: from the code of all functions to a program for NetBSD.
+//
+//     ku-elf CODE OUT PARTS [-]
+//
+// CODE is what ku-code has written. Only what the start of the program leads to goes into OUT. PARTS has what
+// is written in assembly (src/m68k/parts.rs says how). With - the files of the other stages, OUT.j, OUT.k,
+// OUT.k0 and OUT.k1, go as well.
+//
+// This one only runs where there is enough memory: both files are in it at once.
+use con
+use os
+use say
+use str
+
+fn lacks(t: []u8, name: []u8) -> ! {
+    con.write(t)
+    say.bad(name)
+}
+// ---- the memory ----
+var rest: []mut u8
+fn some(n: usize) -> []mut u8 from static {
+    let k = n + 3 & ~3
+    if k > rest.len { say.bad("out of memory") }
+    let p = (&rest[0]) as usize
+    unsafe {
+        rest = &mut ((p + k) as *u8)[0..rest.len - k]
+        return &mut (p as *u8)[0..n]
+    }
+}
+// Zeros at first.
+fn numbers(n: usize) -> []mut usize from static {
+    let p = some((n + 1) * sizeof(usize))
+    for x in &mut p { x.* = 0 }
+    return unsafe { &mut ((&p[0]) as *usize)[0..n] }
+}
+// A file goes to the start of what is free; gives how long it is.
+fn read(name: []u8) -> usize {
+    let Ok(f) = os.open(name, os.READ) else {
+        lacks("this file is not there: ", name)
+    }
+    var n: usize = 0
+    while let Ok(k) = os.read(&f, &mut rest[n..]) {
+        if k == 0 { break }
+        n += k
+    }
+    some(n)
+    return n
+}
+
+// ---- reading what is there ----
+var input: []mut u8            // both files
+var behind: usize               // where the second one begins
+var at: usize
+fn byte() -> u8 {
+    if at == input.len { say.bad("a file is damaged") }
+    at += 1
+    return input[at - 1]
+}
+fn word() -> usize {
+    let h = usize(byte())
+    return h << 8 | usize(byte())
+}
+fn long() -> usize {
+    let h = word()
+    return h << 15 << 1 | word()
+}
+fn num() -> usize {
+    let h = usize(byte())
+    return if h < 128 { h } else { (h & 127) << 8 | usize(byte()) }
+}
+fn text() -> []u8 from static {
+    let n = num()
+    at += n
+    return input[at - n..at]
+}
+
+// ---- pieces ----
+// Each is a function, a routine, a text or a variable, with a number. First those of CODE, as they are there,
+// then those of PARTS, and last END.
+const NONE: u8 = 0
+const TEXT: u8 = 1              // code
+const CONST: u8 = 2             // what nobody writes to
+const DATA: u8 = 3
+const ZERO: u8 = 4              // a variable that is 0 at the start
+const ALIAS: u8 = 5             // the piece of PARTS that has this name
+struct Piece { sect: u8, needed: bool, parts: bool, name: []u8, from: usize, size: usize, place: usize }
+var pieces: []mut Piece
+var first: usize                // the number of the first one of PARTS
+var many: usize                 // of all
+fn begins() -> []u8 { return match start { 0 => "start.0", 1 => "start.1", 2 => "start.2", _ => "start.3" } }
+var main_: usize = 0
+var start: u8 = 255             // which start the program needs: 1 when main gives something, 2 when it gets arguments
+fn room_for_pieces(n: usize) {
+    let p = some(n * sizeof(Piece))
+    for x in &mut p { x.* = 0 }
+    pieces = unsafe { &mut ((&p[0]) as *Piece)[0..n] }
+}
+fn called(name: []u8) -> usize {
+    for i in first..many { if str.eq(pieces[i].name, name) { return i } }
+    lacks("the file with the routines does not have ", name)
+}
+// What the address at a place of a piece of code is that of.
+fn whose(p: bool) -> usize {
+    if p {
+        let t = text()
+        return if str.eq(t, "main") { main_ } else { called(t) }
+    }
+    if byte() != 0 { return called(text()) }
+    return num()
+}
+fn survey() {
+    at = 2
+    let n = word()
+    first = n + 1
+    at = behind
+    let k = num()
+    many = first + k + 1
+    room_for_pieces(many)
+    for i in first..many - 1 {
+        let name = text()
+        let size = long()
+        pieces[i] = Piece(TEXT, false, true, name, at, size, 0)
+        at += size
+        for j in 0..num() {
+            long()
+            text()
+        }
+    }
+    pieces[many - 1] = Piece(NONE, true, true, "_end", 0, 0, 0)
+    at = 4
+    loop {
+        let what = byte()
+        if what == 0 { return }
+        let i = num()
+        if what == 'S' {
+            let t = text()
+            pieces[i] = Piece(CONST, false, false, "", at - t.len, t.len + 1, 0)
+            continue
+        }
+        let name = text()
+        let p = &mut pieces[i]
+        p.name = name
+        match what {
+            'F' => {
+                p.sect = TEXT
+                p.size = long()
+                p.from = at
+                at += p.size
+                for j in 0..num() {
+                    long()
+                    if byte() != 0 { text() } else { num() }
+                }
+            }
+            'M' => {
+                main_ = i
+                start = byte()
+            }
+            'G' => {
+                p.sect = ZERO
+                p.size = word()
+            }
+            'D' => {
+                p.sect = DATA
+                p.size = word()
+                p.from = at
+                loop {
+                    let c = byte()
+                    if c == 0 { break }
+                    if c >= 254 { num() } else { at += usize(c) }
+                }
+            }
+            'X' => p.sect = ALIAS
+            _ => say.bad("the file with the code is damaged")
+        }
+    }
+}
+// What has to be there leads to more.
+fn want(i: usize) -> bool {
+    let p = &mut pieces[i]
+    if p.needed { return false }
+    p.needed = true
+    return true
+}
+var todo: []mut usize
+var open: usize
+fn leads(i: usize) {
+    if want(i) {
+        todo[open] = i
+        open += 1
+    }
+}
+fn reach() {
+    todo = numbers(many)
+    open = 0
+    leads(called(begins()))
+    while open != 0 {
+        open -= 1
+        let i = todo[open]
+        let (sect, apart) = (pieces[i].sect, pieces[i].parts)
+        at = pieces[i].from
+        match sect {
+            TEXT => {
+                at += pieces[i].size
+                for j in 0..num() {
+                    long()
+                    leads(whose(apart))
+                }
+            }
+            DATA => loop {
+                let c = byte()
+                if c == 0 { break }
+                if c >= 254 { leads(num()) } else { at += usize(c) }
+            }
+            ALIAS => leads(called(pieces[i].name))
+            NONE => if i != many - 1 { say.bad("something is mentioned that is not there") }
+            _ => {}
+        }
+    }
+}
+
+// ---- where all lies ----
+// Where NetBSD puts programs, and how far the variables are from the code at least.
+const BASE: usize = 0x2000
+const HEAD: usize = 172         // the heads of the file, and a note that it is for NetBSD
+struct Section { at: usize, place: usize, size: usize }
+var sections: [5]Section
+fn up(n: usize) -> usize { return n + 3 & ~3 }
+fn lay() {
+    var to: usize = HEAD
+    var place = BASE + HEAD
+    for s in 1..5 {
+        to = up(to)
+        place = up(place)
+        // The variables are on a page that can be written to, as far in it as they are in the file.
+        if s == 3 { place = (place + 0x1fff & ~0x1fff) + (to & 0x1fff) }
+        let begin = place
+        for p in &mut pieces {
+            if !p.needed || p.sect != u8(s) { continue }
+            place = up(place)
+            p.place = place
+            place += p.size
+        }
+        sections[s] = Section(to, begin, place - begin)
+        if s != 4 { to += place - begin }
+    }
+    pieces[many - 1].place = place
+}
+fn address(i: usize) -> usize {
+    if pieces[i].sect == ALIAS { return pieces[called(pieces[i].name)].place }
+    return pieces[i].place
+}
+
+// ---- the program ----
+var file: Option<os.File>
+var buffer: [4096]u8
+var full: usize
+var gone: usize                 // bytes that are in the file, with those in the buffer
+fn send() {
+    var s: []u8 = buffer[..full]
+    while s.len != 0 {
+        let Some(f) = os.at(&file) else { return }
+        let Ok(n) = os.write(f, s) else { say.bad("the program cannot be written") }
+        s = s[n..]
+    }
+    full = 0
+}
+fn put(x: u8) {
+    if full == 4096 { send() }
+    buffer[full] = x
+    full += 1
+    gone += 1
+}
+fn puts(s: []u8) { for c in s { put(c) } }
+fn two(x: usize) {
+    put(u8(x >> 8))
+    put(u8(x))
+}
+fn four(x: usize) {
+    two(x >> 15 >> 1)
+    two(x)
+}
+fn upto(n: usize) { while gone < n { put(0) } }
+fn segment(kind: usize, from: usize, place: usize, size: usize, all: usize, flags: usize, align: usize) {
+    four(kind)
+    four(from)
+    four(place)
+    four(place)
+    four(size)
+    four(all)
+    four(flags)
+    four(align)
+}
+// Each section has a name, which is in the list at the end.
+let all_names: []u8 = "\0.note.netbsd.ident\0.text\0.rodata\0.data\0.bss\0.symtab\0.strtab\0.shstrtab\0"
+fn section(name: []u8, kind: usize, flags: usize, place: usize, from: usize, size: usize, link: usize, info: usize, align: usize, each: usize) {
+    var n: usize = 0
+    while !str.starts(all_names[n..], name) || all_names[n + name.len] != 0 || n != 0 && all_names[n - 1] != 0 { n += 1 }
+    four(n)
+    four(kind)
+    four(flags)
+    four(place)
+    four(from)
+    four(size)
+    four(link)
+    four(info)
+    four(align)
+    four(each)
+}
+fn write(name: []u8) {
+    let Ok(f) = os.creat(name) else {
+        lacks("this file cannot be made: ", name)
+    }
+    file = Some(f)
+    let (t, c, d, z) = (&sections[1], &sections[2], &sections[3], &sections[4])
+    let end = c.at + c.size
+    // How much the symbols take is known before they come.
+    var symbols: usize = 1
+    var letters: usize = 1
+    for p in &pieces {
+        if p.needed && p.name.len != 0 && p.sect != ALIAS && p.sect != NONE {
+            symbols += 1
+            letters += p.name.len + 1
+        }
+    }
+    let table = up(d.at + d.size)
+    let strings = table + symbols * 16
+    let names = strings + letters
+    let heads = up(names + all_names.len)
+    puts("\x7fELF\x01\x02\x01\0\0\0\0\0\0\0\0\0")
+    two(2)
+    two(4)
+    four(1)
+    four(pieces[called(begins())].place)
+    four(52)
+    four(heads)
+    four(0)
+    two(52)
+    two(32)
+    two(3)
+    two(40)
+    two(9)
+    two(8)
+    segment(1, 0, BASE, end, end, 5, 0x2000)
+    segment(1, d.at, d.place, d.size, z.place + z.size - d.place, 6, 0x2000)
+    segment(4, 148, BASE + 148, 24, 24, 4, 4)
+    four(7)
+    four(4)
+    four(1)
+    puts("NetBSD\0\0")
+    four(199905)
+    for s in 1..4 {
+        upto(sections[s].at)
+        for i in 0..many {
+            let p = &pieces[i]
+            if !p.needed || p.sect != u8(s) { continue }
+            upto(up(gone))
+            piece(p)
+        }
+    }
+    upto(table)
+    four(0)
+    four(0)
+    four(0)
+    four(0)
+    var n: usize = 1
+    for p in &pieces {
+        if p.needed && p.name.len != 0 && p.sect != ALIAS && p.sect != NONE {
+            four(n)
+            four(p.place)
+            four(p.size)
+            put(if p.sect == TEXT { 2 } else { 1 })
+            put(0)
+            two(usize(p.sect) + 1)
+            n += p.name.len + 1
+        }
+    }
+    put(0)
+    for p in &pieces {
+        if p.needed && p.name.len != 0 && p.sect != ALIAS && p.sect != NONE {
+            puts(p.name)
+            put(0)
+        }
+    }
+    puts(all_names)
+    upto(heads)
+    for i in 0..10 { four(0) }
+    section(".note.netbsd.ident", 7, 2, BASE + 148, 148, 24, 0, 0, 4, 0)
+    section(".text", 1, 6, t.place, t.at, t.size, 0, 0, 4, 0)
+    section(".rodata", 1, 2, c.place, c.at, c.size, 0, 0, 4, 0)
+    section(".data", 1, 3, d.place, d.at, d.size, 0, 0, 4, 0)
+    section(".bss", 8, 3, z.place, d.at + d.size, z.size, 0, 0, 4, 0)
+    section(".symtab", 2, 0, 0, table, symbols * 16, 7, symbols, 4, 16)
+    section(".strtab", 3, 0, 0, strings, letters, 0, 0, 1, 0)
+    section(".shstrtab", 3, 0, 0, names, all_names.len, 0, 0, 1, 0)
+    send()
+    file = None
+    let _ = os.chmod(name, 0x1ed)
+}
+fn piece(p: &Piece) {
+    at = p.from
+    match p.sect {
+        TEXT => {
+            at += p.size
+            for j in 0..num() {
+                let a = p.from + long()
+                let x = address(whose(p.parts))
+                let here = at
+                at = a
+                let y = long() + x
+                input[a] = u8(y >> 15 >> 9)
+                input[a + 1] = u8(y >> 15 >> 1)
+                input[a + 2] = u8(y >> 8)
+                input[a + 3] = u8(y)
+                at = here
+            }
+            puts(input[p.from..p.from + p.size])
+        }
+        CONST => {
+            puts(input[at..at + p.size - 1])
+            put(0)
+        }
+        _ => loop {
+            let c = byte()
+            if c == 0 { break }
+            if c >= 254 { four(address(num())) } else {
+                puts(input[at..at + usize(c)])
+                at += usize(c)
+            }
+        }
+    }
+}
+// The files of the other stages are no longer needed.
+fn clean(out: []u8) {
+    var name: [100]u8
+    if out.len > 96 { return }
+    for i in 0..out.len { name[i] = out[i] }
+    for i in 0..4 {
+        let e = match i { 0 => ".j", 1 => ".k", 2 => ".k0", _ => ".k1" }
+        for (j, c) in e.enumerate() { name[out.len + j] = c }
+        let _ = os.unlink(name[..out.len + e.len])
+    }
+}
+fn main(args: [][]u8) -> u8 {
+    if args.len < 4 {
+        con.write("ku-elf CODE OUT PARTS [-]\n")
+        return 1
+    }
+    rest = os.memory(0)
+    let begin = (&rest[0]) as usize
+    behind = up(read(args[1]))
+    let n = behind + read(args[3])
+    input = unsafe { &mut (begin as *u8)[0..n] }
+    survey()
+    if start == 255 { say.bad("there is no fn main") }
+    reach()
+    lay()
+    write(args[2])
+    if args.len > 4 && str.eq(args[4], "-") { clean(args[2]) }
+    return 0
+}

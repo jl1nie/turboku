@@ -1,0 +1,123 @@
+// Types, as far as this stage needs them: how a value travels, and its size. Where `moves` looks, it
+// is as in the stage for the 6809.
+use lend
+use say
+use mem
+
+pub const VOID: u8 = 0
+pub const BOOL: u8 = 1
+pub const U8: u8 = 2
+pub const I8: u8 = 3
+pub const U16: u8 = 4
+pub const I16: u8 = 5
+pub const U32: u8 = 6
+pub const I32: u8 = 7
+pub const PTR: u8 = 8           // an address, also of a function
+pub const SLICE: u8 = 9         // an address, and a number behind it
+pub const CLO: u8 = 10          // two addresses: of a function, and of outer variables
+pub const MEMORY: u8 = 11       // from here on: a place in memory
+// Of those: how large they are, whether they begin at an even address, and where the list begins of what
+// the variants of a small enum have, or 0.
+const TYPES: u8 = 110
+struct Kept { size: u16, even: bool, kinds: u16 }
+var all: [TYPES]Kept
+var types: u8
+// What variants have: 0, or the type of a number, or PTR. Behind the last one is END.
+var lists: [400]u8
+var used: u16
+pub const END: u8 = 255
+pub fn start() {
+    types = 0
+    used = 1
+    kinds = 0
+    solos = 0
+}
+// Types whose values have an owner, while `moves` is at work: a number from 128 on for each,
+// what they are without that, and what is in them.
+pub struct Shape { kind: u8, ty: u8, n: u16, size: u16, parts: Option<Shared<Part>>, next: Option<Shared<Shape>> } new unsafe lend.take
+pub struct Part { next: Option<Shared<Part>>, off: u16, ty: u8 } new unsafe lend.take
+pub const OWN: u8 = 1           // the function n drops it and gives a ty
+pub const ARR: u8 = 9           // n of ty, each with that size
+pub const TUPLE: u8 = 11        // comes as a STRUCT
+pub const STRUCT: u8 = 12
+pub const ENUM: u8 = 13         // the variants are the next ones, with their parts; their kind is 1 while one may be there, see moves.ku
+pub var real: [32]u8
+pub var shape: [32]Option<Shared<Shape>>
+pub var kinds: u8
+// Behind those: slices to write through, and what has one in it and no owner. They move as well, but
+// nothing has to be dropped. Only what they are without that is known of them.
+const SOLO: u8 = 192
+var solo: [16]u8
+var solos: u8
+pub fn moves(t: u8) -> bool { return t >= 128 }
+pub fn has_owner(t: u8) -> bool { return t >= 128 && t < SOLO }
+pub fn as_solo(t: u8) -> u8 {
+    var i: u8 = 0
+    while i != solos && solo[i] != t { i += 1 }
+    if i == solos {
+        if i == 16 { say.bad("too many types") }
+        solo[i] = t
+        solos += 1
+    }
+    return SOLO + i
+}
+// What is in it, if that has an owner.
+pub fn shape_of(t: u8) -> Option<Shared<Shape>> {
+    if !has_owner(t) { return None }
+    return shape[t - 128]
+}
+pub fn plain(t: u8) -> u8 {
+    if t < 128 { return t }
+    return if t >= SOLO { solo[t - SOLO] } else { real[t - 128] }
+}
+fn kept(size: u16, even_: bool, kinds_: u16) -> u8 {
+    for i in 0..types { if all[i].size == size && all[i].even == even_ && all[i].kinds == kinds_ { return MEMORY + i } }
+    if types == TYPES { say.bad("too many types") }
+    all[types] = Kept(size, even_, kinds_)
+    types += 1
+    return MEMORY + types - 1
+}
+pub fn memory(size: u16, even_: bool) -> u8 { return kept(size, even_, 0) }
+// One whose variants have at most a number or an address; `next` gives what, one by one.
+pub fn small(next: fn() -> u8) -> u8 {
+    let from = used
+    var large: u16 = 1
+    loop {
+        if used == lists.len { say.bad("too many types") }
+        let k = next()
+        lists[used] = k
+        used += 1
+        if k == END { break }
+        if k != VOID { large = max(large, place(k) + size(k)) }
+    }
+    // The same one may be there.
+    var at: u16 = 1
+    while at != from {
+        var i: u16 = 0
+        while at + i != from && lists[at + i] == lists[from + i] && lists[at + i] != END { i += 1 }
+        if lists[at + i] == END && lists[from + i] == END {
+            used = from
+            break
+        }
+        while lists[at] != END { at += 1 }
+        at += 1
+    }
+    return kept(large, large != 1 && large != 2, at)
+}
+// Where the list of a small enum begins; 0 for what is none.
+pub fn variants(t: u8) -> u16 { return if t < MEMORY { 0 } else { all[t - MEMORY].kinds } }
+// What a variant has that is known by its place in the list.
+pub fn has(at: u16) -> u8 { return lists[at] }
+// Where the value of a variant is: right behind the tag if it has one byte.
+pub fn place(k: u8) -> u16 { return 1 + u16(k >= U16) }
+// How many bytes in a register; 0: in none, or more than one.
+let widths: [11]u8 = [0, 1, 1, 1, 2, 2, 4, 4, 4, 0, 0]
+pub fn width(t: u8) -> u8 { return if t >= MEMORY { 0 } else { widths[t] } }
+pub fn size(t: u8) -> u16 {
+    if t >= MEMORY { return all[t - MEMORY].size }
+    if t == SLICE || t == CLO { return 8 }
+    return u16(widths[t])
+}
+// Where one of these may begin, from `off` on.
+pub fn fits(off: u16, t: u8) -> u16 { return off + u16(off & 1 != 0 && if t >= MEMORY { all[t - MEMORY].even } else { t >= U16 }) }
+pub fn signed(t: u8) -> bool { return t == I8 || t == I16 || t == I32 }

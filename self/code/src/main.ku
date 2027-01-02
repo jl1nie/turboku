@@ -1,0 +1,469 @@
+// From trees with types to the instructions of a 68030 or 68040: ku-code IN OUT [-R]
+//
+// Up to the code it goes as in ku-lower, whose files read `moves` and `check` are.
+use lend
+use con
+use mem
+use next
+use say
+use str
+use oops
+use load
+use lines
+use save
+use sy
+use fr
+use code
+use check
+use moves
+use room
+
+// ---- the trees ----
+var views: bool                 // there is a slice in the last type
+fn type() -> u8 {
+    let t = load.byte()
+    // The address of a function is told from a number.
+    if t == sy.U32 | 64 { return sy.PTR }
+    var ty = t & 15
+    if ty > 11 { ty = sy.PTR }
+    let v = ty == sy.SLICE || (ty == 11 || t & 15 == sy.PTR) && t & 64 != 0
+    let slice = ty == sy.SLICE
+    if slice && t & 32 != 0 && t & 64 == 0 { ty = sy.CLO }
+    if t & 15 == 10 { ty = sy.small(load.byte) }
+    if t & 15 == 11 {
+        let high = load.word()
+        ty = sy.memory(load.word(), high & 0x8000 == 0)
+    }
+    views = v
+    if fr.marks && v && t & 224 == (if slice { 64 } else { 96 }) && ty != sy.PTR { return sy.as_solo(ty) }
+    if t < 128 || ty == sy.PTR { return ty }
+    // One with an owner has a number, and is told once.
+    let i = load.byte()
+    if i == sy.kinds {
+        mem.deep()
+        sy.kinds += 1
+        sy.real[i] = ty
+        sy.shape[i] = Some(shape())
+        views = v
+    }
+    return i + 128
+}
+fn shape() -> Shared<sy.Shape> {
+    let s = new_shape(load.byte())
+    match s.kind {
+        sy.STRUCT => {
+            let k = load.byte()
+            if k != 0 {
+                s.kind = sy.OWN
+                s.n = load.num()
+                // What goes with a mark was of interest before.
+                if k == 2 { load.num() }
+                s.ty = type()
+            }
+            s.parts = parts()
+        }
+        sy.TUPLE => {
+            s.n = load.num()
+            s.parts = parts()
+        }
+        sy.ENUM => {
+            var last = s
+            while load.byte() != 0 {
+                let v = new_shape(0)
+                v.parts = parts()
+                last.next = Some(v)
+                last = v
+            }
+        }
+        _ => {
+            s.n = load.num()
+            s.size = load.num()
+            s.ty = type()
+        }
+    }
+    return s
+}
+fn new_shape(kind: u8) -> Shared<sy.Shape> { return new sy.Shape(kind, 0, 0, 0, None, None) }
+fn parts() -> Option<Shared<sy.Part>> {
+    var first: Option<Shared<sy.Part>> = None
+    var last = first
+    while load.byte() != 0 {
+        let off = load.num()
+        let p = Some(new sy.Part(None, off, type()))
+        if let Some(l) = last { l.next = p } else { first = p }
+        last = p
+    }
+    return first
+}
+var table: []mut Shared<fr.Var>
+fn items() -> Option<Shared<fr.Item>> {
+    var first: Option<Shared<fr.Item>> = None
+    var last = first
+    for i in 0..load.num() {
+        let e = Some(fr.item(some(), None))
+        if let Some(l) = last { l.next = e } else { first = e }
+        last = e
+    }
+    return first
+}
+fn some() -> Shared<fr.Node> {
+    mem.deep()
+    return ex(load.byte())
+}
+fn mark() -> u16 {
+    if fr.marks { return load.num() }
+    return 0
+}
+fn place(op: u8, ty: u8) -> Shared<fr.Node> {
+    if op == fr.DEREF {
+        let off = load.word()
+        let m = mark()
+        return new fr.Node.Deref(ty, some(), off, m)
+    }
+    let k = load.num()
+    let off = load.num()
+    if op == fr.LOCAL {
+        if fr.marks { return fr.in_(table[k], off, ty, load.num()) }
+        return fr.part(fr.use_of(table[k]), off, ty)
+    }
+    return new fr.Node.Glob(ty, k, off)
+}
+var unchecked: bool              // nobody wants to know of an index outside
+fn ex(what: u8) -> Shared<fr.Node> {
+    var op = what
+    // Which field of a struct it is.
+    if op & 64 != 0 {
+        op &= 63
+        load.byte()
+    }
+    if op == fr.USED {
+        let v = load.byte()
+        let e = some()
+        return new fr.Node.Used(e.ty, e, v)
+    }
+    let ty = type()
+    match op {
+        fr.CONST | fr.END => return constant(op, ty)
+        fr.LOCAL | fr.GLOB | fr.FIXED | fr.DEREF => return place(op, ty)
+        fr.STR => return string(ty)
+        fr.CALL | fr.CALLO | fr.CALLV => return call(op, ty)
+        fr.MAKE => {
+            let tag = load.num()
+            return new fr.Node.Make(ty, tag, items())
+        }
+        fr.DO => {
+            let l = block()
+            return new fr.Node.Do(ty, l, some())
+        }
+        fr.ELEM => {
+            let by = load.num()
+            let many = load.num()
+            let a = some()
+            return new fr.Node.Elem(ty, a, some(), by, many)
+        }
+        fr.ADDR => {
+            var gives = false
+            if fr.marks { gives = load.byte() != 0 }
+            return new fr.Node.Addr(ty, some(), gives)
+        }
+        _ => {}
+    }
+    let a = some()
+    if op < fr.LAND && op != fr.PAIR { return fr.un(op, ty, a) }
+    let c = some()
+    if op == fr.PAIR { return new fr.Node.Pair(ty, a, c) }
+    if op < fr.CHECK { return fr.node(op, ty, a, c) }
+    if unchecked { return a }
+    return new fr.Node.Check(ty, a, c, op == fr.UPTO, false)
+}
+fn constant(op: u8, ty: u8) -> Shared<fr.Node> {
+    var high: u16 = 0
+    if sy.width(ty) == 4 { high = load.word() }
+    let v = load.word()
+    return new fr.Node.Const(ty, v, high, op == fr.END)
+}
+// The text itself is for the file at once.
+fn string(ty: u8) -> Shared<fr.Node> {
+    let k = load.num()
+    let kept = mem.kept()
+    let t = load.text()
+    save.byte('S')
+    save.num(k)
+    save.text(t)
+    return new fr.Node.Str(ty, k)
+}
+fn call(op: u8, ty: u8) -> Shared<fr.Node> {
+    let v = views
+    var what = code.VALUE
+    if op != fr.CALLV {
+        what = load.num()
+        if v { load.byte() }
+    }
+    let args = items()
+    return new fr.Node.Call(ty, fr.Call(what, args, None))
+}
+fn maybe() -> Option<Shared<fr.Node>> {
+    let op = load.byte()
+    if op == 0 { return None }
+    return Some(ex(op))
+}
+var left: bool                  // there was a break for the loop at hand
+fn block() -> Option<Shared<fr.St>> {
+    mem.deep()
+    var first: Option<Shared<fr.St>> = None
+    var last = first
+    loop {
+        let op = load.byte()
+        if op == 0 { return first }
+        if op == fr.SCOPE {
+            for i in 0..3 { load.num() }
+            continue
+        }
+        if op == fr.LINE { lines.next() }
+        if op == fr.LINE && !fr.marks { continue }
+        let s = Some(stmt(op))
+        if let Some(l) = last { l.next = s } else { first = s }
+        last = s
+    }
+    return None
+}
+fn flag() -> u8 {
+    if fr.marks { return load.byte() }
+    return 0
+}
+fn turns(until: bool) -> Shared<fr.St> {
+    var how = flag()
+    let a = maybe()
+    var from: u16 = 0
+    if until && a != None { from = load.word() }
+    let was = left
+    left = false
+    let body = block()
+    let step = block()
+    if left && a == None { how |= 2 }
+    left = was
+    return new fr.St.Loop(None, fr.Loop(a, body, step, until, how, from))
+}
+fn cases() -> Shared<fr.St> {
+    let e = some()
+    var first: Option<Shared<fr.Arm>> = None
+    var last = first
+    while load.byte() != 0 {
+        let keys = items()
+        let a = Some(new fr.Arm(None, keys, block()))
+        if let Some(l) = last { l.next = a } else { first = a }
+        last = a
+    }
+    return new fr.St.Match(None, e, first)
+}
+fn stmt(op: u8) -> Shared<fr.St> {
+    match op {
+        fr.SET | fr.INIT => {
+            let stays = flag() != 0
+            let a = some()
+            return new fr.St.Set(None, fr.Set(a, some(), op == fr.INIT, stays))
+        }
+        fr.EXPR => return new fr.St.Expr(None, some())
+        fr.PANIC => return new fr.St.Panic(None, some())
+        fr.RETURN => {
+            // 1 when its value is worked out behind all that is dropped.
+            let late = flag() != 0
+            return new fr.St.Return(None, maybe(), late)
+        }
+        fr.IF => {
+            let whole = flag() != 0
+            let a = maybe()
+            let then = block()
+            return new fr.St.If(None, fr.If(a, then, block(), whole))
+        }
+        fr.LOOP | fr.UNTIL => return turns(op == fr.UNTIL)
+        fr.MATCH => return cases()
+        fr.LINE => return new fr.St.Line(None, lines.line)
+        fr.BREAK => {
+            left = true
+            return new fr.St.Break(None)
+        }
+        fr.CONTINUE => return new fr.St.Continue(None)
+        fr.NEVER => return new fr.St.Never(None)
+        fr.FAIL => return new fr.St.Fail(None)
+        _ => return new fr.St.Owner(None, load.byte(), op)
+    }
+}
+
+fn read(f: Shared<fr.Fun>) {
+    fr.start()
+    fr.ret = type()
+    f.ret = fr.ret
+    if views { load.byte() }
+    lines.name = f.name
+    lines.named()
+    f.first = load.word()
+    lines.begin(f.first)
+    f.line = load.word()
+    let n = load.num()
+    table = room.vars(n)
+    for i in 0..n {
+        let ty = type()
+        let m = load.byte()
+        let v = fr.declare(m & 128 != 0, ty, m & 63)
+        if m & 64 != 0 { fr.result = Some(v) }
+        if m & fr.VRANGE != 0 {
+            v.lo = load.word()
+            v.hi = load.word()
+        }
+        if m & 128 != 0 { load.num() }
+        table[i] = v
+    }
+    loop {
+        let m = load.byte()
+        if m == 0 { break }
+        type()
+        load.num()
+        if m & 128 != 0 { load.num() }
+    }
+    f.body = block()
+    f.all = fr.all
+    f.result = fr.result
+}
+// A name of the function at hand. What is kept for longer lies low.
+fn text() -> []u8 from static {
+    let kept = mem.kept()
+    let t = load.text()
+    let to = mem.some(t.len)
+    for (i, c) in t.enumerate() { to[i] = c }
+    return to
+}
+fn write(f: Shared<fr.Fun>) {
+    say.where = f.name
+    fr.go_on(f.all)
+    fr.ret = f.ret
+    fr.result = f.result
+    check.line = f.line
+    if str.eq(f.name, "main") {
+        // The start of the program has to know: 1 when it gives something, 2 when it gets the arguments.
+        heading('M', f.number, f.name)
+        save.byte(u8(f.ret != sy.VOID) | if fr.vars(f.all).any(|v| v.flags & fr.VPARAM != 0) { 2 } else { 0 })
+    }
+    heading('F', f.number, f.name)
+    code.function(f.body)
+}
+// A function and its closures, with values that have an owner.
+fn group() {
+    let many = load.num()
+    fr.marks = true
+    var first: Option<Shared<fr.Fun>> = None
+    var last = first
+    for i in 0..many + 1 {
+        let letter = load.byte()
+        let number = load.num()
+        let f = new fr.Fun(None, number, text(), 0, 0, 0, None, None, None)
+        read(f)
+        if let Some(l) = last { l.next = Some(f) } else {
+            moves.start()
+            first = Some(f)
+        }
+        last = Some(f)
+        loop {
+            let v = load.byte()
+            if v == 0 { break }
+            let param = load.byte() != 0
+            check.called = text()
+            moves.keeps(v, param, some(), f)
+        }
+    }
+    let Some(all) = first else { return }
+    let good = moves.look(all)
+    fr.marks = false
+    if !good { return }
+    for f in first.follow(|f| f.next) {
+        mem.again()
+        write(f)
+    }
+}
+fn heading(k: u8, number: u16, name: []u8) {
+    save.byte(k)
+    save.num(number)
+    save.text(name)
+}
+// Whether word k is a - and that letter.
+fn says(args: [][]u8, k: u16, c: u8) -> bool {
+    if usize(k) >= args.len { return false }
+    let a = args[k]
+    return a.len > 1 && a[1] == c
+}
+fn main(args: [][]u8) -> u8 {
+    if args.len < 3 {
+        con.write("ku-code IN OUT [-R]\n")
+        return 1
+    }
+    // The next stage begins behind a `--`.
+    var k: u16 = 3
+    if says(args, k, 'R') {
+        unchecked = true
+        k += 1
+    }
+    mem.start(4826, 320)
+    oops.me = args[0]
+    oops.out = args[2]
+    load.open(args[1])
+    load.word()
+    save.open(args[2], load.word())
+    lines.start()
+    while record() {}
+    save.wanted(true)
+    save.close()
+    load.close()
+    if oops.count != 0 { oops.finish() }
+    if next.at(args, usize(k)) { next.go(args, usize(k)) }
+    con.putn(u16(mem.least))
+    con.write(" bytes of the third stage were free\n")
+    return 0
+}
+// One of the file: a function, a variable, a text.
+fn record() -> bool {
+    let k = load.byte()
+    if k == 0 { return false }
+    let nodes = mem.mark()
+    lend.begins()
+    sy.start()
+    if k == 'O' {
+        group()
+        say.where = ""
+        return true
+    }
+    let number = load.num()
+    let name = text()
+    if k == 'N' {
+        // Nobody uses what comes: it is read for its mistakes.
+        save.wanted(false)
+        return true
+    }
+    if k != 'F' && k != 'U' && k != 'L' && k != 'V' { heading(k, number, name) }
+    say.where = name
+    match k {
+        'G' => save.word(load.word())
+        'D' => {
+            save.word(load.word())
+            loop {
+                // 254: the same, of a function.
+                let c = load.byte()
+                save.byte(c)
+                if c == 0 { break }
+                if c >= 254 { save.num(load.num()) } else { for i in 0..c { save.byte(load.byte()) } }
+            }
+        }
+        'X' => {
+            // How values go to it is the same for all.
+            load.byte()
+            for i in 0..load.byte() { load.byte() }
+        }
+        'F' | 'U' | 'L' | 'V' => {
+            let f = new fr.Fun(None, number, name, 0, 0, 0, None, None, None)
+            read(f)
+            write(f)
+        }
+        _ => {}
+    }
+    say.where = ""
+    return true
+}

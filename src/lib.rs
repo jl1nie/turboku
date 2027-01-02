@@ -166,6 +166,26 @@ pub fn compile_for(src: &str, opt: &codegen::Options, t: &'static project::Targe
 pub fn debug() -> Result<Vec<u8>, String> {
     Ok(text::assemble(&text::parse(include_str!("../targets/fuzix/debug.s"), "debug")?, 0, &Default::default())?.code)
 }
+/// The compiler written in ku for NetBSD/m68k: the same, with the stages that make its programs.
+pub fn kit68(to: &std::path::Path) -> Result<(), String> {
+    let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let bad = |e: std::io::Error| e.to_string();
+    std::fs::create_dir_all(to.join("lib")).map_err(bad)?;
+    let t = project::target("netbsd")?;
+    for (d, n) in [("ku", "ku"), ("lex", "ku-lex"), ("decl", "ku-decl"), ("parse", "ku-parse"), ("tree", "ku-tree"), ("borrow", "ku-borrow"), ("code", "ku-code"), ("elf", "ku-elf")] {
+        let p = project::Project::open_for(&home.join("self").join(d), Some(t))?;
+        std::fs::write(to.join(n), p.made(&codegen::Options::default())?.bytes()).map_err(bad)?
+    }
+    for d in ["self/lib", "targets/netbsd", "lib"] {
+        for e in std::fs::read_dir(home.join(d)).map_err(bad)? {
+            let p = e.map_err(bad)?.path();
+            if p.extension().is_some_and(|e| e == "ku") {
+                std::fs::copy(&p, to.join("lib").join(p.file_name().unwrap())).map_err(bad)?;
+            }
+        }
+    }
+    std::fs::write(to.join("parts"), m68k::parts::file()).map_err(bad)
+}
 /// The compiler written in ku for FUZIX: `ku`, its stages, the routines in assembly and the
 /// files that every program can use, in one folder.
 pub fn kit(to: &std::path::Path) -> Result<(), String> {

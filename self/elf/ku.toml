@@ -1,0 +1,5 @@
+name = "ku-elf"
+target = "fuzix"
+
+[deps]
+common = "../common"

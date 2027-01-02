@@ -1,0 +1,363 @@
+// The instructions of the 68020 to 68040, as bytes. Only those that all of them do in hardware.
+use mem
+use save
+
+// ---- operands ----
+pub const B: u8 = 0             // sizes
+pub const W: u8 = 1
+pub const L: u8 = 2
+pub const D: u8 = 0             // modes: a register
+pub const A: u8 = 1
+pub const AT: u8 = 2            // so far behind an address register
+pub const POST: u8 = 3
+pub const PRE: u8 = 4
+pub const SYM: u8 = 5           // so far behind a symbol
+pub const IMM: u8 = 6           // the number `off`
+pub const TO_SYM: u8 = 7        // the address of SYM as a number
+pub struct Op { mode: u8, r: u8, sym: u16, off: u32 }
+pub fn d(r: u8) -> Op { return Op(D, r, 0, 0) }
+pub fn a(r: u8) -> Op { return Op(A, r, 0, 0) }
+pub fn at(r: u8, off: u32) -> Op { return Op(AT, r, 0, off) }
+pub fn imm(v: u32) -> Op { return Op(IMM, 0, 0, v) }
+pub fn sym(s: u16, off: u32) -> Op { return Op(SYM, 0, s, off) }
+pub const FP: u8 = 6
+pub const SP: u8 = 7
+// A routine of the runtime, by its number in `names`, goes with the symbols.
+pub const NAMED: u16 = 0x8000
+let names: [4][]u8 = ["range.", "panic.", "divs.", "divu."]
+pub const RANGE: u16 = 0x8000
+pub const PANIC: u16 = 0x8001
+pub const DIVS: u16 = 0x8002
+pub const DIVU: u16 = 0x8003
+
+fn short(x: u32) -> bool { return x + 0x8000 < 0x10000 }
+fn word(x: u16) {
+    mem.add(u8(x >> 8))
+    mem.add(u8(x))
+}
+fn long(x: u32) {
+    word(u16(x >> 16))
+    word(u16(x))
+}
+// The six bits of an instruction that say it.
+fn bits(o: &Op) -> u16 {
+    let r = u16(o.r)
+    match o.mode {
+        AT => return r | if o.off == 0 { 16 } else if short(o.off) { 40 } else { 48 }
+        SYM => return 57
+        IMM | TO_SYM => return 60
+        _ => return u16(o.mode) << 3 | r
+    }
+}
+// What follows the instruction.
+fn more(o: &Op, size: u8) {
+    match o.mode {
+        AT => if o.off != 0 {
+            if short(o.off) { word(u16(o.off)) } else {
+                // Any distance, and no index.
+                word(0x170)
+                long(o.off)
+            }
+        }
+        SYM | TO_SYM => {
+            let r = Some(new Reloc(None, mem.n, o.sym))
+            if let Some(l) = last_reloc { l.next = r } else { relocs = r }
+            last_reloc = r
+            long(o.off)
+        }
+        IMM => if size == L { long(o.off) } else { word(if size == B { u16(o.off) & 255 } else { u16(o.off) }) }
+        _ => {}
+    }
+}
+// Further on in memory.
+pub fn on(o: &Op, n: u32) -> Op { return Op(o.mode, o.r, o.sym, o.off + n) }
+
+// ---- instructions ----
+fn one(op: u16, o: &Op, size: u8) {
+    word(op | bits(o))
+    more(o, size)
+}
+pub fn move(size: u8, from: Op, to: Op) {
+    if from.mode == IMM {
+        if to.mode == D && from.off + 128 < 256 {
+            word(0x7000 | u16(to.r) << 9 | u16(from.off) & 255)
+            return
+        }
+        if from.off == 0 && to.mode != A {
+            one(0x4200 | u16(size) << 6, &to, size)
+            return
+        }
+        if to.mode == A && short(from.off) {
+            // As wide as the register in any case.
+            word(0x307c | u16(to.r) << 9)
+            word(u16(from.off))
+            return
+        }
+    }
+    if from.mode == to.mode && from.mode <= A && from.r == to.r { return }
+    let t = bits(&to)
+    let s: u16 = if size == B { 0x1000 } else if size == W { 0x3000 } else { 0x2000 }
+    word(s | (t & 7) << 9 | (t & 56) << 3 | bits(&from))
+    more(&from, size)
+    more(&to, size)
+}
+// Of a register and something: these numbers are the first byte of it.
+pub const OR: u8 = 0x80
+pub const SUB: u8 = 0x90
+pub const CMP: u8 = 0xb0
+pub const AND: u8 = 0xc0
+pub const ADD: u8 = 0xd0
+// With 32 bits, into a register.
+pub fn work(op: u8, from: Op, r: u8) {
+    if from.mode == IMM && from.off - 1 < 8 && (op == ADD || op == SUB) {
+        quick(op == SUB, from.off, L, d(r))
+        return
+    }
+    one(u16(op) << 8 | u16(r) << 9 | 0x80, &from, L)
+}
+pub fn work_a(op: u8, from: Op, r: u8) {
+    if from.mode == IMM && from.off - 1 < 8 && (op == ADD || op == SUB) {
+        quick(op == SUB, from.off, L, a(r))
+        return
+    }
+    one(u16(op) << 8 | u16(r) << 9 | 0x1c0, &from, L)
+}
+pub fn quick(less: bool, n: u32, size: u8, o: Op) { one(0x5000 | (u16(n) & 7) << 9 | u16(less) << 8 | u16(size) << 6, &o, size) }
+// A number and something in memory or a data register: these are the first byte.
+pub const ORI: u8 = 0
+pub const ANDI: u8 = 2
+pub const SUBI: u8 = 4
+pub const ADDI: u8 = 6
+pub const EORI: u8 = 10
+pub const CMPI: u8 = 12
+pub fn with(op: u8, n: u32, size: u8, o: Op) {
+    if n - 1 < 8 && (op == ADDI || op == SUBI) {
+        quick(op == SUBI, n, size, o)
+        return
+    }
+    word(u16(op) << 8 | u16(size) << 6 | bits(&o))
+    let i = imm(n)
+    more(&i, size)
+    more(&o, size)
+}
+pub fn eor(from: u8, o: Op) { one(0xb180 | u16(from) << 9, &o, L) }
+// One register or place.
+pub fn neg(r: u8) { word(0x4480 | u16(r)) }
+pub fn not(r: u8) { word(0x4680 | u16(r)) }
+pub fn tst(size: u8, o: Op) { one(0x4a00 | u16(size) << 6, &o, size) }
+pub fn ext_b(r: u8) { word(0x49c0 | u16(r)) }
+pub fn ext_w(r: u8) { word(0x48c0 | u16(r)) }
+pub fn lea(o: Op, r: u8) {
+    if o.mode == AT && o.off == 0 { move(L, a(o.r), a(r)) } else if o.mode == AT && o.r == r && o.off + 8 <= 16 { quick(o.off > 8, if o.off > 8 { 0 - o.off } else { o.off }, L, a(r)) } else { one(0x41c0 | u16(r) << 9, &o, L) }
+}
+// Adds d0 times 1, 2, 4 or 8, as n says (0 to 3), to an address.
+pub fn index(r: u8, n: u8) {
+    word(0x41c0 | u16(r) << 9 | 48 | u16(r))
+    word(0x800 | u16(n) << 9)
+}
+pub fn push(o: Op) { move(L, o, Op(PRE, SP, 0, 0)) }
+pub fn jsr(o: Op) { one(0x4e80, &o, L) }
+// Left, or right and with the sign if that is wanted; by 1 to 31.
+pub const LEFT: u8 = 1
+pub const RIGHT: u8 = 0
+pub const SIGNED: u8 = 2
+fn how(k: u8) -> u16 { return if k == SIGNED { 0xe080 } else if k == LEFT { 0xe188 } else { 0xe088 } }
+pub fn shift(k: u8, by: u8, r: u8) {
+    var n = by
+    while n != 0 {
+        let m = min(n, 8)
+        word(how(k) | u16(m & 7) << 9 | u16(r))
+        n -= m
+    }
+}
+pub fn shift_by(k: u8, by: u8, r: u8) { word(how(k) | u16(by) << 9 | 0x20 | u16(r)) }
+pub fn mul(from: Op, r: u8) {
+    word(0x4c00 | bits(&from))
+    word(u16(r) << 12 | 0x800)
+    more(&from, L)
+}
+// d0 by that, which is not 0; the rest goes into d1.
+pub fn div(from: Op, signed: bool) {
+    word(0x4c40 | bits(&from))
+    word(u16(signed) * 0x800 | 1)
+    more(&from, L)
+}
+pub fn set_if(cc: u8, r: u8) { word(0x50c0 | u16(cc) << 8 | u16(r)) }
+// So many times four bytes from a0 to a1, 65,536 at most; needs d0.
+pub fn words(n: u16) {
+    if n > 128 { move(W, imm(u32(n) - 1), d(0)) } else { move(L, imm(u32(n) - 1), d(0)) }
+    word(0x22d8)
+    word(0x51c8)
+    word(0xfffc)
+}
+// Registers go to the stack, or come back from a place: bit 0 is d0, bit 15 a7.
+pub fn save_all(all: u16) {
+    var turned: u16 = 0
+    for i in 0..16 { if all >> i & 1 != 0 { turned |= 0x8000 >> i } }
+    word(0x48e7)
+    word(turned)
+}
+pub fn load_all(all: u16, from: Op) {
+    word(0x4cc0 | bits(&from))
+    word(all)
+    more(&from, L)
+}
+pub fn leave() {
+    word(0x4e5e)
+    word(0x4e75)
+}
+pub fn rts() { word(0x4e75) }
+
+// ---- places in the code ----
+// What a branch asks: always, or the contrary of the even one before it.
+pub const ALWAYS: u8 = 0
+pub const HI: u8 = 2
+pub const LS: u8 = 3
+pub const CC: u8 = 4
+pub const CS: u8 = 5
+pub const NE: u8 = 6
+pub const EQ: u8 = 7
+pub const GE: u8 = 12
+pub const LT: u8 = 13
+pub const GT: u8 = 14
+pub const LE: u8 = 15
+// Where it is: at first as if all branches had their short form, in the end where it will be.
+pub struct Label { next: Option<Shared<Label>>, at: usize, to: usize, here: bool } new unsafe mem.take
+// how: the bytes behind the first two of a branch, 0, 2 or 4; GONE when it only leads to what comes next; FAR of an
+// address that is pushed.
+struct Jump { next: Option<Shared<Jump>>, at: usize, to: Shared<Label>, how: u8 } new unsafe mem.take
+const GONE: u8 = 8
+const FAR: u8 = 9
+struct Reloc { next: Option<Shared<Reloc>>, at: usize, sym: u16 } new unsafe mem.take
+var labels: Option<Shared<Label>>
+var last_label: Option<Shared<Label>>
+var jumps: Option<Shared<Jump>>
+var last_jump: Option<Shared<Jump>>
+var relocs: Option<Shared<Reloc>>
+var last_reloc: Option<Shared<Reloc>>
+pub fn begin() {
+    labels = None
+    last_label = None
+    jumps = None
+    last_jump = None
+    relocs = None
+    last_reloc = None
+}
+pub fn fresh() -> Shared<Label> { return new Label(None, 0, 0, false) }
+pub fn label(l: Shared<Label>) {
+    l.at = mem.n
+    l.here = true
+    if let Some(p) = last_label { p.next = Some(l) } else { labels = Some(l) }
+    last_label = Some(l)
+}
+fn jump(op: u16, l: Shared<Label>, how: u8) {
+    let j = Some(new Jump(None, mem.n, l, how))
+    if let Some(p) = last_jump { p.next = j } else { jumps = j }
+    last_jump = j
+    word(op)
+}
+pub fn branch(cc: u8, l: Shared<Label>) { jump(0x6000 | u16(cc) << 8, l, 0) }
+// The address of a place in this function goes on the stack.
+pub fn push_label(l: Shared<Label>) {
+    jump(0x487a, l, FAR)
+    word(0)
+}
+fn grown(how: u8) -> usize { return if how == GONE { 0 } else if how == FAR { 2 } else { usize(how) + 2 } }
+fn near(x: usize, most: usize) -> bool { return x + most < most * 2 }
+// How many bytes it takes in the end.
+fn settle() -> usize {
+    for j in jumps.follow(|j| j.next) { if j.how == 0 && j.at + 2 == j.to.at { j.how = GONE } }
+    loop {
+        // Where the labels are if all stays as it is now.
+        var on: usize = 0
+        var rest = jumps
+        for l in labels.follow(|l| l.next) {
+            while let Some(j) = rest && j.at < l.at {
+                on += grown(j.how)
+                on -= 2
+                rest = j.next
+            }
+            l.to = l.at + on
+        }
+        on = 0
+        var again = false
+        for j in jumps.follow(|j| j.next) {
+            let far = j.to.to - (j.at + on + 2)
+            on += grown(j.how)
+            on -= 2
+            if j.how == 0 && (!near(far, 128) || far == 0 || far == usize(0) - 1) {
+                j.how = 2
+                again = true
+            } else if j.how == 2 && !near(far, 0x8000) {
+                j.how = 4
+                again = true
+            }
+        }
+        if !again { return mem.n + on }
+    }
+}
+// The function goes into the file: how long it is, its bytes, and where symbols are in it. What is added to
+// these stands there.
+fn long_to(x: usize) {
+    save.word(u16(x >> 16))
+    save.word(u16(x))
+}
+pub fn end() {
+    long_to(settle())
+    let code = mem.made()
+    var from: usize = 0
+    var on: usize = 0
+    var rest = relocs
+    var many: u16 = 0
+    for j in jumps.follow(|j| j.next) {
+        save.bytes(code[from..j.at])
+        from = j.at + 2
+        while let Some(r) = rest && r.at < from {
+            r.at += on
+            many += 1
+            rest = r.next
+        }
+        let far = j.to.to - (j.at + on + 2)
+        on += grown(j.how)
+        on -= 2
+        if j.how == GONE { continue }
+        save.byte(code[j.at])
+        match j.how {
+            0 => save.byte(u8(far))
+            2 => {
+                save.byte(0)
+                save.word(u16(far))
+            }
+            4 => {
+                save.byte(255)
+                long_to(far)
+            }
+            _ => {
+                save.byte(code[j.at + 1])
+                save.word(u16(far))
+                from += 2
+            }
+        }
+    }
+    save.bytes(code[from..])
+    while let Some(r) = rest {
+        r.at += on
+        many += 1
+        rest = r.next
+    }
+    save.num(many)
+    for r in relocs.follow(|r| r.next) {
+        long_to(r.at)
+        save.byte(u8(r.sym >= NAMED))
+        if r.sym >= NAMED { save.text(names[r.sym - NAMED]) } else { save.num(r.sym) }
+    }
+    mem.n = 0
+}
+// The first instruction of a function makes its frame. It is the long one, which takes any size.
+pub fn frame(at: usize, size: u32) {
+    let n = 0 - size
+    let code = mem.made()
+    code[at] = 0x48
+    code[at + 1] = 0x0e
+    for i in 0..4 { code[at + 2 + i] = u8(n >> (24 - u8(i) * 8)) }
+}

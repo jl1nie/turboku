@@ -122,7 +122,7 @@ impl Object {
     }
 }
 /// A text with more than one routine. A name with a dot at the end begins one.
-fn routines(items: Vec<Item>) -> Vec<(String, Vec<Item>)> {
+pub fn routines(items: Vec<Item>) -> Vec<(String, Vec<Item>)> {
     let mut out: Vec<(String, Vec<Item>)> = vec![];
     for i in items {
         match i {

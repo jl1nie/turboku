@@ -1,0 +1,1342 @@
+// From the trees of a function to instructions.
+//
+// A number or an address that is worked out goes into d0 or a0, and into d1 or a1 where the other one is
+// needed; what is needed for longer is put aside in the frame. In a register a number is always as wide as
+// that, by the sign of its type, so that all is worked out with 32 bits and cut to its type behind it. An
+// address and a number of a slice are in a0 and d0. Anything else is made in the place where it is wanted.
+//
+// Variables whose address nobody takes are in d2 to d7 and a2 to a5, those that are used most; the others
+// and all else in the frame, below a6. How values go to functions and come back: docs/ja/M68K-KU.md.
+use mem
+use say
+use save
+use sy
+use fr
+use lend
+use check
+use ins
+
+// In the place of a symbol: what is called is the last value.
+pub const VALUE: u16 = 0xffff
+
+// ---- where things are in memory ----
+const FRAME: u8 = 0             // `off` bytes from a6
+const NAME: u8 = 1              // behind the symbol `sym`
+const REG: u8 = 2               // behind the address in the register `sym`
+const SLOT: u8 = 3              // behind the address that is `slot` from a6
+struct Mem { k: u8, sym: u16, slot: u32, off: u32 }
+fn beyond(m: &Mem, n: u16) -> Mem { return Mem(m.k, m.sym, m.slot, m.off + u32(n)) }
+// The same as an operand, by way of this address register if it takes one.
+fn op(m: &Mem, a: u8) -> ins.Op {
+    match m.k {
+        FRAME => return ins.at(ins.FP, m.off)
+        NAME => return ins.sym(m.sym, m.off)
+        REG => return ins.at(u8(m.sym), m.off)
+        _ => {
+            ins.move(ins.L, ins.at(ins.FP, m.slot), ins.a(a))
+            return ins.at(a, m.off)
+        }
+    }
+}
+// Bytes of the frame in use, and the most so far.
+var used: u32
+var most: u32
+fn room(n: u16) -> u32 {
+    used += u32(n) + 3 & ~3
+    most = max(most, used)
+    return 0 - used
+}
+fn place(n: u16) -> Mem { return Mem(FRAME, 0, 0, room(n)) }
+
+// ---- variables ----
+// how: the register of a variable, 8 and more for addresses, or 0. id: a fourth of how far it is below a6.
+fn home(v: Shared<fr.Var>) -> u32 { return 0 - u32(v.id) * 4 }
+fn in_register(v: Shared<fr.Var>) -> ins.Op { return if v.how < 8 { ins.d(v.how) } else { ins.a(v.how - 8) } }
+// A number in the frame that is as wide there as in a register.
+fn wide(v: Shared<fr.Var>) -> bool { return v.flags & fr.VADDR == 0 && sy.width(v.ty) != 0 }
+// How often it is used, more in loops. It stands in `lo`, which nobody needs any more.
+var often: u16
+fn count(e: Shared<fr.Node>) {
+    mem.deep()
+    match e {
+        Local(v, _, _) => v.lo = if v.lo > 0xffff - often { 0xffff } else { v.lo + often }
+        Deref(a, _, _) | Addr(a, _) | Un(a, _) => count(a)
+        Call(ref c) => for a in fr.items(c.args) { count(a.a) }
+        Make(_, l) => for a in fr.items(l) { count(a.a) }
+        Do(l, v) => {
+            counts(l)
+            count(v)
+        }
+        Bin(a, b, _) | Elem(a, b, _, _) | Pair(a, b) | Check(a, b, _, _) => {
+            count(a)
+            count(b)
+        }
+        _ => {}
+    }
+}
+fn counts(l: Option<Shared<fr.St>>) {
+    mem.deep()
+    for s in fr.sts(l) {
+        match s {
+            Set(ref i) => {
+                count(i.a)
+                count(i.b)
+            }
+            Expr(e) | Panic(e) => count(e)
+            If(ref i) => {
+                if let Some(a) = i.a { count(a) }
+                counts(i.then)
+                counts(i.other)
+            }
+            Loop(ref p) => {
+                let was = often
+                if often < 512 { often *= 8 }
+                if let Some(a) = p.a { count(a) }
+                counts(p.body)
+                counts(p.step)
+                often = was
+            }
+            Match(e, arms) => {
+                count(e)
+                for a in fr.arms(arms) { counts(a.body) }
+            }
+            Return(v, _) => if let Some(e) = v { count(e) }
+            _ => {}
+        }
+    }
+}
+// Gives the registers to those that are used most, and all others their places.
+var saved: u16                  // the registers that are in use, bit 0 for d0
+fn homes() {
+    for v in fr.vars(fr.all) { v.how = 0 }
+    saved = 0
+    var numbers: u8 = 2
+    var addresses: u8 = 10
+    loop {
+        var best: Option<Shared<fr.Var>> = None
+        // For less it is not worth it.
+        var n: u16 = 2
+        for v in fr.vars(fr.all) {
+            if v.how == 0 && v.lo > n && wide(v) && (if v.ty == sy.PTR { addresses != 14 } else { numbers != 8 }) {
+                n = v.lo
+                best = Some(v)
+            }
+        }
+        let Some(v) = best else { break }
+        if v.ty == sy.PTR {
+            v.how = addresses
+            addresses += 1
+        } else {
+            v.how = numbers
+            numbers += 1
+        }
+        saved |= 1 << v.how
+    }
+    for v in fr.vars(fr.all) {
+        if v.how == 0 {
+            used += u32(sy.size(v.ty)) + 3 & ~3
+            if used > 0x3fff0 { say.bad("the variables need too much memory") }
+            v.id = u16(used / 4)
+        }
+    }
+    most = used
+}
+
+// ---- what is known of a value before it is there ----
+fn is_ptr(e: Shared<fr.Node>) -> bool { return e.ty == sy.PTR }
+// The number that it is for sure, as it is in a register.
+fn constant(e: Shared<fr.Node>) -> Option<u32> {
+    let Const(v, h, _) = e else { return None }
+    if sy.width(e.ty) == 4 { return Some(u32(h) << 16 | u32(v)) }
+    return Some(cut_to(u32(v), e.ty))
+}
+fn cut_to(x: u32, ty: u8) -> u32 {
+    match ty {
+        sy.I8 => return u32(i32(i8(u8(x))))
+        sy.I16 => return u32(i32(i16(u16(x))))
+        sy.U16 => return x & 0xffff
+        sy.U32 | sy.I32 | sy.PTR => return x
+        _ => return x & 255
+    }
+}
+// No function is called for it and nothing else happens: when it is worked out does not matter.
+fn pure(e: Shared<fr.Node>) -> bool {
+    mem.deep()
+    match e {
+        Call(_) | Do(_, _) | Make(_, _) => return false
+        Deref(a, _, _) | Addr(a, _) | Un(a, _) => return pure(a)
+        Bin(a, b, _) | Elem(a, b, _, _) | Pair(a, b) | Check(a, b, _, _) => return pure(a) && pure(b)
+        _ => return true
+    }
+}
+// The same whatever happens in between.
+fn stays(e: Shared<fr.Node>) -> bool {
+    match e {
+        Const(_, _, _) | Str(_) => return true
+        Local(v, _, _) => return v.flags & (fr.VCHANGES | fr.VADDR) == 0
+        Addr(p, _) => match p {
+            Local(_, _, _) | Glob(_, _) => return true
+            _ => return false
+        }
+        _ => return false
+    }
+}
+// The place, when nothing has to be worked out for it.
+fn known(e: Shared<fr.Node>) -> Option<Mem> {
+    mem.deep()
+    match e {
+        Local(v, off, _) => return if v.how != 0 { None } else { Some(Mem(FRAME, 0, 0, home(v) + u32(off))) }
+        Glob(k, off) => return Some(Mem(NAME, k, 0, u32(off)))
+        Deref(p, off, _) => {
+            let Some(m) = behind(p) else { return None }
+            return Some(beyond(&m, off))
+        }
+        _ => return None
+    }
+}
+fn is_known(e: Shared<fr.Node>) -> bool {
+    if let Some(_) = known(e) { return true }
+    return false
+}
+fn is_number(e: Shared<fr.Node>) -> bool {
+    if let Const(_, _, _) = e { return true }
+    return false
+}
+// Where this address leads.
+fn behind(p: Shared<fr.Node>) -> Option<Mem> {
+    match p {
+        Addr(q, _) => return known(q)
+        Str(k) => return Some(Mem(NAME, k, 0, 0))
+        Local(v, _, _) => {
+            if v.how >= 8 { return Some(Mem(REG, u16(v.how - 8), 0, 0)) }
+            if v.how == 0 && v.ty == sy.PTR { return Some(Mem(SLOT, 0, home(v), 0)) }
+            return None
+        }
+        Un(a, o) => return if o == fr.CAST && is_ptr(a) { behind(a) } else { None }
+        Bin(a, b, o) => {
+            if o != fr.ADD || !is_ptr(a) { return None }
+            let Some(n) = constant(b) else { return None }
+            let Some(m) = behind(a) else { return None }
+            return Some(Mem(m.k, m.sym, m.slot, m.off + n))
+        }
+        _ => return None
+    }
+}
+// It can be put into a register without using any other but a1.
+fn easy(e: Shared<fr.Node>) -> bool {
+    mem.deep()
+    match e {
+        Const(_, _, _) | Str(_) | Local(_, _, _) | Glob(_, _) => return true
+        Deref(_, _, _) => return is_known(e)
+        Addr(p, _) => return is_known(p)
+        Un(a, o) => return o == fr.CAST && easy(a)
+        _ => return false
+    }
+}
+
+// ---- values into registers ----
+// Makes what is in the register as wide as that, from what its type says.
+fn widen(ty: u8, r: u8) {
+    match ty {
+        sy.I8 => ins.ext_b(r)
+        sy.I16 => ins.ext_w(r)
+        sy.U16 => ins.work(ins.AND, ins.imm(0xffff), r)
+        sy.U32 | sy.I32 | sy.PTR => {}
+        _ => ins.work(ins.AND, ins.imm(255), r)
+    }
+}
+fn bytes(ty: u8) -> u8 {
+    let w = sy.width(ty)
+    return if w == 4 { ins.L } else if w == 2 { ins.W } else { ins.B }
+}
+// From memory.
+fn load(ty: u8, from: ins.Op, r: u8) {
+    let s = bytes(ty)
+    let signed = sy.signed(ty)
+    if s != ins.L && !signed { ins.move(ins.L, ins.imm(0), ins.d(r)) }
+    ins.move(s, from, ins.d(r))
+    if s != ins.L && signed { widen(ty, r) }
+}
+// An operand for a place that is looked at once; an address that has to be worked out goes into a0 or a1.
+fn reach(e: Shared<fr.Node>, a: u8) -> ins.Op {
+    if let Some(m) = known(e) { return op(&m, a) }
+    match e {
+        Deref(p, off, _) => {
+            address(p, a)
+            return ins.at(a, u32(off))
+        }
+        // What is made on the spot, of which a part is wanted.
+        _ => {
+            let m = made(e)
+            return op(&m, a)
+        }
+    }
+}
+// An operand of 32 bits for something easy, if it needs no register; a1 may be used.
+fn operand(e: Shared<fr.Node>) -> Option<ins.Op> {
+    if let Some(n) = constant(e) { return Some(ins.imm(n)) }
+    match e {
+        Str(k) => return Some(ins.Op(ins.TO_SYM, 0, k, 0))
+        Local(v, _, _) => {
+            if v.how != 0 { return Some(in_register(v)) }
+            if wide(v) { return Some(ins.at(ins.FP, home(v))) }
+        }
+        Addr(p, _) => if let Glob(k, off) = p { return Some(ins.Op(ins.TO_SYM, 0, k, u32(off))) }
+        Un(a, o) => return if o == fr.CAST && sy.width(e.ty) == 4 { operand(a) } else { None }
+        _ => {}
+    }
+    if sy.width(e.ty) != 4 { return None }
+    let Some(m) = known(e) else { return None }
+    return Some(op(&m, 1))
+}
+fn brief() -> u32 { return used }
+// A number or an address, into d0; into d1 only what is easy.
+fn value(e: Shared<fr.Node>, r: u8) {
+    let was = brief()
+    worked(e, r)
+    used = was
+}
+fn worked(e: Shared<fr.Node>, r: u8) {
+    mem.deep()
+    if let Some(x) = operand(e) {
+        ins.move(ins.L, x, ins.d(r))
+        return
+    }
+    if is_ptr(e) {
+        let a = if easy(e) { 1 } else { 0 }
+        address(e, a)
+        ins.move(ins.L, ins.a(a), ins.d(r))
+        return
+    }
+    match e {
+        Local(_, _, _) | Glob(_, _) | Deref(_, _, _) => load(e.ty, reach(e, if easy(e) { 1 } else { 0 }), r)
+        Do(l, v) => {
+            stmts(l)
+            value(v, r)
+        }
+        Call(_) => call(e, None)
+        Make(tag, l) => if let Some(a) = l { value(a.a, r) } else { ins.move(ins.L, ins.imm(u32(tag) - 1), ins.d(r)) }
+        Un(a, o) => {
+            value(a, r)
+            match o {
+                fr.CAST => {
+                    let from = sy.width(a.ty)
+                    let to = sy.width(e.ty)
+                    if to == 4 || a.ty == e.ty || from < to && !sy.signed(a.ty) { return }
+                }
+                fr.NEG => ins.neg(r)
+                fr.NOT => ins.not(r)
+                _ => {
+                    ins.with(ins.EORI, 1, ins.L, ins.d(r))
+                    return
+                }
+            }
+            widen(e.ty, r)
+        }
+        Check(a, n, upto, sure) => {
+            if sure { value(a, r) } else { inside(a, n, upto) }
+        }
+        Bin(a, b, o) => {
+            if o <= fr.GT { truth(e, a, b, o) } else { arithmetic(e, a, b, o) }
+        }
+        _ => say.bad("something cannot be worked out")
+    }
+}
+// Where the function goes when an index is outside.
+var outside: Option<Shared<ins.Label>>
+fn inside(i: Shared<fr.Node>, n: Shared<fr.Node>, upto: bool) {
+    // Below zero is a large number without its sign.
+    let (_, _) = sides(i, n, false)
+    let l = if let Some(x) = outside { x } else { ins.fresh() }
+    outside = Some(l)
+    ins.branch(if upto { ins.HI } else { ins.CC }, l)
+}
+// The first one in d0 and the second compared with it. Gives whether they are changed over, if that may be.
+fn sides(a: Shared<fr.Node>, b: Shared<fr.Node>, may: bool) -> (bool, bool) {
+    if let Some(x) = second(a, b) {
+        ins.work(ins.CMP, x, 0)
+        return (false, false)
+    }
+    if may && easy(a) && pure(b) {
+        value(b, 0)
+        if let Some(x) = operand(a) { ins.work(ins.CMP, x, 0) } else {
+            value(a, 1)
+            ins.work(ins.CMP, ins.d(1), 0)
+        }
+        return (true, false)
+    }
+    both(a, b)
+    ins.work(ins.CMP, ins.d(1), 0)
+    return (false, false)
+}
+// The first one into d0. The second is an operand then, if that is easy.
+fn second(a: Shared<fr.Node>, b: Shared<fr.Node>) -> Option<ins.Op> {
+    if !easy(b) { return None }
+    value(a, 0)
+    if let Some(x) = operand(b) { return Some(x) }
+    value(b, 1)
+    return Some(ins.d(1))
+}
+// The first one in d0, the second in d1.
+fn both(a: Shared<fr.Node>, b: Shared<fr.Node>) {
+    if easy(b) {
+        value(a, 0)
+        value(b, 1)
+        return
+    }
+    if easy(a) && (stays(a) || pure(b)) {
+        value(b, 0)
+        ins.move(ins.L, ins.d(0), ins.d(1))
+        // It may come by way of a1, but not of d1.
+        value(a, 0)
+        return
+    }
+    value(a, 0)
+    let m = place(4)
+    ins.move(ins.L, ins.d(0), op(&m, 1))
+    value(b, 0)
+    ins.move(ins.L, ins.d(0), ins.d(1))
+    ins.move(ins.L, op(&m, 1), ins.d(0))
+}
+fn power(n: u32) -> Option<u8> {
+    for i in 0..32 { if n == u32(1) << u8(i) { return Some(u8(i)) } }
+    return None
+}
+fn arithmetic(e: Shared<fr.Node>, a: Shared<fr.Node>, b: Shared<fr.Node>, o: u8) {
+    let signed = sy.signed(a.ty)
+    let c = constant(b)
+    match o {
+        fr.ADD | fr.SUB | fr.AND | fr.OR => {
+            let k = match o { fr.ADD => ins.ADD, fr.SUB => ins.SUB, fr.AND => ins.AND, _ => ins.OR }
+            if let Some(x) = second(a, b) { ins.work(k, x, 0) } else if o != fr.SUB && easy(a) && pure(b) {
+                value(b, 0)
+                if let Some(x) = second_of(a) { ins.work(k, x, 0) }
+            } else {
+                both(a, b)
+                ins.work(k, ins.d(1), 0)
+            }
+            // What was cut stays so.
+            if o >= fr.AND { return }
+        }
+        fr.XOR => {
+            if let Some(n) = c {
+                value(a, 0)
+                ins.with(ins.EORI, n, ins.L, ins.d(0))
+            } else {
+                both(a, b)
+                ins.eor(1, ins.d(0))
+            }
+            return
+        }
+        fr.MUL => {
+            if let Some(n) = c && let Some(i) = power(n) {
+                value(a, 0)
+                ins.shift(ins.LEFT, i, 0)
+            } else if let Some(x) = second(a, b) { ins.mul(x, 0) } else {
+                both(a, b)
+                ins.mul(ins.d(1), 0)
+            }
+        }
+        fr.DIV | fr.REM => {
+            let rest = o == fr.REM
+            if let Some(n) = c && n != 0 && (!signed || n != 0xffffffff) {
+                value(a, 0)
+                if !signed && let Some(i) = power(n) {
+                    if rest { ins.work(ins.AND, ins.imm(n - 1), 0) } else { ins.shift(ins.RIGHT, i, 0) }
+                    return
+                }
+                ins.div(ins.imm(n), signed)
+            } else {
+                both(a, b)
+                ins.jsr(ins.sym(if signed { ins.DIVS } else { ins.DIVU }, 0))
+            }
+            if rest { ins.move(ins.L, ins.d(1), ins.d(0)) }
+        }
+        _ => {
+            let k = if o == fr.SHL { ins.LEFT } else if signed { ins.SIGNED } else { ins.RIGHT }
+            if let Some(n) = c {
+                value(a, 0)
+                if n < 32 { ins.shift(k, u8(n), 0) } else if k == ins.SIGNED { ins.shift(k, 31, 0) } else { ins.move(ins.L, ins.imm(0), ins.d(0)) }
+            } else {
+                // The processor looks at six bits of how far.
+                both(a, b)
+                let far = ins.fresh()
+                let end = ins.fresh()
+                ins.with(ins.CMPI, 32, ins.L, ins.d(1))
+                ins.branch(ins.CC, far)
+                ins.shift_by(k, 1, 0)
+                ins.branch(ins.ALWAYS, end)
+                ins.label(far)
+                if k == ins.SIGNED { ins.shift(k, 31, 0) } else { ins.move(ins.L, ins.imm(0), ins.d(0)) }
+                ins.label(end)
+            }
+            if o == fr.SHR { return }
+        }
+    }
+    widen(e.ty, 0)
+}
+// Something easy as an operand, or in d1.
+fn second_of(e: Shared<fr.Node>) -> Option<ins.Op> {
+    if let Some(x) = operand(e) { return Some(x) }
+    value(e, 1)
+    return Some(ins.d(1))
+}
+// What a comparison gives, or && and ||: 0 or 1.
+fn truth(e: Shared<fr.Node>, a: Shared<fr.Node>, b: Shared<fr.Node>, o: u8) {
+    if o <= fr.LOR {
+        let no = ins.fresh()
+        let end = ins.fresh()
+        unless(e, no)
+        ins.move(ins.L, ins.imm(1), ins.d(0))
+        ins.branch(ins.ALWAYS, end)
+        ins.label(no)
+        ins.move(ins.L, ins.imm(0), ins.d(0))
+        ins.label(end)
+        return
+    }
+    ins.set_if(compare(a, b, o), 0)
+    ins.ext_b(0)
+    ins.neg(0)
+}
+// Compares, and gives what a branch has to ask for.
+fn compare(a: Shared<fr.Node>, b: Shared<fr.Node>, o: u8) -> u8 {
+    let signed = sy.signed(a.ty)
+    var x = a
+    var y = b
+    var turned = false
+    if is_number(x) && !is_number(y) && pure(y) {
+        x = b
+        y = a
+        turned = true
+    }
+    if let Some(n) = constant(y) {
+        let zero = n == 0 && (signed || o <= fr.NE)
+        if let Local(v, _, _) = x && v.how != 0 {
+            if v.how < 8 { if zero { ins.tst(ins.L, ins.d(v.how)) } else { ins.with(ins.CMPI, n, ins.L, ins.d(v.how)) } } else if zero { ins.tst(ins.L, ins.a(v.how - 8)) } else { ins.work_a(ins.CMP, ins.imm(n), v.how - 8) }
+        } else if let Some(m) = known(x) {
+            // In memory it has the size of its type.
+            var s = bytes(x.ty)
+            if let Local(v, _, _) = x && wide(v) { s = ins.L }
+            let p = op(&m, 1)
+            if zero { ins.tst(s, p) } else { ins.with(ins.CMPI, n, s, p) }
+        } else {
+            value(x, 0)
+            if zero { ins.tst(ins.L, ins.d(0)) } else { ins.with(ins.CMPI, n, ins.L, ins.d(0)) }
+        }
+    } else {
+        let (t, _) = sides(x, y, true)
+        turned = turned != t
+    }
+    // Below, not below, not above, above.
+    var k = o
+    if turned && k > fr.NE { k = fr.LT + fr.GT - k }
+    match k {
+        fr.EQ => return ins.EQ
+        fr.NE => return ins.NE
+        fr.LT => return if signed { ins.LT } else { ins.CS }
+        fr.GE => return if signed { ins.GE } else { ins.CC }
+        fr.LE => return if signed { ins.LE } else { ins.LS }
+        _ => return if signed { ins.GT } else { ins.HI }
+    }
+}
+// Goes there when the condition does not hold, or when it does.
+fn unless(c: Shared<fr.Node>, l: Shared<ins.Label>) { test(c, l, false) }
+fn test(c: Shared<fr.Node>, l: Shared<ins.Label>, yes: bool) {
+    mem.deep()
+    let was = brief()
+    match c {
+        Const(v, _, _) => if (v != 0) == yes { ins.branch(ins.ALWAYS, l) }
+        Do(s, v) => {
+            stmts(s)
+            test(v, l, yes)
+        }
+        Un(a, o) => if o == fr.LNOT { test(a, l, !yes) } else { zero_or_not(c, l, yes) }
+        Bin(a, b, o) => {
+            if o <= fr.LOR {
+                if yes == (o == fr.LOR) {
+                    test(a, l, yes)
+                    test(b, l, yes)
+                } else {
+                    let past = ins.fresh()
+                    test(a, past, !yes)
+                    test(b, l, yes)
+                    ins.label(past)
+                }
+            } else if o <= fr.GT {
+                let cc = compare(a, b, o)
+                ins.branch(if yes { cc } else { cc ^ 1 }, l)
+            } else { zero_or_not(c, l, yes) }
+        }
+        _ => zero_or_not(c, l, yes)
+    }
+    used = was
+}
+fn zero_or_not(c: Shared<fr.Node>, l: Shared<ins.Label>, yes: bool) {
+    if let Local(v, _, _) = c && v.how != 0 && v.how < 8 { ins.tst(ins.L, ins.d(v.how)) } else {
+        value(c, 0)
+        ins.tst(ins.L, ins.d(0))
+    }
+    ins.branch(if yes { ins.NE } else { ins.EQ }, l)
+}
+
+// ---- addresses ----
+// Into a0, or also into a1. Something easy needs no other register.
+fn address(e: Shared<fr.Node>, a: u8) {
+    let was = brief()
+    found(e, a)
+    used = was
+}
+fn found(e: Shared<fr.Node>, a: u8) {
+    mem.deep()
+    if let Some(n) = constant(e) {
+        ins.move(ins.L, ins.imm(n), ins.a(a))
+        return
+    }
+    match e {
+        Str(k) => ins.lea(ins.sym(k, 0), a)
+        Local(v, _, _) => ins.move(ins.L, if v.how != 0 { in_register(v) } else { ins.at(ins.FP, home(v)) }, ins.a(a))
+        Glob(_, _) | Deref(_, _, _) => ins.move(ins.L, reach(e, a), ins.a(a))
+        Addr(p, _) => ins.lea(reach(p, a), a)
+        Un(x, _) => if is_ptr(x) { address(x, a) } else {
+            value(x, if easy(x) { 1 } else { 0 })
+            ins.move(ins.L, ins.d(if easy(x) { 1 } else { 0 }), ins.a(a))
+        }
+        Do(l, v) => {
+            stmts(l)
+            address(v, a)
+        }
+        Call(_) => {
+            call(e, None)
+            ins.move(ins.L, ins.a(0), ins.a(a))
+        }
+        Elem(x, i, by, _) => element(x, i, by, a)
+        Bin(x, y, o) => {
+            if let Some(n) = constant(y) {
+                address(x, a)
+                ins.lea(ins.at(a, if o == fr.SUB { 0 - n } else { n }), a)
+                return
+            }
+            if o == fr.SUB {
+                // Only an address less some bytes is one.
+                address(x, 0)
+                let m = place(4)
+                ins.move(ins.L, ins.a(0), op(&m, 1))
+                value(y, 0)
+                ins.move(ins.L, op(&m, 1), ins.a(a))
+                ins.work_a(ins.SUB, ins.d(0), a)
+                return
+            }
+            element(x, y, 1, a)
+        }
+        Make(_, l) => if let Some(x) = l { address(x.a, a) } else { ins.move(ins.L, ins.imm(0), ins.a(a)) }
+        _ => say.bad("an address cannot be worked out")
+    }
+}
+// So many bytes behind x as i times `by` is.
+fn element(x: Shared<fr.Node>, i: Shared<fr.Node>, by: u16, a: u8) {
+    let p = power(u32(by))
+    let odd = if let None = p { true } else { false }
+    if easy(x) && (stays(x) || pure(i)) {
+        value(i, 0)
+        if odd { ins.mul(ins.imm(u32(by)), 0) }
+        address(x, a)
+    } else {
+        address(x, 0)
+        let m = place(4)
+        // Only what is easy leaves a0 as it is.
+        let keep = !easy(i) || a != 0
+        if keep { ins.move(ins.L, ins.a(0), op(&m, 1)) }
+        value(i, 0)
+        if odd { ins.mul(ins.imm(u32(by)), 0) }
+        if keep { ins.move(ins.L, op(&m, 1), ins.a(a)) }
+    }
+    if let Some(n) = p {
+        if n == 0 {
+            ins.work_a(ins.ADD, ins.d(0), a)
+            return
+        }
+        if n <= 3 {
+            ins.index(a, n)
+            return
+        }
+        ins.shift(ins.LEFT, n, 0)
+    }
+    ins.work_a(ins.ADD, ins.d(0), a)
+}
+// A place to look at more than once.
+fn where(e: Shared<fr.Node>) -> Mem {
+    if let Some(m) = known(e) { return m }
+    let Deref(p, off, _) = e else { return made(e) }
+    address(p, 0)
+    let s = room(4)
+    ins.move(ins.L, ins.a(0), ins.at(ins.FP, s))
+    return Mem(SLOT, 0, s, u32(off))
+}
+// A value in a place of its own.
+fn made(e: Shared<fr.Node>) -> Mem {
+    let m = place(sy.size(e.ty))
+    into(e, &m)
+    return m
+}
+
+// ---- what is more than one register ----
+// An address into a0, and a number into d0; of a function that is lent the address of its variables.
+fn two(e: Shared<fr.Node>) {
+    let was = brief()
+    pair(e)
+    used = was
+}
+fn pair(e: Shared<fr.Node>) {
+    mem.deep()
+    match e {
+        Do(l, v) => {
+            stmts(l)
+            two(v)
+        }
+        Call(_) => call(e, None)
+        Un(a, _) => two(a)
+        Pair(x, y) => {
+            // A function stands behind its variables in the tree.
+            let clo = e.ty == sy.CLO
+            let p = if clo { y } else { x }
+            let n = if clo { x } else { y }
+            if clo && easy(p) || easy(p) && (stays(p) || pure(n)) {
+                value(n, 0)
+                address(p, 0)
+                return
+            }
+            if clo {
+                address(p, 0)
+                value(n, 0)
+                return
+            }
+            address(p, 0)
+            if easy(n) {
+                value(n, 0)
+                return
+            }
+            let m = place(4)
+            ins.move(ins.L, ins.a(0), op(&m, 1))
+            value(n, 0)
+            ins.move(ins.L, op(&m, 1), ins.a(0))
+        }
+        _ => {
+            let p = reach(e, 0)
+            ins.move(ins.L, ins.on(&p, 4), ins.d(0))
+            ins.move(ins.L, p, ins.a(0))
+        }
+    }
+}
+// Puts a value into a place that nothing in it looks at.
+fn into(e: Shared<fr.Node>, to: &Mem) {
+    mem.deep()
+    let was = brief()
+    puts(e, to)
+    used = was
+}
+fn puts(e: Shared<fr.Node>, to: &Mem) {
+    let w = sy.width(e.ty)
+    if w != 0 {
+        let s = bytes(e.ty)
+        if let Some(n) = constant(e) { ins.move(s, ins.imm(n), op(to, 1)) } else if is_ptr(e) {
+            address(e, 0)
+            ins.move(ins.L, ins.a(0), op(to, 1))
+        } else {
+            value(e, 0)
+            ins.move(s, ins.d(0), op(to, 1))
+        }
+        return
+    }
+    if e.ty == sy.VOID {
+        effect(e)
+        return
+    }
+    if e.ty == sy.SLICE || e.ty == sy.CLO {
+        two(e)
+        let p = op(to, 1)
+        ins.move(ins.L, ins.a(0), p)
+        ins.move(ins.L, ins.d(0), ins.on(&p, 4))
+        return
+    }
+    match e {
+        Do(l, v) => {
+            stmts(l)
+            into(v, to)
+        }
+        Make(tag, l) => {
+            var off = u16(tag != 0)
+            for a in fr.items(l) {
+                off = sy.fits(off, a.a.ty)
+                let m = beyond(to, off)
+                into(a.a, &m)
+                off += sy.size(a.a.ty)
+            }
+            if tag != 0 { ins.move(ins.B, ins.imm(u32(tag) - 1), op(to, 1)) }
+        }
+        Call(_) => {
+            call(e, Some(Mem(to.k, to.sym, to.slot, to.off)))
+            if sy.variants(e.ty) != 0 { join(e.ty, to) }
+        }
+        _ => copy(reach(e, 0), op(to, 1), sy.size(e.ty))
+    }
+}
+// Two operands that are addresses; a0 and a1 may be in them.
+fn copy(from: ins.Op, to: ins.Op, n: u16) {
+    var at: u16 = 0
+    if n > 24 {
+        ins.lea(from, 0)
+        ins.lea(to, 1)
+        ins.words(n >> 2)
+        if n & 2 != 0 { ins.move(ins.W, ins.Op(ins.POST, 0, 0, 0), ins.Op(ins.POST, 1, 0, 0)) }
+        if n & 1 != 0 { ins.move(ins.B, ins.Op(ins.POST, 0, 0, 0), ins.Op(ins.POST, 1, 0, 0)) }
+        return
+    }
+    while at < n {
+        let k: u16 = if n - at >= 4 { 4 } else if n - at >= 2 { 2 } else { 1 }
+        ins.move(if k == 4 { ins.L } else if k == 2 { ins.W } else { ins.B }, ins.on(&from, u32(at)), ins.on(&to, u32(at)))
+        at += k
+    }
+}
+// A small enum, whose value is in d0 and its tag in d1, goes to a place.
+fn join(ty: u8, to: &Mem) {
+    let p = op(to, 1)
+    ins.move(ins.B, ins.d(1), p)
+    each(ty, |k, r| ins.move(bytes(k), ins.d(0), r), p)
+}
+// It comes from there.
+fn split(ty: u8, p: ins.Op) {
+    load(sy.U8, p, 1)
+    each(ty, |k, r| load(k, r, 0), p)
+}
+// What to do with the value, by the tag in d1; only once if all variants have the same.
+fn each(ty: u8, f: &fn(u8, ins.Op), p: ins.Op) {
+    var at = sy.variants(ty)
+    var same = sy.VOID
+    var one = true
+    while sy.has(at) != sy.END {
+        let k = sy.has(at)
+        if k != sy.VOID {
+            if same != sy.VOID && k != same { one = false }
+            same = k
+        }
+        at += 1
+    }
+    if one {
+        f(same, ins.on(&p, u32(sy.place(same))))
+        return
+    }
+    let end = ins.fresh()
+    at = sy.variants(ty)
+    var tag: u32 = 0
+    while sy.has(at) != sy.END {
+        let k = sy.has(at)
+        if k != sy.VOID {
+            let next = ins.fresh()
+            ins.with(ins.CMPI, tag, ins.B, ins.d(1))
+            ins.branch(ins.NE, next)
+            f(k, ins.on(&p, u32(sy.place(k))))
+            ins.branch(ins.ALWAYS, end)
+            ins.label(next)
+        }
+        at += 1
+        tag += 1
+    }
+    ins.label(end)
+}
+
+// ---- calls ----
+// The words that a function gets: where each of them is until all are there.
+const WORDS: u16 = 40
+const OF_VALUE: u8 = 0          // worked out at the end, as it is easy
+const ASIDE: u8 = 1             // in the frame
+const OF_PLACE: u8 = 2          // the address of a place
+struct Word { how: u8, address: bool, e: Option<Shared<fr.Node>>, m: Mem }
+var words: [WORDS]Word
+var many: u16                   // of them, with those of calls around this one
+fn next(w: Word) {
+    if many == WORDS { say.bad("too many parameters") }
+    words[many] = w
+    many += 1
+}
+fn aside(m: &Mem, address_: bool) { next(Word(ASIDE, address_, None, Mem(m.k, m.sym, m.slot, m.off))) }
+// All behind it leave what it looks at as it is.
+fn waits(e: Shared<fr.Node>, rest: Option<Shared<fr.Item>>) -> bool {
+    if !easy(e) { return false }
+    if stays(e) { return true }
+    for a in fr.items(rest) { if !pure(a.a) { return false } }
+    return true
+}
+fn call(e: Shared<fr.Node>, to: Option<Mem>) {
+    let Call(ref c) = e else { return }
+    let was = brief()
+    let from = many
+    let through = c.what == VALUE
+    var target: Option<Mem> = None
+    // What is called comes last in the tree, but is looked at first.
+    if through {
+        for f in fr.items(c.args) {
+            if f.next == None {
+                let m = place(8)
+                into(f.a, &m)
+                target = Some(m)
+            }
+        }
+    }
+    var lends = false
+    for i in fr.items(c.args) {
+        let a = i.a
+        if through && i.next == None {
+            lends = a.ty == sy.CLO
+            break
+        }
+        let t = a.ty
+        if sy.width(t) != 0 {
+            if waits(a, i.next) { next(Word(OF_VALUE, t == sy.PTR, Some(a), Mem(0, 0, 0, 0))) } else {
+                let m = place(4)
+                if t == sy.PTR {
+                    address(a, 0)
+                    ins.move(ins.L, ins.a(0), op(&m, 1))
+                } else {
+                    value(a, 0)
+                    ins.move(ins.L, ins.d(0), op(&m, 1))
+                }
+                aside(&m, t == sy.PTR)
+            }
+        } else if t == sy.SLICE || t == sy.CLO {
+            let m = made(a)
+            aside(&m, true)
+            let n = beyond(&m, 4)
+            aside(&n, t == sy.CLO)
+        } else if sy.variants(t) != 0 {
+            let m = made(a)
+            split(t, op(&m, 1))
+            let v = place(8)
+            ins.move(ins.L, ins.d(0), op(&v, 1))
+            let n = beyond(&v, 4)
+            ins.move(ins.L, ins.d(1), op(&n, 1))
+            aside(&v, false)
+            aside(&n, false)
+        } else {
+            // The address of a copy.
+            let m = made(a)
+            next(Word(OF_PLACE, true, None, m))
+        }
+    }
+    let ty = e.ty
+    if ty >= sy.MEMORY && sy.variants(ty) == 0 {
+        // The caller says where the result goes.
+        next(Word(OF_PLACE, true, None, if let Some(m) = to { m } else { place(sy.size(ty)) }))
+    }
+    if lends && let Some(m) = target { next(Word(ASIDE, true, None, beyond(&m, 4))) }
+    let all = many
+    // Which go where: the first two of each kind into registers, the rest on the stack, the last one first.
+    var numbers: u16 = 0
+    var addresses: u16 = 0
+    var behind_ : u32 = 0
+    for k in from..all { if words[k].address { addresses += 1 } else { numbers += 1 } }
+    let firsts = addresses
+    for k in (from..all).rev() {
+        let a = words[k].address
+        let n = if a { addresses } else { numbers }
+        if a { addresses -= 1 } else { numbers -= 1 }
+        if n > 2 {
+            pushes(k)
+            behind_ += 4
+        }
+    }
+    // Numbers first: some of them come by way of a1.
+    let back = ins.fresh()
+    var jumps = false
+    if through && firsts > 1 && let Some(m) = target {
+        // No register is free for the address, so it is returned to.
+        ins.push_label(back)
+        ins.push(op(&m, 1))
+        jumps = true
+    }
+    numbers = 0
+    addresses = 0
+    for k in from..all {
+        if !words[k].address {
+            if numbers < 2 { gets(k, u8(numbers)) }
+            numbers += 1
+        }
+    }
+    for k in from..all {
+        if words[k].address {
+            if addresses < 2 { gets_address(k, u8(addresses)) }
+            addresses += 1
+        }
+    }
+    many = from
+    if jumps {
+        ins.rts()
+        ins.label(back)
+    } else if through && let Some(m) = target {
+        ins.move(ins.L, op(&m, 1), ins.a(1))
+        ins.jsr(ins.at(1, 0))
+    } else { ins.jsr(ins.sym(c.what, 0)) }
+    if behind_ != 0 { ins.lea(ins.at(ins.SP, behind_), ins.SP) }
+    // What is above a number in the register is not known.
+    if sy.width(ty) != 0 && ty != sy.PTR { widen(ty, 0) }
+    used = was
+}
+// The word goes on the stack.
+fn pushes(k: u16) {
+    let w = &words[k]
+    match w.how {
+        OF_VALUE => if let Some(e) = w.e {
+            if let Some(x) = operand(e) { ins.push(x) } else if is_ptr(e) {
+                address(e, 1)
+                ins.push(ins.a(1))
+            } else {
+                value(e, 0)
+                ins.push(ins.d(0))
+            }
+        }
+        ASIDE => ins.push(op(&w.m, 1))
+        _ => {
+            ins.lea(op(&w.m, 1), 1)
+            ins.push(ins.a(1))
+        }
+    }
+}
+fn gets(k: u16, r: u8) {
+    let w = &words[k]
+    if let Some(e) = w.e { value(e, r) } else { ins.move(ins.L, op(&w.m, 1), ins.d(r)) }
+}
+fn gets_address(k: u16, r: u8) {
+    let w = &words[k]
+    if let Some(e) = w.e { address(e, r) } else if w.how == OF_PLACE { ins.lea(op(&w.m, r), r) } else { ins.move(ins.L, op(&w.m, r), ins.a(r)) }
+}
+
+// ---- statements ----
+var leave: Option<Shared<ins.Label>>
+var on_break: Option<Shared<ins.Label>>
+var on_continue: Option<Shared<ins.Label>>
+fn stmts(l: Option<Shared<fr.St>>) {
+    for s in fr.sts(l) {
+        let was = brief()
+        stmt(s)
+        used = was
+    }
+}
+// A variable in a register gets this.
+fn sets(v: Shared<fr.Var>, e: Shared<fr.Node>) {
+    let r = in_register(v)
+    if let Bin(a, b, o) = e && let Local(x, _, _) = a && x == v && easy(b) && (o == fr.ADD || o == fr.SUB || o == fr.AND || o == fr.OR) {
+        // It changes where it is.
+        if v.how >= 8 && o <= fr.SUB && let Some(n) = constant(b) {
+            ins.lea(ins.at(r.r, if o == fr.SUB { 0 - n } else { n }), r.r)
+            return
+        }
+        if v.how < 8 && let Some(y) = second_of(b) {
+            ins.work(match o { fr.ADD => ins.ADD, fr.SUB => ins.SUB, fr.AND => ins.AND, _ => ins.OR }, y, r.r)
+            if o <= fr.SUB { widen(v.ty, r.r) }
+            return
+        }
+    }
+    if let Some(x) = operand(e) {
+        ins.move(ins.L, x, r)
+        return
+    }
+    if v.how >= 8 {
+        address(e, 0)
+        ins.move(ins.L, ins.a(0), r)
+    } else {
+        value(e, 0)
+        ins.move(ins.L, ins.d(0), r)
+    }
+}
+fn set(i: fr.Set) {
+    let e = i.b
+    if sy.width(e.ty) != 0 {
+        if let Local(v, _, _) = i.a && wide(v) {
+            if v.how != 0 { sets(v, e) } else {
+                if let Some(n) = constant(e) { ins.move(ins.L, ins.imm(n), ins.at(ins.FP, home(v))) } else if is_ptr(e) {
+                    address(e, 0)
+                    ins.move(ins.L, ins.a(0), ins.at(ins.FP, home(v)))
+                } else {
+                    value(e, 0)
+                    ins.move(ins.L, ins.d(0), ins.at(ins.FP, home(v)))
+                }
+            }
+            return
+        }
+        if let Some(m) = known(i.a) {
+            into(e, &m)
+            return
+        }
+        // The value first, and then the place.
+        let s = bytes(e.ty)
+        if easy(e) && (stays(e) || pure(i.a)) {
+            let to = reach(i.a, 0)
+            if let Some(n) = constant(e) { ins.move(s, ins.imm(n), to) } else {
+                value(e, 0)
+                ins.move(s, ins.d(0), to)
+            }
+            return
+        }
+        value(e, 0)
+        let m = place(4)
+        ins.move(ins.L, ins.d(0), op(&m, 1))
+        let to = reach(i.a, 0)
+        ins.move(ins.L, op(&m, 1), ins.d(0))
+        ins.move(s, ins.d(0), to)
+        return
+    }
+    if i.new || is_place(e) && pure(e) && pure(i.a) {
+        let to = where(i.a)
+        into(e, &to)
+        return
+    }
+    let m = made(e)
+    let to = where(i.a)
+    copy(op(&m, 0), op(&to, 1), sy.size(e.ty))
+}
+fn is_place(e: Shared<fr.Node>) -> bool {
+    match e {
+        Local(_, _, _) | Glob(_, _) | Deref(_, _, _) => return true
+        _ => return false
+    }
+}
+fn effect(e: Shared<fr.Node>) {
+    mem.deep()
+    match e {
+        Do(l, v) => {
+            stmts(l)
+            effect(v)
+        }
+        Const(_, _, _) => {}
+        _ => if e.ty == sy.VOID || sy.variants(e.ty) != 0 || e.ty == sy.SLICE {
+            if let Call(_) = e { call(e, None) } else if e.ty != sy.VOID { made(e) }
+        } else if sy.width(e.ty) == 0 { made(e) } else if !easy(e) { value(e, 0) }
+    }
+}
+fn stmt(s: Shared<fr.St>) {
+    mem.deep()
+    match s {
+        Set(ref i) => set(i.*)
+        Expr(e) => effect(e)
+        If(ref i) => {
+            let Some(c) = i.a else {
+                stmts(i.then)
+                return
+            }
+            let other = ins.fresh()
+            unless(c, other)
+            stmts(i.then)
+            if i.other == None {
+                ins.label(other)
+                return
+            }
+            let end = ins.fresh()
+            if !ends(i.then) { ins.branch(ins.ALWAYS, end) }
+            ins.label(other)
+            stmts(i.other)
+            ins.label(end)
+        }
+        Loop(ref p) => {
+            let top = ins.fresh()
+            let step = ins.fresh()
+            let asks = ins.fresh()
+            let end = ins.fresh()
+            let b = replace(&mut on_break, Some(end))
+            let c = replace(&mut on_continue, Some(step))
+            if p.a != None && !p.until { ins.branch(ins.ALWAYS, asks) }
+            ins.label(top)
+            stmts(p.body)
+            ins.label(step)
+            stmts(p.step)
+            ins.label(asks)
+            if let Some(a) = p.a { test(a, top, true) } else { ins.branch(ins.ALWAYS, top) }
+            ins.label(end)
+            on_break = b
+            on_continue = c
+        }
+        Break => if let Some(l) = on_break { ins.branch(ins.ALWAYS, l) }
+        Continue => if let Some(l) = on_continue { ins.branch(ins.ALWAYS, l) }
+        Return(v, _) => {
+            if let Some(e) = v { gives(e) }
+            if let Some(l) = leave { ins.branch(ins.ALWAYS, l) }
+        }
+        Match(e, arms) => cases(e, arms)
+        Panic(e) => {
+            address(e, 0)
+            ins.jsr(ins.sym(ins.PANIC, 0))
+        }
+        _ => {}
+    }
+}
+fn cases(e: Shared<fr.Node>, arms: Option<Shared<fr.Arm>>) {
+    var r: u8 = 0
+    if let Local(v, _, _) = e && v.how != 0 && v.how < 8 { r = v.how } else { value(e, 0) }
+    let end = ins.fresh()
+    var other: Option<Shared<fr.St>> = None
+    // Where each arm begins: they come in the same order again.
+    var first: Option<Shared<Way>> = None
+    var last = first
+    for a in fr.arms(arms) {
+        if a.keys == None {
+            other = a.body
+            continue
+        }
+        let w = Some(new Way(None, ins.fresh(), a.body))
+        if let Some(l) = last { l.next = w } else { first = w }
+        last = w
+        for k in fr.items(a.keys) {
+            if let Const(v, h, _) = k.a {
+                let n = if sy.width(e.ty) == 4 { u32(h) << 16 | u32(v) } else { cut_to(u32(v), e.ty) }
+                if n == 0 { ins.tst(ins.L, ins.d(r)) } else { ins.with(ins.CMPI, n, ins.L, ins.d(r)) }
+                if let Some(x) = w { ins.branch(ins.EQ, x.to) }
+            }
+        }
+    }
+    stmts(other)
+    var gone = ends(other)
+    for w in first.follow(|w| w.next) {
+        if !gone { ins.branch(ins.ALWAYS, end) }
+        ins.label(w.to)
+        stmts(w.body)
+        gone = ends(w.body)
+    }
+    ins.label(end)
+}
+struct Way { next: Option<Shared<Way>>, to: Shared<ins.Label>, body: Option<Shared<fr.St>> } new unsafe lend.take
+// The result of the function.
+fn gives(e: Shared<fr.Node>) {
+    let t = fr.ret
+    if let Some(r) = fr.result {
+        if let Some(m) = behind(fr.use_of(r)) { into(e, &m) }
+    } else if t == sy.VOID { effect(e) } else if t == sy.PTR { address(e, 0) } else if sy.width(t) != 0 { value(e, 0) } else if t == sy.SLICE || t == sy.CLO { two(e) } else {
+        if let Make(tag, l) = e {
+            if let Some(a) = l {
+                value(a.a, 0)
+            }
+            ins.move(ins.L, ins.imm(u32(tag) - 1), ins.d(1))
+            return
+        }
+        split(t, reach(e, 1))
+    }
+}
+// Nothing gets behind these statements.
+fn ends(l: Option<Shared<fr.St>>) -> bool {
+    mem.deep()
+    for s in fr.sts(l) {
+        match s {
+            Return(_, _) | Panic(_) | Never | Break | Continue => return true
+            If(ref i) => if (i.a == None || ends(i.other)) && ends(i.then) { return true }
+            Loop(ref p) => if !p.until && p.a == None && p.how & 2 == 0 { return true }
+            Match(_, arms) => if fr.arms(arms).all(|a| ends(a.body)) { return true }
+            _ => {}
+        }
+    }
+    return false
+}
+
+// ---- functions ----
+// What the function gets goes to where its variables are. The heading is written already.
+struct Came { v: Shared<fr.Var>, a: u32, b: u32 }
+fn parameters() {
+    var numbers: u8 = 0
+    var addresses: u8 = 0
+    var stack: u32 = 8
+    // Of small enums both words have to be there.
+    var small: [WORDS]Option<Shared<fr.Var>>
+    var words_: [WORDS]u32
+    var k: u16 = 0
+    // What comes by the stack is only looked at when no register has anything more.
+    for turn in 0..2 {
+        numbers = 0
+        addresses = 0
+        stack = 8
+        for v in fr.vars(fr.all) {
+            if v.flags & fr.VPARAM == 0 { continue }
+            let t = v.ty
+            let parts: u8 = if sy.width(t) != 0 { 1 } else { 2 }
+            var to = Mem(FRAME, 0, 0, if v.how == 0 { home(v) } else { 0 })
+            if sy.variants(t) != 0 {
+                if turn == 0 {
+                    if k == WORDS { say.bad("too many parameters") }
+                    words_[k] = room(8)
+                    small[k] = Some(v)
+                    k += 1
+                }
+                for i in 0..k { if small[i] == Some(v) { to.off = words_[i] } }
+            }
+            for part in 0..parts {
+                let address_ = t == sy.PTR || t == sy.CLO || t == sy.SLICE && part == 0
+                let n = if address_ { addresses } else { numbers }
+                if address_ { addresses += 1 } else { numbers += 1 }
+                if n < 2 {
+                    if turn == 0 { comes(v, if address_ { ins.a(n) } else { ins.d(n) }, &to) }
+                } else {
+                    if turn == 1 {
+                        ins.move(ins.L, ins.at(ins.FP, stack), ins.d(0))
+                        comes(v, ins.d(0), &to)
+                    }
+                    stack += 4
+                }
+                to.off += 4
+            }
+        }
+    }
+    for i in 0..k {
+        if let Some(v) = small[i] {
+            ins.move(ins.L, ins.at(ins.FP, words_[i]), ins.d(0))
+            ins.move(ins.L, ins.at(ins.FP, words_[i] + 4), ins.d(1))
+            let m = Mem(FRAME, 0, 0, home(v))
+            join(v.ty, &m)
+        }
+    }
+}
+fn comes(v: Shared<fr.Var>, from: ins.Op, to: &Mem) {
+    let t = v.ty
+    if sy.width(t) == 0 || t == sy.PTR || !wide(v) {
+        // As it is, or cut by its place.
+        ins.move(if sy.width(t) == 0 { ins.L } else { bytes(t) }, from, if v.how != 0 { in_register(v) } else { op(to, 1) })
+        return
+    }
+    if v.how != 0 {
+        ins.move(ins.L, from, in_register(v))
+        widen(t, v.how)
+    } else {
+        widen(t, from.r)
+        ins.move(ins.L, from, op(to, 1))
+    }
+}
+pub fn function(body: Option<Shared<fr.St>>) {
+    ins.begin()
+    used = 0
+    most = 0
+    many = 0
+    for v in fr.vars(fr.all) { v.lo = 0 }
+    often = 1
+    counts(body)
+    for v in fr.vars(fr.all) { if v.flags & fr.VPARAM != 0 && v.lo != 0 && v.lo != 0xffff { v.lo += 1 } }
+    homes()
+    outside = None
+    let back = ins.fresh()
+    leave = Some(back)
+    on_break = None
+    on_continue = None
+    // How large the frame is stands there when that is known.
+    let start = mem.n
+    for i in 0..6 { mem.add(0) }
+    if saved != 0 { ins.save_all(saved) }
+    parameters()
+    stmts(body)
+    if fr.ret != sy.VOID && !ends(body) { check.without() }
+    ins.label(back)
+    if saved != 0 {
+        var n: u32 = 0
+        for i in 0..16 { if saved >> i & 1 != 0 { n += 4 } }
+        ins.load_all(saved, ins.at(ins.FP, 0 - (most + n)))
+    }
+    ins.leave()
+    if let Some(l) = outside {
+        ins.label(l)
+        ins.jsr(ins.sym(ins.RANGE, 0))
+    }
+    ins.frame(start, most)
+    ins.end()
+}
