@@ -559,7 +559,8 @@ fn a_value(l: &mut make.List, want: u8, alone: bool) {
     } else {
         let acts = e.op == fr.CALL || e.op == fr.CALLV || e.op == fr.DO
         let lost = take.is_result(sy.res(e.ty))
-        if want != sy.VOID && e.ty != sy.VOID {
+        // What & and a part of an array are only gets its type where it goes.
+        if want != sy.VOID && (e.ty != sy.VOID || e.op == fr.PLACES) {
             let line = spot.line
             lex.lines()
             let here = spot.line
