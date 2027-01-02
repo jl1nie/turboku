@@ -205,14 +205,12 @@ impl Prog {
     }
     pub fn text(&self) -> String {
         let mut o = Out { p: self, s: String::new(), deep: 0 };
-        // Whoever hands out memory for nodes says so.
-        if !self.nodes.is_empty() { o.s += "unsafe\n" }
         if self.owner || !self.nodes.is_empty() { o.s += "use con\n" }
-        if !self.nodes.is_empty() { o.s += "use arena\nvar trees: arena.Arena\nvar room: [1500]u8\nfn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }\n" }
+        if !self.nodes.is_empty() { o.s += "use arena\nvar trees: arena.Arena\nvar room: [1500]u8\n" }
         if self.owner { o.s += "pub own struct File { n: u8 } drop close\nfn close(f: File) {\n    let File(n) = f\n    print(\"-{n} \")\n}\nfn open(n: u8) -> File {\n    print(\"+{n} \")\n    return File(n)\n}\nfn number(f: &File) -> u8 { return f.n }\nfn renumber(f: &mut File, n: u8) { f.n = n }\n" }
         let open = if self.funs.iter().any(|f| f.open) { "pub " } else { "" };
         for (n, d) in self.types.iter().enumerate() {
-            let new = if self.nodes.contains(&n) { " new tree" } else { "" };
+            let new = if self.nodes.contains(&n) { " new trees" } else { "" };
             match d {
                 Def::Struct(l) => writeln!(o.s, "{open}struct Y{n} {{ {} }}{new}", l.iter().enumerate().map(|(i, t)| format!("f{i}: {}", self.ty(t))).collect::<Vec<_>>().join(", ")).unwrap(),
                 Def::Enum(l) => writeln!(o.s, "{open}enum Y{n} {{ {} }}{new}", l.iter().enumerate().map(|(i, l)| {
@@ -232,7 +230,7 @@ impl Prog {
             let params = f.params.iter().map(|(n, t)| format!("{n}: {}", self.ty(t))).collect::<Vec<_>>().join(", ");
             let ret = if f.ret == T::None { String::new() } else { format!(" -> {}{}", self.ty(&f.ret), f.from.as_ref().map_or(String::new(), |n| format!(" from {n}"))) };
             writeln!(o.s, "{}fn {}({params}){ret} {{", if f.open { "pub " } else { "" }, f.name).unwrap();
-            if f.name == "main" && !self.nodes.is_empty() { o.s += "    unsafe {\n        trees = arena.new(&mut room)\n }" }
+            if f.name == "main" && !self.nodes.is_empty() { o.s += "    unsafe { arena.give(&mut trees, &mut room) }\n" }
             o.block(&f.body);
             o.s += "}\n"
         }

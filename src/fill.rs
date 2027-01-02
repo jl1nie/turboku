@@ -4,11 +4,12 @@ use crate::moves::{inside_of, local, parts_of};
 use crate::safe::own::Act;
 use crate::sema::{FnCx, LVar, TE, TEK, TS, Ty, subst};
 use crate::Res;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-/// Writes at each point what the walk says.
-pub(crate) fn fill(f: &mut FnCx, body: &mut Vec<TS>, acts: HashMap<usize, Vec<Act>>) -> Res<()> {
-    let mut p = Fill { f, acts, flags: HashMap::new(), level: 0 };
+/// Writes at each point what the walk says. Gives the variables that say whether something was given away before a loop
+/// ended.
+pub(crate) fn fill(f: &mut FnCx, body: &mut Vec<TS>, acts: HashMap<usize, Vec<Act>>) -> Res<HashSet<V>> {
+    let mut p = Fill { f, acts, flags: HashMap::new(), level: 0, line: 0 };
     for n in 0..p.f.clos.len() {
         p.level = n + 1;
         let mut b = std::mem::take(&mut p.f.clos[n].body);
@@ -16,13 +17,16 @@ pub(crate) fn fill(f: &mut FnCx, body: &mut Vec<TS>, acts: HashMap<usize, Vec<Ac
         p.f.clos[n].body = b
     }
     p.level = 0;
-    p.body(body)
+    p.body(body)?;
+    Ok(p.flags.into_values().collect())
 }
 struct Fill<'a, 'b> {
     f: &'a mut FnCx<'b>,
     acts: HashMap<usize, Vec<Act>>,
     flags: HashMap<(usize, V), V>,
     level: usize,
+    /// Of the new value that is why something is dropped; 0 where a variable ends.
+    line: u32,
 }
 impl Fill<'_, '_> {
     fn new(&mut self, ty: Ty, line: u32) -> V {
@@ -57,11 +61,20 @@ impl Fill<'_, '_> {
                     b.push(TS::Init(local(v, &ty, line), e))
                 }
             }
+            self.line = if let Some(TS::Set(_, e)) = old.peek() { e.line } else { 0 };
+            // Who began later ends first.
+            let mut ends = if let Some(TS::End(l)) = old.peek() { l.clone() } else { vec![] };
             for a in acts {
                 match a {
                     Act::Drop(v) => {
+                        if let Some(n) = ends.iter().position(|x| *x == v) {
+                            let l = ends.split_off(n + 1);
+                            if !l.is_empty() {
+                                b.push(TS::End(l))
+                            }
+                        }
                         let x = &self.f.vars[v];
-                        let e = local(v, &x.ty, x.line);
+                        let e = local(v, &x.ty, if self.line > 0 { self.line } else { x.line });
                         self.drop(e, b)?
                     }
                     Act::Flag(l, v, on) => {
@@ -111,7 +124,7 @@ impl Fill<'_, '_> {
                 if d.own {
                     let f = d.drop.unwrap();
                     let ty = self.f.cx.sigs[f].ret.clone();
-                    out.push(TS::Expr(TE { k: TEK::Call(f, vec![p]), ty, line }));
+                    out.push(TS::Expr(TE { k: TEK::Call(f, vec![p]), ty, line: self.line }));
                     return Ok(());
                 }
                 let f: Vec<Ty> = d.fields.iter().map(|f| subst(&f.1, a)).collect();

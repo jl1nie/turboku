@@ -59,7 +59,16 @@ impl Ty {
         }
     }
 }
+impl Clo {
+    pub(crate) fn kind(&self) -> Rc<FnTy> {
+        self.ty.clone()
+    }
+}
 impl Cx {
+    /// How long each text of the program is.
+    pub(crate) fn texts(&self) -> Vec<usize> {
+        self.strs.iter().map(|s| s.len()).collect()
+    }
     pub(crate) fn fn_name(&self, f: usize) -> String {
         self.fn_ids.iter().find(|x| *x.1 == f).map_or("?".into(), |x| x.0.clone())
     }
@@ -71,7 +80,11 @@ impl Cx {
     }
     /// A mistake with views. They are told when there are no others; of a function only the first.
     pub(crate) fn view(&self, line: u32, msg: impl Into<String>) {
-        self.found.borrow_mut().push(crate::Error { line, msg: msg.into(), file: Some(self.file.clone()), more: vec![] })
+        self.mistake(Some(2), line, msg)
+    }
+    /// The rule is one of the eight, 0 where that cannot be told, or nothing if it is another one.
+    pub(crate) fn mistake(&self, rule: Option<u8>, line: u32, msg: impl Into<String>) {
+        self.found.borrow_mut().push(crate::Error { line, msg: msg.into(), file: Some(self.file.clone()), more: vec![], rule })
     }
     /// The function is named here; an `unsafe fn` only in `unsafe { }`.
     fn usable(&self, f: usize, line: u32) -> Res<()> {
@@ -90,7 +103,7 @@ impl Cx {
         self.used.set(true);
         self.follows.set(true);
         if self.open == 0 {
-            self.view(line, format!("{what} is only used in unsafe {{ }}"))
+            self.mistake(None, line, format!("{what} is only used in unsafe {{ }}"))
         }
     }
 }
@@ -362,11 +375,14 @@ pub(crate) struct Cx {
     /// Mistakes with views, of the function at hand.
     pub found: std::cell::RefCell<Vec<crate::Error>>,
     pub(crate) safe: std::cell::RefCell<crate::safe::calls::Flows>,
+    /// The program as the rules see it.
+    pub(crate) core: std::cell::RefCell<crate::safe::unfold::Core>,
     /// Nesting of layouts, to stop at types that contain themselves.
     depth: std::cell::Cell<u32>,
 }
 
 pub fn check(items: &[Top], range: crate::codegen::Range) -> Res<ir::Program> {
+    crate::safe::trees::begin();
     let mut cx = Cx { range, ..Cx::default() };
     let mut file: Rc<str> = "".into();
     let r = all(&mut cx, items, &mut file);
@@ -729,6 +745,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
     let (mut funcs, mut wrong) = (Vec::new(), Vec::new());
     // Of the headings, and of what globals begin with, each one counts.
     let mut viewed = cx.found.take();
+    cx.core.borrow_mut().early = !viewed.is_empty();
     let mut spare: Vec<Cx> = items.iter().map(|_| Cx::default()).collect();
     let mut read = Vec::new();
     for (top, own) in items.iter().zip(&mut spare) {
@@ -767,6 +784,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         }
     }
     crate::Error::all(wrong)?;
+    crate::safe::asked::keep(&cx.core.borrow());
     viewed.extend(crate::safe::calls::check(cx));
     crate::Error::all(viewed)?;
     funcs.append(&mut cx.closures);
@@ -854,7 +872,7 @@ impl TE {
     fn fresh(&self) -> bool {
         matches!(self.k, TEK::Make(..) | TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Empty)
     }
-    fn calls(&self) -> bool {
+    pub(crate) fn calls(&self) -> bool {
         match &self.k {
             TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Panic(_) | TEK::Check(..) | TEK::Show(..) => true,
             TEK::Plain(a) | TEK::Half(a, _) => a.calls(),
@@ -1540,7 +1558,7 @@ impl Cx {
                 return err(e.line, format!("expected {}, found {}", self.show(t), self.show(&Ty::Fn(self.sigs[f].clone()))));
             }
             // It may be what a call of a value reaches.
-            self.safe.get_mut().value(f);
+            self.safe.get_mut().value(f, &self.sigs[f]);
             out.push(Datum::Func(f));
             return Ok(());
         }
@@ -1718,8 +1736,9 @@ impl<'a> FnCx<'a> {
                 return err(v.line, format!("the type of '{}' is not known", v.name));
             }
         }
-        c.plain_words(&mut body);
         let me = c.cx.fn_ids[&f.name];
+        crate::safe::trees::body(c, me, &body, "Y");
+        c.plain_words(&mut body);
         let whole = crate::moves::check(c, &mut body, me)?;
         for v in 0..f.params.len() {
             let t = c.res(&c.vars[v].ty);
@@ -1730,7 +1749,7 @@ impl<'a> FnCx<'a> {
             if n > 4 {
                 let msg = format!("each call copies the {n} bytes of '{0}', which is only read; '{0}: &{1}' lends it", c.vars[v].name, c.cx.show(&t));
                 let file = Some(c.cx.file.clone());
-                c.cx.notes.push(crate::Error { line: f.line, msg, file, more: vec![] })
+                c.cx.notes.push(crate::Error { line: f.line, msg, file, more: vec![], rule: None })
             }
         }
         Ok(body)
@@ -2873,8 +2892,9 @@ impl<'a> FnCx<'a> {
                     }
                     (self.declare(var, Ty::Lent(t.clone(), *by_ref == Lend::Write), false, line), None)
                 } else {
-                    if self.agg(&t) && !t.pair() || matches!(*t, Ty::Struct(..)) {
-                        return err(line, format!("the elements are not copied; write 'for {var} in &...'"));
+                    let x = self.res(&t);
+                    if self.cx.own(&x) || self.cx.solo(&x) {
+                        return err(line, format!("the elements have owners and are not copied; write 'for {var} in &...'"));
                     }
                     let p = self.declare(&format!("{var}$p"), Ty::Ptr(t.clone()), false, line);
                     (p, Some(self.declare(var, (*t).clone(), false, line)))
@@ -3057,10 +3077,11 @@ impl<'a> FnCx<'a> {
             }
             TEK::Deref(p) if matches!(p.k, TEK::Local(v) if self.vars[v].lent == Lend::Read) => {
                 let TEK::Local(v) = p.k else { unreachable!() };
+                let to_read = |msg| Err(crate::Error { line: l.line, msg, file: None, more: vec![], rule: Some(2) });
                 if !self.vars[v].param {
-                    return err(l.line, format!("'{0}' is only lent for reading; to change it, write ref mut {0} in the pattern", self.vars[v].name));
+                    return to_read(format!("'{0}' is only lent for reading; to change it, write ref mut {0} in the pattern", self.vars[v].name));
                 }
-                err(l.line, format!("'{0}' is only lent for reading; to change it, take it as '{0}: &mut {1}'", self.vars[v].name, self.cx.show(&self.res(&l.ty))))
+                to_read(format!("'{0}' is only lent for reading; to change it, take it as '{0}: &mut {1}'", self.vars[v].name, self.cx.show(&self.res(&l.ty))))
             }
             TEK::Deref(p) if matches!(self.res(&p.ty), Ty::Lent(_, false)) && !matches!(p.k, TEK::Addr(..)) => {
                 self.cx.view(l.line, "this is only a view to read; to write through it takes &mut where it is made");
@@ -3363,7 +3384,7 @@ impl<'a> FnCx<'a> {
                         _ => te(TEK::Index(Box::new(a), Box::new(i), false), (*t).clone()),
                     },
                     Ty::List(..) => self.item(a, i),
-                    Ty::Slice(t, _) => {
+                    Ty::Slice(t, m) => {
                         if let Some(v) = self.sure(&i)
                             && !(0..65535).contains(&if matches!(i.k, TEK::Int(_)) { v } else { Ty::U16.cut(v) })
                         {
@@ -3372,7 +3393,7 @@ impl<'a> FnCx<'a> {
                         // Its address and its length belong together, whatever the index does.
                         let (a, again) = if !a.calls() && !i.calls() || matches!(a.k, TEK::Local(v) if !self.moves_on(v, &[&i])) { (a.clone(), a) } else {
                             let mut first = vec![];
-                            let v = self.fresh_var(a, Ty::Slice(t.clone(), false), line, &mut first);
+                            let v = self.fresh_var(a, Ty::Slice(t.clone(), m), line, &mut first);
                             (after(first, v.clone()), v)
                         };
                         let i = below(i, made(TEK::Half(Box::new(again), false), Ty::U16, line), false);
@@ -3841,7 +3862,7 @@ impl<'a> FnCx<'a> {
     }
     /// Whether this variable may have another value once those are worked out.
     fn moves_on(&self, v: V, then: &[&TE]) -> bool {
-        (self.vars[v].addr_taken || self.vars[v].caught) && then.iter().any(|e| e.calls()) || then.iter().any(|e| crate::safe::trace::trace(self, &[TS::Expr((*e).clone())]).changes(v))
+        (self.vars[v].addr_taken || self.vars[v].caught) && then.iter().any(|e| e.calls()) || then.iter().any(|e| crate::safe::trace::trace(self, &[TS::Expr((*e).clone())]).changes(self, v))
     }
     fn slice(&mut self, a: TE, lo: Option<&Expr>, hi: Option<&Expr>, line: u32) -> Res<TE> {
         let lo = lo.map(|e| self.end(e)).transpose()?;
@@ -4833,11 +4854,15 @@ impl<'a> FnCx<'a> {
                         let start = self.pre.len();
                         self.part(*v, me.clone(), a.line)?;
                         body = self.pre.split_off(start)
+                    } else if self.agg(&t) {
+                        let te = |k, ty| TE { k, ty, line: a.line };
+                        let from = te(TEK::Deref(Box::new(te(TEK::Local(*p), Ty::Ptr(t.clone())))), (*t).clone());
+                        body = self.low_block(&[TS::Init(te(TEK::Local(*v), (*t).clone()), from)])?
                     } else {
                         body.push(S::Set(*v, Ex::load(tw, me.clone())))
                     }
                 }
-                for v in [Some(*p), *v].into_iter().flatten().filter(|v| self.caught[*v].is_some() && !self.vars[*v].ty.pair()) {
+                for v in [Some(*p), *v].into_iter().flatten().filter(|v| self.caught[*v].is_some() && !self.agg(&self.vars[*v].ty)) {
                     body.push(self.keep(v))
                 }
                 body.extend(self.low_block(b)?);

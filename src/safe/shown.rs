@@ -136,7 +136,7 @@ impl Names {
         match c {
             Callee::Fn(f) if f >> 40 == 0 => name(*f),
             Callee::Fn(f) => format!("closure {}", f & 0xffff),
-            Callee::Value => "a value".into(),
+            Callee::Value(_) => "a value".into(),
             Callee::Param(_, v) => self.v(*v),
         }
     }

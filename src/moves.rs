@@ -12,7 +12,7 @@
 //! the walk says which variables are dropped at which point; `fill` writes the calls.
 use crate::ir::V;
 use crate::safe::own::{self, Act, Plan};
-use crate::safe::trace;
+use crate::safe::{trace, trees};
 use crate::sema::{FnCx, TE, TEK, TS, Ty};
 use crate::{Res, err};
 
@@ -25,18 +25,44 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
         points = crate::prepare::prepare(f, body)?
     }
     let mut plan = Plan::default();
+    trees::body(f, me, body, "Z");
     let bodies = trace::all(f, body);
-    bodies.iter().enumerate().try_for_each(|(n, t)| own::check(f, t, n, &mut plan))?;
-    crate::safe::rules::all(f, &bodies, me, &plan);
-    crate::safe::views::all(f, &bodies, me, &plan);
+    let owners = bodies.iter().enumerate().try_for_each(|(n, t)| own::check(f, t, n, &mut plan));
+    trees::acts(me, &plan.acts);
+    // Who gives away what moves, or what has an owner, twice.
+    owners.map_err(|e| crate::Error { rule: Some(7), ..e })?;
+    let new = std::env::var("KU_OLD").is_err();
+    if !new { crate::safe::rules::all(f, &bodies, me, &plan) }
+    let (first, mut more) = (f.cx.found.borrow().len(), 0);
+    if !trees::wanted() {
+        crate::safe::views::all(f, &bodies, me, &plan);
+        more = f.cx.found.borrow().len() - first
+    }
     let Plan { acts, whole, bodies: _ } = plan;
     // What drops a type would call itself without an end.
     if let Some(v) = acts.values().flatten().find_map(|a| match a { Act::Drop(v) | Act::DropIf(_, v) if f.vars[*v].param && f.vars[*v].level == 0 => Some(*v), _ => None }.filter(|v| matches!(f.res(&f.vars[*v].ty), Ty::Struct(i, _) if f.cx.structs[i].drop == Some(me)))) {
         return err(f.vars[v].line, format!("'{}' has to be taken apart here, as this is what drops it: let {}(...) = {0}", f.vars[v].name, f.cx.show(&f.res(&f.vars[v].ty))));
     }
+    let mut flags = std::collections::HashSet::new();
     if owns && points > 0 && acts.values().any(|a| !a.is_empty()) {
-        crate::fill::fill(f, body, acts)?
+        flags = crate::fill::fill(f, body, acts)?
     }
+    if new && !f.cx.is_extern(me) {
+        let mut core = std::mem::take(&mut *f.cx.core.borrow_mut());
+        core.early |= first > 0;
+        let l = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::safe::unfold::all(f, body, me, &flags, &mut core))).unwrap_or_else(|e| { f.cx.view(0, format!("PANIC {:?}", e.downcast_ref::<String>())); vec![] }); // DEBUG
+        for (n, x) in l {
+            if std::env::var("KU_TREE").is_ok() { eprintln!("{x:#?}") } // DEBUG
+            for m in crate::safe::judge::judge(&core.prog, &x) {
+                f.cx.mistake(Some(m.rule), m.line, m.text)
+            }
+            core.prog.keep(n, x)
+        }
+        f.cx.core.replace(core);
+        // What the rules say comes first.
+        f.cx.found.borrow_mut()[first..].rotate_left(more)
+    }
+    if std::env::var("KU_TREE").is_ok() { eprintln!("fn {me}\n{}", crate::safe::trees::brief(f, body)) } // DEBUG
     Ok(whole)
 }
 /// All expressions and blocks right inside of a statement.

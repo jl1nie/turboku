@@ -20,8 +20,8 @@ fn add(n: Shared<Node>, k: u16) -> u16 { return n.v + k }
 fn same(n: Shared<Node>) -> Shared<Node> { return n }
 fn pick(a: Shared<Node>, b: Option<Shared<Node>>) -> Shared<Node> { if let Some(x) = b && x.v > a.v { return x }
  return a }
-fn other_(a: &mut arena.Arena) -> arena.Mark { return arena.mark(&mut a) }
-fn again(m: &mut arena.Mark) { m = arena.mark(&mut trees) }
+fn other_(a: &mut arena.Arena) -> arena.Mark { return arena.mark(a) }
+fn again(m: &mut arena.Mark) { m.* = arena.mark(&mut trees) }
 fn tell(n: Shared<Name>) -> u16 { return n.v + sum(n.of) }
 fn wrap(n: Shared<Node>) -> Shared<Name> { return new Name(n.v, Some(n)) }
 fn empty(n: Shared<Node>) -> Shared<Name> { let m = arena.mark(&mut trees)
@@ -65,7 +65,7 @@ impl Marks {
     }
     fn mark(&mut self) -> &'static str {
         match self.r.n(100) {
-            0..55 => "unsafe { arena.mark(&mut trees) }", 55..70 => "unsafe { arena.mark(&mut names) }", 70..78 => "here()", 78..84 => "other_(&mut trees)", 84..88 => "other_(&mut names)", 88..91 => "makers[1]()",
+            0..55 => "arena.mark(&mut trees)", 55..70 => "arena.mark(&mut names)", 70..78 => "here()", 78..84 => "other_(&mut trees)", 84..88 => "other_(&mut names)", 88..91 => "makers[1]()",
             91..95 => "if seven == 7 { arena.mark(&mut trees) } else { arena.mark(&mut names) }",
             _ => "if seven == 7 { arena.mark(&mut names) } else { here() }",
         }
@@ -158,10 +158,10 @@ impl Marks {
                 88 if !h.o.is_empty() => { let (a, o, e) = (self.fresh("o"), self.r.of(&h.o).clone(), self.maybe(&h)); self.put(ind, &format!("var {a} = replace(&mut {o}, {e})")); h.o.push(a) }
                 89 => {
                     let (a, m) = (self.fresh("k"), self.fresh("m"));
-                    self.put(ind, &format!("let {m} = arena.kept(&mut trees)"));
-                    self.put(ind, &format!("let {a} = new Long(3)"));
-                    if self.r.yes(50) { self.put(ind, &format!("arena.forget({m})")) }
-                    self.put(ind, &format!("con.putn({a}.v)"))
+                    self.put(ind, &format!("let {m} = arena.mark(&mut trees)"));
+                    self.put(ind, &format!("let {a} = arena.text(&mut trees, \"abc\")"));
+                    if self.r.yes(50) { self.put(ind, &format!("arena.back({m})")) }
+                    self.put(ind, &format!("con.putn(u16({a}.len))"))
                 }
                 90 if !h.n.is_empty() => { let (a, q, x, e) = (self.fresh("x"), self.fresh("y"), self.r.of(&h.n).clone(), self.node(&h)); self.put(ind, &format!("let ({a}, {q}) = ({x}, {e})")); h.n.push(a); h.n.push(q) }
                 _ if deep > 0 => match self.r.n(100) {

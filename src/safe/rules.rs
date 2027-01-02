@@ -338,8 +338,17 @@ impl Judge<'_, '_> {
     /// No type on the way makes more of a view to read: what may be put where it leads was not asked then.
     fn fits(&self, from: &Ty, to: &Ty) {
         if let (Ty::Slice(_, false) | Ty::Lent(_, false), Ty::Slice(_, true) | Ty::Lent(_, true)) = (from, to) {
-            self.wrong("this is only a view to read; to write through it takes a []mut or &mut where it is made".to_string())
+            self.to_read()
         }
+    }
+    /// Only by a way that lets one write something changes, or is lent to be changed.
+    fn written(&self, i: &Pi) {
+        if !i.w {
+            self.to_read()
+        }
+    }
+    fn to_read(&self) {
+        self.wrong("this is only a view to read; to write through it takes a []mut or &mut where it is made".to_string())
     }
     /// The value of a variable: a copy, or the variable is gone.
     fn take(&self, s: &mut Ctx, v: V, t: &Ty) -> Has {
@@ -359,6 +368,9 @@ impl Judge<'_, '_> {
         let mut i = self.place(s, p);
         if let (Ty::Slice(..), Ty::List(_, e)) = (t, &p.ty) {
             i.shut |= !numbers(self.f.cx, e)
+        }
+        if change {
+            self.written(&i)
         }
         if !i.lends() {
             self.wrong("this would lead into an enum or a list that is not in a variable of this function; take a copy, and put the changed value back".to_string())
@@ -408,6 +420,7 @@ impl Judge<'_, '_> {
     /// A value is put into a place.
     fn put(&self, s: &mut Ctx, i: &Pi, p: &Place, mut h: Has, deep: bool) {
         let (all, t) = (p.all_of(), &p.ty);
+        self.written(i);
         // What is put there must not look at what is there now.
         if let Some(l) = h.ls.iter().find(|l| Some(l.x) == i.x && meets(deep, &l.way, &i.way)).filter(|_| !self.plain(t)) {
             self.wrong(format!("{} changes, but {} from line {} is used later, by which it is {}", self.lent(l), self.name(i.x.unwrap()), l.line, if l.change { "changed" } else { "looked at" }))
@@ -495,7 +508,7 @@ impl Judge<'_, '_> {
                     h
                 }
                 Part::Take(p) => {
-                    self.fits(&p.ty, t);
+                    self.fits(p.all_of().map_or(&p.ty, |v| self.ty(v)), t);
                     self.get(s, p)
                 }
                 Part::Lend(p, change) => {
@@ -660,6 +673,7 @@ impl Judge<'_, '_> {
             Do::Aim(p) => _ = self.place(s, p),
             Do::Change(p, more) => {
                 let i = self.place(s, p);
+                self.written(&i);
                 self.filled(s, &i.rs);
                 self.touch(s, i.x, &i.way, true, !more)
             }
@@ -790,10 +804,11 @@ fn catch(f: &FnCx, t: &Trace, uses: &Part) -> (V, (bool, bool)) {
     let Part::Uses(p, change) = uses else { unreachable!() };
     let At0::Var(v) = p.root else { unreachable!() };
     let all = |p: &Place| p.root == At0::Var(v) && !p.way.iter().any(|w| w.0 == Step::To);
-    let sets = |p: &Part| matches!(p, Part::Lend(p, true) | Part::Uses(p, true) if all(p));
+    let refs = refs(f, t);
+    let sets = |p: &Part, on: bool| matches!(p, Part::Lend(p, m) | Part::Uses(p, m) if (on || *m) && all(p));
     let set = t.evs.iter().any(|e| match &e.what {
-        Do::Def(_, parts) => parts.iter().any(sets),
-        Do::Open(_, names, _) => names.iter().any(|n| sets(&n.1)),
+        Do::Def(v, parts) => parts.iter().any(|p| sets(p, refs.get(v).is_some_and(changing))),
+        Do::Open(_, names, _) => names.iter().any(|n| sets(&n.1, false)),
         Do::Put(p, _) | Do::Swap(_, p, _) | Do::Change(p, _) => all(p),
         Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Call(..) | Do::Drop(_)
         | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) | Do::Point(_) => false,
@@ -805,9 +820,13 @@ fn catch(f: &FnCx, t: &Trace, uses: &Part) -> (V, (bool, bool)) {
     };
     (v, (!on, *change))
 }
+/// Something is changed by way of this.
+pub(super) fn changing(t: &Ty) -> bool {
+    matches!(t, Ty::Lent(_, true) | Ty::Slice(_, true))
+}
 /// The type of what the compiler made to find a place once, or to walk over something: a name for that place. It is
 /// lent to be changed only if that is done by way of it. A slice on its way is to be changed if it goes where one is.
-fn refs(f: &FnCx, t: &Trace) -> HashMap<V, Ty> {
+pub(super) fn refs(f: &FnCx, t: &Trace) -> HashMap<V, Ty> {
     let made = |v: V| f.vars.get(v).is_some_and(|x| !matches!(x.kind, Kind::Named));
     let way = |v: V| v >= f.vars.len();
     let mut of: HashMap<V, bool> = HashMap::new();
@@ -817,19 +836,21 @@ fn refs(f: &FnCx, t: &Trace) -> HashMap<V, Ty> {
                 (Ty::Ptr(_), [Part::Lend(..)]) if made(*v) => _ = of.insert(*v, false),
                 (Ty::Slice(..) | Ty::Lent(..), [Part::Lend(..) | Part::Take(_)]) if made(*v) => _ = of.insert(*v, false),
                 (Ty::Slice(_, m) | Ty::Lent(_, m), [Part::Lend(..)]) => _ = of.insert(*v, *m),
+                // Nobody knows what a pointer leads to, nor that it may not change.
+                (Ty::Slice(_, m), [Part::Take(p)]) if matches!(p.ty, Ty::Ptr(_)) => _ = of.insert(*v, *m),
                 _ => (),
             }
         }
     }
     // One of these gets another one, or a step further.
     while let Some(v) = t.evs.iter().find_map(|e| match &e.what {
-        Do::Def(v, parts) if matches!(t.types[*v], Ty::Ptr(_)) && (made(*v) || way(*v)) && !of.contains_key(v) => match &parts[..] {
+        Do::Def(v, parts) if matches!(t.types[*v], Ty::Ptr(_) | Ty::Slice(..) | Ty::Lent(..)) && (made(*v) || way(*v)) && !of.contains_key(v) => match &parts[..] {
             [Part::Take(p)] => p.all_of().filter(|w| of.contains_key(w)).map(|_| *v),
             _ => None,
         },
         _ => None,
     }) {
-        of.insert(v, false);
+        of.insert(v, way(v) && matches!(t.types[v], Ty::Slice(_, true) | Ty::Lent(_, true)));
     }
     let root = |p: &Place| if let At0::Var(v) = p.root { Some(v) } else { None };
     loop {
@@ -901,7 +922,6 @@ pub(crate) fn all(f: &FnCx, t: &[Trace], me: usize, plan: &Plan) {
                 }
                 let Some(s) = &mut s else { continue };
                 j.event(e, s, gone(i));
-                if j.tells && !f.cx.fn_name(me).contains('.') && std::env::var("KU_TRACE").is_ok() { let st: Vec<String> = s.iter().filter(|x| !matches!(x.1, St::Has(h) if h.rs.is_empty() && h.ls.is_empty())).map(|(v, x)| match x { St::Has(h) => format!("{}#{v}={:?}{:?}", j.name(*v), h.rs.iter().map(|r| format!("{:?}{}", r.at, if r.deep { "+" } else { "" })).collect::<Vec<_>>(), h.ls.iter().map(|l| format!("{}{:?}{}", l.x, l.way, if l.change { "!" } else { "" })).collect::<Vec<_>>()), St::Gone(w) => format!("{}#{v} GONE {}", j.name(*v), w.text) }).collect(); eprintln!("{level}:{i} L{} {} gone{:?}\n      {}", e.line, format!("{:?}", e.what).replace("ty: ", "").replace("Place ", "").replace("root: ", "").replace("way: ", "").replace("Void", "-"), gone(i), st.join("  ").replace('"', "")) } // DEBUG
                 for to in e.to.iter().filter(|t| meets[**t]) {
                     let less = if let Some(a) = at.get_mut(to) { Judge::join(a, s) } else { at.insert(*to, s.clone()).is_none() };
                     again |= less && *to <= i

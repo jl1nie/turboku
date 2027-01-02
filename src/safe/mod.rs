@@ -7,6 +7,9 @@
 //! No match here has a `_` that lets something pass: what is new in the tree has to be written here too.
 #![deny(clippy::wildcard_enum_match_arm)]
 pub(crate) mod calls;
+pub(crate) mod judge;
+pub(crate) mod lang;
+pub(crate) mod unfold;
 mod lend;
 pub(crate) mod marks;
 pub(crate) mod origin;
@@ -14,6 +17,8 @@ pub(crate) mod own;
 pub(crate) mod rules;
 pub(crate) mod shown;
 pub(crate) mod trace;
+pub mod asked;
+pub(crate) mod trees;
 pub(crate) mod types;
 pub(crate) mod views;
 mod who;

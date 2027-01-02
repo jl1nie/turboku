@@ -25,7 +25,7 @@ pub mod peephole;
 pub mod run;
 pub mod screen;
 pub mod runtime;
-mod safe;
+pub mod safe;
 pub mod sema;
 pub mod text;
 
@@ -36,6 +36,8 @@ pub struct Error {
     pub file: Option<std::rc::Rc<str>>,
     /// Mistakes in other functions.
     pub more: Vec<Error>,
+    /// Which of the eight rules it is against, if it is against one; 0: whether it is cannot be told.
+    pub rule: Option<u8>,
 }
 impl Error {
     /// Say where, unless that is known already.
@@ -72,7 +74,7 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 pub type Res<T> = Result<T, Error>;
 pub fn err<T>(line: u32, msg: impl Into<String>) -> Res<T> {
-    Err(Error { line, msg: msg.into(), file: None, more: vec![] })
+    Err(Error { line, msg: msg.into(), file: None, more: vec![], rule: None })
 }
 
 const PRELUDE: &str = "enum Option<T> { None, Some(T) }\nenum Result<T, E> { Ok(T), Err(E) }\n\
@@ -91,6 +93,15 @@ pub fn check(mods: &[modules::Module]) -> Res<ir::Program> {
 /// for the tests.
 pub fn shown(mods: &[modules::Module]) -> (Res<ir::Program>, String) {
     safe::shown::show(|| check(mods))
+}
+/// The typed trees of a program, as text (src/safe/trees.rs), and its first mistake, if that is against the eight rules:
+/// for the tests.
+pub fn trees(mods: &[modules::Module]) -> (Res<ir::Program>, String) {
+    safe::trees::show(|| check(mods))
+}
+/// What the eight rules say of a program (src/safe/asked.rs).
+pub fn judged(mods: &[modules::Module]) -> safe::asked::Judged {
+    safe::asked::judged(|| check(mods))
 }
 pub fn check_with(mods: &[modules::Module], range: codegen::Range) -> Res<ir::Program> {
     let mut prog = modules::join(mods)?;

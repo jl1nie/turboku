@@ -402,7 +402,7 @@ impl<'a, 'b> Origin<'a, 'b> {
         match who {
             Who::Fn(f) => vec![Callee::Fn(f)],
             Who::Value(v) if matches!(self.t.types[v], Ty::Clo(_)) && !self.codes[v].is_empty() => self.codes[v].iter().copied().collect(),
-            Who::Value(_) => vec![Callee::Value],
+            Who::Value(v) => vec![Callee::Value(if let Ty::Fn(t) | Ty::Clo(t) = &self.t.types[v] { Some(self.f.cx.safe.borrow_mut().of_type(t)) } else { None })],
         }
     }
     /// What a function gives leads to what it got, as far as it says, or to something global.

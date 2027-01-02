@@ -3,6 +3,7 @@
 //! This is the only place that knows the tree of a function: the rules see events and places. It decides
 //! nothing. A place is written as it stands in the source, a value as what it is made from, and a value
 //! that has no name in the source gets a number behind those of the variables.
+use super::rules::{changing, refs};
 use crate::ast::{BinOp, Lend};
 use crate::ir::V;
 use crate::sema::{FnCx, Kind, TE, TEK, TS, Ty, subst};
@@ -136,16 +137,17 @@ pub(crate) struct Trace {
 }
 impl Trace {
     /// Whether this variable, or what it leads to, is changed somewhere in here.
-    pub fn changes(&self, v: V) -> bool {
+    pub fn changes(&self, f: &FnCx, v: V) -> bool {
         // Not what lies in a node, or behind a pointer.
         let by = |p: &Place| p.root == Root::Var(v) && !p.way.iter().any(|w| w.0 == Step::To && matches!(w.1, Ty::Ref(_) | Ty::Ptr(_)));
-        let part = |p: &Part| match p {
-            Part::Lend(p, change) | Part::Uses(p, change) => *change && by(p),
+        let refs = refs(f, self);
+        let part = |p: &Part, on: bool| match p {
+            Part::Lend(p, change) | Part::Uses(p, change) => (on || *change) && by(p),
             Part::Take(_) | Part::New | Part::Code(_) => false,
         };
         self.evs.iter().any(|e| match &e.what {
-            Do::Def(_, parts) => parts.iter().any(part),
-            Do::Open(_, names, _) => names.iter().any(|n| part(&n.1)),
+            Do::Def(v, parts) => parts.iter().any(|p| part(p, refs.get(v).is_some_and(changing))),
+            Do::Open(_, names, _) => names.iter().any(|n| part(&n.1, false)),
             Do::Put(p, _) | Do::Swap(_, p, _) | Do::Change(p, _) => by(p),
             Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Call(..)
             | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) | Do::Point(_) => false,
@@ -187,7 +189,7 @@ pub(crate) fn all(f: &FnCx, body: &[TS]) -> Vec<Trace> {
     while more {
         more = false;
         for n in 0..f.clos.len() {
-            let changes: Vec<bool> = f.clos[n].caught.iter().map(|c| all[n + 1].changes(c.0)).collect();
+            let changes: Vec<bool> = f.clos[n].caught.iter().map(|c| all[n + 1].changes(f, c.0)).collect();
             for e in all.iter_mut().flat_map(|t| &mut t.evs) {
                 let Do::Def(_, parts) = &mut e.what else { continue };
                 if !matches!(parts.last(), Some(Part::Code(Code::Closure(k))) if *k == n) {
@@ -305,21 +307,9 @@ impl Tracer<'_, '_> {
     }
     /// Where this leads if it is a reference, a slice, a pointer or a ref; an array or a list is there itself.
     fn led(&mut self, b: &TE) -> Place {
-        // Where a slice begins is where it leads, and a part of one leads into the same.
-        match &b.k {
-            TEK::Half(a, true) => return self.led(a),
-            TEK::Slice(p, n) => {
-                let p = self.begins(p);
-                self.seen(n);
-                return p;
-            }
-            TEK::Do(b, x) if matches!(x.k, TEK::Slice(..)) => {
-                self.first(b);
-                return self.led(x);
-            }
-            TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) | TEK::Deref(_) | TEK::Index(..) | TEK::Field(..) | TEK::Un(..) | TEK::Call(..)
-            | TEK::Make(..) | TEK::Replace(..) | TEK::Func(_) | TEK::CallP(..) | TEK::Closure(_) | TEK::At(_) | TEK::Is(..) | TEK::Do(..) | TEK::Half(..) | TEK::Empty
-            | TEK::Panic(_) | TEK::Check(..) | TEK::Show(..) | TEK::Bin(..) | TEK::Cast(_) | TEK::Plain(_) | TEK::Addr(..) => (),
+        // A part of a slice leads into the same.
+        if let TEK::Half(a, true) = &b.k {
+            return self.led(a);
         }
         let p = self.place(b);
         match self.ty(b) {
@@ -369,8 +359,15 @@ impl Tracer<'_, '_> {
                 let v = self.val(p);
                 let change = matches!(self.ty(e), Ty::Slice(_, true));
                 let v = v.into_iter().map(|p| if let Part::Lend(p, _) = p { Part::Lend(p, change) } else { p }).collect();
+                // How much is in a list is read to lend it, not after.
+                let late = n.calls();
+                if !late {
+                    self.seen(n)
+                }
                 let t = self.named(self.ty(e), v, line);
-                self.seen(n);
+                if late {
+                    self.seen(n)
+                }
                 self.took(t)
             }
             TEK::Closure(n) => {
@@ -483,26 +480,6 @@ impl Tracer<'_, '_> {
             if written || !matches!(s, TS::Init(..) | TS::Set(..) | TS::Expr(_)) { self.stmt(s) } else { self.does(s) }
         }
         self.point = point
-    }
-    /// The place that this address is of.
-    fn begins(&mut self, p: &TE) -> Place {
-        match &p.k {
-            TEK::Addr(a, _) => {
-                let place = self.place(a);
-                self.ev(Do::Aim(place.clone()), p.line);
-                place
-            }
-            TEK::Half(a, true) => self.led(a),
-            TEK::Cast(a) | TEK::Plain(a) if matches!(self.ty(a), Ty::Ptr(_)) => self.begins(a),
-            TEK::Bin(BinOp::Add, a, n) => {
-                let p = self.begins(a);
-                self.seen(n);
-                p
-            }
-            TEK::Int(_) | TEK::Local(_) | TEK::Global(_) | TEK::Str(_) | TEK::Deref(_) | TEK::Index(..) | TEK::Field(..) | TEK::Un(..) | TEK::Call(..)
-            | TEK::Make(..) | TEK::Replace(..) | TEK::Func(_) | TEK::CallP(..) | TEK::Closure(_) | TEK::At(_) | TEK::Is(..) | TEK::Do(..) | TEK::Half(..) | TEK::Empty
-            | TEK::Panic(_) | TEK::Check(..) | TEK::Show(..) | TEK::Bin(..) | TEK::Cast(_) | TEK::Plain(_) | TEK::Slice(..) => self.led(p),
-        }
     }
     fn call(&mut self, who: Who, lent: Vec<Lend>, args: &[TE], e: &TE) -> Vec<Part> {
         // From the left to the right, as in the source. A slice to write through that lies somewhere is only lent.
