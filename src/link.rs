@@ -210,7 +210,9 @@ pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
     let used = || p.globals.iter().enumerate().filter(|g| globals[g.0]).map(|g| g.1);
     let values: Vec<&str> = used().flat_map(|g| g.init.iter().flatten()).filter_map(|d| if let Datum::Func(f) = d { Some(p.funcs[*f].name.as_str()) } else { None }).collect();
     let rest = used().map(|g| g.size as u32).sum::<u32>() + p.strs.iter().enumerate().filter(|s| strs[s.0]).map(|s| s.1.len() as u32 + 1).sum::<u32>();
-    let stack = crate::stack::guard(&mut items, &mut names, &values, &Default::default(), start.target, rest);
+    let hit = |k: &str| p.handlers.iter().filter(|_| main.is_some()).find(|h| h.0 == k).map(|h| h.1.as_str());
+    let hits = crate::stack::Hits { irq: hit("irq"), firq: hit("firq") };
+    let stack = crate::stack::guard(&mut items, &mut names, &values, &hits, &panic, start.target, rest);
     // Names with a dot at the end cannot be a program's own.
     names.push("const.".into());
     items.push(Item::Label("const.".into()));

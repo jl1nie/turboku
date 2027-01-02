@@ -103,7 +103,7 @@ fn room_for_interrupts() {
             items.extend(text::parse(t, n).unwrap());
             names.push(n.to_string())
         }
-        stack::guard(&mut items, &mut names, &[], hits, target("multicomp"), 0).main
+        stack::guard(&mut items, &mut names, &[], hits, target("multicomp").panic, target("multicomp"), 0).main
     };
     // main: its own address, 4, f's address, 10.
     let own = 2 + 4 + 2 + 10;

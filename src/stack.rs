@@ -220,7 +220,7 @@ pub struct Need {
 ///         that asks goes on, but does not come back to itself often
 /// asks.   what a function that asks wants to see above the end of that memory
 /// limit.  a variable: where that is now, with `asks.` added
-pub fn guard(items: &mut Vec<Item>, names: &mut Vec<String>, values: &[&str], hits: &Hits, target: &Target, rest: u32) -> Need {
+pub fn guard(items: &mut Vec<Item>, names: &mut Vec<String>, values: &[&str], hits: &Hits, panic: &str, target: &Target, rest: u32) -> Need {
     let uses = |items: &[Item], n: &str| items.iter().any(|i| matches!(i, Item::Ins(i) if matches!(&i.arg, Arg::Ext(Sym::Name(s), _) if s == n)));
     let moves = uses(items, "limit.");
     // What says that there is no more, for as long as it is not known whether anybody asks.
@@ -233,7 +233,7 @@ pub fn guard(items: &mut Vec<Item>, names: &mut Vec<String>, values: &[&str], hi
 full.:  fcb 115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
     ", "over.").unwrap());
     if !names.iter().any(|n| n == "panic.") {
-        items.extend(text::parse(target.panic, "panic.").unwrap());
+        items.extend(text::parse(panic, "panic.").unwrap());
         names.push("panic.".into())
     }
     let g = Graph::new(items, names);
@@ -241,20 +241,29 @@ full.:  fcb 115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
     let ask = who(&e);
     let over = needs(&g, &e, &ask, 0)[g.named("over.").unwrap()];
     let need = needs(&g, &e, &ask, over);
-    let of = |n: &str| g.named(n).map_or(0, |k| need[k]);
-    // An interrupt may come at any time; FIRQ also at the start of the other.
-    let extra = match (hits.irq, hits.firq) {
-        (None, Some(f)) => ALL.max(FAST + of(f)),
-        (i, f) => ALL + i.map_or(0, of).max(f.map_or(0, |f| FAST + of(f))),
+    // What only an interrupt gets to is not interrupted again. It wants to see less, and the first time it has to.
+    let get = |from: Vec<usize>| {
+        let (mut all, mut open) = (BTreeSet::new(), from);
+        while let Some(k) = open.pop() { if all.insert(k) { open.extend(e[k].iter().map(|w| w.0)) } }
+        all
     };
+    let handlers: Vec<usize> = [hits.irq, hits.firq].iter().flatten().filter_map(|n| g.named(n)).collect();
+    let usual = if handlers.is_empty() { (0..e.len()).collect() } else { get(g.named("main").into_iter().collect()) };
+    let first = ask.iter().filter(|k| !usual.contains(k)).map(|k| need[*k]).max().unwrap_or(0);
+    let inside = needs(&g, &e, &ask, over.max(first));
+    let of = |n: &str| g.named(n).map_or(0, |k| inside[k]);
+    // An interrupt may come at any time; FIRQ also at the start of the other.
+    let extra = ALL + hits.irq.map_or(0, of).max(hits.firq.map_or(0, |f| FAST + of(f)));
+    let extra = if hits.irq.is_none() && let Some(f) = hits.firq { ALL.max(FAST + of(f)) } else { extra };
+    let want = |k: usize| need[k] + if usual.contains(&k) { extra } else { 0 };
     let said = Need {
         main: g.named("main").map_or(0, |m| need[m] + 2 + extra),
-        ask: ask.iter().map(|k| (if let Item::Label(l) = &items[g.nodes[*k].at] { l.clone() } else { unreachable!() }, need[*k] + extra)).collect(),
+        ask: ask.iter().map(|k| (if let Item::Label(l) = &items[g.nodes[*k].at] { l.clone() } else { unreachable!() }, want(*k))).collect(),
     };
     let most = said.ask.iter().map(|a| a.1).max().unwrap_or(0);
     // With as much as the first of them want to see where main gets to them.
     let first = g.named("main").map_or(0, |m| needs(&g, &e, &ask, over.max(most))[m] + 2);
-    let asking: BTreeMap<usize, i32> = ask.iter().map(|k| (g.nodes[*k].at, need[*k] + extra)).collect();
+    let asking: BTreeMap<usize, i32> = ask.iter().map(|k| (g.nodes[*k].at, want(*k))).collect();
     // The system leaves different places for the stack. Where that may be too little, main asks.
     let len = |i: &Item| match i {
         // As long as it can be.

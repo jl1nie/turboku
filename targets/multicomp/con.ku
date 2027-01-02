@@ -13,8 +13,18 @@ pub interrupt fn getc() -> Option<u8> {
 }
 pub interrupt fn write(s: []u8) { for c in s { putc(c) } }
 pub interrupt fn putn(n: u16) {
-    if n >= 10 { putn(n / 10) }
-    putc(u8(n % 10) + '0')
+    var text: [5]u8
+    var at: u16 = 5
+    var rest = n
+    while at > 0 {
+        at -= 1
+        // In this order it is one division: it gives both.
+        let more = rest / 10
+        text[at] = u8(rest % 10) + '0'
+        rest = more
+        if rest == 0 { break }
+    }
+    write(text[at..])
 }
 pub interrupt fn puthex(n: u16) {
     for i in 0..4 {

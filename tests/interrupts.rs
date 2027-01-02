@@ -39,6 +39,7 @@ fn run(i: &Image, when: When, both: bool) -> Result<(String, u64, u64), String> 
     let (irq, firq) = (i.syms.contains_key("irq"), i.syms.contains_key("firq"));
     let (mut n, mut came) = (0u64, 0);
     let mut left = 60_000_000u64;
+    let mut low = cpu.s;
     while cpu.pc != i.syms["halt."] {
         // Inside of one the other bit is off too.
         if cpu.cc & 0x10 == 0 {
@@ -53,6 +54,9 @@ fn run(i: &Image, when: When, both: bool) -> Result<(String, u64, u64), String> 
             }
             n += 1
         }
+        low = low.min(cpu.s);
+        // See stack.rs.
+        if cpu.s < i.syms["end."] { return Err(format!("the stack has run into the variables, pc ${:04x}", cpu.pc)) }
         cpu.step(&mut m).map_err(|e| e.to_string())?;
         left -= 1;
         if left == 0 {
@@ -62,6 +66,8 @@ fn run(i: &Image, when: When, both: bool) -> Result<(String, u64, u64), String> 
     if cpu.s != 0xfe00 {
         return Err(format!("the stack ends at ${:04x}", cpu.s));
     }
+    let used = 0xfe00 - low as i32;
+    if i.stack.ask.is_empty() && used > i.stack.main { return Err(format!("{used} bytes of stack and not {}", i.stack.main)) }
     Ok((String::from_utf8_lossy(&m.serial(0).unwrap().tx).into_owned(), came, n))
 }
 /// Each place once.
@@ -233,4 +239,29 @@ fn not_under_a_system() {
     let t = project::target("fuzix").unwrap();
     let e = modules::load("main.ku", "interrupt fn irq() { }\nfn main() { }", &Places { target: t.files, ..Default::default() }).unwrap_err();
     assert!(e.line == 1 && e.msg.contains("the system takes them"), "{e}")
+}
+/// The stack ends where an interrupt still has its room, also one that goes deep itself.
+#[test]
+fn there_is_room_on_the_stack() {
+    let src = |first: &str, n: u16| format!("use con\nvar big: [59300]u8\nvar before: [30]u8\natomic var t: u32\n{first}\nfn n() -> u16 {{ return 5 }}\nfn f(n: u16) -> u16 {{ var a: [7]u8\n a[usize(n) % 7] = u8(n)\n if n == 0 {{ return 7 }}\n return f(n - 1) + u16(a[usize(n) % 7] & 0) }}\nfn main() {{ big[usize(n())] = 1\n con.putn(f({n}))\n for b in &before {{ if b.* != 0 {{ con.write(\"broken\") }} }} }}\n");
+    let wide = "interrupt fn add(n: u32) -> u32 { var l: [60]u8\n l[usize(n & 31)] = u8(n)\n return n / 7 + u32(l[usize(n & 31)]) }";
+    let deep = "interrupt fn down(n: u16) -> u16 { if n == 0 { return 0 }\n return down(n - 1) + 1 }";
+    for (what, first) in [
+        ("irq", format!("{wide}\ninterrupt fn irq() {{ t += add(t) }}")),
+        ("firq", format!("{wide}\ninterrupt fn firq() {{ t += add(t) }}")),
+        ("both", format!("{wide}\ninterrupt fn irq() {{ t += 1 }}\ninterrupt fn firq() {{ t += add(t) }}")),
+        ("a round of its own", format!("{deep}\ninterrupt fn irq() {{ t += u32(down(0)) }}")),
+    ] {
+        for (k, o) in sets().iter().enumerate() {
+            let few = made(&src(&first, 20), o).unwrap();
+            let many = made(&src(&first, 60000), o).unwrap();
+            for n in [2, 3, 7] {
+                // `stack overflow` ends it without giving the stack back.
+                let end = |i: &Image| run(i, When::Each(n), what == "both").map_or_else(|e| e, |r| r.0);
+                assert_eq!(end(&few), "7", "{what}, set {k}, each {n}");
+                let m = end(&many);
+                assert!(m.starts_with("the stack ends at"), "{what}, set {k}, each {n}: {m}");
+            }
+        }
+    }
 }
