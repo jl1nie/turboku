@@ -34,7 +34,7 @@ pub fn text(from: []u8) -> []u8 from static {
 }
 // Tables that stay. The stack of sources while a function is read, and the steps while it is judged, are never there
 // at the same time, so they share one.
-const WAYS: usize = 60
+const WAYS: usize = 60 + (mem.WORD - 2) * 90
 const ROW: usize = usize(event.LOANS)
 const STEPS: usize = usize(event.MOST) * sizeof(event.Step)
 const LOANS: usize = ROW * sizeof(event.Loan)

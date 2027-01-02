@@ -46,7 +46,7 @@ pub const INSIDE: u16 = 16
 pub const NAMED: u16 = 32
 // What a usize is as wide as here: a U16, or a U32.
 pub const WORD: u8 = u8(mem.WORD) + 2
-pub const TYPES: u16 = 216           // less than NOWHERE; each has 5 bytes
+pub const TYPES: u16 = 216 + u16(mem.WORD - 2) * 19 // less than NOWHERE; each has 5 bytes
 // What file.ku writes goes by way of `buf`. It is here so that all of this is one piece: when the
 // trees are written, ku-tree has no use for it.
 const FOUND: u8 = 32
@@ -328,6 +328,11 @@ pub fn sum(l: Option<Shared<Field>>, of: u8, from: u16) -> u16 {
         n = both(fits(n, t), size(t))
     }
     return n
+}
+// How many bytes a node with these takes.
+pub fn of_node(l: Option<Shared<Field>>, of: u8, from: u16) -> u16 {
+    let n = sum(l, of, from)
+    return if mem.WORD == 2 { n } else { n + u16(n & 1 != 0 && even_in(l, of)) }
 }
 // Where a value of this type may begin, from `off` on. Where addresses have four bytes, all that has more
 // than one byte begins at an even one, and its size is even.

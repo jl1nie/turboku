@@ -23,7 +23,7 @@ const PUTS: u8 = 8              // who has it can put references where it leads
 const OWNER: u8 = 16            // somebody has to clean it up
 const HOLDS: u8 = 32            // something else than integers
 const OPEN: u8 = 255
-var seen: [216]u8               // of each type, once it was asked for
+var seen: [sy.TYPES]u8               // of each type, once it was asked for
 fn has(x: u8) -> u8 {
     let t = sy.res(x)
     let was = seen[t]

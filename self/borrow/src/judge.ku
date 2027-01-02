@@ -147,7 +147,7 @@ fn backward(v: Shared<event.Var>) {
     }
 }
 // The events that the value made at d comes to.
-const MOST: u8 = 60
+const MOST: u8 = 60 + u8(mem.WORD - 2) * 90
 var ways: []mut u16
 var open: u8
 fn way(i: u16) {

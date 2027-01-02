@@ -115,7 +115,7 @@ fn build(s: Shared<sy.Sym>, n: u16) -> Shared<fr.Node> {
     let v = ops.variant(s, n)
     let t = ops.opened(s)
     let a = values(sy.values(v), t, false)
-    if node { room = sy.sum(sy.values(v), t, 1) } else if a == None && sy.k(t) == sy.ENUM && s.val == 0 && sy.size(t) == 1 { return fr.constant(t, u16(v.ty)) }
+    if node { room = sy.of_node(sy.values(v), t, 1) } else if a == None && sy.k(t) == sy.ENUM && s.val == 0 && sy.size(t) == 1 { return fr.constant(t, u16(v.ty)) }
     return make.made(t, a, u16(v.ty) + 1)
 }
 // A variable by its name. That of an outer function is reached by way of what it left.
@@ -358,7 +358,7 @@ fn symbol(s: Shared<sy.Sym>) -> Shared<fr.Node> {
         let t = ops.opened(s)
         // An Error may have a number behind its text.
         let a = values(s.list, t, sy.is_in(s, 0) && sy.name(s) == token.ERROR)
-        if node { room = sy.sum(s.list, t, 0) }
+        if node { room = sy.of_node(s.list, t, 0) }
         return make.made(t, a, 0)
     }
     if s.ty == sy.BOOL { spot.bad(why.TO_GET_A) }
