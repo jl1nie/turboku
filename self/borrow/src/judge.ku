@@ -284,7 +284,7 @@ fn inner(how: u8) -> u8 {
 fn lent(to: &mut Row, x: &event.Src, how: u8, way: Option<Shared<event.Way>>, line: u16) {
     match x.of {
         Closure(id) => inside(id, to, line, how & 63 == event.WRITES)
-        Value(_) | Room(_) | Held(_) | Node(_) | From(_) => {}
+        Value(_) | Room(_) | Held(_) | Node | From(_) => {}
         _ => {
             let h = if x.how & event.INNER != 0 { inner(how) } else { how }
             loan(to, x.of, x.part, h & event.INNER | (if h & 63 == event.AS_IT_WAS { x.how } else { h }) & event.WRITES, line, way)
@@ -676,7 +676,8 @@ fn gives(i: u16) {
     // A node that stays as it is: nobody has to look after it, but it goes with its memory.
     for k in 0..went { if let Def(_, d) = ev(steps[k].at) { for s in &d.srcs {
         match s.of {
-            Node(g) => facts.gives(g)
+            // Nobody changes that: the last number stands for all of these.
+            Node => facts.gives(nodes + u16(types.count()))
             Global(g) => if g >= nodes { facts.gives(g) }
             _ => {}
         }

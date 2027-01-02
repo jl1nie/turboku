@@ -857,12 +857,21 @@ fn found() -> Option<Shared<Set>> {
 
 // ---- values ----
 // What a value has that somebody gets. `lend`: it is only lent to who gets it.
-fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
+fn value(all: Shared<fr.Node>, lend_: bool) -> Option<Shared<Set>> {
     mem.deep()
-    let calm = calm_
-    let on = stays_on
+    var e = all
+    var lend = lend_
+    var calm = calm_
+    var on = stays_on
     calm_ = false
     stays_on = false
+    // A number that is made of another one: many of these need no more of the stack than one.
+    while (e.op == fr.NEG || e.op == fr.NOT) && !fr.is_place(e.a) || e.op == fr.CAST && lent(e.ty) == 0 && sy.k(e.ty) != sy.PTR && lent(e.a.ty) == 0 && sy.k(e.a.ty) != sy.ENUM && has(e.a.ty) & (VIEW | OWNER) == 0 {
+        e = e.a
+        lend = true
+        calm = false
+        on = false
+    }
     match e.op {
         fr.CONST | fr.STR | fr.HERE | fr.OFF => return None
         fr.LOCAL | fr.GLOB | fr.DEREF => {
@@ -1252,8 +1261,8 @@ var starts: Option<Shared<Use>>
 fn use_value(all: Shared<fr.Node>, lend: bool) {
     mem.deep()
     var e = all
-    while fr.has_two(e) {
-        use_number(fr.as_two(e).b)
+    while fr.has_two(e) || e.op == fr.NEG || e.op == fr.NOT || e.op == fr.CAST {
+        if fr.has_two(e) { use_number(fr.as_two(e).b) }
         e = e.a
         if sy.k(e.ty) == sy.PTR {
             use_calm(e)
@@ -1684,6 +1693,11 @@ fn holds() {
     }
     gone = true
 }
+fn only_names(l: Option<Shared<fr.St>>) -> bool {
+    var last = false
+    for s in l.follow(|s| s.next) { last = s.op == fr.APART }
+    return last
+}
 fn ways(r: Shared<fr.If>) {
     let n = count
     let Some(c) = r.a else {
@@ -1696,12 +1710,26 @@ fn ways(r: Shared<fr.If>) {
     let no = room(0)
     let out = room(0)
     condition(c, no)
-    if !gone { list(r.then) }
-    joins(out)
-    back(no)
-    if !gone { list(r.other) }
-    joins(out)
-    back(out)
+    if only_names(r.then) {
+        // The other way leaves, and what has got a name here stays behind it.
+        let yes = save()
+        back(no)
+        if !gone { list(r.other) }
+        joins(out)
+        back(yes)
+        if !gone { list(r.then) }
+        if out.live {
+            joins(out)
+            back(out)
+        }
+    } else {
+        if !gone { list(r.then) }
+        joins(out)
+        back(no)
+        if !gone { list(r.other) }
+        joins(out)
+        back(out)
+    }
     if let Some(s) = before { unsure(s) }
 }
 // That a condition is always true is not asked: what had no value may have none yet.
@@ -1732,15 +1760,16 @@ fn turns(r: Shared<fr.Loop>) {
     goes_over(r.step)
     goes_over(r.body)
     let all = count
+    let first = save()
     let head = save()
     leave = Some(room(0))
     again = Some(room(0))
     quiet = true
-    while turn(r, line, n, all) && grows(head) { back(head) }
+    while turn(r, line, n, all, first) && grows(head) { back(head) }
     quiet = was
     if !quiet {
         back(head)
-        turn(r, line, n, all)
+        turn(r, line, n, all, first)
     }
     let out = leave
     leave = l
@@ -1766,7 +1795,7 @@ fn goes_over(l: Option<Shared<fr.St>>) {
 // A reference goes on to the next element.
 fn steps(s: Shared<fr.St>) -> bool { return s.op == fr.SET && lent(s.a.ty) != 0 && (s.b.op == fr.ADD || s.b.op == fr.SUB || s.b.op == fr.ELEM) && s.b.a == s.a }
 // Gives whether there is a next one.
-fn turn(r: Shared<fr.Loop>, line: u16, from: u8, to: u8) -> bool {
+fn turn(r: Shared<fr.Loop>, line: u16, from: u8, to: u8, first: Shared<Snap>) -> bool {
     let Some(out) = leave else { return false }
     let Some(next) = again else { return false }
     spot.line = line
@@ -1781,6 +1810,10 @@ fn turn(r: Shared<fr.Loop>, line: u16, from: u8, to: u8) -> bool {
     joins(next)
     back(next)
     if gone { return false }
+    // Who has an owner when the loop begins has it in each turn: nobody asks when it runs.
+    for i in 0..first.n {
+        if let Some(v) = who[i] && has(of_var(v)) & OWNER != 0 && gave(state[i]) && !empty(of(first, i)) && let Some(x) = state[i] { tell(GAVE + 1, as_lost(x.item).line, Some(v), false, None, as_lost(x.item).line) }
+    }
     spot.line = line
     list(r.step)
     if r.op == fr.UNTIL && let Some(c) = r.a { condition(c, out) }

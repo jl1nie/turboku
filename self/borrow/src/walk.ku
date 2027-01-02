@@ -699,7 +699,7 @@ fn lend(t: u8) -> u8 {
         Solid(_) => solid = true
         _ => {}
     }
-    if made { push(it.of, it.part, to_change(t)) } else if let Global(n) = it.of { push(event.Root.Node(n), 0, 0) }
+    if made { push(it.of, it.part, to_change(t)) } else if let Global(_) = it.of { push(event.Root.Node, 0, 0) }
     return t
 }
 fn through(p: &Place, how_: u8) {
