@@ -39,6 +39,8 @@ kuのソースと、核の形は、同じ例から別々に作ります(`lang.py
 
 核に無い短い書き方(`match`、`for (i, v)`、`if let .. && ..`、`+=`、`map` など15種類)は `short.py` にあります。基本の形で書いた例と、答えと動きが同じかを見ます。
 
+5つ目に、`theirs.py` が、コンパイラがほどいた核の形(`unfold.rs`)をLeanの判定と機械にかけます。その形の答えと動きが、上の4つと合うかを見ます。文字列の中身と、大きさだけを数えるポインターは、その形では分からないので比べません。
+
 ## 使い方
 
     ./build.sh                                # 判定と、コンパイラと6809をつないだ物を作る。Lean 4.37.1、cc、cargo が要る
@@ -46,6 +48,7 @@ kuのソースと、核の形は、同じ例から別々に作ります(`lang.py
     python3 gen.py .work/a cover 2 100 1 1    # 長い組を作る。2段まで、100回続けて新しい組が出なければ終わり、種は1
     python3 compare.py .work/a                # 比べる。種類ごとの数と例の名前が出る
     python3 small.py 'ONLY' .work/a           # 種類ごとに、一番短い例を見る
+    python3 theirs.py .work/a                 # コンパイラがほどいた核の形を比べる(compare.py の後で)
     ./batch.sh a 2 20000 7                    # 抽選で2万本
 
 短い書き方も入れるには、`gen.py` の前に `SHORT=1` を付けます。`cargo build --release --manifest-path rust/Cargo.toml --target-dir .work/rust` だけで、短い組に要る物は揃います。
@@ -65,7 +68,7 @@ kuのソースと、核の形は、同じ例から別々に作ります(`lang.py
 ## 道具の確かめ方
 
 - `mutants.py`: 判定の写し(`Why.lean`)を1か所ずつ、65通りに間違えて、答えが変わる例を数えます。
-- `rustmut.py`: Rust版の判定(`rules.rs`)とその入力(`trace.rs`)の写しを1か所ずつ、65通りに間違えます。前に直した4つの違いを戻した物も入っています。`src/` は変えません。
+- `rustmut.py`: Rust版の判定(`judge.rs`)と、核の形へほどく所(`unfold.rs`)の写しを1か所ずつ、67通りに間違えます。`src/` は変えません。
 - `cover.py`: 判定の中の問いのうち、どれに「はい」と「いいえ」が出たかを数えます。出ない問いには、その訳を書きます。
 - `alone.py`: 断った例のうち、直す所が1つだけの物を数えます。
 - `Why.lean` は、断った訳を言うように書き直した判定です。毎回 `Judge.lean` と答えを比べ、違えば `DIFFERENT COPY` と出ます。

@@ -173,6 +173,20 @@ def new_node():
                     e = {'arg': get(V('s')), 'own': view(V('q')), 'glob': view(('g', 'Ga')), 'param': view(('*', V('p'))), 'node': view(('f', V('m'), 'f'))}[src]
                     b = (var('q') if src == 'own' else []) + ([*var('q'), ('let', 'm', M, ('new', 'M', None, [get(V('q')), num(1)]))] if src == 'node' else []) + [('let', 'n', N, mk(e))] + (W.look(V('n'), N) or [] if then == 'look' else [])
                     P.fn('test', [('s', R), ('p', ('ref', 0, T))], None, b); P.fn('main', [], None, var('a') + [('do', ('call', 'test', [view(V('a')), ('addr', 0, V('a'))]))]); prune(P); yield f'new-{leaf}/{src}/{shape}/{then}', P
-ALL = (new_node, in_a_list, first_what, owner_ends, other_ref, pair_of_views, owners, stored, two_steps, deep_result)
+def behind_read():
+    """Who is called gets a `&mut` of a reference to read, or a closure uses variables that it only reads: nothing can be put where such a reference leads."""
+    for kind in 'own', 'st', 'list', 'opt':
+        for call in 'mut', 'read', 'clo', 'two':
+            for then in 'end', 'look', 'src', 'ret':
+                P = Prog(); P.globs.append(('yes', BOOL)); W = World('', 'u', 'l'); W.P = P; b = V('b'); r = V('r'); F = ('ref', 0, U8)
+                T = P.struct('O', [('f', F), ('g', U8)], drop='done' if kind == 'own' else None) if kind in ('own', 'st') else ('list', 2, F) if kind == 'list' else ('opt', F); R = ('ref', 0, T)
+                if kind == 'own': P.fn('done', [('o', T)], None, [obs(get(('*', ('f', V('o'), 'f')))), ('take', T, [None, 'g'], get(V('o'))), obs(get(V('g')))])
+                mk = [('let', 'b', T, ('make', T, None, [('addr', 0, V('s')), num(4)]))] if kind in ('own', 'st') else [('var', 'b', T), ('do', ('push', b, ('addr', 0, V('s'))))] if kind == 'list' else [('let', 'b', T, ('make', T, 'Some', [('addr', 0, V('s'))]))]
+                P.fn('g', [('a', ('ref', 1, R))], None, []); P.fn('h', [('a', ('ref', 0, R))], None, []); P.fn('run', [('f', ('fn', 1, (), None))], None, [('do', ('via', V('f'), []))]); P.fn('k', [('a', ('ref', 1, R)), ('c', F)], None, [])
+                see = W.look(('*', r), T) or [obs(num(1))]
+                act = {'mut': [('do', ('call', 'g', [('addr', 1, r)]))], 'read': [('do', ('call', 'h', [('addr', 0, r)]))], 'clo': [('do', ('call', 'run', [('clo', [], None, see + W.look(('*', V('q')), R) if W.look(('*', V('q')), R) else see)]))], 'two': [('do', ('call', 'k', [('addr', 1, r), ('addr', 0, V('t'))]))]}[call]
+                use = {'end': [], 'look': see, 'src': [('set', V('s'), num(6))], 'ret': [('if', get(('g', 'yes')), [('ret', None)], [])] + see}[then]
+                P.fn('main', [], None, [('let', 's', U8, num(2)), ('let', 't', U8, num(3))] + mk + [('let', 'r', R, ('addr', 0, b)), ('let', 'q', ('ref', 0, R), ('addr', 0, r))] * 1 + act + use); prune(P); yield f'read-{kind}/{call}/{then}', P
+ALL = (behind_read, new_node, in_a_list, first_what, owner_ends, other_ref, pair_of_views, owners, stored, two_steps, deep_result)
 def every():
     for f in ALL: yield from f()

@@ -86,7 +86,8 @@ fn main() { var e: []u8 = "abc"
  let O(_, g) = o
  print("{g}") }
 ## 同じ訳で、中の先を見ている人がいる時の分解も分かれる。Leanは、全部を取り出す事(先まで変える事)と数える。own でない構造体でも同じ
-### E1b takes
+## (決まり: 分解の決まりは own struct だけで、own でない物は今のLeanのまま。だから断るのが正しい)
+### E1b no 1
 struct S { f: &mut u8, g: u8 }
 fn main() { var a: u8 = 1
  let s = S(&mut a, 5)

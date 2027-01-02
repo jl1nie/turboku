@@ -1,1 +1,4 @@
+EMu-l/addr x!.*/see x/pass/ret	ONLY RUST REFUSES other: this cannot be taken out of there; replace(&mut ..., ...) puts another one in its place
+ERs-l/hold x!.*/case x/look/if	ONLY RUST REFUSES r1
 MVu-l/pick x.*[0]/val b2[0]/pass/actcont	ONLY RUST REFUSES r1
+PMu-l/id x/see x/look/keepl	ONLY RUST REFUSES other: this cannot be taken out of there; replace(&mut ..., ...) puts another one in its place

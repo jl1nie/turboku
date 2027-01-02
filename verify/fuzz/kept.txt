@@ -8,7 +8,10 @@ Au-g/eachmut x/chg x/write/end
 Au-g/id x[0]/addrm x[0]/look/actbrk
 Au-g/id x[0]/addrm x[0]/look/actbrk ~Same
 Au-p/some x[1]/set x[1]/pass/clo2
+EMu-l/addr x!.*/see x/pass/ret
+ERs-l/hold x!.*/case x/look/if
 ESu-l/id x!.g/see x/pass/actcont
+Es-p/idm x!/case x/again/cont
 KMb-p/addrm x!/addr x!.*/pass/actcont
 KMb-p/as x?/see x!.*/look/back
 KMb-p/val x?.*/chg x/pass/if
@@ -28,6 +31,7 @@ LLs-p/partm x[0]/len x[1]/pass/cont
 LSu-g/eachmut x/change x[0].f/write/else
 LWf-p/id x[0]/mix x[0]/look/actcont
 LWf-p/idm x[0]/two x[1]/look/cont
+LWu-p/id x[0][0]/pop x/pass/back
 Lb-l/id x/pop x/pass/brk
 Lb-l/val x[1]/swap x[1]/look/late
 Ls-l/cutm x/val x[1]/look/cont
@@ -86,11 +90,13 @@ PMb-l/as x?/case x/pass/actbrk
 PMs-g/idm x!.*/addrm x!/look/back
 PMs-g/some x!.*/step x!/look/esle
 PMs-g/some x!/two x!/pass/else
+PMu-l/id x/see x/look/keepl
 PRb-p/pick x!/addr x?/none/twice
 PRb-p/ring x?/set x!/none/brk
 PWb-p/case x/chg x![1]/again/actbrk
 PWu-p/addr x?[1]/set x!/none/loop
 PWu-p/ring x![0]/val x!/pass/loop
+Pb-l/hold x!/read x/look/cont
 Pb-l/some x?/addrm x!/pass/cont
 Pb-l/some x?/addrm x!/pass/cont ~Block
 Pb-p/none/same x?/none/clo2
@@ -111,6 +117,8 @@ SWb-l/addrm x.f[0]/step x.f/none/back
 Sb-l/hold x.g/two x.f/self/while
 Sb-l/idm x.f/addrm x/look/twice
 VAb-p/ring x[0][1]/read x/ringnew/while
+VLu-p/as x/twom x[0][0]/pass/clo2
+VLu-p/id x/mix x[0][1]/none/cont
 VMu-p/cut x/mix x[0].*/look/cont
 VMu-p/none/mix x[0].*/none/actbrk
 VMu-p/val x[0].*/chg x/pass/while
@@ -187,7 +195,11 @@ ends-ownref0/over/after
 ends-ownref1/over/after
 ends-ownslice0/over/after
 inlist-10/clear/look
+inlist-10/pop/look
+inlist-10/push/look
 inlist-11/clear/look
+inlist-11/pop/look
+inlist-11/push/look
 new-u/arg/plain/look
 new-u/arg/plain/none
 new-u/arg/struct/look
@@ -208,6 +220,9 @@ owner-own0/list/first/ret
 owner-own1/enum/first/loop
 owner-own1/list/first/loop
 owner-own1/var/first/loop
+read-own/mut/end
+read-own/mut/look
+read-own/mut/ret
 s-g/holdm x/chg x/pass/cloall
 s-g/holdm x/see x/apart/twice
 s-g/idm x/each x/again/while
@@ -246,6 +261,9 @@ stored-Asg/cut/x/arg
 stored-Asg/cut/x/own
 stored-Asg/part/x/arg
 stored-Asg/set/x[0]/arg
+stored-Ksp/mut/x!/arg
+stored-Ksp/set/x!/arg
+stored-Ksp/set/x!/own
 stored-Lsg/cut/x/text
 stored-Lsg/mut/x[0]/text
 stored-Lsg/part/x/text
