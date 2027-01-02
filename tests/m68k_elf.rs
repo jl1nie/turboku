@@ -404,6 +404,23 @@ fn ours_and_the_one_of_ld_behave_alike() {
     assert_eq!(runs(&dir.join("theirs")), said());
 }
 
+/// A program for NetBSD, run with the calls of NetBSD imitated.
+fn under_netbsd(image: &[u8]) -> (String, i32) {
+    use ku::m68k::run::{Disk, End, World};
+    let mut w = World::new(Disk::Memory(Default::default()), b"");
+    match w.run(image, &["x"], &[]).unwrap() {
+        End::Exit(n) => (String::from_utf8(w.out).unwrap(), n as i32),
+        e => panic!("{e:?}"),
+    }
+}
+
+#[test]
+fn ours_runs_with_the_calls_of_netbsd() {
+    if there(QEMU) {
+        assert_eq!(under_netbsd(&executable(&[system(true), caller(), callee(), work()], &Link::default()).unwrap()), said());
+    }
+}
+
 #[test]
 fn a_program_with_c_of_gcc_runs() {
     let dir = work_dir("with-c");
@@ -425,6 +442,7 @@ fn a_program_with_c_of_gcc_runs() {
             quiet(Command::new(LD).current_dir(&dir).args(["-Ttext-segment=0x2000", "-o", "linux-c2", "linux.o", "a.o", "b.o", "c.o"]));
             assert_eq!(runs(&dir.join("linux-c2")), said());
         }
+        assert_eq!(under_netbsd(&std::fs::read(dir.join("netbsd-ld")).unwrap()), said());
     }
     // With crt0 and libc of the release: a program as `cc` would make it.
     let comp = setting("KU_NB_COMP", "src/nano68k/build/netbsd/bin162/comp.tgz");
@@ -438,6 +456,10 @@ fn a_program_with_c_of_gcc_runs() {
         $p-gcc -O2 -Wall -DHOSTED -nostdinc -isystem comp/usr/include -c -o hosted.o c.c\n\
         $p-ld -static -o netbsd-libc $l/crt0.o $l/crtbegin.o a.o b.o hosted.o $l/libc.a $l/crtend.o\n\
         $p-readelf -l netbsd-libc >/dev/null");
+    if there(QEMU) {
+        let (text, status) = said();
+        assert_eq!(under_netbsd(&std::fs::read(dir.join("netbsd-libc")).unwrap()), (format!("printf 308\n{text}"), status));
+    }
     if let Some(out) = std::env::var_os("KU_M68K_OUT") {
         let out = PathBuf::from(out);
         std::fs::create_dir_all(&out).unwrap();

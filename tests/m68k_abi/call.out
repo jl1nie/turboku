@@ -1,0 +1,53 @@
+char short int longlong pointer=ffffffff fffffffe 00000003 01020304 05060708 0badcafe
+double double longdouble (with no prototype)=3ff80000 00000000 3ff80000 00000000 3fff0000 c0000000 00000000
+float int (prototype)=3fc00000 00000007
+char short int (prototype)=ffffffff fffffffe 00000007
+struct1 struct2 struct3 struct4=00000001 00000102 00010203 01020304
+struct5 struct6 struct8=01020304 05000000 01020304 05060000 01020304 05060708
+struct12 struct-float struct-double=00000001 00000002 00000003 3fc00000 3ff80000 00000000
+struct-result-address-in-a0-on-the-stack=1
+struct-result-first-argument=00000009
+c-reads-struct-from-a0-address=1
+char: d0=fffffffe d1=aaaaaaaa a0=mem fp0=c0010000e000000000000000 mem=aaaaaaaaaaaaaaaaaaaaaaaa
+short: d0=fffffffd d1=aaaaaaaa a0=mem fp0=c0010000e000000000000000 mem=aaaaaaaaaaaaaaaaaaaaaaaa
+int: d0=01020304 d1=aaaaaaaa a0=mem fp0=c0010000e000000000000000 mem=aaaaaaaaaaaaaaaaaaaaaaaa
+longlong: d0=01020304 d1=05060708 a0=mem fp0=c0010000e000000000000000 mem=aaaaaaaaaaaaaaaaaaaaaaaa
+pointer: d0=0badcafe d1=aaaaaaaa a0=0badcafe fp0=c0010000e000000000000000 mem=aaaaaaaaaaaaaaaaaaaaaaaa
+float: d0=aaaaaaaa d1=aaaaaaaa a0=mem fp0=3fff0000c000000000000000 mem=aaaaaaaaaaaaaaaaaaaaaaaa
+double: d0=aaaaaaaa d1=aaaaaaaa a0=mem fp0=3fff0000c000000000000000 mem=aaaaaaaaaaaaaaaaaaaaaaaa
+longdouble: d0=aaaaaaaa d1=aaaaaaaa a0=mem fp0=3fff0000c000000000000000 mem=aaaaaaaaaaaaaaaaaaaaaaaa
+struct1: d0=aaaaaaaa d1=aaaaaaaa a0=mem fp0=c0010000e000000000000000 mem=01aaaaaaaaaaaaaaaaaaaaaa
+struct2: d0=aaaaaaaa d1=aaaaaaaa a0=mem fp0=c0010000e000000000000000 mem=0102aaaaaaaaaaaaaaaaaaaa
+struct3: d0=aaaaaaaa d1=aaaaaaaa a0=mem fp0=c0010000e000000000000000 mem=010203aaaaaaaaaaaaaaaaaa
+struct4: d0=aaaaaaaa d1=aaaaaaaa a0=mem fp0=c0010000e000000000000000 mem=01020304aaaaaaaaaaaaaaaa
+struct5: d0=aaaaaaaa d1=aaaaaaaa a0=mem fp0=c0010000e000000000000000 mem=0102030405aaaaaaaaaaaaaa
+struct6: d0=aaaaaaaa d1=aaaaaaaa a0=mem fp0=c0010000e000000000000000 mem=010203040506aaaaaaaaaaaa
+struct8: d0=aaaaaaaa d1=aaaaaaaa a0=mem fp0=c0010000e000000000000000 mem=0102030405060708aaaaaaaa
+struct12: d0=aaaaaaaa d1=aaaaaaaa a0=mem fp0=c0010000e000000000000000 mem=000000010000000200000003
+struct-float: d0=aaaaaaaa d1=aaaaaaaa a0=mem fp0=c0010000e000000000000000 mem=3fc00000aaaaaaaaaaaaaaaa
+struct-double: d0=3ff80000 d1=00000000 a0=mem fp0=c0010000e000000000000000 mem=3ff8000000000000aaaaaaaa
+c-reads-pointer-from-a0=1
+c-reads-pointer-from-d0=0
+c-reads-int-from-d0=1
+c-reads-double-from-fp0=1
+kept: d2 d3 d4 d5 d6 d7 a2 a3 a4 a5 a6 fp2 fp3 fp4 fp5 fp6 fp7
+c-survives-clobber-of-d0-d1-a0-a1-fp0-fp1=1
+variadic: 2 15 1:2 120 656667
+variadic-from-c: 2 15 1:2 120 123
+char: size 1 at 1 struct 2
+short: size 2 at 2 struct 4
+int: size 4 at 4 struct 8
+long: size 4 at 4 struct 8
+longlong: size 8 at 8 struct 16
+float: size 4 at 4 struct 8
+double: size 8 at 8 struct 16
+longdouble: size 12 at 8 struct 24
+pointer: size 4 at 4 struct 8
+struct3: size 3 at 1 struct 4
+struct5: size 5 at 1 struct 6
+struct6: size 6 at 2 struct 8
+char-is-signed=1
+bitfields-3-7=b040
+sp-mod-4-odd-local=0
+sp-mod-4-char-local=0
+sp-mod-4-alloca-3=0

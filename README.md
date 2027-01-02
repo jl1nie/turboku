@@ -85,6 +85,7 @@ cargo run --release --bin dis FILE        # disassemble an executable for FUZIX
 - [SPEC.md](SPEC.md): start here for the specification; an index of its chapters
   - [LANGUAGE.md](LANGUAGE.md): the rules of the language
   - [ABI-6809.md](ABI-6809.md): sizes, layout, passing and agreements with the OS on the 6809
+  - [M68K.md](M68K.md): what is ready for the 68020 and 68040 under NetBSD (no code from ku yet), with [ABI-M68K.md](ABI-M68K.md), the agreement with NetBSD and C
   - [LIBRARY.md](LIBRARY.md): the functions of the standard library
   - [IMPLEMENTATION.md](IMPLEMENTATION.md): how the compilers are made, limits, measurements
   - [DESIGN.md](DESIGN.md): why things were decided, candidates, open questions

@@ -94,6 +94,7 @@ cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを�
 - [SPEC.md](SPEC.md): 仕様書の入口。各章への索引
   - [LANGUAGE.md](LANGUAGE.md): 言語仕様
   - [ABI-6809.md](ABI-6809.md): 6809でのデータのサイズと配置、引数の渡し方、OSとの取り決め
+  - [M68K.md](../../M68K.md): NetBSDで動く68020・68040向けに用意したもの（kuのコード生成はまだない）。NetBSDとCとの取り決めは [ABI-M68K.md](../../ABI-M68K.md)（どちらも英語）
   - [LIBRARY.md](LIBRARY.md): 標準ライブラリの関数
   - [IMPLEMENTATION.md](IMPLEMENTATION.md): コンパイラの構造、制限、測定結果
   - [DESIGN.md](DESIGN.md): 設計上の判断とその理由、検討中の案、未決事項
