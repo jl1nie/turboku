@@ -158,7 +158,7 @@ theorem after_le (args : List Arg) : ∀ A : Ctx, LeCtx A (after args A) := by
 
 /-- After the call, a variable that it could write to may have all that it could put there. -/
 theorem after_mem (args : List Arg) : ∀ (A : Ctx) (x : Arg), x ∈ args → x.puts = true → ∀ (y : Nat) (t : Ty) (rs : List Root) (ls : List Loan),
-    ⟨.loc y, true⟩ ∈ x.D ++ x.B → (after args A)[y]? = some (t, .has rs ls) → (∀ r, r ∈ x.B → r ∈ rs) ∧ ∀ l, l ∈ x.ks → l.way.contains .deref = false → l ∈ ls := by
+    ⟨.loc y, true, true⟩ ∈ x.D ++ x.B → (after args A)[y]? = some (t, .has rs ls) → (∀ r, r ∈ x.B → r ∈ rs) ∧ ∀ l, l ∈ x.ks → l.way.contains .deref = false → l ∈ ls := by
   induction args with
   | nil => intro A x m; simp at m
   | cons z zs ih =>
@@ -176,16 +176,13 @@ theorem after_mem (args : List Arg) : ∀ (A : Ctx) (x : Arg), x ∈ args → x.
     · simp only [after, List.foldl_cons] at h
       exact ih _ x m st y t rs ls lm h
 
-theorem mem_of_sub {a b : List Root} (h : sub a b = true) {r : Root} (m : r ∈ a) : r ∈ b := by
-  simpa using List.all_eq_true.1 h r m
-
 /-- `more`: of each closure the variables by themselves. -/
 structure Checked (W : World) (A : Ctx) (F : Fn) (args more : List Arg) : Prop where
   tys : args.map (·.ty) = F.params
-  single : ∀ x, x ∈ args → x.ty.isFn = true → x.ty.stores = true → ∀ r, r ∈ x.D → r.deep = true → (∃ y, r.at_ = .loc y ∨ r.at_ = .past y) → ∃ x', x' ∈ more ∧ x'.D = [r] ∧ x'.puts = true
+  single : ∀ x, x ∈ args → x.ty.isFn = true → x.ty.stores = true → ∀ r, r ∈ x.D → r.deep = true → r.w = true → (∃ y, r.at_ = .loc y ∨ r.at_ = .past y) → ∃ x', x' ∈ more ∧ x'.D = [r] ∧ x'.puts = true
   closed : ∀ x, x ∈ args ++ more → closed A x = true
   keeps : ∀ x, x ∈ args ++ more → x.puts = true → ∀ r, r ∈ x.D ++ x.B → canKeep W.S x.B r = true
-  adds : ∀ x, x ∈ args ++ more → x.puts = true → ∀ (y : Nat) (t : Ty) (rs : List Root) (ls : List Loan), ⟨.loc y, true⟩ ∈ x.D ++ x.B → A[y]? = some (t, .has rs ls) →
+  adds : ∀ x, x ∈ args ++ more → x.puts = true → ∀ (y : Nat) (t : Ty) (rs : List Root) (ls : List Loan), ⟨.loc y, true, true⟩ ∈ x.D ++ x.B → A[y]? = some (t, .has rs ls) →
     (∀ r, r ∈ x.B → r ∈ rs) ∧ ∀ l, l ∈ x.ks → l.way.contains .deref = false → l ∈ ls
 
 theorem stores_deep : ∀ {t : Ty}, t.stores = true → t.deep = true := by
@@ -211,7 +208,7 @@ theorem conts_who (gd : W.Good P) {rs cs : List Root} {w : Bool} {a : Addr} (dp 
   obtain ⟨r, mem, b, fl⟩ := d
   have rd : (r.deep || r.at_ == .stat) = true := by
     cases q : r.deep
-    · rcases fl q with f | ⟨f, _⟩
+    · rcases fl.1 q with f | ⟨f, _⟩
       · exact absurd f dp.not_flat
       · simp [f]
     · rfl
@@ -326,7 +323,7 @@ theorem inner_good (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {
     split at cl
     · rename_i cs hc
       have den : (∃ U, W.view G r.obj = some U) → W.dens E (W.view G) x.B (w && m) r := fun tq =>
-        World.dens.mono (fun _ _ => id) (fun _ _ => id) (fun _ k => mem_of_sub cl k) (conts_ok gd vo dp (dens_lies d) hc tq ok.1 fun x t rs ls e a => (ok.2 x t rs ls e a).1)
+        dens_within cl (conts_ok gd vo dp (dens_lies d) hc tq ok.1 fun x t rs ls e a => (ok.2 x t rs ls e a).1)
       refine .inl ⟨?_, dx, ?_⟩
       · rcases conts_who gd dp d hc with ⟨y, t, qs, ls, ey, ay, _⟩ | ⟨lt, k⟩
         · obtain ⟨_, r1, _⟩ := ok.2 y t qs ls ey ay
@@ -350,18 +347,19 @@ theorem inner_good (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {
       · exact ⟨d', k.1, full k.1 cl.1 (dens_append.2 (.inr d')), k.2.1⟩
       · have lb := Nat.lt_of_lt_of_le lt gd.ngb
         have so := SolidA.old gd vo lb so
-        exact ⟨⟨⟨.stat, false⟩, by simpa using cl.2.1.1, ⟨lt, so⟩, fun _ => f.elim (fun f => .inr ⟨rfl, f⟩) .inl⟩, ri.sees _ _ (.inr ⟨lt, so⟩), fun _ g => sees_live gd hp (m := m) (.inr ⟨lt, so⟩) g, .old lb⟩
+        exact ⟨⟨⟨.stat, false, false⟩, by simpa using cl.2.1.1, ⟨lt, so⟩, fun _ => f.elim (fun f => .inr ⟨rfl, f⟩) .inl, fun _ e => f.resolve_left (by simp [e])⟩, ri.sees _ _ (.inr ⟨lt, so⟩), fun _ g => sees_live gd hp (m := m) (.inr ⟨lt, so⟩) g, .old lb⟩
     obtain ⟨q, qm, at_⟩ := d
-    have qd := root_deep at_ dp.not_flat
+    have qd := deep_of at_.2 dp.not_flat
+    have qw := wide_of at_.2 dp.not_flat
     replace at_ := at_.1
-    refine ⟨fun o => canKeep_ok gd vo rfl qd (c.keeps x mem pu q qm) at_ ?_ o dp dr.1, fun y t rs ls ey ay => ?_⟩
+    refine ⟨fun o => canKeep_ok gd vo rfl qd qw (c.keeps x mem pu q qm) at_ ?_ o dp dr.1, fun y t rs ls ey ay => ?_⟩
     · intro y z
       rw [z] at at_
       have := (new at_).1; omega
     · have := (new ey).1
-      have mem' : ⟨.loc y, true⟩ ∈ x.D ++ x.B := by
-        obtain ⟨z, zd⟩ := q
-        simp only at qd; subst qd
+      have mem' : ⟨.loc y, true, true⟩ ∈ x.D ++ x.B := by
+        obtain ⟨z, zd, zw⟩ := q
+        simp only at qd qw; subst qd; subst qw
         cases z with
         | loc y' => have := vs.inj _ _ _ at_ ey; subst this; exact qm
         | par p => have := Good.obj (a := a) gd (.inl at_); omega
@@ -476,9 +474,10 @@ theorem inner_good (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {
         | false => exact absurd (fl q rfl) dp.not_flat
       by_cases fn : x.ty.isFn = true
       · obtain ⟨q, qm, at_⟩ := d
-        have qd := root_deep at_ dp.not_flat
+        have qd := deep_of at_.2 dp.not_flat
+        have qw := wide_of at_.2 dp.not_flat
         have single : (∃ y, q.at_ = .loc y ∨ q.at_ = .past y) → (W.inner E G σ args A F R).Free a := fun h => by
-          obtain ⟨x', m', e', pu⟩ := c.single x mem fn sx q qm qd h
+          obtain ⟨x', m', e', pu⟩ := c.single x mem fn sx q qm qd qw h
           exact one (List.mem_append_right _ m') pu ⟨q, by simp [e'], at_⟩
         have at' := at_.1
         cases z : q.at_ with
@@ -720,7 +719,8 @@ theorem entry_via {W : World} {F : Fn} {S : Sig} {f n : Nat} {t : Ty} {k : Bool}
 /-- What the world knows of a reference is known of it, once it leads to something. -/
 theorem dens_now (gd : W.Good P) (hp : Old W G) {G₁ : Tys} (x : Ext G₁ G) {rs : List Root} {m : Bool} {r : Addr} (ty : ∃ U, G r.obj = some U) (d : W.dens E (W.view G₁) rs m r) : W.dens E G rs m r := by
   obtain ⟨q, mem, b, f⟩ := d
-  refine ⟨q, mem, b, fun e => (f e).imp (fun k => ?_) id⟩
+  suffices now : FlatA (W.view G₁) r → FlatA G r from ⟨q, mem, b, fun e => (f.1 e).imp now id, fun e z => now (f.2 e z)⟩
+  intro k
   by_cases l : r.obj < W.ng
   · obtain ⟨U, t, g, s⟩ := k
     rw [view_stat l] at g

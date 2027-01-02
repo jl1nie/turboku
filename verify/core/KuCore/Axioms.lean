@@ -12,4 +12,6 @@ import KuCore.Examples
 #print axioms KuCore.Examples.files_safe
 #print axioms KuCore.Examples.counted_safe
 #print axioms KuCore.Examples.shorter_safe
+#print axioms KuCore.Examples.seen_safe
+#print axioms KuCore.Examples.beside_safe
 #check @KuCore.taken_safe
