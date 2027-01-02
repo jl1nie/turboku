@@ -51,7 +51,7 @@ This was tried on Linux on x86-64. It takes about 200 MB of disk besides Rust it
 | What was changed | What to run (behind `cargo test --release`) |
 |---|---|
 | Only documents | Nothing |
-| The checks of types and views, the text of mistakes | `--test rules`, `--test selfhost what_the_spec_says`, `--test selfhost mistakes`, `--test compare verdicts` |
+| The checks of types and views, the text of mistakes | `--test rules`, `verify/fuzz/check.py`, with Lean `verify/core/compare.sh`, `--test borrow`, `--test drops`, `--test selfhost what_the_spec_says`, `--test selfhost mistakes`, `--test compare verdicts` |
 | Range checks | `--test ranges`, `--test selfhost ranges`, `--test compare indexes`, `no_way_to_an_element` |
 | The optimizations and the code of the Rust version | `--test programs`, `--test fuzz`, `--test order`, `--test compare answers` |
 | A stage of the ku version (`self/`) | `--test selfhost compiles_itself`, `--test selfhost what_is_too_large`, `--test selfhost the_stack`, `--test selfhost random`, `--test stages`, `--test compare` |
@@ -65,7 +65,7 @@ This was tried on Linux on x86-64. It takes about 200 MB of disk besides Rust it
 - When it is not clear how far a change reaches, find out first what it changed, by [compiling the same sources before and after it](#before-and-after-a-change)
 - When several changes go into `main` one after the other, it is enough to run the tests once with all of them together
 
-Nothing runs them by itself (there is no CI), so whoever makes a change does. When a part of a name is given, look at the number behind `passed` too. With a wrong name none is run, and that counts as a success. It has happened: a test that was no longer there was asked for, and it took a while to see that nothing had been checked.
+On GitHub a push runs only what compares the judgement of safety with the proven core (`core.yml`: `verify/core/compare.sh`, `verify/fuzz/check.py` and the examples of the rules). Nothing runs the others by itself, so whoever makes a change does. When a part of a name is given, look at the number behind `passed` too. With a wrong name none is run, and that counts as a success. It has happened: a test that was no longer there was asked for, and it took a while to see that nothing had been checked.
 
 ## Two compilers side by side
 

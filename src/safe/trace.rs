@@ -3,7 +3,7 @@
 //! This is the only place that knows the tree of a function: the rules see events and places. It decides
 //! nothing. A place is written as it stands in the source, a value as what it is made from, and a value
 //! that has no name in the source gets a number behind those of the variables.
-use super::rules::{changing, refs};
+use super::uses::Changes;
 use crate::ast::{BinOp, Lend};
 use crate::ir::V;
 use crate::sema::{FnCx, Kind, TE, TEK, TS, Ty, subst};
@@ -101,8 +101,8 @@ pub(crate) enum Do {
     Aim(Place),
     /// Which variant is there.
     Tag(Place),
-    /// How many are in a list: with that all of it changes. `true`: one comes, and the others stay.
-    Change(Place, bool),
+    /// How many are in a list: with that all of it changes.
+    Change(Place),
     /// Names for parts of what is there; whether it is a struct that is taken apart.
     Open(Place, Vec<(V, Part)>, bool),
     /// The result, who is called, what that gets and how: by value or lent for the call.
@@ -135,25 +135,6 @@ pub(crate) struct Trace {
     /// The types of the variables and, behind them, of the values on their way.
     pub types: Vec<Ty>,
 }
-impl Trace {
-    /// Whether this variable, or what it leads to, is changed somewhere in here.
-    pub fn changes(&self, f: &FnCx, v: V) -> bool {
-        // Not what lies in a node, or behind a pointer.
-        let by = |p: &Place| p.root == Root::Var(v) && !p.way.iter().any(|w| w.0 == Step::To && matches!(w.1, Ty::Ref(_) | Ty::Ptr(_)));
-        let refs = refs(f, self);
-        let part = |p: &Part, on: bool| match p {
-            Part::Lend(p, change) | Part::Uses(p, change) => (on || *change) && by(p),
-            Part::Take(_) | Part::New | Part::Code(_) => false,
-        };
-        self.evs.iter().any(|e| match &e.what {
-            Do::Def(v, parts) => parts.iter().any(|p| part(p, refs.get(v).is_some_and(changing))),
-            Do::Open(_, names, _) => names.iter().any(|n| part(&n.1, false)),
-            Do::Put(p, _) | Do::Swap(_, p, _) | Do::Change(p, _) => by(p),
-            Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Call(..)
-            | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) | Do::Point(_) => false,
-        })
-    }
-}
 struct Turn {
     head: usize,
     /// Who leaves the loop.
@@ -181,24 +162,18 @@ struct Tracer<'a, 'b> {
     counts: bool,
     point: usize,
 }
-/// The events of a function and of the closures in it. What a closure changes is only known with those of its own.
+/// The events of a function and of the closures in it.
 pub(crate) fn all(f: &FnCx, body: &[TS]) -> Vec<Trace> {
     let mut all: Vec<Trace> = std::iter::once(body).chain(f.clos.iter().map(|c| &c.body[..])).map(|b| trace(f, b)).collect();
-    // One in another one is told first.
-    let mut more = true;
-    while more {
-        more = false;
-        for n in 0..f.clos.len() {
-            let changes: Vec<bool> = f.clos[n].caught.iter().map(|c| all[n + 1].changes(f, c.0)).collect();
-            for e in all.iter_mut().flat_map(|t| &mut t.evs) {
-                let Do::Def(_, parts) = &mut e.what else { continue };
-                if !matches!(parts.last(), Some(Part::Code(Code::Closure(k))) if *k == n) {
-                    continue;
-                }
-                for (p, c) in parts.iter_mut().zip(&changes) {
+    if !f.clos.is_empty() {
+        let who = Changes::new(f, body);
+        let changed: Vec<_> = f.clos.iter().map(|c| who.of(&c.body).changed).collect();
+        for e in all.iter_mut().flat_map(|t| &mut t.evs) {
+            if let Do::Def(_, parts) = &mut e.what && let Some(Part::Code(Code::Closure(n))) = parts.last() {
+                let n = *n;
+                for (p, c) in parts.iter_mut().zip(&f.clos[n].caught) {
                     let Part::Uses(_, change) = p else { unreachable!() };
-                    more |= *c && !*change;
-                    *change |= c
+                    *change |= changed[n].contains(&c.0)
                 }
             }
         }
@@ -748,7 +723,7 @@ impl Tracer<'_, '_> {
         if let Some(list) = self.count(l) {
             self.seen(e);
             let p = self.place(list);
-            self.ev(Do::Change(p, matches!(e.k, TEK::Bin(BinOp::Add, ..))), l.line);
+            self.ev(Do::Change(p), l.line);
             return;
         }
         let v = self.whole(e);
