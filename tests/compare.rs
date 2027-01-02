@@ -54,7 +54,7 @@ fn stages() -> &'static (BTreeMap<&'static str, Vec<u8>>, Files) {
     C.get_or_init(|| {
         let small = || Options { inline: Inline::Off, size: 30.0, ..Options::default() };
         let s = std::thread::scope(|s| {
-            let l = ["lex", "decl", "parse", "borrow", "lower", "opt", "gen", "gen2", "link", "list"].map(|n| (n, s.spawn(move || Project::open(&home().join("self").join(n)).unwrap().build(&small()).unwrap().code)));
+            let l = ["lex", "decl", "parse", "tree", "borrow", "lower", "opt", "gen", "gen2", "link", "list"].map(|n| (n, s.spawn(move || Project::open(&home().join("self").join(n)).unwrap().build(&small()).unwrap().code)));
             l.into_iter().map(|(n, t)| (n, t.join().unwrap())).collect()
         });
         let mut d = Files::new();
@@ -81,10 +81,11 @@ fn step(n: &str, d: Files, args: &[&str]) -> Result<Files, String> {
 fn tree(src: &str, all: bool) -> Result<Files, String> {
     let mut d = stages().1.clone();
     d.insert("src/main.ku".into(), src.into());
-    for n in ["list", "parse", "borrow"] { d.insert(format!("ku-{n}"), stages().0[n].clone()); }
+    for n in ["list", "parse", "tree"] { d.insert(format!("ku-{n}"), stages().0[n].clone()); }
     let d = step("lex", d, &["ku-lex", "out.j", "main", "src", "lib"])?;
     let d = step("decl", d, &["ku-decl", "out.j", "out.k0", "out.k"])?;
     let d = step("parse", d, if all { &["ku-parse", "out.k0", "out.j", "out.kr", "out.k", "-c"] } else { &["ku-parse", "out.k0", "out.j", "out.kr", "out.k"] })?;
+    let d = step("tree", d, &["ku-tree", "out.kr", "out.j", "out.k0", "out.k"])?;
     let d = step("borrow", d, &["ku-borrow", "out.kr", "out.j", "out.k0", "out.k"])?;
     step("lower", d, &["ku-lower", "out.k0", "out.k"])
 }

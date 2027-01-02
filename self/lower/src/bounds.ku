@@ -338,7 +338,7 @@ fn fits_in(x: &Value, d: i16, ty: u8) -> bool {
 // Whether e + more <= n for sure.
 fn under(e: Shared<fr.Node>, n: &Value, more: i16) -> bool {
     mem.deep()
-    var x = of(e)
+    let x = of(e)
     if x.hi != BIG && most(x.hi, more) <= n.lo { return true }
     if x.v != None && n.v != None {
         let d = apart(x.v, n.v)
@@ -350,17 +350,17 @@ fn under(e: Shared<fr.Node>, n: &Value, more: i16) -> bool {
         Do(_, v) => return under(v, n, more)
         Un(a, o) => return o == fr.CAST && less(a, n, more)
         Check(a, _, _, _) => return less(a, n, more)
-        Bin(a, b, o) => {
-            if o != fr.SHR && o != fr.DIV && o != fr.AND && o != fr.REM || !plain(b) { return false }
-            // By 0 all bits of a quotient are 1, and what is left is a.
-            let some = least(b) > 0
-            if (some || o != fr.DIV) && less(a, n, more) { return true }
-            if !number(a.ty) || o != fr.AND && (o != fr.REM || !some) { return false }
-            value(a, &mut x)
-            return (o == fr.AND || x.lo >= 0) && less(b, n, more - i16(o == fr.REM))
-        }
+        Bin(a, b, o) => return (o == fr.SHR || o == fr.DIV || o == fr.AND || o == fr.REM) && plain(b) && made_less(a, b, o, n, more)
         _ => return false
     }
+}
+// The same for a >> b, a / b, a & b or a % b.
+fn made_less(a: Shared<fr.Node>, b: Shared<fr.Node>, o: u8, n: &Value, more: i16) -> bool {
+    // By 0 all bits of a quotient are 1, and what is left is a.
+    let some = least(b) > 0
+    if (some || o != fr.DIV) && less(a, n, more) { return true }
+    if !number(a.ty) || o != fr.AND && (o != fr.REM || !some) { return false }
+    return (o == fr.AND || least(a) >= 0) && less(b, n, more - i16(o == fr.REM))
 }
 fn least(e: Shared<fr.Node>) -> i16 {
     let x = of(e)

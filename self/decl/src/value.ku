@@ -136,11 +136,12 @@ fn value(v: Shared<fr.Node>, ty: u8) {
     var k = sy.k(t)
     if e.op == fr.PAIR && e.a.op == fr.STR {
         // A text for a slice in a struct.
-        k = sy.SLICE
+        if k != sy.ARR && k != sy.PTR { k = sy.SLICE }
         e = e.a
     }
     if e.op == fr.MAKE && sy.niche(t) != 0 {
-        // A pointer, or none.
+        // A pointer, or none; that of a text is one here.
+        if let Some(a) = fr.as_call(e).args && a.a.op == fr.PAIR && a.a.a.op == fr.STR { a.a = a.a.a }
         ops.fit(e, t)
         let Some(a) = fr.as_call(e).args else {
             dd(0)

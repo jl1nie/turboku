@@ -18,7 +18,7 @@ fn past(size: u16) {
     disk.go(&mut file, texts, 0)
     var n: [1]u8
     disk.read(&mut file, &mut n)
-    texts += u32(u16(n[0]) * size + 1)
+    texts += u32(u16(n[0] & 127) * size + 1)
 }
 pub fn start(path: []u8) {
     file = disk.open(path)

@@ -39,6 +39,6 @@ pub fn signed(t: u8) -> bool {
     let x = sy.sure(t)
     return x == sy.I8 || x == sy.I16 || x == sy.I32
 }
-pub fn raw(t: u8) -> bool { return sy.k(t) == sy.PTR && sy.n(sy.res(t)) & sy.REF == 0 }
+pub fn raw(t: u8) -> bool { return sy.k(t) == sy.PTR && sy.n(sy.res(t)) & (sy.REF | 2) == 0 }
 // Zeros would be a pointer to nowhere in it.
 pub fn points(x: u8) -> bool { return sy.has(x, sy.NOWHERE) }

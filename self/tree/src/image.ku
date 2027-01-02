@@ -9,7 +9,7 @@ use file
 
 var top: u16
 var behind: u16                  // where what all have in common ends
-fn wrong() -> ! { say.bad("ku-parse and ku-borrow do not belong together") }
+fn wrong() -> ! { say.bad("ku-parse and ku-tree do not belong together") }
 pub fn types() -> u8 {
     let a = load.byte()
     let b = load.byte()
@@ -78,5 +78,3 @@ fn of_global(s: Shared<sy.Sym>) -> u16 {
     }
     return u16((s.what & 63) | (s.what >> 1) & 64) << 8 | u16(s.low)
 }
-// Where the types were, for when nothing is there any more: see room.start.
-pub fn spare() -> []mut u8 from static { return unsafe { &mut ((&sy.table) as *u8)[0..sizeof(sy.Table)] } }

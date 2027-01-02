@@ -1,0 +1,18 @@
+# Which file in ku belongs to one of src/safe, for tests/same.rs. Below it, what may differ, each with a reason:
+#
+#     own.rs = self/borrow/src/owner.ku
+#     fn NAME: WHY
+#     enum NAME: WHY
+#
+# A file that is still to be written says so: `own.rs = FILE, not yet: WHY`.
+
+calls.rs = self/borrow/src/calls.ku, not yet: ku-borrow still judges in its old way
+lend.rs = self/borrow/src/lend.ku, not yet: ku-borrow still judges in its old way
+life.rs = self/borrow/src/life.ku, not yet: ku-borrow still judges in its old way
+marks.rs = self/borrow/src/marks.ku, not yet: ku-borrow still judges in its old way
+origin.rs = self/borrow/src/origin.ku, not yet: ku-borrow still judges in its old way
+own.rs = self/borrow/src/owner.ku, not yet: ku-borrow still judges in its old way
+trace.rs = self/borrow/src/trace.ku, not yet: ku-borrow still judges in its old way
+types.rs = self/tree/src/types.ku, not yet: ku-borrow still judges in its old way
+views.rs = self/borrow/src/views.ku, not yet: ku-borrow still judges in its old way
+shown.rs = self/show/src/shown.ku, not yet: it comes with the test that compares what both saw

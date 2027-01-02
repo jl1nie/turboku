@@ -1,0 +1,1427 @@
+// The eight rules for what looks at memory (LANGUAGE 26), for one function at a time. Of another one only its type is
+// read. src/safe/judge.rs says the same in the form in which it was proven; here no such form is made, but the trees are
+// gone over as they are, and a variable ends here where it ends in the program.
+//
+// What is known of a variable is one set: where it may lead, and which places are lent for it. What ends that is the
+// same everywhere: who looks at something that goes, changes or is given away is lost, and nobody may use it then.
+use mem
+use token
+use oops
+use con
+use spot
+use why
+use sy
+use fr
+use kinds
+use make
+use put
+
+// ---- what a type says ----
+const VIEW: u8 = 1              // there is a reference in it
+const DEEP: u8 = 2              // behind a reference in it there are references
+const SOLO: u8 = 4              // it cannot be copied: there is a &mut or []mut in it
+const PUTS: u8 = 8              // who has it can put references where it leads
+const OWNER: u8 = 16            // somebody has to clean it up
+const HOLDS: u8 = 32            // something else than integers
+const OPEN: u8 = 255
+var seen: [216]u8               // of each type, once it was asked for
+fn has(x: u8) -> u8 {
+    let t = sy.res(x)
+    let was = seen[t]
+    if was != OPEN { return was }
+    mem.deep()
+    seen[t] = 0
+    var r = HOLDS
+    match sy.sure(t) {
+        sy.VOID | sy.U8 | sy.I8 | sy.U16 | sy.I16 | sy.U32 | sy.I32 => r = 0
+        sy.PTR => if sy.n(t) & sy.REF == 0 { if lent(t) == 0 { r = 0 } else { r = leads(sy.to(t), lent(t) == sy.WRITE) } }
+        sy.SLICE => r = leads(sy.to(t), sy.n(t) == 1)
+        sy.CLO => r = VIEW | DEEP | PUTS | HOLDS
+        sy.ARR => r = has(sy.to(t))
+        sy.LIST => r |= has(sy.to(t))
+        sy.TUPLE => r = has(sy.to(t)) | has(sy.other(t))
+        sy.STRUCT => {
+            let s = sy.sym(t)
+            r = all_of(s.list, t)
+            if s.flags & sy.OWN != 0 { r |= OWNER | HOLDS }
+        }
+        sy.ENUM => r |= inside(t)
+        _ => {}
+    }
+    seen[t] = r
+    return r
+}
+fn leads(to: u8, change: bool) -> u8 {
+    var r = VIEW | HOLDS
+    if change { r |= SOLO }
+    if has(to) & VIEW != 0 {
+        r |= DEEP
+        if change { r |= PUTS }
+    }
+    return r
+}
+fn all_of(l: Option<Shared<sy.Field>>, of: u8) -> u8 {
+    var r: u8 = 0
+    for f in sy.fields(l) { r |= has(sy.subst(f.ty, of)) }
+    return r
+}
+// What the variants of an enum have in them.
+fn inside(t: u8) -> u8 {
+    var r: u8 = 0
+    for v in sy.fields(sy.sym(t).list) { r |= all_of(sy.values(v), t) }
+    return r
+}
+// How a reference leads, READ or WRITE, and 0 for another type. That to a parameter that comes by its address counts.
+fn lent(x: u8) -> u8 {
+    let t = sy.res(x)
+    if sy.k(t) != sy.PTR { return 0 }
+    match sy.n(t) & 7 {
+        0 => return 0
+        1 | 3 => return sy.WRITE
+        _ => return sy.READ
+    }
+}
+
+// ---- ways ----
+// From a variable to a part of it. Each way is there once, so two are the same if they are in one place.
+struct Way { next: Option<Shared<Way>>, up: Option<Shared<Way>>, step: u8, depth: u8, refs: u8, elems: u8 } new unsafe mem.keep
+const TO: u8 = 0                // where a reference leads
+const ELEM: u8 = 1              // any element
+const FIELD: u8 = 2             // and more: the fields of a struct
+var ways_: Option<Shared<Way>>
+fn step(up: Option<Shared<Way>>, s: u8) -> Option<Shared<Way>> {
+    for w in ways_.follow(|w| w.next) { if w.step == s && w.up == up { return Some(w) } }
+    var r = new Way(ways_, up, s, 1, u8(s == TO), u8(s == ELEM))
+    if let Some(u) = up {
+        r.depth += u.depth
+        r.refs += u.refs
+        r.elems += u.elems
+    }
+    ways_ = Some(r)
+    return ways_
+}
+fn depth(w: Option<Shared<Way>>) -> u8 { return if let Some(x) = w { x.depth } else { 0 } }
+fn refs(w: Option<Shared<Way>>) -> u8 { return if let Some(x) = w { x.refs } else { 0 } }
+// The first part of a way, d steps long.
+fn up(w: Option<Shared<Way>>, d: u8) -> Option<Shared<Way>> {
+    var r = w
+    while let Some(x) = r && x.depth > d { r = x.up }
+    return r
+}
+// Something of `way` is something of the lent part. What is put into a reference does not change what that led to: so
+// without `deep` a loan from behind a reference stays.
+fn meets(deep: bool, part: Option<Shared<Way>>, way: Option<Shared<Way>>) -> bool {
+    let a = depth(part)
+    let b = depth(way)
+    if a > b { return up(part, b) == way && (deep || refs(part) == refs(way)) }
+    return up(way, a) == part
+}
+
+// ---- what is known ----
+// Where something may lead, or what is lent for it; each once.
+struct Item { next: Option<Shared<Item>>, what: u8, of: Option<Shared<fr.Var>>, way: Option<Shared<Way>>, line: u16 } new unsafe mem.keep
+const LOCAL: u8 = 0             // this variable
+const PARAM: u8 = 1             // what this parameter leads to
+const PAST: u8 = 2              // what lies behind that, however far
+const STAT: u8 = 3              // the global variables and the nodes
+const LOAN: u8 = 4              // this variable, from there on this way, is lent
+const KIND: u8 = 7
+const CHANGE: u8 = 8            // a loan: to be changed
+const BELOW: u8 = 8             // a root: to something with references in it, or that is not known
+const WRITES: u8 = 16           // a root: references may be written by way of it
+const FULL: u8 = BELOW | WRITES
+// Or why it cannot be used any more: then there is nothing else in the set.
+struct Lost { next: Option<Shared<Item>>, what: u8, of: Option<Shared<fr.Var>>, way: Option<Shared<Way>>, line: u16, text: u8, by: Option<Shared<fr.Var>>, at: u16 } new unsafe mem.keep
+const LOST: u8 = 5
+const NOTHING: u8 = 6           // it has no value, and who finds that out is another stage
+fn as_lost(i: Shared<Item>) -> Shared<Lost> { return unsafe { ((&i) as *Shared<Lost>).* } }
+fn of_lost(i: Shared<Lost>) -> Shared<Item> { return unsafe { ((&i) as *Shared<Item>).* } }
+struct Set { next: Option<Shared<Set>>, item: Shared<Item>, rest: Option<Shared<Set>> } new unsafe mem.keep
+var items: Option<Shared<Item>>
+var sets: [32]Option<Shared<Set>>
+fn item(what: u8, of: Option<Shared<fr.Var>>, way: Option<Shared<Way>>) -> Shared<Item> {
+    for i in items.follow(|i| i.next) { if i.what == what && i.of == of && i.way == way { return i } }
+    let i = new Item(items, what, of, way, spot.line)
+    items = Some(i)
+    return i
+}
+fn number(i: Shared<Item>) -> u16 { return u16((&i.what) as usize) }
+fn with(i: Shared<Item>, rest: Option<Shared<Set>>) -> Option<Shared<Set>> {
+    var h = number(i)
+    if let Some(r) = rest { h += number(r.item) >> 1 }
+    let first = &mut sets[u8(h) & 31]
+    for s in first.*.follow(|s| s.next) { if s.item == i && s.rest == rest { return Some(s) } }
+    first.* = Some(new Set(first.*, i, rest))
+    return first.*
+}
+// They lie in the order of their numbers: so the same set is there once, too.
+fn add(s: Option<Shared<Set>>, i: Shared<Item>) -> Option<Shared<Set>> {
+    mem.deep()
+    let Some(x) = s else { return with(i, None) }
+    if x.item == i { return s }
+    if number(x.item) < number(i) { return with(i, s) }
+    return with(x.item, add(x.rest, i))
+}
+fn both(a: Option<Shared<Set>>, b: Option<Shared<Set>>) -> Option<Shared<Set>> {
+    if a == b || b == None { return a }
+    if a == None { return b }
+    var r = a
+    for s in b.follow(|s| s.rest) { r = add(r, s.item) }
+    return r
+}
+fn kind(i: Shared<Item>) -> u8 { return i.what & KIND }
+fn is_loan(i: Shared<Item>) -> bool { return kind(i) == LOAN }
+fn root(what: u8, of: Option<Shared<fr.Var>>) -> Shared<Item> { return item(what, of, None) }
+fn stat() -> Shared<Item> { return root(STAT, None) }
+// It is only looked at by that way, and with `flat` it leads to something without references.
+fn calm(i: Shared<Item>, flat: bool) -> Shared<Item> {
+    if is_loan(i) { return i }
+    return root(if flat || kind(i) == STAT { kind(i) } else { i.what & ~WRITES }, i.of)
+}
+// What a value of this type has, if it is made from that.
+fn of_value(t: u8, s: Option<Shared<Set>>) -> Option<Shared<Set>> { return of_type(has(t), s) }
+fn of_type(w: u8, s: Option<Shared<Set>>) -> Option<Shared<Set>> {
+    if w & VIEW == 0 { return None }
+    if w & PUTS != 0 { return s }
+    var r: Option<Shared<Set>> = None
+    for x in s.follow(|s| s.rest) { r = add(r, calm(x.item, w & DEEP == 0)) }
+    return r
+}
+// The roots of a place of this type.
+fn of_place(t: u8, s: Option<Shared<Set>>) -> Option<Shared<Set>> {
+    let plain = has(t) & VIEW == 0
+    var r: Option<Shared<Set>> = None
+    for x in s.follow(|s| s.rest) { if plain { r = add(r, calm(x.item, true)) } else if x.item.what & BELOW != 0 || kind(x.item) == STAT { r = add(r, x.item) } }
+    return r
+}
+
+// ---- variables ----
+// Those that somebody can look at, or that look at something, and values on their way, which have no variable.
+const MOST: u8 = 120
+var count: u8
+var who: [MOST]Option<Shared<fr.Var>>
+var state: [MOST]Option<Shared<Set>>
+var began: [MOST]u16            // the line where it was declared
+var nothing: Option<Shared<Set>>
+var gone: bool                  // nobody gets here
+fn of_var(v: Shared<fr.Var>) -> u8 { return if v.lo == 1 && v.flags & fr.VLENT != 0 { sy.to(v.ty) } else { v.ty } }
+fn slot(v: Shared<fr.Var>) -> Option<u8> {
+    let i = u8(v.id)
+    if i < count && who[i] == Some(v) { return Some(i) }
+    return None
+}
+fn is_there(v: Shared<fr.Var>) -> bool {
+    if let Some(_) = slot(v) { return true }
+    return false
+}
+fn push(v: Option<Shared<fr.Var>>, s: Option<Shared<Set>>) {
+    if count == MOST { spot.bad(why.TOO_MANY_AT) }
+    who[count] = v
+    state[count] = s
+    began[count] = spot.line
+    if let Some(x) = v { x.id = u16(count) }
+    count += 1
+}
+fn declare(v: Shared<fr.Var>) { if !is_there(v) && (v.flags & fr.VADDR != 0 || has(of_var(v)) & (VIEW | OWNER) != 0) { push(Some(v), nothing) } }
+fn lost(s: Option<Shared<Set>>) -> Option<Shared<Lost>> {
+    if let Some(x) = s && kind(x.item) == LOST { return Some(as_lost(x.item)) }
+    return None
+}
+fn known(s: Option<Shared<Set>>) -> bool {
+    let Some(x) = s else { return true }
+    return kind(x.item) < LOST
+}
+// What is known of a variable; a mistake if it cannot be used.
+fn now(v: Shared<fr.Var>) -> Option<Shared<Set>> {
+    let Some(i) = slot(v) else { return None }
+    // It is being taken apart.
+    if half == Some(v) && state[i] == nothing { return halves }
+    return used(state[i])
+}
+fn used(s: Option<Shared<Set>>) -> Option<Shared<Set>> {
+    if let Some(l) = lost(s) { tell(l.text, l.at, l.of, is_far(l.of, l.way), l.by, l.line) }
+    return if known(s) { s } else { None }
+}
+// What the references in a place with these roots lead to, and with what is lent for them.
+fn behind(s: Option<Shared<Set>>) -> Option<Shared<Set>> {
+    var r: Option<Shared<Set>> = None
+    for x in s.follow(|s| s.rest) {
+        let i = x.item
+        let k = kind(i)
+        if k == LOAN || i.what & BELOW == 0 && k != STAT { continue }
+        if k == STAT { r = add(r, i) } else if k == LOCAL {
+            if let Some(v) = i.of { r = both(r, if i.what & WRITES != 0 { now(v) } else { of_calm(now(v)) }) }
+        } else { r = add(add(r, stat()), root(PAST | BELOW | i.what & WRITES, i.of)) }
+    }
+    return r
+}
+fn of_calm(s: Option<Shared<Set>>) -> Option<Shared<Set>> {
+    var r: Option<Shared<Set>> = None
+    for x in s.follow(|s| s.rest) { r = add(r, calm(x.item, false)) }
+    return r
+}
+
+// ---- mistakes ----
+var quiet: bool                 // what is known may still grow: what is said now may be wrong
+struct Told { next: Option<Shared<Told>>, text: u8, line: u16, of: Option<Shared<fr.Var>>, by: Option<Shared<fr.Var>> } new unsafe mem.keep
+var told: Option<Shared<Told>>
+fn name(v: Option<Shared<fr.Var>>) { if let Some(x) = v && x.name != 0 { spot.show(x.name) } else { say(ON_ITS_WAY) } }
+// The texts are in ku-list, in this order.
+const ON_ITS_WAY: u8 = 0
+const WHAT: u8 = 1
+const LEADS_TO: u8 = 2
+const FROM_LINE: u8 = 3
+const IS_USED: u8 = 4           // and one more, if it is to change something
+const STILL_USED: u8 = 6
+const TO_READ: u8 = 7
+const INSIDE: u8 = 8
+const CHANGES: u8 = 9
+const IS_SEEN: u8 = 10
+const GONE_WHERE: u8 = 11
+const ITSELF: u8 = 12
+const NOT_NAMED: u8 = 13
+const AFTER_RETURN: u8 = 14
+const KEPT_SHORT: u8 = 15
+const KEPT_LONG: u8 = 16
+const BY_CLOSURE: u8 = 17
+const MORE: u8 = 128            // it is lent to be changed
+fn say(n: u8) { spot.tell(why.RULES + n) }
+// What is said of `of`, or by `far` of what it leads to, and then of `by` and what was lent for that on line `from`.
+fn tell(text: u8, line: u16, of: Option<Shared<fr.Var>>, far: bool, by: Option<Shared<fr.Var>>, from: u16) {
+    if quiet { return }
+    for t in told.follow(|t| t.next) { if t.text == text && t.line == line && t.of == of && t.by == by { return } }
+    told = Some(new Told(told, text, line, of, by))
+    let was = spot.line
+    spot.line = line
+    spot.where()
+    spot.line = was
+    let k = text & ~MORE
+    if k > INSIDE {
+        if far { say(WHAT) }
+        name(of)
+        if far { say(LEADS_TO) }
+    }
+    say(k)
+    if k >= CHANGES && k <= GONE_WHERE { name(by) }
+    if k == GONE_WHERE { say(STILL_USED) } else if k == CHANGES || k == IS_SEEN {
+        say(FROM_LINE)
+        con.putn(from)
+        say(IS_USED + (text >> 7))
+    }
+    oops.ended()
+}
+fn wrong(text: u8) { tell(text, spot.line, None, false, None, 0) }
+// A variable from outside of a closure stands for what it was given by.
+fn is_far(v: Option<Shared<fr.Var>>, way: Option<Shared<Way>>) -> bool {
+    var n = refs(way)
+    if let Some(x) = v && stands(x) && n != 0 { n -= 1 }
+    return n != 0
+}
+fn meeting(l: Shared<Item>, change: bool) -> u8 { return (if change { CHANGES } else { IS_SEEN }) | u8(l.what & CHANGE != 0) << 7 }
+
+// ---- two ways to one thing do not meet ----
+// The variable is used from there on: to be changed, if `change`. Whoever looks there and may not is lost.
+fn touch(x: Option<Shared<fr.Var>>, way: Option<Shared<Way>>, change: bool, deep: bool) {
+    let Some(v) = x else { return }
+    for i in 0..count {
+        for s in state[i].follow(|s| s.rest) {
+            let l = s.item
+            if is_loan(l) && l.of == x && (change || l.what & CHANGE != 0) && meets(deep, l.way, way) {
+                state[i] = Some(of_why(meeting(l, change), x, l.way, who[i], l.line))
+                break
+            }
+        }
+    }
+}
+fn of_why(text: u8, of: Option<Shared<fr.Var>>, way: Option<Shared<Way>>, by: Option<Shared<fr.Var>>, line: u16) -> Shared<Set> {
+    return new Set(None, of_lost(new Lost(None, LOST, of, way, line, text, by, spot.line)), None)
+}
+// The reference that was there is another one now: what was lent by way of it is not lent by this variable any more.
+fn over(s: Option<Shared<Set>>, x: Option<Shared<fr.Var>>, way: Option<Shared<Way>>, all: bool) -> Option<Shared<Set>> {
+    var r: Option<Shared<Set>> = None
+    var some = false
+    for y in s.follow(|s| s.rest) {
+        let l = y.item
+        if is_loan(l) && l.of == x && (all || depth(l.way) > depth(way) && up(l.way, depth(way)) == way && refs(l.way) > refs(way)) { some = true } else { r = add(r, l) }
+    }
+    return if some { r } else { s }
+}
+// The variable is not there any more: who looks at it is lost.
+fn look(v: Shared<fr.Var>, ends: bool) {
+    for i in 0..count {
+        if !known(state[i]) { continue }
+        var line = spot.line
+        var some = false
+        for s in state[i].follow(|s| s.rest) {
+            if s.item.of != Some(v) { continue }
+            if is_loan(s.item) { line = s.item.line }
+            if kind(s.item) == LOCAL { some = true }
+        }
+        if some { state[i] = Some(of_why(GONE_WHERE, Some(v), None, who[i], line)) } else if ends { state[i] = over(state[i], Some(v), None, true) }
+    }
+}
+fn give(v: Shared<fr.Var>, ends: bool) {
+    if ends && has(of_var(v)) & OWNER != 0 { look(v, false) }
+    touch(Some(v), None, true, true)
+    if let Some(i) = slot(v) { state[i] = nothing }
+}
+// It is given away, and what goes with it looks into it: that one would look where nothing is any more.
+fn stays(v: Shared<fr.Var>, s: Option<Shared<Set>>) {
+    if has(of_var(v)) & OWNER == 0 { return }
+    for x in s.follow(|s| s.rest) { if x.item.of == Some(v) && (kind(x.item) == LOCAL || is_loan(x.item) && refs(x.item.way) == 0) { tell(ITSELF, spot.line, Some(v), false, None, 0) } }
+}
+// It is cleaned up where it ends: what does that gets what is in it.
+fn clean(v: Shared<fr.Var>, i: u8) {
+    if has(of_var(v)) & OWNER == 0 { return }
+    if let Some(s) = state[i] && kind(s.item) == NOTHING { return }
+    let was = spot.line
+    spot.line = began[i]
+    let s = now(v)
+    stays(v, s)
+    let t = of_var(v)
+    gets(has(t), t, s)
+    give(v, true)
+    spot.line = was
+}
+// The variables from n on end, the last one first.
+fn end(n: u8) {
+    while count != n {
+        let i = count - 1
+        let w = who[i]
+        if let Some(v) = w {
+            clean(v, i)
+            count = i
+            look(v, true)
+        }
+        count = i
+    }
+}
+
+// ---- where ways meet ----
+struct Snap { live: bool, n: u8, top: u8, all: []mut Option<Shared<Set>>, whos: []mut Option<Shared<fr.Var>> } new unsafe mem.take
+// Room for what is known of all variables that are there now, and of `more` others with these.
+fn room(more: u8) -> Shared<Snap> {
+    let n = usize(count + more)
+    let k = usize(more)
+    unsafe {
+        let all = mem.take(n * 2) as *Option<Shared<Set>>
+        let whos = mem.take(k * 2) as *Option<Shared<fr.Var>>
+        return new Snap(false, count, count, &mut all[0..n], &mut whos[0..k])
+    }
+}
+fn save() -> Shared<Snap> {
+    let s = room(0)
+    joins(s)
+    return s
+}
+// What holds here holds there, too; nothing more is done here.
+fn joins(to: Shared<Snap>) {
+    if gone { return }
+    end(to.n)
+    for i in 0..to.n {
+        if !to.live { to.all[i] = state[i] } else { to.all[i] = meet(who[i], to.all[i], state[i]) }
+    }
+    to.live = true
+}
+fn meet(v: Option<Shared<fr.Var>>, a: Option<Shared<Set>>, b: Option<Shared<Set>>) -> Option<Shared<Set>> {
+    if a == b { return a }
+    let no = known(a) == false && lost(a) == None
+    if no || known(b) == false && lost(b) == None {
+        // Who has it still cleans it up there.
+        if let Some(x) = v && has(of_var(x)) & OWNER != 0 { used(if no { b } else { a }) }
+        return nothing
+    }
+    if !known(a) { return a }
+    if !known(b) { return b }
+    return both(a, b)
+}
+fn back(s: Shared<Snap>) {
+    gone = !s.live
+    count = s.n
+    if gone { return }
+    count = s.top
+    for i in 0..count {
+        state[i] = s.all[i]
+        if i >= s.n { who[i] = s.whos[i - s.n] }
+    }
+}
+
+// ---- places ----
+struct Pi { ty: u8, roots: Option<Shared<Set>>, loans: Option<Shared<Set>>, x: Option<Shared<fr.Var>>, way: Option<Shared<Way>>, how: u8 }
+const MAY: u8 = 1               // it can be written by this way
+const FREE: u8 = 2              // there is an & on the way: then the variable is not needed any more
+const SHUT: u8 = 4              // since the last reference the way goes into a list or an enum of more than integers
+const NODE: u8 = 8              // a node, or a part of one
+const PART: u8 = 32             // not all of the variable: what a variant has
+const ASKS: u8 = 16             // how many are in a list, which variant there is, or half of a slice
+fn anywhere(t: u8, how: u8) -> Pi { return Pi(t, with(root(STAT | FULL, None), None), None, None, None, how | FREE) }
+fn variable(v: Shared<fr.Var>) -> Pi { return Pi(of_var(v), with(root(LOCAL | FULL, Some(v)), None), None, Some(v), None, MAY) }
+fn goes(i: &mut Pi, t: u8, s: u8) {
+    i.ty = t
+    if i.x != None { i.way = step(i.way, s) }
+}
+// The part of this type that is so many bytes behind its start.
+fn part(i: &mut Pi, from: u16, want: u8) {
+    var off = from
+    loop {
+        let t = sy.res(i.ty)
+        let k = sy.k(t)
+        if off == 0 && (put.same(t, want) || k == sy.SLICE && sy.k(want) == k) || sy.sure(want) == sy.VOID { break }
+        match k {
+            sy.STRUCT => {
+                var n = FIELD
+                var found = t
+                for f in sy.fields(sy.sym(t).list) {
+                    found = sy.subst(f.ty, t)
+                    let size = sy.size(found)
+                    if off < size { break }
+                    off -= size
+                    n += 1
+                }
+                if found == t { break }
+                goes(i, found, n)
+            }
+            sy.TUPLE => {
+                let size = sy.size(sy.to(t))
+                if off < size { goes(i, sy.to(t), FIELD) } else {
+                    off -= size
+                    goes(i, sy.other(t), FIELD + 1)
+                }
+            }
+            sy.ARR | sy.LIST => {
+                let e = sy.to(t)
+                if k == sy.LIST {
+                    let size = 1 + u16(sy.n(t) > 255)
+                    if off < size {
+                        i.how |= ASKS
+                        break
+                    }
+                    off -= size
+                    if has(e) & HOLDS != 0 { i.how |= SHUT }
+                }
+                off %= max(sy.size(e), 1)
+                goes(i, e, ELEM)
+                // All of them.
+                if sy.k(want) == sy.ARR && off == 0 && put.same(sy.to(want), e) { break }
+            }
+            sy.ENUM => {
+                if off == 0 && sy.niche(t) == 0 && sy.k(want) == sy.U8 {
+                    i.how |= ASKS
+                    break
+                }
+                if i.how & NODE == 0 && inside(t) & HOLDS != 0 { i.how |= SHUT }
+                i.how |= PART
+                i.ty = want
+                break
+            }
+            sy.SLICE => {
+                i.how |= ASKS
+                break
+            }
+            _ => break
+        }
+        i.how &= ~NODE
+    }
+    i.roots = of_place(i.ty, i.roots)
+}
+// Where the reference in this place leads, or the slice that it is half of. p: the type it has in the tree.
+fn follow(i: &mut Pi, p: u8) {
+    let slice = sy.k(i.ty) == sy.SLICE
+    let to = sy.to(if slice { i.ty } else { p })
+    let how = if slice { sy.READ + u8(sy.n(sy.res(i.ty)) == 1) } else { lent(i.ty) }
+    if !slice && sy.n(sy.res(p)) & sy.REF != 0 {
+        i.* = anywhere(to, MAY | NODE)
+        return
+    }
+    if how == 0 {
+        i.* = anywhere(to, MAY)
+        return
+    }
+    i.how &= MAY | FREE
+    if how == sy.READ { i.how = FREE }
+    let s = behind(i.roots)
+    i.roots = s
+    i.loans = both(i.loans, only(s, true))
+    goes(i, to, TO)
+    if slice { goes(i, to, ELEM) }
+}
+fn only(s: Option<Shared<Set>>, loans: bool) -> Option<Shared<Set>> {
+    var r: Option<Shared<Set>> = None
+    for x in s.follow(|s| s.rest) { if is_loan(x.item) == loans { r = add(r, x.item) } }
+    return r
+}
+// Pointers that only the compiler has stand for the place where they lead.
+struct Alias { next: Option<Shared<Alias>>, v: Shared<fr.Var>, to: Pi } new unsafe mem.keep
+var aliases: Option<Shared<Alias>>
+fn alias(v: Shared<fr.Var>) -> Option<Shared<Alias>> {
+    for a in aliases.follow(|a| a.next) { if a.v == v { return Some(a) } }
+    return None
+}
+fn is_made(v: Shared<fr.Var>) -> bool { return v.name == 0 && v.flags & fr.VUSED == 0 }
+fn is_alias(v: Shared<fr.Var>) -> bool { return is_made(v) && v.flags & fr.VPARAM == 0 && sy.k(v.ty) == sy.PTR && sy.n(sy.res(v.ty)) == 0 }
+// The variable of an outer function that this is, or a large one that came by its address.
+fn outer(e: Shared<fr.Node>) -> Option<Shared<fr.Var>> {
+    if e.op != fr.DEREF { return None }
+    var a = e.a
+    if a.op == fr.DEREF && a.a.op == fr.OFF {
+        a = a.a
+        let v = fr.as_var(fr.as_two(a).b)
+        if v.lo != 1 || v.flags & fr.VLENT == 0 { return None }
+        return Some(v)
+    }
+    if a.op == fr.OFF {
+        let v = fr.as_var(fr.as_two(a).b)
+        if v.lo == 1 && v.flags & fr.VLENT != 0 { return None }
+        return Some(v)
+    }
+    if a.op != fr.LOCAL { return None }
+    let v = fr.as_var(a.a)
+    if v.lo != 1 || v.flags & fr.VLENT == 0 { return None }
+    return Some(v)
+}
+fn at_hand(v: Shared<fr.Var>) -> Pi {
+    var i = variable(v)
+    if stands(v) {
+        // It was given by its address.
+        i.roots = now(v)
+        i.way = step(None, TO)
+        if !changes(v) { i.how = FREE }
+    }
+    return i
+}
+fn place(e: Shared<fr.Node>) -> Pi {
+    mem.deep()
+    var i = anywhere(e.ty, MAY)
+    if let Some(v) = outer(e) { i = at_hand(v) } else if e.op == fr.LOCAL { i = at_hand(fr.as_var(e.a)) } else if e.op == fr.GLOB {
+        let s = fr.as_sym(e.a)
+        i = anywhere(s.ty, u8(s.flags & sy.MUT != 0))
+    } else if e.op == fr.DEREF { i = where(e.a) } else {
+        // A value without a place.
+        i.roots = value(e, false)
+        i.loans = only(i.roots, true)
+        return i
+    }
+    part(&mut i, e.val, e.ty)
+    return i
+}
+// What a pointer leads to.
+fn where(p: Shared<fr.Node>) -> Pi {
+    mem.deep()
+    let to = sy.to(p.ty)
+    match p.op {
+        fr.ADDR => return place(p.a)
+        fr.ADD | fr.SUB | fr.ELEM => {
+            value(fr.as_two(p).b, false)
+            return where(p.a)
+        }
+        fr.DO => {
+            list(fr.as_do(p).first)
+            return where(fr.as_do(p).b)
+        }
+        fr.CAST => {
+            if sy.k(p.a.ty) == sy.ENUM {
+                var i = place(p.a)
+                if inside(sy.res(p.a.ty)) & HOLDS != 0 { i.how |= SHUT }
+                i.ty = p.ty
+                follow(&mut i, p.ty)
+                return i
+            }
+            if lent(p.ty) != 0 && lent(p.a.ty) != 0 {
+                var i = where(p.a)
+                if lent(p.ty) == sy.READ { i.how &= ~MAY }
+                return i
+            }
+        }
+        fr.LOCAL | fr.GLOB | fr.DEREF => {
+            if p.op == fr.LOCAL && is_alias(fr.as_var(p.a)) { if let Some(a) = alias(fr.as_var(p.a)) { return a.to } }
+            var i = place(p)
+            follow(&mut i, p.ty)
+            return i
+        }
+        fr.STR => return Pi(sy.U8, with(stat(), None), None, None, None, FREE)
+        _ => {}
+    }
+    let s = value(p, false)
+    if sy.n(sy.res(p.ty)) & sy.REF != 0 { return anywhere(to, MAY | NODE) }
+    if lent(p.ty) == 0 { return anywhere(to, MAY) }
+    return Pi(to, s, only(s, true), None, None, if lent(p.ty) == sy.WRITE { MAY | FREE } else { FREE })
+}
+// It is in a variable of this function: no reference is on the way.
+fn is_here(i: &Pi) -> bool { return i.x != None && refs(i.way) == 0 }
+// Somebody looks at this place now.
+fn lends(i: &Pi, change: bool, w: u8) -> Option<Shared<Set>> {
+    if change && i.how & MAY == 0 { wrong(TO_READ) }
+    if i.how & SHUT != 0 && !is_here(i) { wrong(INSIDE) }
+    var s = both(only(i.roots, false), i.loans)
+    if i.x != None && i.how & FREE == 0 { s = add(s, item(if change { LOAN | CHANGE } else { LOAN }, i.x, i.way)) }
+    touch(i.x, i.way, change, true)
+    return of_type(w, s)
+}
+// What is in a place.
+fn found(i: &Pi) -> Option<Shared<Set>> {
+    if has(i.ty) & VIEW == 0 { return None }
+    return of_value(i.ty, behind(i.roots))
+}
+
+// ---- values ----
+// What a value has that somebody gets. `lend`: it is only lent to who gets it.
+fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
+    mem.deep()
+    match e.op {
+        fr.CONST | fr.STR | fr.HERE | fr.OFF => return None
+        fr.LOCAL | fr.GLOB | fr.DEREF => {
+            var i = place(e)
+            return taken(&mut i, e.ty, lend)
+        }
+        fr.ADDR => {
+            if e.a.op == fr.GLOB && fr.as_sym(e.a.a).what & sy.KIND == sy.FN { return None }
+            let i = place(e.a)
+            return lends(&i, if lent(e.ty) == 0 { e.val == 2 } else { lent(e.ty) == sy.WRITE }, has(e.ty))
+        }
+        fr.CAST => {
+            if sy.k(e.a.ty) == sy.ENUM && make.is_place(e.a) {
+                var i = place(e.a)
+                i.how |= PART
+                i.ty = e.ty
+                return taken(&mut i, e.ty, lend)
+            }
+            if lent(e.ty) != 0 && lent(e.a.ty) != 0 {
+                let i = where(e.a)
+                return lends(&i, lent(e.ty) == sy.WRITE, has(e.ty))
+            }
+            value(e.a, true)
+            return None
+        }
+        fr.PAIR => {
+            if sy.k(e.ty) == sy.CLO { return closure(e) }
+            let n = fr.as_two(e).b
+            value(n, false)
+            if e.a.op == fr.STR && n.op == fr.CONST && n.val == 0 { return None }
+            let i = where(e.a)
+            return lends(&i, sy.n(sy.res(e.ty)) == 1, has(e.ty))
+        }
+        fr.CALL | fr.CALLV => return call(e)
+        fr.MAKE => {
+            let id = begins()
+            for a in fr.items(fr.as_call(e).args) { waits(id, value(a.a, false)) }
+            return of_value(e.ty, all_waiting(id))
+        }
+        fr.DO => {
+            list(fr.as_do(e).first)
+            return value(fr.as_do(e).b, lend)
+        }
+        fr.LAND | fr.LOR => {
+            let m = mem.mark()
+            let no = room(0)
+            condition(e, no)
+            joins(no)
+            back(no)
+            return None
+        }
+        _ => {}
+    }
+    if (e.op == fr.ELEM || e.op == fr.ADD) && lent(e.ty) != 0 {
+        let i = where(e)
+        return lends(&i, lent(e.ty) == sy.WRITE, has(e.ty))
+    }
+    asked(e.a)
+    if e.op >= fr.LAND { asked(fr.as_two(e).b) }
+    return None
+}
+
+// Values on their way, until all of them are there. Each gets the number of what they are for.
+var ids: u16
+fn begins() -> u16 {
+    ids += 1
+    return ids
+}
+fn waits(id: u16, s: Option<Shared<Set>>) {
+    push(None, s)
+    began[count - 1] = id
+}
+fn takes(i: u8) -> Option<Shared<Set>> {
+    let s = used(state[i])
+    state[i] = nothing
+    trim()
+    return s
+}
+// What nobody has any more.
+fn trim() { while count != 0 && who[count - 1] == None && state[count - 1] == nothing { count -= 1 } }
+fn all_waiting(id: u16) -> Option<Shared<Set>> {
+    var r: Option<Shared<Set>> = None
+    for i in (0..count).rev() { if i < count && who[i] == None && began[i] == id { r = both(r, takes(i)) } }
+    return r
+}
+// What is only looked at, in a condition or to work with a number.
+fn asked(e: Shared<fr.Node>) {
+    if !make.is_place(e) {
+        value(e, true)
+        return
+    }
+    let i = place(e)
+    touch(i.x, i.way, false, sy.k(i.ty) != sy.ENUM)
+}
+// The value in a place. want: the type that it is taken as.
+var half: Option<Shared<fr.Var>>    // the last variable that a part was taken from, so that the rest went too,
+var halves: Option<Shared<Set>>     // and what it had
+fn taken(i: &mut Pi, want: u8, lend: bool) -> Option<Shared<Set>> {
+    if i.how & ASKS != 0 {
+        touch(i.x, i.way, false, false)
+        return None
+    }
+    let slice = sy.k(i.ty) == sy.SLICE
+    if slice && sy.n(sy.res(i.ty)) == 1 || lent(i.ty) == sy.WRITE {
+        let less = if slice { sy.n(sy.res(want)) != 1 } else { lent(want) != sy.WRITE }
+        if less || lend {
+            let t = i.ty
+            follow(i, t)
+            return lends(i, !less, has(want))
+        }
+    }
+    let s = found(i)
+    let moves = has(i.ty) & (SOLO | OWNER) != 0
+    if !moves || i.x == None {
+        touch(i.x, i.way, false, true)
+        return s
+    }
+    let Some(v) = i.x else { return s }
+    let whole = i.way == None && i.how & PART == 0
+    if whole { stays(v, s) } else if refs(i.way) != 0 || (if let Some(w) = i.way { w.elems } else { 0 }) != 0 { return s } else if half != Some(v) || slot_is_known(v) {
+        half = None
+        let all = now(v)
+        stays(v, all)
+        half = Some(v)
+        halves = all
+    }
+    give(v, false)
+    return s
+}
+fn slot_is_known(v: Shared<fr.Var>) -> bool {
+    let Some(i) = slot(v) else { return false }
+    return state[i] != nothing
+}
+
+// ---- calls ----
+// All that lies behind what this leads to, however far.
+fn beyond(s: Option<Shared<Set>>) -> Option<Shared<Set>> {
+    var b = add(behind(s), stat())
+    loop {
+        let c = both(b, behind(b))
+        if c == b { return b }
+        b = c
+    }
+}
+// Who gets a value of this type can put what lies behind it where it leads.
+fn gets(w: u8, t: u8, s: Option<Shared<Set>>) {
+    if w & PUTS == 0 { return }
+    if sy.k(t) == sy.CLO {
+        // With each of the variables that it has by itself.
+        for x in s.follow(|s| s.rest) { if (kind(x.item) == LOCAL || kind(x.item) == PAST) && x.item.what & FULL == FULL { puts(with(x.item, None)) } }
+    } else { puts(s) }
+}
+fn puts(s: Option<Shared<Set>>) {
+    let b = beyond(s)
+    for x in both(b, s).follow(|s| s.rest) { keeps(b, x.item) }
+}
+// What this has is put there, or may be.
+fn keeps(s: Option<Shared<Set>>, to: Shared<Item>) {
+    let k = kind(to)
+    if k == LOAN || to.what & FULL != FULL { return }
+    if k == LOCAL {
+        if let Some(v) = to.of && let Some(i) = slot(v) && known(state[i]) { state[i] = both(state[i], s) }
+        return
+    }
+    let closed = if let Some(p) = to.of { sy.k(p.ty) == sy.CLO || sy.k(p.ty) == sy.FUN } else { false }
+    for x in s.follow(|s| s.rest) {
+        let i = x.item
+        let j = kind(i)
+        if j == LOAN || j == STAT && (k == STAT || i.what & FULL == 0 && !closed) || k != STAT && !closed && j == PAST && i.of == to.of { continue }
+        var text = if j == LOCAL { KEPT_SHORT } else { KEPT_LONG }
+        if let Some(p) = to.of && caught(p) != None { text = BY_CLOSURE }
+        tell(text, spot.line, i.of, j != LOCAL, None, 0)
+    }
+}
+fn call(e: Shared<fr.Node>) -> Option<Shared<Set>> {
+    let c = fr.as_call(e)
+    let id = begins()
+    for a in fr.items(c.args) { waits(id, value(a.a, true)) }
+    // What the result may look at: a bit for each.
+    var from: u8 = 255
+    if e.op == fr.CALL && c.what.flags & sy.SAID != 0 { from = sy.at(sy.said(c.what)) }
+    let w = has(e.ty)
+    var r = with(root(STAT | FULL, None), None)
+    var i: u8 = 0
+    for a in fr.items(c.args) {
+        while who[i] != None || began[i] != id { i += 1 }
+        let s = used(state[i])
+        state[i] = nothing
+        let t = has(a.a.ty)
+        if t & DEEP != 0 { gets(t, a.a.ty, s) }
+        if w & from & VIEW != 0 { r = both(r, if t & DEEP != 0 { both(s, beyond(s)) } else { s }) }
+        from = from >> 1 | from & 128
+        i += 1
+    }
+    trim()
+    return of_type(w, r)
+}
+
+// ---- closures ----
+// What a closure does with a variable of the functions around it.
+struct Use { next: Option<Shared<Use>>, v: Shared<fr.Var>, how: u8 } new unsafe mem.keep
+const CHANGED: u8 = 1           // it, or what it leads to, is changed
+const SETS: u8 = 2              // it gets another value, or a part of it does, or it is lent to be changed
+const GIVEN: u8 = 4             // it is given away as a whole
+const LENT: u8 = 8              // a reference to itself is made
+const STANDS: u8 = 16           // it is given by its address
+struct Inner { next: Option<Shared<Inner>>, c: Shared<fr.Clo>, uses: Option<Shared<Use>> } new unsafe mem.keep
+var inners: Option<Shared<Inner>>
+var mine: Option<Shared<Use>>    // those of the closure at hand
+fn caught(v: Shared<fr.Var>) -> Option<Shared<Use>> {
+    for u in mine.follow(|u| u.next) { if u.v == v { return Some(u) } }
+    return None
+}
+fn stands(v: Shared<fr.Var>) -> bool {
+    let Some(u) = caught(v) else { return false }
+    return u.how & STANDS != 0
+}
+fn changes(v: Shared<fr.Var>) -> bool {
+    let Some(u) = caught(v) else { return true }
+    return u.how & CHANGED != 0
+}
+var uses: Option<Shared<Use>>    // those found so far
+fn use_(v: Shared<fr.Var>, how: u8) {
+    for u in uses.follow(|u| u.next) {
+        if u.v == v {
+            u.how |= how
+            return
+        }
+    }
+    uses = Some(new Use(uses, v, how))
+}
+fn uses_of(c: Shared<fr.Clo>) -> Option<Shared<Use>> {
+    for i in inners.follow(|i| i.next) { if i.c == c { return i.uses } }
+    let was = uses
+    uses = None
+    walk(c.body)
+    for u in uses.follow(|u| u.next) {
+        let t = of_var(u.v)
+        let k = sy.k(t)
+        let again = k == sy.FUN || k == sy.CLO || (lent(t) != 0 || k == sy.SLICE) && !(has(t) & SOLO != 0 && u.how & (GIVEN | LENT) != 0)
+        if !again || u.how & SETS != 0 { u.how |= STANDS }
+    }
+    let r = uses
+    uses = was
+    inners = Some(new Inner(inners, c, r))
+    return r
+}
+fn walk(l: Option<Shared<fr.St>>) {
+    mem.deep()
+    for s in l.follow(|s| s.next) {
+        match s.op {
+            fr.SET | fr.INIT | fr.PUTS => {
+                // A pointer of the compiler: what is done by it is done to what it leads to.
+                if s.op == fr.INIT && s.a.op == fr.LOCAL && is_made(fr.as_var(s.a.a)) { starts = Some(new Start(starts, fr.as_var(s.a.a), s.b)) } else { use_change(s.a) }
+                use_place(s.a)
+                use_value(s.b, false)
+            }
+            fr.EXPR | fr.PANIC => use_value(s.a, false)
+            fr.RETURN => if let Some(a) = fr.as_ret(s).a { use_value(a, false) }
+            fr.IF => {
+                let i = kinds.as_if(s)
+                if let Some(a) = i.a { use_value(a, false) }
+                walk(i.then)
+                walk(i.other)
+            }
+            fr.LOOP | fr.UNTIL => {
+                let r = fr.as_loop(s)
+                if let Some(a) = r.a { use_value(a, false) }
+                walk(r.body)
+                walk(r.step)
+            }
+            fr.MATCH => {
+                use_value(s.a, false)
+                for a in fr.arms(fr.as_match(s).arms) { walk(a.body) }
+            }
+            _ => {}
+        }
+    }
+}
+struct Start { next: Option<Shared<Start>>, v: Shared<fr.Var>, e: Shared<fr.Node> } new unsafe mem.keep
+var starts: Option<Shared<Start>>
+fn use_value(e: Shared<fr.Node>, lend: bool) {
+    mem.deep()
+    match e.op {
+        fr.CONST | fr.STR | fr.HERE => {}
+        fr.LOCAL | fr.GLOB | fr.DEREF => {
+            if has(e.ty) & SOLO != 0 {
+                use_lead(e)
+                if let Some(v) = outer(e) && !lend { use_(v, GIVEN) }
+            }
+            use_place(e)
+        }
+        fr.ADDR => {
+            if lent(e.ty) == sy.WRITE || lent(e.ty) == 0 && e.val == 2 { use_change(e.a) }
+            if let Some(v) = outer(e.a) { use_(v, LENT) }
+            use_place(e.a)
+        }
+        fr.PAIR => {
+            if sy.k(e.ty) == sy.CLO {
+                if let Some(c) = made_of(e) { walk(c.body) }
+                return
+            }
+            if sy.n(sy.res(e.ty)) == 1 { use_lead(e.a) }
+            use_place(e.a)
+            use_value(fr.as_two(e).b, false)
+        }
+        fr.CALL | fr.CALLV | fr.MAKE => for a in fr.items(fr.as_call(e).args) { use_value(a.a, e.op != fr.MAKE) }
+        fr.DO => {
+            walk(fr.as_do(e).first)
+            use_value(fr.as_do(e).b, lend)
+        }
+        _ => {
+            use_value(e.a, false)
+            if e.op >= fr.LAND { use_value(fr.as_two(e).b, false) }
+        }
+    }
+}
+// The places and values in a place.
+fn use_place(e: Shared<fr.Node>) {
+    mem.deep()
+    if let Some(v) = outer(e) {
+        if e.a.op != fr.LOCAL { use_(v, 0) }
+        return
+    }
+    if e.op == fr.LOCAL || e.op == fr.GLOB || e.op == fr.OFF { return }
+    if e.op == fr.DEREF || e.op == fr.ADDR || e.op == fr.CAST && make.is_place(e.a) { use_place(e.a) } else if e.op == fr.ELEM || e.op == fr.ADD || e.op == fr.SUB {
+        use_place(e.a)
+        use_value(fr.as_two(e).b, false)
+    } else { use_value(e, true) }
+}
+// This place gets another value, or a part of it does.
+fn use_change(e: Shared<fr.Node>) {
+    if let Some(v) = outer(e) {
+        if e.a.op != fr.LOCAL { use_(v, CHANGED | SETS) }
+    } else if e.op == fr.DEREF { use_lead(e.a) }
+}
+// What this leads to is changed, or what is found in it does.
+fn use_lead(e: Shared<fr.Node>) {
+    mem.deep()
+    if let Some(v) = outer(e) {
+        if e.a.op != fr.LOCAL { use_(v, CHANGED) }
+        return
+    }
+    if sy.k(e.ty) == sy.PTR && sy.n(sy.res(e.ty)) & sy.REF != 0 { return }
+    match e.op {
+        fr.LOCAL => for s in starts.follow(|s| s.next) { if s.v == fr.as_var(e.a) { use_lead(s.e) } }
+        fr.ADDR => use_change(e.a)
+        fr.DEREF | fr.ELEM | fr.ADD | fr.SUB | fr.CAST | fr.PAIR => use_lead(e.a)
+        fr.DO => use_lead(fr.as_do(e).b)
+        _ => {}
+    }
+}
+// The closure that this has the code of; nothing if it is a function with a name, or another closure.
+fn made_of(e: Shared<fr.Node>) -> Option<Shared<fr.Clo>> {
+    let f = fr.as_two(e).b
+    if f.op != fr.ADDR { return None }
+    for c in fr.whole.closures.follow(|c| c.next) { if c.id == fr.as_sym(f.a.a).pos && sy.name(fr.as_sym(f.a.a)) == 0 { return Some(c) } }
+    return None
+}
+// Each variable from outside is lent: to be changed, if the closure does that. What is lent already is lent on.
+fn closure(e: Shared<fr.Node>) -> Option<Shared<Set>> {
+    let Some(c) = made_of(e) else { return value(fr.as_two(e).b, true) }
+    let id = begins()
+    for u in uses_of(c).follow(|u| u.next) {
+        var i = at_hand(u.v)
+        let change = u.how & CHANGED != 0
+        let t = i.ty
+        let k = sy.k(t)
+        var g: Option<Shared<Set>> = None
+        if u.how & STANDS != 0 { g = lends(&i, change, leads(t, change)) } else if k == sy.FUN || k == sy.CLO { g = found(&i) } else {
+            let w = has(t)
+            follow(&mut i, t)
+            g = lends(&i, change && w & SOLO != 0, w)
+        }
+        waits(id, g)
+    }
+    return all_waiting(id)
+}
+
+// ---- statements ----
+var leave: Option<Shared<Snap>>  // of the loop at hand: what holds behind it,
+var again: Option<Shared<Snap>>  // and where it goes on with the next turn
+// What a condition sets when it holds, and what holds then.
+var aim: Option<Shared<fr.Var>>
+var goal: Option<Shared<Snap>>
+fn on_line(k: u8) {
+    var at = fr.whole.first + u16(k) - 1
+    while at + 127 < spot.line { at += 254 }
+    spot.line = at
+}
+fn list(l: Option<Shared<fr.St>>) {
+    mem.deep()
+    var over_it = false
+    for s in l.follow(|s| s.next) {
+        if gone { return }
+        if over_it {
+            over_it = false
+            continue
+        }
+        if s.ty != 0 && s.ty != fr.NEW { on_line(s.ty) }
+        if s.op == fr.INIT && let Some(n) = s.next && n.op == fr.PUTS {
+            swap(s, n)
+            over_it = true
+        } else { stmt(s) }
+    }
+}
+fn stmt(s: Shared<fr.St>) {
+    mem.deep()
+    match s.op {
+        fr.SET | fr.INIT => gets_one(s)
+        fr.EXPR => value(s.a, false)
+        fr.PANIC => {
+            value(s.a, false)
+            gone = true
+        }
+        fr.NEVER => gone = true
+        fr.BEGINS => declare(fr.as_var(s.a.a))
+        fr.BLANK => {
+            let v = fr.as_var(s.a.a)
+            declare(v)
+            if let Some(i) = slot(v) { state[i] = None }
+        }
+        fr.OVER => if let Some(i) = slot(fr.as_var(s.a.a)) {
+            let v = fr.as_var(s.a.a)
+            clean(v, i)
+            who[i] = None
+            state[i] = nothing
+            look(v, true)
+            trim()
+        }
+        fr.APART => apart(fr.as_var(s.a.a))
+        fr.RETURN => returns(fr.as_ret(s).a)
+        fr.BREAK | fr.CONTINUE => {
+            if let Some(to) = if s.op == fr.BREAK { leave } else { again } { joins(to) }
+            gone = true
+        }
+        fr.IF => ways(kinds.as_if(s))
+        fr.LOOP | fr.UNTIL => turns(fr.as_loop(s))
+        fr.MATCH => arms(fr.as_match(s))
+        _ => {}
+    }
+}
+// Who takes an own struct apart has all of it, whatever is in it.
+fn apart(v: Shared<fr.Var>) {
+    let t = of_var(v)
+    if sy.k(t) != sy.STRUCT || sy.sym(sy.res(t)).flags & sy.OWN == 0 || !slot_is_known(v) { return }
+    stays(v, now(v))
+    give(v, false)
+}
+fn gets_one(s: Shared<fr.St>) {
+    let a = s.a
+    if a.op == fr.LOCAL {
+        let v = fr.as_var(a.a)
+        if is_alias(v) {
+            let to = where(s.b)
+            if let Some(x) = alias(v) { x.to = to } else { aliases = Some(new Alias(aliases, v, to)) }
+            return
+        }
+        if aim == Some(v) && s.b.op == fr.CONST && s.b.val != 0 {
+            holds()
+            return
+        }
+        let g = value(s.b, is_made(v))
+        declare(v)
+        if s.op == fr.SET && a.val == 0 && let Some(i) = slot(v) { clean(v, i) }
+        let i = place(a)
+        fills(&i, i.way == None && i.how & PART == 0, g, false)
+        return
+    }
+    let id = begins()
+    waits(id, value(s.b, false))
+    let i = place(a)
+    let g = all_waiting(id)
+    if i.how & ASKS != 0 {
+        if sy.k(i.ty) == sy.LIST { length(&i, s.b) }
+        return
+    }
+    fills(&i, false, g, false)
+}
+// How many are in a list changes: one more, which was put there just now, one less, or none.
+fn length(i: &Pi, e: Shared<fr.Node>) {
+    if e.op == fr.ADD { return }
+    if e.op == fr.SUB {
+        // The last one is taken out: what it has must not look at the list.
+        var j = i.*
+        j.ty = sy.to(i.ty)
+        itself(&j, found(&j), true)
+    }
+    touch(i.x, i.way, true, e.op == fr.SUB)
+}
+fn itself(i: &Pi, s: Option<Shared<Set>>, deep: bool) { for x in s.follow(|s| s.rest) { if is_loan(x.item) && x.item.of == i.x && meets(deep, x.item.way, i.way) { tell(meeting(x.item, true), spot.line, i.x, is_far(i.x, x.item.way), i.x, x.item.line) } } }
+// A value is put into a place. whole: that is a variable.
+fn fills(i: &Pi, whole: bool, g: Option<Shared<Set>>, deep: bool) {
+    if i.how & MAY == 0 { wrong(TO_READ) }
+    itself(i, g, deep)
+    touch(i.x, i.way, true, deep)
+    var s = g
+    let way = i.way
+    if if let Some(w) = way { w.elems == 0 } else { true } {
+        for j in 0..count { if known(state[j]) { state[j] = over(state[j], i.x, way, false) } }
+        s = over(s, i.x, way, false)
+    }
+    if whole {
+        if let Some(v) = i.x && let Some(j) = slot(v) { state[j] = s }
+    } else if s != None { for r in i.roots.follow(|r| r.rest) { keeps(s, r.item) } }
+}
+// `replace`: a variable without a name gets what was there, and the place the value of n.
+fn swap(s: Shared<fr.St>, n: Shared<fr.St>) {
+    let g = value(n.b, false)
+    let i = place(s.b)
+    let was = found(&i)
+    itself(&i, was, true)
+    fills(&i, i.way == None && i.how & PART == 0, g, true)
+    let v = fr.as_var(s.a.a)
+    declare(v)
+    if let Some(j) = slot(v) { state[j] = was }
+}
+fn returns(a: Option<Shared<fr.Node>>) {
+    let id = begins()
+    waits(id, if let Some(e) = a { value(e, false) } else { None })
+    for i in (0..count).rev() { if let Some(v) = who[i] { clean(v, i) } }
+    for x in all_waiting(id).follow(|s| s.rest) {
+        let i = x.item
+        if kind(i) == LOCAL { tell(AFTER_RETURN, spot.line, i.of, false, None, 0) } else if (kind(i) == PARAM || kind(i) == PAST) && let Some(v) = i.of && !is_named(v) { tell(NOT_NAMED, spot.line, i.of, true, None, 0) }
+    }
+    gone = true
+}
+var itself_: Option<Shared<sy.Sym>>  // the function at hand; nothing in a closure
+fn is_named(v: Shared<fr.Var>) -> bool {
+    let Some(s) = itself_ else { return true }
+    if s.flags & sy.SAID == 0 { return true }
+    var from = sy.at(sy.said(s))
+    for p in fr.fun.all.follow(|p| p.more) {
+        if p == v { return from & 1 != 0 }
+        from = from >> 1 | from & 128
+    }
+    return true
+}
+
+// ---- conditions ----
+// What holds here holds there, too, and it goes on here.
+fn also(to: Shared<Snap>) {
+    let m = mem.mark()
+    let s = save()
+    joins(to)
+    back(s)
+}
+// Behind it is what holds if it is true, and in `no` what holds if not.
+fn condition(e: Shared<fr.Node>, no: Shared<Snap>) {
+    mem.deep()
+    if gone { return }
+    match e.op {
+        fr.LAND => {
+            condition(e.a, no)
+            condition(fr.as_two(e).b, no)
+        }
+        fr.LOR | fr.LNOT => {
+            let other = room(0)
+            let yes = room(0)
+            condition(e.a, other)
+            if e.op == fr.LNOT {
+                joins(no)
+                back(other)
+                return
+            }
+            joins(yes)
+            back(other)
+            condition(fr.as_two(e).b, no)
+            if !gone { joins(yes) }
+            back(yes)
+        }
+        fr.DO => finds_out(fr.as_do(e), no)
+        fr.CONST => if e.val == 0 {
+            joins(no)
+            gone = true
+        }
+        _ => {
+            value(e, false)
+            also(no)
+        }
+    }
+}
+fn finds_out(d: Shared<fr.Do>, no: Shared<Snap>) {
+    let b = d.b
+    if b.op == fr.LOCAL && is_made(fr.as_var(b.a)) && sy.k(b.ty) == sy.BOOL {
+        let was = aim
+        let other = goal
+        let to = room(NAMES)
+        aim = Some(fr.as_var(b.a))
+        goal = Some(to)
+        list(d.first)
+        joins(no)
+        aim = was
+        goal = other
+        back(to)
+        return
+    }
+    // An Option that is a pointer: if there is none, it has given nothing away.
+    if b.op == fr.NE && b.a.op == fr.LOCAL || b.a.op == fr.DEREF {
+        for s in d.first.follow(|s| s.next) {
+            if s.next == None && s.op == fr.INIT && (s.b.op == fr.CAST && sy.k(s.b.a.ty) == sy.ENUM || make.is_place(s.b)) {
+                if !gone { also(no) }
+                gets_one(s)
+                return
+            }
+            stmt(s)
+        }
+    }
+    list(d.first)
+    condition(b, no)
+}
+const NAMES: u8 = 24
+// It holds: with it go the names that were given on the way.
+fn holds() {
+    if let Some(to) = goal {
+        if to.live || count - to.n > NAMES { spot.bad(why.TOO_MANY_AT) }
+        for i in 0..count {
+            to.all[i] = state[i]
+            if i >= to.n { to.whos[i - to.n] = who[i] }
+        }
+        to.top = count
+        to.live = true
+    }
+    gone = true
+}
+fn ways(r: Shared<fr.If>) {
+    let n = count
+    let Some(c) = r.a else {
+        list(r.then)
+        if !gone { end(n) }
+        return
+    }
+    let m = mem.mark()
+    let no = room(0)
+    let out = room(0)
+    condition(c, no)
+    if !gone { list(r.then) }
+    joins(out)
+    back(no)
+    if !gone { list(r.other) }
+    joins(out)
+    back(out)
+}
+fn arms(r: Shared<fr.Match>) {
+    let m = mem.mark()
+    asked(r.a)
+    let from = save()
+    let out = room(0)
+    for a in fr.arms(r.arms) {
+        back(from)
+        list(a.body)
+        joins(out)
+    }
+    back(out)
+}
+// What holds at the head of a loop is looked for in as many turns as it takes. Until then nothing is said.
+fn turns(r: Shared<fr.Loop>) {
+    let m = mem.mark()
+    let line = spot.line
+    let was = quiet
+    let l = leave
+    let a = again
+    let head = save()
+    leave = Some(room(0))
+    again = Some(room(0))
+    quiet = true
+    while turn(r, line) && grows(head) { back(head) }
+    quiet = was
+    if !quiet {
+        back(head)
+        turn(r, line)
+    }
+    let out = leave
+    leave = l
+    again = a
+    if let Some(o) = out { back(o) }
+}
+// Gives whether there is a next one.
+fn turn(r: Shared<fr.Loop>, line: u16) -> bool {
+    let Some(out) = leave else { return false }
+    let Some(next) = again else { return false }
+    spot.line = line
+    out.live = false
+    next.live = false
+    if r.op == fr.LOOP && let Some(c) = r.a { condition(c, out) }
+    if !gone { list(r.body) }
+    joins(next)
+    back(next)
+    if gone { return false }
+    spot.line = line
+    list(r.step)
+    if r.op == fr.UNTIL && let Some(c) = r.a { condition(c, out) }
+    return !gone
+}
+fn grows(head: Shared<Snap>) -> bool {
+    end(head.n)
+    var more = false
+    for i in 0..head.n {
+        let s = meet(who[i], head.all[i], state[i])
+        if s != head.all[i] {
+            head.all[i] = s
+            more = true
+        }
+    }
+    return more
+}
+
+// ---- functions ----
+fn begin(line: u16) {
+    spot.line = line
+    count = 0
+    gone = false
+    quiet = false
+    aim = None
+    half = None
+    aliases = None
+    leave = None
+    again = None
+}
+fn params(l: Option<Shared<fr.Var>>, not: Option<Shared<fr.Var>>, k: u8) {
+    for v in l.follow(|v| v.more) {
+        if v.flags & fr.VPARAM == 0 { break }
+        if Some(v) == not || sy.k(v.ty) == sy.PTR && v.name == 0 { continue }
+        param(v, k)
+    }
+}
+fn param(v: Shared<fr.Var>, k: u8) { push(Some(v), of_value(of_var(v), with(root(k | FULL, if k == STAT { None } else { Some(v) }), None))) }
+pub fn function(s: Shared<sy.Sym>, body: Option<Shared<fr.St>>) {
+    mem.clear_kept()
+    for t in sy.temps..u8(sy.TYPES) { seen[t] = OPEN }
+    for h in &mut sets { h.* = None }
+    items = None
+    ways_ = None
+    told = None
+    inners = None
+    starts = None
+    let last = spot.line
+    nothing = Some(new Set(None, item(NOTHING, None, None), None))
+    itself_ = Some(s)
+    mine = None
+    begin(fr.whole.first)
+    // What main gets is there as long as the program.
+    params(fr.fun.all, fr.fun.result, if sy.is_in(s, 1) && sy.name(s) == token.MAIN { STAT } else { PARAM })
+    list(body)
+    itself_ = None
+    for c in fr.whole.closures.follow(|c| c.next) {
+        mine = uses_of(c)
+        begin(c.line)
+        for u in mine.follow(|u| u.next) { push(Some(u.v), of_type(if u.how & STANDS != 0 { leads(of_var(u.v), u.how & CHANGED != 0) } else { has(of_var(u.v)) }, with(root(PARAM | FULL, Some(u.v)), None))) }
+        params(c.all, c.result, PARAM)
+        list(c.body)
+    }
+    spot.line = last
+}
+pub fn start() {
+    for t in &mut seen { t.* = OPEN }
+    mem.settle_kept()
+}

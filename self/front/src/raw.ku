@@ -13,7 +13,7 @@ use syms
 use file
 use fr
 
-// ---- from ku-parse to ku-borrow ----
+// ---- from ku-parse to ku-tree ----
 pub fn write(p: *u8, n: u16) { unsafe { file.bytes(p[0..n]) } }
 // Types from a to below b.
 pub fn types(a: u8, b: u8) {
@@ -42,6 +42,26 @@ pub fn known(kind: u8, s: Shared<sy.Sym>) {
     file.word(if s.what & sy.KIND == sy.FN { sy.params(s) } else { u16(s.ty) })
 }
 
+// The same for what an arena knows of the type `of`. It is called like that, and a dot.
+pub fn kinds(s: Shared<sy.Sym>, of: Shared<sy.Sym>) {
+    if s.flags & sy.DONE != 0 { return }
+    s.flags |= sy.DONE
+    var all: [132]u8
+    var n: usize = 0
+    for i in 0..2 {
+        for c in spot.spell(if i == 0 { spot.name_of(sy.file(of)) } else { sy.name(of) }) {
+            all[n] = c
+            n += 1
+        }
+        all[n] = '.'
+        n += 1
+    }
+    file.byte('G')
+    file.word(syms.number(s))
+    file.text(all[..n])
+    file.word(u16(s.ty))
+}
+
 // Where the memory of another stage in the same folder begins; 0 if it is not there.
 fn begin_of(name: []u8) -> usize {
     let k = oops.me.len + name.len
@@ -53,12 +73,12 @@ fn begin_of(name: []u8) -> usize {
 }
 // Before anything else is kept.
 pub fn start() {
-    // ku-borrow has something of its own before all that: see image.common there.
-    let from = max(max(begin_of("ku-parse"), begin_of("ku-borrow") + 512), mem.begin())
+    // ku-tree has something of its own before all that: see image.common there.
+    let from = max(max(begin_of("ku-parse"), begin_of("ku-tree") + 512), mem.begin())
     mem.keep(from - mem.begin())
     spot.all.from = u16(from)
 }
-// All of the program: what ku-parse and ku-borrow read first. `to` is where in memory that ends.
+// All of the program: what ku-parse and ku-tree read first. `to` is where in memory that ends.
 pub fn leave(to: usize) {
     let at = file.here()
     spot.all.mistakes = oops.count

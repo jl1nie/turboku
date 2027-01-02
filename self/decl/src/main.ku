@@ -71,10 +71,16 @@ fn all(last: u16) {
 fn nodes(last: u16) {
     while at != last {
         let s = sy.of(at)
-        if s.what & sy.KIND == sy.TYPE && spot.all.owners {
+        if s.what & sy.KIND == sy.TYPE && (spot.all.owners || spot.all.nodes) {
             if s.flags & sy.NODE != 0 && sy.has_owner(s.ty) {
                 make.open(s)
                 sy.wrong(why.A_NODE_CANNOT, s)
+            }
+            if s.flags & sy.NODE != 0 && let Some(f) = s.drops && f.what & sy.KIND == sy.GLOBAL {
+                let a = sy.lies_in(f)
+                make.open(s)
+                heads.now(a)
+                if !sy.is_arena(a.ty) || a.flags & sy.MUT == 0 { sy.wrong(why.HAS_TO_BE_AN, a) }
             }
             if s.val == 0 {
                 for v in s.list.follow(sy.behind) {
@@ -106,6 +112,7 @@ fn again(last: u16) {
     make.chained = false
     expr.making = false
     decl.open_ = false
+    spot.open = 0
     sy.deep = 0
     sy.brief = turn == VALUES
     fr.fun.vars = None

@@ -72,12 +72,8 @@ fn init(to: Shared<fr.Node>, from: Shared<fr.Node>) -> Shared<fr.St> {
     if to.op == fr.LOCAL && fr.as_var(to.a).name == 0 { goes_on(to, from) }
     return gets(fr.INIT, to, from)
 }
-// A pointer that leads to what another one leads to, which may be only to read, or to where `&` says so.
-pub fn goes_on(to: Shared<fr.Node>, from: Shared<fr.Node>) {
-    let v = fr.as_var(to.a)
-    if from.op == fr.ADDR && from.val == 1 && !spot.trusted() { v.flags |= fr.VREAD }
-    if is_read(from, true) { v.lo = 4 }
-}
+// A pointer that only the compiler has, to what may be only to read.
+fn goes_on(to: Shared<fr.Node>, from: Shared<fr.Node>) { if is_read(from, true) { fr.as_var(to.a).lo = 4 } }
 // Whether a place is reached only for reading, or that is where an address leads.
 fn is_read(n: Shared<fr.Node>, address: bool) -> bool {
     var e = n
@@ -87,8 +83,7 @@ fn is_read(n: Shared<fr.Node>, address: bool) -> bool {
             // One that is given does not change without `mut`, but what it leads to is his who got it.
             if v.lo == 4 || v.lo != 1 && v.flags & fr.VREAD != 0 { return true }
         }
-        let t = if e.ty == fr.LIT { 0 } else { sy.res(e.ty) }
-        if by && sy.k(t) == sy.PTR && sy.n(t) & 2 != 0 { return sy.n(t) & 1 == 0 }
+        if by && lent(e) != 0 { return lent(e) == sy.READ }
         // An address that lies in a value was made for something else.
         if by == (e.op == fr.DEREF) { return false }
         by = e.op != fr.ADDR
@@ -100,11 +95,14 @@ fn is_read(n: Shared<fr.Node>, address: bool) -> bool {
     }
     return false
 }
-// The type t of what lies in a place, for who gets it from there: a slice is one to read if the place is
-// reached only for reading, whatever it was made for.
+// The type t of what lies in a place, for who gets it from there: a slice or a reference is one to read if the
+// place is reached only for reading, whatever it was made for.
 pub fn found_in(n: Shared<fr.Node>, t: u8) -> u8 {
-    if sy.k(t) != sy.SLICE || sy.n(sy.res(t)) == 0 || !is_place(n) || !is_read(n, false) { return t }
-    return sy.make(sy.SLICE, sy.to(t), 0, 0)
+    let k = sy.k(t)
+    // Which of the two is only to read.
+    let only = u16(k != sy.SLICE) * 2
+    if k != sy.SLICE && sy.lent(t) == 0 || sy.n(sy.res(t)) == only || !is_place(n) || !is_read(n, false) { return t }
+    return sy.make(k, sy.to(t), 0, only)
 }
 pub fn if_of(a: Shared<fr.Node>) -> Shared<fr.If> {
     let s = statement(fr.IF)
@@ -162,6 +160,26 @@ pub fn agree(n: Shared<fr.Node>, t: u8) -> bool {
     }
     return sy.unify(if k == sy.ANY { sy.plain(n.ty) } else { n.ty }, t)
 }
+pub fn lent(n: Shared<fr.Node>) -> u8 { return if n.ty == fr.LIT { 0 } else { sy.lent(n.ty) } }
+// The place itself, when this is a &T that leads there.
+pub fn there(e: Shared<fr.Node>) -> Shared<fr.Node> {
+    var x = e
+    while lent(x) != 0 { x = deref(x) }
+    return x
+}
+// What a pointer leads to is looked at or changed.
+pub fn raw(e: Shared<fr.Node>) {
+    if e.ty == fr.LIT || !kinds.raw(e.ty) { return }
+    fr.whole.follows = true
+    if !spot.bare() { spot.bad(why.NEEDS_UNSAFE) }
+}
+// The same for what is behind any pointer, in the source.
+pub fn behind_it(e: Shared<fr.Node>) -> Shared<fr.Node> {
+    let x = there(e)
+    if x.ty == fr.LIT || kind(x) != sy.PTR { return x }
+    raw(x)
+    return deref(x)
+}
 // The type is known, and has to be this.
 pub fn same(n: Shared<fr.Node>, t: u8) { if !sy.unify(n.ty, t) { syms.differ(t, n.ty) } }
 pub fn expect(n: Shared<fr.Node>, t: u8) { if !agree(n, t) { syms.differ(t, n.ty) } }
@@ -195,12 +213,14 @@ pub fn part(n: Shared<fr.Node>, off: u16, ty: u8) -> Shared<fr.Node> {
     r.val = n.val + off
     return r
 }
-// A slice that is to be written through. Whether what it was just taken from may change is seen later.
+// A slice that is to be written through. Whether an array that it was just taken from may change is seen later.
 pub fn through(n: Shared<fr.Node>) {
-    if sy.n(typed(n)) != 1 && n.op != fr.PAIR && (n.op != fr.DO || fr.as_do(n).b.op != fr.PAIR) { spot.bad(why.THIS_IS_ONLY) }
+    let p = if n.op == fr.DO { fr.as_do(n).b } else { n }
+    if if p.op == fr.PAIR { lent(p.a) == sy.READ } else { sy.n(typed(n)) != 1 } { spot.bad(why.THIS_IS_ONLY) }
 }
-// `&mut x[a..b]` where it stands for that part, to write through.
+// `&mut x[a..b]` where it stands for that part, to write through; what `&mut x` leads to has to be such.
 pub fn written(n: Shared<fr.Node>) -> Shared<fr.Node> {
+    if n.op == fr.ADDR && n.val == 2 { writable(n.a) }
     if n.op != fr.PLACES || n.val != 2 { return n }
     through(n.a)
     return viewed(sy.make(sy.SLICE, sy.to(n.a.ty), 0, 1), n.a)
@@ -382,7 +402,11 @@ pub fn writable(n: Shared<fr.Node>) {
         let s = fr.as_sym(n.a)
         if s.flags & sy.MUT == 0 { sy.wrong(why.DOES_NOT_CHANGE, s) }
     }
-    if n.op == fr.DEREF && let Some(v) = variable_at(n.a) && v.flags & fr.VREAD != 0 { refuse(v, why.IS_ONLY_LENT_FOR - u8(v.lo == 1)) }
+    if n.op == fr.DEREF {
+        if let Some(v) = variable_at(n.a) && v.flags & fr.VREAD != 0 { refuse(v, why.IS_ONLY_LENT_FOR - u8(v.lo == 1)) }
+        // Of an element the next stage but one says it.
+        if lent(n.a) == sy.READ && n.a.op != fr.ADDR && n.a.op != fr.ELEM && n.a.op != fr.ADD { spot.bad(why.ONLY_TO_READ) }
+    }
     if !is_place(n) { spot.bad(why.THIS_CANNOT_BE) }
 }
 // Keeps the bits that the type has.

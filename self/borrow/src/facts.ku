@@ -2,7 +2,7 @@
 // while a function is called must know whether it changes that, and that is only known behind the last one: then ku-list
 // goes over it.
 use mem
-use put
+use types
 use os
 use disk
 use con
@@ -109,11 +109,11 @@ pub fn again() {
 // ---- looks at globals while something is called ----
 // Kind: whether `of` is a function that gave it. Or 2: a Shared that is used after a mark
 // went. Then `of` is the global that was lent for the mark and `what` has a bit for each function in
-// `put.givers` that gave the memory; before it
+// `types.giver` that gave the memory; before it
 // stands one with kind 3 for the mark: what gives the memory that goes with it, what drops it, its
 // name, what made it, and who got it.
 pub struct Look { next: Option<Shared<Look>>, kind: u8, of: u16, what: u16, name: u16, line: u16, by: u16 } new unsafe mem.take
-pub fn look(l: Shared<Look>, nodes: u16) {
+pub fn look(l: Shared<Look>, first: u16) {
     wanted = true
     word(deeds.LOOK)
     word(u16(l.kind))
@@ -133,7 +133,7 @@ pub fn look(l: Shared<Look>, nodes: u16) {
                 names.name(l.name)
                 con.write(" leads to, but that is used later")
             } else {
-                con.write(if l.of < nodes { "a view of a global" } else { "a view of a node" })
+                con.write(if l.of < first { "a view of a global" } else { "a view of a node" })
                 con.write(" is used in or behind this call, which changes that")
             }
         }
@@ -143,17 +143,15 @@ pub fn look(l: Shared<Look>, nodes: u16) {
     mark = Some(l)
 }
 var mark: Option<Shared<Look>>  // the one before
-// Behind the last function. n are symbols; and for people, how much memory was free, all the time and for
-// the trees.
-pub fn end(n: u16, least: u16, trees: u16) {
+// Behind the last function. n are symbols; and for people, how much memory was free.
+pub fn end(n: u16, least: u16) {
     word(deeds.END)
     for i in 0..ids { if is(i, 8) { word(i) } }
     word(deeds.END)
-    for g in put.givers { word(g) }
+    for i in 0..types.MOST { word(types.giver(i)) }
     word(ids)
     word(n)
     word(least)
-    word(trees)
     send()
     file = None
 }

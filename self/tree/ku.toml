@@ -1,0 +1,6 @@
+name = "ku-tree"
+target = "fuzix"
+
+[deps]
+common = "../common"
+front = "../front"

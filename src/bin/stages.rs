@@ -29,14 +29,14 @@ fn main() {
     let small = Options { inline: Inline::Off, size: 30.0, ..Options::default() };
     let stage = |n: &str| Project::open(&home.join("self").join(n)).ok().map(|p| Image::fuzix(p.build(&small).unwrap().code));
     let (lex, parse, borrow, gen1, link) = (stage("lex").unwrap(), stage("parse").unwrap(), stage("borrow").unwrap(), stage("gen").unwrap(), stage("link").unwrap());
-    let (lower, decl) = (stage("lower").unwrap(), stage("decl").unwrap());
+    let (lower, decl, tree) = (stage("lower").unwrap(), stage("decl").unwrap(), stage("tree").unwrap());
     let (opt, gen2) = (stage("opt"), stage("gen2"));
     let mut d = Files::new();
     d.insert("lib/prelude.ku".into(), std::fs::read(home.join("self/lib/prelude.ku")).unwrap());
     d.insert("lib/parts".into(), ku::parts::file(&[]));
     // ku-decl looks how large they are.
     d.insert("ku-parse".into(), parse.code.clone());
-    d.insert("ku-borrow".into(), borrow.code.clone());
+    d.insert("ku-tree".into(), tree.code.clone());
     println!("{:<16} {:>8} {:>8}   {}", "cycles", "ours", "gcc", levels.iter().map(|l| format!("{:>8}", format!("-O{l}"))).collect::<String>());
     let mut sums = vec![[0f64; 4]; levels.len()];
     let mut list: Vec<(&str, String)> = GCC.iter().map(|g| ("game", g.0.to_string())).collect();
@@ -46,7 +46,7 @@ fn main() {
     list.extend(kr.into_iter().map(|k| ("kr16", k)));
     let rows: Vec<_> = std::thread::scope(|s| {
         let all: Vec<_> = list.iter().map(|(dir, n)| {
-            let (lex, decl, lower, d, levels, parse, borrow, gen1, link, opt, gen2) = (&lex, &decl, &lower, &d, &levels, &parse, &borrow, &gen1, &link, &opt, &gen2);
+            let (lex, decl, tree, lower, d, levels, parse, borrow, gen1, link, opt, gen2) = (&lex, &decl, &tree, &lower, &d, &levels, &parse, &borrow, &gen1, &link, &opt, &gen2);
             s.spawn(move || {
                 let src = std::fs::read_to_string(home.join(format!("bench/{dir}/{n}.ku"))).unwrap();
                 let (first, then) = if *dir == "game" { ("init()", "run()") } else { ("", "bench_run(0)\n bench_run(1)\n bench_run(0x1234)\n bench_run(0xffff)") };
@@ -60,7 +60,7 @@ fn main() {
                     both(&|s| {
                         let mut d = d.clone();
                         d.insert("src/a.ku".into(), s.as_bytes().to_vec());
-                        let mut d = match step(lex, d.clone(), &["ku-lex", "j", "a", "src", "lib"]).and_then(|d| step(decl, d, &["ku-decl", "j", "k0", "said"])).and_then(|d| step(parse, d, &["ku-parse", "k0", "j", "kr", "said"])).and_then(|d| step(borrow, d, &["ku-borrow", "kr", "j", "k0", "said"])).and_then(|d| step(lower, d, &["ku-lower", "k0", "k"])) {
+                        let mut d = match step(lex, d.clone(), &["ku-lex", "j", "a", "src", "lib"]).and_then(|d| step(decl, d, &["ku-decl", "j", "k0", "said"])).and_then(|d| step(parse, d, &["ku-parse", "k0", "j", "kr", "said"])).and_then(|d| step(tree, d, &["ku-tree", "kr", "j", "k0", "said"])).and_then(|d| step(borrow, d, &["ku-borrow", "kr", "j", "k0", "said"])).and_then(|d| step(lower, d, &["ku-lower", "k0", "k"])) {
                             Ok(d) => d,
                             Err(_) => {
                                 d.insert("k".into(), ku::irfile::write(&ku::front_for(s, t).unwrap(), &["main".into()]));

@@ -153,15 +153,6 @@ pub var had: usize
 pub fn used() -> usize { return had - free() }
 // What grows does so behind what stays now.
 pub fn again() { keep(0) }
-// Begins anew, with room for a stack that is k bytes larger.
-pub fn anew(k: usize) {
-    all -= k
-    stack -= k
-    if least > all { least = all }
-    n = 0
-    to(first, first + all)
-}
-
 pub fn take(k: usize) -> *u8 {
     fits(k)
     let p = top() - k

@@ -14,7 +14,7 @@ pub const ITSELF: u16 = 0x3ffe
 //     the functions that are used as values, END
 //     what gives the memory of nodes, eight numbers
 //     how many numbers there are for functions and globals, and how many of these are symbols;
-//     how much memory was free, all the time and for the trees
+//     how much memory was free
 pub const HEAD: u16 = 0xc000
 pub const LOOK: u16 = 0xfffe
 pub const END: u16 = 0xffff

@@ -96,7 +96,7 @@ fn stages(out: []u8, name: []u8, inside: []u8, lib: []u8) {
     add("*.k0")
     add("*.k1")
     if check { add("-c") }
-    three("*borrow", "*.k0", "*.j")
+    three("*tree", "*.k0", "*.j")
     add("*.k")
     add("*.k1")
     if made {
@@ -153,7 +153,7 @@ fn library(lib: []u8) -> u8 {
     add("*.k0")
     add("*.k1")
     add("-c")
-    three("*borrow", "*.k0", "*.j")
+    three("*tree", "*.k0", "*.j")
     add("*.k")
     add("*.k1")
     add("-l")

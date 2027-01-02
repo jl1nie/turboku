@@ -9,7 +9,7 @@ const ROOM: u8 = 128            // of sy.table.buf
 var k: u8
 pub var ids: u16                // numbers given to symbols
 // The texts in first values have numbers from here on when ku-decl writes them, and others from
-// ku-borrow: only then is it known which are used.
+// ku-tree: only then is it known which are used.
 pub const AHEAD: u16 = 0x4000
 
 pub fn byte(x: u8) {

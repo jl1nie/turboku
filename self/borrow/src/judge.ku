@@ -1,5 +1,5 @@
-// Goes over the events of a function: nothing changes while somebody still looks at it, and
-// nobody has a view of what is gone.
+// Goes over the events of a function for the mistakes that break no memory: no global changes while somebody still looks at
+// it, and nobody uses what was made since a mark once that went. All else is seen to by ku-tree.
 //
 // Each value that leads somewhere counts from where it was made to the last use of the
 // variable that has it. For one variable at a time it is found where it is still used, going
@@ -14,22 +14,14 @@ use event
 use facts
 use deeds
 use room
-use put
+use types
 
 // ---- mistakes ----
 // The first one of a function, by its line, is said once all is known.
 const NONE: u8 = 0
-pub const ONLY: u8 = 1
-pub const UNSAFE: u8 = 2
-const CHANGED: u8 = 3
-const SEEN: u8 = 4
-const OUTLIVES: u8 = 5
-const GONE: u8 = 6
-const NOT_NAMED: u8 = 7
-const KEPT: u8 = 8
-const KEPT_LENT: u8 = 9
-const OUT: u8 = 10
-pub const MARKS: u8 = 11
+const CHANGED: u8 = 1
+const SEEN: u8 = 2
+pub const MARKS: u8 = 3
 var kind: u8
 var line: u16
 var who: Option<Shared<event.Var>>
@@ -48,61 +40,22 @@ fn found(k: u8, at: u16) -> bool {
 }
 pub fn here(k: u8) { found(k, lines.line) }
 fn name(v: Option<Shared<event.Var>>) { names.name(if let Some(x) = v { x.name } else { names.NOBODY }) }
-fn thing() {
-    match other {
-        Local(v) => name(Some(v))
-        Behind(v) => {
-            con.write("what ")
-            name(Some(v))
-            con.write(" leads to")
-        }
-        Global(n) | Static(n) => global(n)
-        _ => {}
-    }
-}
 // One of the variables of the program, or all nodes of a type.
 pub fn global(v: u16) { if v < nodes { con.write("a global") } else { con.write("a node") } }
 pub var nodes: u16              // the number of the first that stands for nodes
 fn two_sides() {
-    thing()
+    if let Global(n) = other { global(n) }
     if kind == CHANGED { con.write(" changes here, but ") } else { con.write(" is used here, but ") }
     name(who)
     con.write(" from line ")
     con.putn(since)
     if kind == CHANGED { con.write(" still looks at it and is used later") } else { con.write(" may change it and is used later") }
 }
-fn of_it(before: []u8, behind: []u8) {
-    con.write(before)
-    thing()
-    con.write(behind)
-}
 pub fn tell() {
     if kind == NONE { return }
     lines.say_(line)
-    match kind {
-        ONLY => con.write("this is only a view to read; to write through it takes a []mut")
-        UNSAFE => con.write("what a pointer leads to is only for a file that begins with unsafe")
-        CHANGED | SEEN => two_sides()
-        OUTLIVES => {
-            thing()
-            con.write(" ends before ")
-            name(who)
-            con.write(", which looks at it and is used later")
-        }
-        _ => tell_more()
-    }
+    if kind == MARKS { con.write("more than 8 marks in one function; split it") } else { two_sides() }
     oops.end()
-}
-fn tell_more() {
-    match kind {
-        GONE => of_it("this leads to ", ", which is gone after the return")
-        NOT_NAMED => of_it("this leads into ", ", which is not behind 'from'")
-        KEPT => of_it("", " is gone when the function ends, but a view of it is kept")
-        KEPT_LENT => of_it("a view of ", " is kept, and nobody knows how long that is there")
-        OUT => of_it("a closure cannot put a view of ", " into a variable from outside of it")
-        MARKS => con.write("more than 8 marks in one function; split it")
-        _ => {}
-    }
 }
 
 // ---- events ----
@@ -267,7 +220,9 @@ struct Row { n: u8, all: []mut event.Loan }
 fn there(r: &mut Row) -> []mut event.Loan from r { return &mut r.all[..r.n] }
 var mine: Row
 var theirs: Row
+// Only the globals are of interest.
 fn loan(to: &mut Row, of: event.Root, part: u8, how: u8, at: u16, way: Option<Shared<event.Way>>) {
+    if !is_global(of) { return }
     for l in &mut there(to) {
         if l.part == part && l.way == way && l.how & event.INNER == how & event.INNER && event.same(l.of, of) {
             l.how |= how
@@ -357,15 +312,7 @@ fn sum(i: u16, to: &mut Row) {
 fn inside(id: u16, to: &mut Row, at: u16, writes: bool) {
     for u in event.uses(closure(id)) { one_of(u, to, at, writes) }
 }
-fn one_of(u: Shared<event.Use>, to: &mut Row, at: u16, writes: bool) {
-    let v = u.v
-    if let Some(l) = v.leads && !event.is_raw(l.to) {
-        loan(to, l.to, l.part, u8(u.change || writes), at, None)
-        return
-    }
-    let of = if v.flags & event.LENT != 0 && v.ty & 96 != 32 { event.Root.Behind(v) } else { event.Root.Local(v) }
-    loan(to, of, 0, u8(u.change || writes), at, None)
-}
+fn one_of(u: Shared<event.Use>, to: &mut Row, at: u16, writes: bool) { if let Some(l) = u.v.leads { loan(to, l.to, l.part, u8(u.change || writes), at, None) } }
 
 // ---- what comes across ----
 // Whether v is one of those that the event does it with, or `by` when it is that alone, or that
@@ -423,35 +370,23 @@ fn one(v: Shared<event.Var>) -> bool {
 fn bit(of: event.Root) -> u8 {
     var n: u16 = 0
     match of {
-        Local(v) => n = v.first
-        Behind(v) => n = v.first + 3
         Global(k) => n = k + 5
         Static(k) => n = k + 6
         _ => {}
     }
     return 1 << (u8(n) & 7)
 }
-fn of_all(l: &event.Loan) -> bool {
-    match l.of {
+fn is_global(of: event.Root) -> bool {
+    match of {
         Global(_) | Static(_) => return true
         _ => return false
     }
 }
 var mask: u8                    // of `mine`
-// Where v leads, x is no more.
-fn gone(x: Shared<event.Var>, v: Shared<event.Var>) {
-    for l in &there(&mut mine) {
-        if let Local(w) = l.of && w == x && found(OUTLIVES, l.line) {
-            who = Some(v)
-            other = l.of
-        }
-    }
-}
 // Function f is called while v is alive.
 fn looks_at(f: u16, line_: u16, v: Shared<event.Var>) {
     for k in 0..mine.n {
-        let l = &mine.all[k]
-        if of_all(&l.*) { look(&l.*, f, line_, v.name) }
+        look(&mine.all[k], f, line_, v.name)
     }
 }
 fn meets(i: u16, e: Shared<event.Ev>, v: Shared<event.Var>) {
@@ -469,9 +404,6 @@ fn meets(i: u16, e: Shared<event.Ev>, v: Shared<event.Var>) {
         }
         Call(f) => {
             if after(i, v) { looks_at(f, e.line, v) }
-        }
-        Dead(x) => {
-            if after(i, v) { gone(x, v) }
         }
         _ => {}
     }
@@ -525,7 +457,6 @@ fn about(e: Shared<event.Ev>) -> Option<Shared<event.Var>> {
 }
 // Of what is done with o, against what v has.
 fn against(e: Shared<event.Ev>, v: Shared<event.Var>, o: &event.Loan, change: bool, by_: Option<Shared<event.Var>>) {
-    if let Behind(w) = o.of && w == v { return }
     if o.part == event.WITHIN { return }
     for l in &there(&mut mine) {
         if (change || l.how & event.WRITES != 0) && l.part != event.WITHIN && (o.part >= event.DEEP || l.part < event.DEEP) && (o.part & 127 == 0 || l.part & 127 == 0 || (o.part ^ l.part) & 127 == 0) && event.same(l.of, o.of) && !apart(o.way, l.way) {
@@ -622,16 +553,13 @@ fn once(v: Shared<event.Var>) -> bool {
 fn came(e: Shared<event.Ev>, from: u16) { e.from = Some(new event.Edge(e.from, from)) }
 // Whether anything happens there that may matter to who has `mine`.
 fn quiet(v: Shared<event.Var>, changes: bool) -> bool {
-    var global = false
-    for k in 0..mine.n { if of_all(&mine.all[k]) { global = true } }
     for i in v.first..v.last + 1 {
         let e = ev(i)
         let some = e.mask & mask != 0
         match e {
             At(a) => if some && (changes || a.change) { return false }
-            Dead(_) => if some { return false }
             Def(w, ref d) => if some && w != v && (changes || d.how & event.CHANGES != 0) { return false }
-            Call(_) => if global { return false }
+            Call(_) => if mine.n != 0 { return false }
             _ => {}
         }
     }
@@ -671,7 +599,7 @@ fn each(judge: bool) {
 // What is lent of a global may become something else, if the function changes that.
 fn lent_to(i: u16, how: u8, what: u16) {
     sum(i, &mut mine)
-    for l in &there(&mut mine) { if of_all(&l.*) && (how == 3 || l.way != None) { look(&l.*, what, ev(i).line, names.NOBODY) } }
+    for l in &there(&mut mine) { if how == 3 || l.way != None { look(&l.*, what, ev(i).line, names.NOBODY) } }
 }
 fn masks(f: Shared<event.Fun>) {
     var live = true
@@ -689,22 +617,20 @@ fn masks(f: Shared<event.Fun>) {
             }
             Stop(_) => live = false
             At(a) => if event.is_via(a.of) { leads(i, e, a.change) } else { e.mask = bit(a.of) }
-            Dead(v) => e.mask = bit(event.Root.Local(v))
             Def(_, _) => leads(i, e, false)
             // What is lent of a global may become something else, if the function changes that.
             Use(_, how, what) => if how == 3 || how != 0 && event.lends { lent_to(i, how, what) }
-            Return(_, _) | Keep(_, _, _) => leaves(f, i)
+            Return(_, _) => if f.up == None { gives(i) }
             _ => {}
         }
     }
 }
-fn leaves(f: Shared<event.Fun>, i: u16) {
-    let e = ev(i)
+// What goes to the caller.
+fn gives(i: u16) {
     sum(i, &mut mine)
     for l in &there(&mut mine) {
-        match e {
-            Return(_, views) => gives(f, e.line, &l.*, views)
-            Keep(_, views, to) => stays(f, e.line, &l.*, views, to)
+        match l.of {
+            Global(n) | Static(n) => facts.gives(n)
             _ => {}
         }
     }
@@ -748,7 +674,7 @@ fn goes_with(i: u16, v: Shared<event.Var>, m: Shared<event.Mark>, d: Shared<even
     let far = d.mask & FAR
     let by = goes_to(ev(i), v, m, far)
     if by == 0xffff { return false }
-    let from = put.from_of(v.ty, far != 0)
+    let from = types.from_of(v.ty, far != 0)
     // Whether it is wrong is known when all functions are.
     if from != 0 && after(i, v) {
         noted(2, m.lent, u16(from), v.name, d.line, 0)
@@ -789,33 +715,6 @@ fn one_mark(m: Shared<event.Mark>) {
         for i in 0..all.len { if goes_on(u16(i)) { more = true } }
     }
     going = None
-}
-fn wrong(k: u8, at: u16, l: &event.Loan) { if found(k, at) { other = l.of } }
-// It goes to the caller.
-fn gives(f: Shared<event.Fun>, at: u16, l: &event.Loan, views: bool) {
-    match l.of {
-        Global(n) | Static(n) => if f.up == None { facts.gives(n) }
-        Local(v) => if v.of == f { wrong(GONE, at, l) }
-        Behind(v) => if views && f.up == None && v.no != 0 && f.from != 255 && (v.no > 8 || f.from >> (v.no - 1) & 1 == 0) { wrong(NOT_NAMED, at, l) }
-        _ => {}
-    }
-}
-// It goes to a global, or to what `to` leads to.
-fn stays(f: Shared<event.Fun>, at: u16, l: &event.Loan, views: bool, to: Option<Shared<event.Var>>) {
-    // The function around a closure does not see what that puts into its variables.
-    var out = false
-    if let Some(w) = to { out = w.of != f }
-    match l.of {
-        Local(_) => wrong(if out { OUT } else { KEPT }, at, l)
-        Behind(v) => {
-            // A copy of something: where that leads is said by what else it has.
-            if f.trusted || v.no == 0 && v.of == f { return }
-            if out {
-                if to != Some(v) { wrong(OUT, at, l) }
-            } else if v.of != f || views && !f.is_main && (to != Some(v) || l.part < event.DEEP) { wrong(KEPT_LENT, at, l) }
-        }
-        _ => {}
-    }
 }
 // A closure that uses variables of the function two around it needs the one between for that.
 pub fn share(c: Shared<event.Fun>) {

@@ -2,7 +2,6 @@
 use mem
 use say
 use event
-use sy
 
 pub fn fun(id: u16, trusted: bool, is_main: bool) -> Shared<event.Fun> { return new event.Fun(None, None, id, 0, 255, false, trusted, is_main, None, None, all(), None, None, None, None) }
 var row: usize
@@ -33,22 +32,19 @@ pub fn text(from: []u8) -> []u8 from static {
     for i in 0..from.len { unsafe { to[i] = from[i] } }
     return unsafe { to[0..from.len] }
 }
-// Tables that stay: only when the trees are written is there room for them. Then nobody asks for a
-// type by its number any more, so what fits lies where those were.
+// Tables that stay. The stack of sources while a function is read, and the steps while it is judged, are never there
+// at the same time, so they share one.
 const WAYS: usize = 60
 const ROW: usize = usize(event.LOANS)
+const STEPS: usize = usize(event.MOST) * sizeof(event.Step)
+const LOANS: usize = ROW * sizeof(event.Loan)
 var rest: *u8 = say.NOWHERE as *u8
-fn both() -> usize { return usize(event.MOST) * sizeof(event.Step) }
 pub fn start() {
-    if both() + ROW * sizeof(event.Loan) > sizeof(sy.Table) { say.bad("the tables are too large") }
-    rest = mem.keep(ROW * sizeof(event.Loan) + WAYS * 2)
+    if usize(event.MOST) * sizeof(event.Src) > STEPS { say.bad("the tables are too large") }
+    rest = mem.keep(STEPS + LOANS * 2 + WAYS * 2)
 }
-// Where the first of all that stays begins.
-pub fn bottom() -> usize { return rest as usize }
-// The stack of sources while a function is read, and the steps while it is judged, are never there
-// at the same time, so they share one.
-pub fn stack() -> []mut event.Src from static { return unsafe { &mut ((&sy.table) as *event.Src)[0..event.MOST] } }
-pub fn steps() -> []mut event.Step from static { return unsafe { &mut ((&sy.table) as *event.Step)[0..event.MOST] } }
-pub fn mine() -> []mut event.Loan from static { return unsafe { &mut (((&sy.table) as *u8 + both()) as *event.Loan)[0..ROW] } }
-pub fn theirs() -> []mut event.Loan from static { return unsafe { &mut (rest as *event.Loan)[0..ROW] } }
-pub fn ways() -> []mut u16 from static { return unsafe { &mut ((rest + ROW * sizeof(event.Loan)) as *u16)[0..WAYS] } }
+pub fn stack() -> []mut event.Src from static { return unsafe { &mut (rest as *event.Src)[0..event.MOST] } }
+pub fn steps() -> []mut event.Step from static { return unsafe { &mut (rest as *event.Step)[0..event.MOST] } }
+pub fn mine() -> []mut event.Loan from static { return unsafe { &mut ((rest + STEPS) as *event.Loan)[0..ROW] } }
+pub fn theirs() -> []mut event.Loan from static { return unsafe { &mut ((rest + STEPS + LOANS) as *event.Loan)[0..ROW] } }
+pub fn ways() -> []mut u16 from static { return unsafe { &mut ((rest + STEPS + LOANS * 2) as *u16)[0..WAYS] } }

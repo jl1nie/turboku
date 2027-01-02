@@ -3,6 +3,7 @@
 use spot
 use oops
 use why
+use token
 use con
 use mem
 use say
@@ -17,9 +18,9 @@ pub const U16: u8 = 4
 pub const I16: u8 = 5
 pub const U32: u8 = 6
 pub const I32: u8 = 7
-pub const PTR: u8 = 8           // a: to what, n: 1 when that is lent to be changed; 2 for the
-                                // first half of a slice, 3 of one to write through; 4 when lent to
-                                // be read; REF, INSIDE and NAMED: see there
+pub const PTR: u8 = 8           // a: to what, n: 0 of a *T, 2 of a &T, 3 of a &mut T, and the same of the first half
+                                // of a slice; 1 and 4 of what goes to a parameter to be changed and to be read;
+                                // REF, INSIDE and NAMED: see there
 pub const ARR: u8 = 9           // a: of what, n: how many
 pub const SLICE: u8 = 10        // a: of what, n: 1 when it may be written through, 2 when that is
                                 // only looked at here
@@ -33,7 +34,7 @@ pub const INT: u8 = 16          // an integer, not known which; n: 1 if it must 
 pub const LINK: u8 = 17         // a: found out
 pub const COND: u8 = 18         // of a condition with `let` in it: only an if or a while takes it
 pub const FUN: u8 = 19          // a: result, b: the first ARG or 0
-pub const ARG: u8 = 20          // a: its type, b: the next one or 0, n: READ or WRITE when lent
+pub const ARG: u8 = 20          // a: its type, b: the next one or 0
 pub const CLO: u8 = 21          // a function that is lent, with its outer variables; a: FUN
 pub const LIST: u8 = 22         // a: of what, n: how many at most
 // The number of a type: of the kind U16, but none of its own number and so another type.
@@ -45,7 +46,7 @@ pub const INSIDE: u16 = 16
 pub const NAMED: u16 = 32
 pub const TYPES: u16 = 216           // less than NOWHERE; each has 5 bytes
 // What file.ku writes goes by way of `buf`. It is here so that all of this is one piece: when the
-// trees are written, ku-borrow has no more use for it and puts tables of its own there.
+// trees are written, ku-tree has no use for it.
 const FOUND: u8 = 32
 pub struct Table { kind: [TYPES]u8, ta: [TYPES]u8, tb: [TYPES]u8, tn: [TYPES]u16, found: [FOUND]u8, buf: [128]u8 }
 pub var table: Table
@@ -74,7 +75,8 @@ pub const NODE: u8 = 2         // of a struct or enum: only `new` makes it, and 
 pub const INIT: u8 = 32
 pub const SAID: u8 = 32         // of a function: there is a `from`
 pub const DONE: u8 = 64         // of a function or variable: it is in the program
-pub const BARE: u8 = 128        // of a function: only for files that begin with `unsafe`
+pub const BARE: u8 = 128        // of a function: only `unsafe { }` may use it
+pub const KINDS: u8 = 128       // of a variable without a name: what an arena, whose number is in `pos`, knows of a type
 const FREE: u8 = 32             // of a struct or enum: nothing in it has an owner
 
 // A value of a variant (to step), a field, or a variant (ty: its number). They lie one behind
@@ -118,30 +120,24 @@ pub struct Sym {
 } new unsafe mem.keep
 // Each has a number, which types and the next stage know it by.
 pub fn of(n: u16) -> Shared<Sym> { return unsafe { ((&n) as *Shared<Sym>).* } }
-// Parameters are bytes one behind the other, 0 at the end. The type; when it is lent, LENT and
-// how before it. If SAID there are a bit for each that the result leads into and two bytes more:
-// see image.id in ku-borrow.
-pub const LENT: u8 = 252
+// Parameters are bytes one behind the other, 0 at the end: their types. If SAID there are a bit for each
+// that the result leads into and two bytes more: see image.id in ku-tree.
 pub fn params(s: Shared<Sym>) -> u16 { return s.pos }
 pub fn at(p: u16) -> u8 { return unsafe { (usize(p) as *u8).* } }
 pub fn word(p: u16) -> u16 { return unsafe { (usize(p) as *u16).* } }
 // Where those bits are.
 pub fn said(s: Shared<Sym>) -> u16 {
     var p = params(s)
-    while at(p) != 0 { p = param(p) }
+    while at(p) != 0 { p += 1 }
     return p + 1
 }
-pub var pty: u8
-pub var phow: u8
-// One of them goes to pty and phow; gives where the next one is.
-pub fn param(p: u16) -> u16 {
-    pty = at(p)
-    phow = 0
-    if pty < LENT { return p + 1 }
-    phow = pty - LENT
-    pty = at(p + 1)
-    return p + 2
+// How a value of this type is lent: READ, WRITE, or 0 when it is none.
+pub fn lent(t: u8) -> u8 {
+    let r = res(t)
+    if table.kind[r] != PTR || table.tn[r] & 2 == 0 { return 0 }
+    return READ + u8(table.tn[r] & 1)
 }
+pub fn lent_to(t: u8, how: u8) -> u8 { return make(PTR, t, 0, u16(how) + 1) }
 // 13 bits are enough: ku-lex has no room for 8,192 names.
 pub fn name(s: Shared<Sym>) -> u16 { return u16(s.what & ABOVE) << 8 | u16(s.low) }
 pub fn wrong(t: u8, s: Shared<Sym>) -> ! { spot.wrong(t, name(s)) }
@@ -289,15 +285,15 @@ pub fn unify(x: u8, y: u8) -> bool {
         }
         return decided(b, a)
     }
-    if p != q || p < PTR || p != PTR && n(a) != n(b) || p == PARAM { return false }
+    if p != q || p < PTR || n(a) != n(b) && (p != PTR || lent(a) != lent(b)) || p == PARAM { return false }
     if !unify(table.ta[a], table.ta[b]) { return false }
     return table.tb[a] == table.tb[b] || unify(table.tb[a], table.tb[b])
 }
-// The type of a copy: what `for p in &x` has given is a pointer like any other then.
+// The type of a copy.
 pub fn plain(t: u8) -> u8 {
     let r = res(t)
-    if table.kind[r] != PTR || table.tn[r] & 3 == 0 || table.tn[r] & (REF | INSIDE) != 0 { return t }
-    return make(PTR, table.ta[r], 0, 0)
+    if table.kind[r] != PTR || table.tn[r] & NAMED == 0 { return t }
+    return make(PTR, table.ta[r], 0, table.tn[r] & 3)
 }
 // A type inside a definition, with the types of `of` for its parameters.
 pub fn subst(t: u8, of: u8) -> u8 {
@@ -417,16 +413,24 @@ pub fn has_owner(x: u8) -> bool { return spot.all.owners && has(x, OWNER) }
 // Whoever has such a value put somewhere has it no more: one with an owner, and one with a slice to
 // write through in it, as only one may write there.
 pub fn moves(x: u8) -> bool { return has(x, SOLO) || has_owner(x) }
+// Of a type made by `new`: the arena, or what gives the memory.
+pub fn lies_in(f: Shared<Sym>) -> Shared<Sym> { return if f.what & KIND == GLOBAL && f.flags & KINDS != 0 { of(f.pos) } else { f } }
+// The one of lib/arena.ku.
+pub fn is_arena(t: u8) -> bool {
+    if k(t) != STRUCT { return false }
+    let s = sym(res(t))
+    return name(s) == token.AN_ARENA && spot.name_of(file(s)) == token.ARENA
+}
 // What may be in a type.
 pub const OWNER: u8 = 0
-pub const VIEW: u8 = 1          // a slice, or a function that is lent
+pub const VIEW: u8 = 1          // a slice, a &T, or a function that is lent
 pub const ARRAY: u8 = 2
 pub const ENDS: u8 = 4          // nothing, but what has an owner in it wants its functions
 pub const TURNS: u8 = 3         // an enum with values: they may become something else
 pub const MORE: u8 = 5          // anything that not all bytes are a value of
-pub const SOLO: u8 = 6          // a slice to write through: there is only one of it
+pub const SOLO: u8 = 6          // a slice to write through or a &mut T: there is only one of it
 pub const LISTS: u8 = 7         // a list of what has an owner, come by a type parameter
-pub const STARTS: u8 = 8        // zeros are a value with an owner
+pub const STARTS: u8 = 12       // zeros are a value with an owner
 pub fn has(x: u8, what: u8) -> bool {
     mem.deep()
     let t = res(x)
@@ -435,6 +439,7 @@ pub fn has(x: u8, what: u8) -> bool {
     if q == TUPLE { return has(first, what) || has(table.tb[t], what) }
     if what == TURNS && (q == SLICE || q == LIST) { return has(first, what) }
     if what == SOLO && q == SLICE { return n(t) == 1 }
+    if what == SOLO && q == PTR { return lent(t) == WRITE }
     if what == MORE && (q == BOOL || q == PTR || q == SLICE || q > STRUCT && q != INT) { return true }
     // It may have come by a type parameter.
     if q == LIST {
@@ -443,13 +448,14 @@ pub fn has(x: u8, what: u8) -> bool {
     }
     if q == ARR || q == LIST { return what == ARRAY || (what == VIEW || what == SOLO || q == ARR) && has(first, what) }
     if what == NOWHERE && (q == PTR || q == FUN) { return true }
-    if q != STRUCT && q != ENUM { return what == VIEW && (q == SLICE || q == CLO) }
+    if q != STRUCT && q != ENUM { return what == VIEW && (q == SLICE || q == CLO || lent(t) != 0) }
     if what == NOWHERE && niche(t) != 0 { return false }
     let s = sym(t)
-    // OWNER or ENDS.
+    // OWNER, ENDS or STARTS.
     if what & 3 == 0 {
         if s.flags & FREE != 0 { return false }
-        if q == STRUCT && s.flags & OWN != 0 {
+        // One without memory is an arena too.
+        if q == STRUCT && s.flags & OWN != 0 && (what != STARTS || !is_arena(t)) {
             if what != ENDS { return true }
             if let Some(f) = s.drops { use_(f) }
         }

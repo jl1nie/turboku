@@ -25,10 +25,10 @@ fn type() -> u8 {
     var ty = t & 15
     // So is what it leads to.
     if ty > sy.MEMORY { ty = sy.PTR }
-    let v = ty == 9 || ty == sy.MEMORY && t & 64 != 0
+    let v = ty == 9 || (ty == sy.MEMORY || t & 15 == sy.PTR) && t & 64 != 0
     if ty == sy.MEMORY { ty = sy.memory(load.word()) }
     views = v
-    if fr.marks && v && t & 224 == (if ty == sy.SLICE { 64 } else { 96 }) { return sy.as_solo(ty) }
+    if fr.marks && v && t & 224 == (if ty == sy.SLICE { 64 } else { 96 }) && ty != sy.PTR { return sy.as_solo(ty) }
     if t < 128 || ty == sy.PTR { return ty }
     // One with an owner has a number, and is told once.
     let i = load.byte()
@@ -351,7 +351,7 @@ var begun: bool                 // not the first function, which is main
 fn known(f: Shared<fr.Fun>, letter: u8) -> Option<Shared<fr.Known>> {
     let main = !begun
     begun = true
-    if letter != 'L' { return None }
+    if letter != 'L' && letter != 'V' { return None }
     let n = u8(fr.vars(f.all).filter(|v| v.flags & fr.VPARAM != 0 && reach.counts(v.ty)).count())
     let r = reach.of(f.number, n)
     if let Some(k) = r {
@@ -504,7 +504,7 @@ fn record() -> bool {
         save.wanted(false)
         return true
     }
-    if k != 'F' && k != 'U' && k != 'L' { heading(k, number, name) }
+    if k != 'F' && k != 'U' && k != 'L' && k != 'V' { heading(k, number, name) }
     say.where = name
     match k {
         'G' => save.word(load.word())
@@ -531,7 +531,7 @@ fn record() -> bool {
             save.byte(c)
             for i in 0..c { save.byte(load.byte()) }
         }
-        'F' | 'U' | 'L' => {
+        'F' | 'U' | 'L' | 'V' => {
             let f = new fr.Fun(None, number, name, 0, 0, 0, None, None, None)
             read(f)
             if look(f, known(f, k)) { write(f) }
