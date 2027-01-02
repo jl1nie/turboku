@@ -1164,7 +1164,6 @@ pub fn function(body: Option<Shared<fr.St>>) {
         }
         many -= 1
     }
-    if fr.ret != sy.VOID && !ends(body) { check.without() }
     block(body)
     result(fr.ret, last & fr.VENV)
     variables()

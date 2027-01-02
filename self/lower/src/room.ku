@@ -11,11 +11,11 @@ pub fn known(id: u16, n: u16) -> Shared<fr.Known> {
 pub fn ends(n: usize) -> []mut fr.Span from static { return unsafe { &mut (mem.take(n * sizeof(fr.Span)) as *fr.Span)[0..n] } }
 // The variables of a function by their numbers.
 pub fn vars(n: u16) -> []mut Shared<fr.Var> from static { return unsafe { &mut (mem.take(usize(n) * 2) as *Shared<fr.Var>)[0..n] } }
-// One that `moves` looks after: how it is written, whose it is, and its name.
-pub struct Kept { place: Shared<fr.Node>, of: Shared<fr.Fun>, name: []u8, how: u8 } new unsafe lend.take
+// One that `moves` looks after: how it is written, and whose it is.
+pub struct Kept { place: Shared<fr.Node>, of: Shared<fr.Fun>, how: u8 } new unsafe lend.take
 // By their numbers, below 256. Most functions have only a few: memory is taken for 16 at a time, until
 // `moves` is done with the function.
-const EACH: u16 = 9
+const EACH: u16 = 5
 var blocks: [16]u16
 pub var bytes: usize            // how many that is
 fn block(v: u16) {

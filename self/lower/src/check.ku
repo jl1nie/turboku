@@ -1,25 +1,17 @@
-// Values with one owner, and variables that begin without a value: goes over what `moves`
-// wrote about a function, and finds what is dropped where. Two bits a
-// variable: the value is gone, or was never there, so using it is a mistake, or it is held,
+// Values with one owner: goes over what `moves` wrote about a function, and finds what is dropped where. ku-tree has
+// seen to it that nobody uses what is gone. Two bits a variable: the value is gone, or was never there, or it is held,
 // so it is dropped where the variable ends, `None` as well. They never hold together: where two ways meet and
 // only one has given the value away, the other one drops it at its end. So nothing has to be
 // remembered at run time, but for a loop that ends by itself or by a break that has given a
 // value away.
-use con
 use mem
-use lines
 use event
 use say
-use oops
 use room
 
 pub const MOST: u16 = 251
 const GONE: u8 = 1
 const HELD: u8 = 2
-pub var base: u16               // where the function begins: lines count from there
-var quiet: bool                 // one mistake in a function is enough
-pub var line: u16
-var at: []mut u16              // where each was given away, 0 while it had no value yet
 // What holds now, by variable. At 0: whether nothing gets here.
 fn is(v: u16) -> u8 { return room.of(room.now(), v) }
 fn put(v: u16, x: u8) { room.set(room.now(), v, x) }
@@ -54,61 +46,6 @@ fn clear(p: u16) {
     count = k
     mem.n = usize(k) * ACT
 }
-// ---- mistakes ----
-fn head() {
-    lines.say_(line)
-}
-fn bad(v: u16, t: []u8) {
-    if quiet { return }
-    head()
-    con.putc('\'')
-    con.write(room.kept(v).name)
-    con.write("' ")
-    con.write(t)
-}
-fn end() {
-    if quiet { return }
-    con.putc('\n')
-    quiet = true
-    oops.count += 1
-}
-// A function that can end without its value.
-pub fn without() {
-    quiet = false
-    head()
-    let n = say.where
-    if n.len != 0 {
-        if n[0] == '.' { con.write("this closure") } else {
-            con.putc('\'')
-            con.write(n)
-            con.putc('\'')
-        }
-    }
-    con.write(" can end without returning a value")
-    end()
-}
-
-pub fn away(v: u16) {
-    bad(v, "is given away behind && or ||, which may not happen; use an if of its own")
-    end()
-}
-pub fn goes_over(v: u16) {
-    bad(v, "cannot be given away while 'for' goes over it")
-    end()
-}
-pub fn stuck(owner: bool) {
-    if quiet { return }
-    head()
-    con.write(if owner { "this has an owner and cannot be moved out of its place; use replace(place, new value), or take the whole apart" } else { "a []mut, or what has one in it, cannot be moved out of its place; lend it with [..], or use replace(place, new value)" })
-    end()
-}
-pub fn unlike() {
-    if quiet { return }
-    head()
-    con.write("what has an owner and no name here is not the same in all alternatives; write an arm for each")
-    end()
-}
-
 // ---- what `moves` wrote ----
 var text: []u8 = ""
 var pos: usize
@@ -163,49 +100,18 @@ fn leave(from: u16) {
     for i in (from..lives).rev() { drop(there_is(i)) }
 }
 
-// ---- uses ----
-// Those of one statement: a variable that is given away may not be there twice.
-var seen: [64]u8
-var taken: [64]bool
-var uses: usize
-// Given away in an expression around this statement.
-var pending: [64]u8
-var lent: [64]bool              // only its address waits for the call
-var pends: usize
-fn is_pending(v: u8, take: bool) -> bool { return (0..pends).any(|i| pending[i] == v && (take || !lent[i])) }
-fn twice(v: u16) {
-    bad(v, "is given away and used in the same expression")
-    end()
-}
-fn use_(v: u16, take: bool) {
-    if !take && (0..uses).any(|i| seen[i] == u8(v) && !taken[i]) { return }
-    if uses == 64 { say.bad("too many values with owners in one expression") }
-    seen[uses] = u8(v)
-    taken[uses] = take
-    uses += 1
+// ---- what is given away ----
+// By one statement. It is there until all of that has happened.
+var taken: [64]u8
+var many: usize
+fn take(v: u8) {
+    if many == 64 { say.bad("too many values with owners in one expression") }
+    taken[many] = v
+    many += 1
 }
 fn happens() {
-    for i in 0..uses {
-        let v = seen[i]
-        var n: usize = 0
-        if taken[i] { n = (0..uses).filter(|j| seen[j] == v).count() }
-        if n > 1 || is_pending(v, taken[i]) { twice(u16(v)) }
-        if is(u16(v)) & GONE != 0 {
-            if at[v] == 0 { bad(u16(v), "may have no value yet") } else {
-                bad(u16(v), "was given away on line ")
-                if !quiet { con.putn(at[v]) }
-            }
-            end()
-        }
-    }
-    for i in 0..uses {
-        if taken[i] {
-            let v = u16(seen[i])
-            at[v] = line
-            put(v, GONE)
-        }
-    }
-    uses = 0
+    for i in 0..many { put(u16(taken[i]), GONE) }
+    many = 0
 }
 
 // ---- loops ----
@@ -256,14 +162,6 @@ fn turns(zero: bool, closure: bool) {
     list()
     leave(there)
     again()
-    for j in 0..there {
-        let v = there_is(j)
-        if room.of(ends, v) & GONE != 0 && room.of(start, v) & GONE == 0 {
-            line = at[v]
-            if closure { bad(v, "is given away inside a closure, which may be called again") } else { bad(v, "is given away inside the loop, so the next turn would not have it") }
-            end()
-        }
-    }
     clear(AFTER)
     if room.of(out, 0) == 0 { ended(out, there, before) }
     merge(exits)
@@ -305,17 +203,14 @@ fn ended(out: Shared<room.Way>, there: u16, before: u16) {
 
 // ---- events ----
 fn variable(k: u8, v: u16) {
-    // It gets another value while the old one is on its way.
-    if (k == event.HOLDS || k == event.EMPTY || k == event.LOST) && is_pending(u8(v), false) { twice(v) }
     match k {
-        event.LOOK | event.TAKE => use_(v, k == event.TAKE)
+        event.TAKE => take(u8(v))
         event.HOLDS => put(v, HELD)
         event.EMPTY => put(v, 0)
         event.BEGINS => {
             live[lives] = u8(v)
             lives += 1
             put(v, GONE)
-            at[v] = 0
         }
         event.OVER => {
             drop(v)
@@ -377,30 +272,22 @@ fn test() {
 // Statements inside of an expression.
 fn within() {
     // What is given away around it is still there.
-    let old = pends
-    var n = old
+    var around: [32]u8
+    var n: usize = 0
     loop {
         let v = byte()
         if v == 0 { break }
-        if n == 64 { say.bad("too many values with owners in one expression") }
-        pending[n] = v
-        lent[n] = byte() != 0
+        around[n] = v
         n += 1
-        if lent[n - 1] { continue }
         var j: usize = 0
-        while j != uses {
-            if seen[j] == v && taken[j] {
-                uses -= 1
-                seen[j] = seen[uses]
-                taken[j] = taken[uses]
-            } else { j += 1 }
-        }
+        while j != many { if taken[j] == v {
+            many -= 1
+            taken[j] = taken[many]
+        } else { j += 1 } }
     }
     happens()
-    pends = n
     list()
-    pends = old
-    for i in old..n { use_(u16(pending[i]), !lent[i]) }
+    for i in 0..n { take(around[i]) }
 }
 fn list() {
     mem.deep()
@@ -413,7 +300,6 @@ fn list() {
         }
         match k {
             event.NOW => happens()
-            event.LINE => line = base + num()
             event.POINT => {
                 point = num()
                 clear(point)
@@ -458,48 +344,21 @@ fn list() {
 // What is behind && or ||.
 fn maybe() {
     let nodes = room.there()
-    let there = lives
     let before = saved()
     list()
-    if is(0) != 0 {
-        // It has left for good: behind it is what was there without it.
-        back_to(before)
-        return
-    }
-    for i in 0..there {
-        let v = there_is(i)
-        if room.of(before, v) & GONE == 0 && is(v) & GONE != 0 {
-            line = at[v]
-            away(v)
-        }
-    }
-    for i in there..lives {
-        let v = live[i]
-        if is(u16(v)) == HELD && !(0..uses).any(|j| seen[j] == v && taken[j]) && !quiet {
-            head()
-            con.write("a value with an owner behind && or || may never be there; use an if of its own")
-            end()
-        }
-    }
+    // If it has left for good, behind it is what was there without it.
+    if is(0) != 0 { back_to(before) }
 }
 // Before the variables come.
 pub fn start() {
-    quiet = false
     room.starts()
     room.many = 1
-    line = 0
 }
-pub var called: []u8            // the name of the next one
-pub fn name(v: u8) {
-    if u16(v) + 1 >= MOST {
-        head()
-        con.write("too many variables with owners in one function")
-        oops.end()
-    }
+pub fn one_more(v: u8) {
+    if u16(v) + 1 >= MOST { say.bad("too many variables with owners in one function") }
     room.many = max(room.many, u16(v) + 1)
 }
-// It: the parameter whose type this function drops. False when there is a mistake.
-pub fn function(it: u16) -> bool {
+pub fn function() {
     // Behind it only what is done at the points counts, and that is kept.
     let nodes = mem.mark()
     // What was written stays where it is while others go behind it.
@@ -509,12 +368,9 @@ pub fn function(it: u16) -> bool {
     pos = 0
     count = 0
     point = 0
-    at = mem.numbers(usize(room.many))
     live = mem.some(usize(room.many))
-    for x in &mut at { x.* = 0 }
     lives = 0
-    uses = 0
-    pends = 0
+    many = 0
     fails = None
     failed = None
     inner = 0
@@ -528,10 +384,4 @@ pub fn function(it: u16) -> bool {
     starts = None
     list()
     leave(0)
-    if it != 0 && (0..count).any(|i| u16(room.acts(count)[i].v) == it) {
-        line = base
-        bad(it, "has to be taken apart here, as this is what drops it")
-        end()
-    }
-    return !quiet
 }

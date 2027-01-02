@@ -376,7 +376,6 @@ fn write(f: Shared<fr.Fun>) {
     fr.go_on(f.all)
     fr.ret = f.ret
     fr.result = f.result
-    check.line = f.line
     heading('F', f.number, f.name)
     low.function(f.body)
 }
@@ -402,14 +401,12 @@ fn group() {
             let v = load.byte()
             if v == 0 { break }
             let param = load.byte() != 0
-            check.called = text()
-            moves.keeps(v, param, some(), f)
+            moves.keeps(v, param, load.text().len != 0, some(), f)
         }
     }
     let Some(all) = first else { return }
-    let good = moves.look(all)
+    moves.look(all)
     fr.marks = false
-    if !good { return }
     var ready = true
     for f in first.follow(|f| f.next) {
         // Closures may be called with anything.
