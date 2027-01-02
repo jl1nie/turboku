@@ -94,7 +94,7 @@ ALL = {f.__name__: f for f in (Match, Turned, LetElse, And, IfValue, Update, Cha
 def ways(P, which=None):
     """(name, text) for each short form that the example has a place for."""
     for n, F in ALL.items():
-        if which and n not in which: continue
+        if which and n not in which or F is Same and all(g[0] != 'yes' for g in P.globs): continue
         f = F(P) if F is Whole else F(); lang.FORM = f
         try: t = text(P)
         finally: lang.FORM = None
