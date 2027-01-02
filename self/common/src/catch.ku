@@ -1,6 +1,5 @@
 // The way back from a function at any depth to a place that was kept.
-// The address, the stack and what a call keeps: 4 words, or 13 of 4 bytes.
-pub var place: [4 + (sizeof(usize) - 2) * 11]u16
+pub var place: [4]u16
 // False now, and true each time that `back` leads here again.
 pub unsafe extern safe fn keep(p: *u16) -> bool
 pub unsafe extern safe fn back(p: *u16)

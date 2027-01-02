@@ -1,0 +1,325 @@
+// The address of a function. Where that has four bytes, the next stages are told that it is one.
+fn is_fun(x: u8) -> bool { return mem.WORD != 2 && (sy.k(x) == sy.FUN || sy.niche(x) == sy.FUN) }
+// for owner_in d7583f0e
+
+fn owner_in(l: Option<Shared<sy.Field>>, of: u8) -> bool { return spot.all.owners && sy.any_in(l, of, sy.OWNER) }
+// How large a type is that is in memory. Where that matters, the upper of two words says by its highest bit
+// that it may lie at any address.
+fn sizes(size: u16, even: bool) {
+    if mem.WORD != 2 { w(u16(!even) << 15) }
+    w(size)
+}
+// for type 02b7818e
+fn type(ty: u8) {
+    let t = plain(ty)
+    let k = sy.sure(t)
+    if k < sy.PTR {
+        b(k)
+        return
+    }
+    if k == sy.COND {
+        b(sy.BOOL)
+        return
+    }
+    if is_ptr(t) {
+        b(leading(t))
+        return
+    }
+    if is_fun(t) {
+        b(sy.U32 | 64)
+        return
+    }
+    var o: u8 = 0
+    if sy.owns && sy.has_owner(t) { o = 128 }
+    match sy.width(t) {
+        1 => b(sy.U8 | o)
+        2 => b(sy.U16 | o)
+        3 => {
+            b(SMALL | o)
+            if mem.WORD != 2 { kinds_in(t) }
+        }
+        4 => if k == sy.CLO { b(SLICE | 32) } else { b(SLICE | (if sy.n(t) == 2 { 96 } else { u8(sy.n(t)) << 6 }) | turns(t)) }
+        _ => {
+            if views(t) { o |= 64 | turns(t) }
+            // Only what looks after such values asks for it.
+            if sy.owns && sy.has(t, sy.SOLO) { o |= 32 }
+            b(MEMORY | o)
+            sizes(sy.size(t), mem.WORD != 2 && sy.even(t))
+        }
+    }
+    if o & 128 != 0 {
+        mem.deep()
+        owner(t)
+    }
+}
+// What each variant of a small enum has: 0, or the type of a number, or PTR. Then 255.
+fn kinds_in(t: u8) {
+    for v in sy.fields(sy.sym(t).list) {
+        var k = sy.VOID
+        if let Some(f) = sy.values(v) {
+            let q = sy.subst(f.ty, t)
+            k = if is_ptr(q) || is_fun(q) { sy.PTR } else if sy.width(q) == 1 && sy.k(q) == sy.ENUM { sy.U8 } else { sy.sure(q) }
+        }
+        b(k)
+    }
+    b(255)
+}
+// for parts 6c3af68b
+fn parts(l: Option<Shared<sy.Field>>, of: u8, from: u16) {
+    var off = from
+    for f in sy.fields(l) {
+        let q = sy.subst(f.ty, of)
+        off = sy.fits(off, q)
+        part(off, q)
+        off += sy.size(q)
+    }
+    b(0)
+}
+// for owner 2c48662a
+// The number of such a type, and the first time what is in it.
+fn owner(t: u8) {
+    var i: u8 = 0
+    while i != shaped && !same(shapes[i], t) { i += 1 }
+    b(i)
+    if i != shaped { return }
+    if i == 32 { spot.bad(why.TOO_MANY_AT) }
+    shapes[i] = t
+    shaped += 1
+    let k = sy.k(t)
+    let s = sy.sym(t)
+    if mem.WORD != 2 && k == sy.TUPLE {
+        // It goes as a struct: behind the first one the others do not lie as a tuple of their own would.
+        b(sy.STRUCT)
+        b(0)
+        var off: u16 = 0
+        var rest = t
+        for j in 1..sy.n(t) {
+            off = sy.fits(off, sy.to(rest))
+            part(off, sy.to(rest))
+            off += sy.size(sy.to(rest))
+            rest = sy.res(sy.other(rest))
+        }
+        part(sy.fits(off, rest), rest)
+        b(0)
+        return
+    }
+    b(k)
+    match k {
+        sy.STRUCT => {
+            if s.flags & sy.OWN != 0 && let Some(f) = s.drops { dropped(t, f) } else { b(0) }
+            parts(s.list, t, 0)
+        }
+        sy.TUPLE => {
+            n(sy.n(t))
+            part(0, sy.to(t))
+            part(sy.size(sy.to(t)), sy.other(t))
+            b(0)
+        }
+        sy.ENUM => {
+            for v in sy.fields(s.list) {
+                b(1 + u8(owner_in(sy.values(v), t)))
+                parts(sy.values(v), t, 1)
+            }
+            b(0)
+        }
+        _ => {
+            n(sy.n(t))
+            n(sy.size(sy.to(t)))
+            type(sy.to(t))
+        }
+    }
+}
+// for outer_place 4be329ec
+fn outer_place(off: u16) {
+    b(fr.LOCAL)
+    b(MEMORY | 32)
+    sizes(room, true)
+    n(shared)
+    n(off)
+    more(0)
+}
+// for field 376ba4fc
+// Which field of a struct of type t this place is in, from 1 on; 0 when it is all of it.
+fn field(e: Shared<fr.Node>, t: u8) -> u8 {
+    var q = sy.res(e.ty)
+    if e.op == fr.CAST && sy.k(q) == sy.PTR { q = sy.res(sy.to(q)) }
+    if sy.k(t) != sy.STRUCT || q == t { return 0 }
+    var i: u8 = 0
+    var at: u16 = 0
+    for f in sy.fields(sy.sym(t).list) {
+        i += 1
+        let q = sy.subst(f.ty, t)
+        at = sy.fits(at, q) + sy.size(q)
+        if e.val < at { return i }
+    }
+    return i
+}
+// for nothing 33c133b1
+// None of such an enum. A node that is made here goes at once: there is only as much room as ku-parse
+// is larger than this stage.
+fn nothing(ty: u8) {
+    let m = mem.mark()
+    first(fr.constant(ty, 0), fr.CONST)
+    if mem.WORD != 2 { w(0) }
+    w(0)
+}
+// for ex c09a4d97
+// The last one that is in it comes in its place, so only those before it need the stack.
+fn ex(all: Shared<fr.Node>) {
+    mem.deep()
+    var e = all
+    loop {
+        let o = e.op
+        if o == fr.HERE || o == fr.OFF {
+            caught(e)
+            return
+        }
+        if o == fr.MAKE && sy.niche(e.ty) != 0 {
+            if let Some(a) = fr.as_call(e).args {
+                e = a.a
+                continue
+            }
+            nothing(e.ty)
+            return
+        }
+        if o == fr.SHOW {
+            e = e.a
+            continue
+        }
+        first(e, o)
+        match o {
+            fr.CONST => {
+                check(e)
+                if sy.long(e.ty) || mem.WORD != 2 && (is_ptr(e.ty) || is_fun(e.ty)) { w(fr.high(e)) }
+                w(e.val)
+            }
+            fr.STR => text(fr.as_text(e).text)
+            fr.LOCAL => {
+                local(fr.as_var(e.a), e.val)
+                which(e)
+            }
+            fr.GLOB => {
+                n(image.id(fr.as_sym(e.a)))
+                n(e.val)
+            }
+            fr.DEREF => {
+                e = behind(e)
+                continue
+            }
+            fr.CALLV => items(fr.as_call(e).args)
+            fr.CALL => {
+                n(image.id(fr.as_call(e).what))
+                leads(fr.as_call(e).what)
+                items(fr.as_call(e).args)
+            }
+            fr.MAKE => {
+                n(e.val)
+                items(fr.as_call(e).args)
+            }
+            fr.DO => {
+                block(fr.as_do(e).first)
+                e = fr.as_do(e).b
+                continue
+            }
+            fr.ELEM => {
+                e = element(fr.as_two(e))
+                continue
+            }
+            _ => {
+                if o == fr.ADDR && sy.owns { b(u8(e.val)) }
+                if o >= fr.LAND || o == fr.PAIR {
+                    ex(e.a)
+                    e = fr.as_two(e).b
+                } else { e = e.a }
+                continue
+            }
+        }
+        return
+    }
+}
+// for offsets 4f166d0a
+// Where each variable that is used by closures is among those of its function.
+fn offsets(first: Option<Shared<fr.Var>>) {
+    var o: u16 = 0
+    for v in first.follow(|v| v.more) {
+        if v.flags & fr.VCAUGHT != 0 {
+            o = sy.fits(o, v.ty)
+            v.hi = o
+            o += sy.size(v.ty)
+        }
+    }
+}
+// for table 74dfe9fb
+fn table(first: Option<Shared<fr.Var>>, result: Option<Shared<fr.Var>>, env: Option<Shared<fr.Var>>) {
+    for v in first.follow(|v| v.more) {
+        let param = v.flags & fr.VPARAM != 0
+        let caught = v.flags & fr.VCAUGHT != 0
+        if !caught || param {
+            type(v.ty)
+            var m = v.flags & 0x38 | (v.flags & fr.VMUT) << 1
+            if caught { m &= 0x32 }
+            m |= (v.flags & fr.VLENT) << 1
+            b(m | u8(v.name != 0) << 7 | u8(Some(v) == result) << 6 | u8(Some(v) == env && param))
+            if v.flags & fr.VRANGE != 0 {
+                w(v.lo)
+                w(v.hi)
+            }
+            if v.name != 0 { n(v.name) }
+        }
+    }
+    if room != 0 {
+        b(MEMORY)
+        sizes(room, true)
+        b(fr.VADDR)
+    }
+    // Then those that are in there.
+    for v in first.follow(|v| v.more) {
+        if v.flags & fr.VCAUGHT != 0 {
+            b(1 | (v.flags & 3) << 1 | u8(v.name != 0) << 7 | u8(Some(v) == env) << 3)
+            type(v.ty)
+            n(v.hi)
+            if v.name != 0 { n(v.name) }
+        }
+    }
+    b(0)
+}
+// for one 6bb64b64
+fn one(first: Option<Shared<fr.Var>>, body: Option<Shared<fr.St>>, ret: u8, result: Option<Shared<fr.Var>>, env: Option<Shared<fr.Var>>) {
+    var k: u16 = 0
+    room = 0
+    for v in first.follow(|v| v.more) {
+        let caught = v.flags & fr.VCAUGHT != 0
+        if caught { room = sy.fits(room, v.ty) + sy.size(v.ty) }
+        if !caught || v.flags & fr.VPARAM != 0 {
+            v.id = k
+            k += 1
+        }
+    }
+    shared = k
+    spot.line = line
+    // One that follows pointers has another letter.
+    var letter: u8 = if fr.whole.follows { 'U' } else { 'F' }
+    if let Some(s) = itself {
+        behind_from(s, first, result)
+        if closed(s) { letter = if fr.whole.follows { 'V' } else { 'L' } }
+        heading(letter, s)
+    } else {
+        file.byte(letter)
+        file.num(place)
+        file.text(".f")
+    }
+    type(ret)
+    // What main gives is a number, also when it is written with an Error.
+    if views(ret) { if let Some(s) = itself { leads(s) } else { b(255) } }
+    itself = None
+    // The lines in it are told from that of the function, less 254 as often as that goes.
+    var at = fr.whole.first
+    while at + 127 < line { at += 254 }
+    w(at)
+    w(last)
+    n(k + u16(room != 0))
+    table(first, result, env)
+    outer(first)
+    block(body)
+    if sy.owns { kept(first) }
+}

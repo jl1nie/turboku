@@ -13,11 +13,9 @@ use make
 use decl
 
 pub fn whole(n: Shared<fr.Node>) -> u32 { return u32(fr.high(n)) << 16 | u32(n.val) }
-// The same where a size has no more than two bytes.
-fn so_far(n: Shared<fr.Node>) -> usize { return if mem.WORD == 2 { usize(n.val) } else { usize(whole(n)) } }
 pub fn becomes(c: Shared<fr.Const>, x: u32) {
     c.val = u16(x)
-    c.high = usize(u16(x >> 16))
+    c.high = u16(x >> 16)
 }
 // Without its sign.
 fn size_of(n: Shared<fr.Node>) -> u32 {
@@ -67,7 +65,7 @@ fn fold(op: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node> {
         fr.REM => x %= y
         fr.AND | fr.OR | fr.XOR => {
             c.val = bits(op, c.val, b.val)
-            c.high = usize(bits(op, u16(c.high), fr.high(b)))
+            c.high = bits(op, c.high, fr.high(b))
             neg = bits(op, u16(p), u16(q)) != 0
             c.how = u8(neg)
             x = size_of(a)
@@ -131,28 +129,21 @@ pub fn cast(x: Shared<fr.Node>, ty: u8) -> Shared<fr.Node> {
     }
     make.firm(n)
     if from == sy.ANY { sy.unify(kinds.unknown(sy.INT), n.ty) }
-    if from == k && k == sy.WORD { return same_word(n, ty) }
+    if from == k && k == sy.U16 { return same_word(n, ty) }
     return make.taken_as(ty, n)
 }
-// A usize and a u16 (or a u32, where that is as wide) are the same word here.
+// A usize and a u16 are the same word here.
 fn same_word(n: Shared<fr.Node>, ty: u8) -> Shared<fr.Node> {
     if n.op == fr.LOCAL { return make.part(n, 0, ty) }
     n.ty = ty
     return n
 }
-pub fn short(n: Shared<fr.Node>) {
-    if mem.WORD != 2 {
-        // A number may be as large as a usize, and that is no other type than it always is.
-        if n.ty != fr.LIT && sy.long(n.ty) && sy.res(n.ty) != sy.USIZE { spot.bad(why.A_32_BIT) }
-        return
-    }
-    if n.ty != fr.LIT && sy.long(n.ty) || n.op == fr.CONST && fr.how(n) == 0 && fr.high(n) != 0 { spot.bad(why.A_32_BIT) }
-}
+pub fn short(n: Shared<fr.Node>) { if n.ty != fr.LIT && sy.long(n.ty) || n.op == fr.CONST && fr.how(n) == 0 && fr.high(n) != 0 { spot.bad(why.A_32_BIT) } }
 fn wide(n: Shared<fr.Node>) -> Shared<fr.Node> {
     make.integer(n)
     short(n)
     let k = make.kind(n)
-    if n.op == fr.CONST || if mem.WORD == 2 { k == sy.U16 || k == sy.I16 } else { k == sy.WORD } { return same_word(n, sy.USIZE) }
+    if n.op == fr.CONST || k == sy.U16 || k == sy.I16 { return same_word(n, sy.USIZE) }
     return make.taken_as(sy.USIZE, n)
 }
 pub fn option(t: u8) -> u8 {
@@ -165,16 +156,6 @@ pub fn move(op: u8, p: Shared<fr.Node>, i: Shared<fr.Node>) -> Shared<fr.Node> {
     let s = sy.size(sy.to(p.ty))
     var n = wide(i)
     if n.op == fr.CONST {
-        if mem.WORD != 2 {
-            var x = whole(n) * u32(s)
-            if op == fr.SUB { x = 0 - x }
-            if x >= 0x8000 {
-                // Too far for what is a part of an address.
-                becomes(fr.as_num(n), x)
-                fr.as_num(n).how = 0
-                return make.node(fr.ADD, p.ty, p, n)
-            }
-        }
         n.val *= s
         if op == fr.SUB { n.val = 0 - n.val }
         fr.as_num(n).how = 0
@@ -182,7 +163,7 @@ pub fn move(op: u8, p: Shared<fr.Node>, i: Shared<fr.Node>) -> Shared<fr.Node> {
         if n.val == 0 { return p }
         if p.op == fr.ADDR { return fr.one(fr.ADDR, p.ty, make.part(p.a, n.val, p.a.ty)) }
         var from = p
-        if p.op == fr.ADD && fr.as_two(p).b.op == fr.CONST && (mem.WORD == 2 || whole(fr.as_two(p).b) < 0x8000) {
+        if p.op == fr.ADD && fr.as_two(p).b.op == fr.CONST {
             n.val += fr.as_two(p).b.val
             from = p.a
         }
@@ -197,12 +178,12 @@ pub fn ahead(p: Shared<fr.Node>, i: Shared<fr.Node>) -> Shared<fr.Node> { return
 // How many elements a list has, and the room for them.
 pub fn count(l: Shared<fr.Node>) -> Shared<fr.Node> {
     if l.op == fr.LOCAL { fr.as_var(l.a).flags |= fr.VADDR }
-    if sy.n(make.typed(l)) > 255 { return make.part(l, 0, if mem.WORD == 2 { sy.USIZE } else { sy.U16 }) }
+    if sy.n(make.typed(l)) > 255 { return make.part(l, 0, sy.USIZE) }
     return make.tag(l)
 }
 pub fn room(l: Shared<fr.Node>) -> Shared<fr.Node> {
     let t = make.typed(l)
-    return make.part(l, sy.fits(1 + u16(sy.n(t) > 255), sy.to(t)), sy.make(sy.ARR, sy.to(t), 0, sy.n(t)))
+    return make.part(l, 1 + u16(sy.n(t) > 255), sy.make(sy.ARR, sy.to(t), 0, sy.n(t)))
 }
 // Where the first element of `a` is, an array of what t has.
 fn elements(a: Shared<fr.Node>, t: u8) -> Shared<fr.Node> {
@@ -225,7 +206,7 @@ fn inside(i: Shared<fr.Node>, n: Shared<fr.Node>) -> Shared<fr.Node> { return ch
 pub fn index(of: Shared<fr.Node>, i: Shared<fr.Node>, acting: bool) -> Shared<fr.Node> {
     let x = make.there(of)
     let t = make.typed(x)
-    if i.op == fr.CONST && fr.how(i) == 0 && (mem.WORD == 2 || fr.high(i) == 0) && sy.k(t) == sy.ARR && i.val < sy.n(t) {
+    if i.op == fr.CONST && fr.how(i) == 0 && sy.k(t) == sy.ARR && i.val < sy.n(t) {
         // There are many of these: they take no more than what stays.
         wide(i)
         let a = make.placed(x)
@@ -241,7 +222,7 @@ pub fn index(of: Shared<fr.Node>, i: Shared<fr.Node>, acting: bool) -> Shared<fr
         return make.deref(ahead(s.a, i))
     }
     let most = if n.op == fr.CONST { n.val } else { room_of }
-    if i.op == fr.CONST && (i.val >= most || fr.how(i) == 1 || mem.WORD != 2 && fr.high(i) != 0 && most != 0xffff) { spot.bad(why.THE_INDEX_IS) }
+    if i.op == fr.CONST && (i.val >= most || fr.how(i) == 1) { spot.bad(why.THE_INDEX_IS) }
     let q = ahead(make.after(&l, s.a), inside(i, n))
     if q.op == fr.ELEM && most != 0xffff { fr.as_two(q).len = most }
     return make.deref(q)
@@ -305,7 +286,7 @@ fn laid(x: Shared<fr.Node>, acting: bool, at_once: bool, l: &mut make.List) -> L
         hold = true
     } else {
         if !make.simple(a) { a = make.kept(a, l) }
-        r = Laid(half(a), make.part(a, u16(mem.WORD), sy.USIZE))
+        r = Laid(half(a), make.part(a, 2, sy.USIZE))
     }
     if hold {
         t = first_of(r.a)
@@ -334,7 +315,7 @@ pub fn slice(x: Shared<fr.Node>, lo: Option<Shared<fr.Node>>, hi: Option<Shared<
     } else { e = wide(e) }
     if let Some(h) = hi {
         let x = wide(h)
-        if x.op == fr.CONST && e.op == fr.CONST && so_far(x) > so_far(e) && !bare { spot.bad(why.THIS_PART_ENDS) }
+        if x.op == fr.CONST && e.op == fr.CONST && x.val > e.val && !bare { spot.bad(why.THIS_PART_ENDS) }
         e = if bare { x } else { checked(fr.UPTO, x, e) }
     } else if bare { spot.bad(why.A_POINTER_DOES) }
     let Some(i) = lo else { return make.after(&l, pair(p, e)) }
@@ -345,12 +326,10 @@ fn later(a: Shared<fr.Node>, end: Shared<fr.Node>, i: Shared<fr.Node>, l: &mut m
     var p = a
     var n = end
     let from = make.once(i, l)
-    if from.op == fr.CONST && so_far(from) == 0 { return make.after(l, pair(p, n)) }
+    if from.op == fr.CONST && from.val == 0 { return make.after(l, pair(p, n)) }
     if n.op == fr.CONST && from.op == fr.CONST {
-        let k = so_far(n) - so_far(from)
-        if k > so_far(n) { spot.bad(why.THIS_PART_RUNS) }
-        n = make.word(u16(k))
-        if mem.WORD != 2 { becomes(fr.as_num(n), u32(k)) }
+        if from.val > n.val { spot.bad(why.THIS_PART_RUNS) }
+        n = make.word(n.val - from.val)
         p = ahead(p, kinds.again(from))
     } else {
         if !make.simple(n) { n = make.kept(n, l) }
@@ -571,9 +550,6 @@ pub fn prelude(name: u16) -> Shared<sy.Sym> {
     make.ready(s)
     return s
 }
-// Where an Err has the text of its Error, and the number.
-const TEXT: u16 = 1 + u16(mem.PAD)
-pub const CODE: u16 = TEXT + u16(mem.WORD) * 2
 pub fn returns(l: &mut make.List, e: Shared<fr.Node>) {
     mem.deep()
     if !fr.fun.fails {
@@ -581,7 +557,7 @@ pub fn returns(l: &mut make.List, e: Shared<fr.Node>) {
         return
     }
     let v = make.kept(e, l)
-    make.add(l, make.when(make.against(fr.NE, make.tag(v), 0), back(Some(calls_with(token.CON << 8 | token.FAILED, make.part(v, TEXT, bytes_as(0)), Some(make.part(v, CODE, sy.U16)))))))
+    make.add(l, make.when(make.against(fr.NE, make.tag(v), 0), back(Some(calls_with(token.CON << 8 | token.FAILED, make.part(v, 1, bytes_as(0)), Some(make.part(v, 5, sy.U16)))))))
     make.add(l, back(Some(make.part(v, 1, sy.U8))))
 }
 pub fn calls(s: Shared<sy.Sym>, args: Option<Shared<fr.Item>>) -> Shared<fr.Node> {
@@ -632,10 +608,9 @@ pub fn nth(x: Shared<fr.Node>, n: u16) -> Shared<fr.Node> {
     var off: u16 = 0
     left -= n
     for i in 0..n {
-        off = sy.fits(off, sy.to(t)) + sy.size(sy.to(t))
+        off += sy.size(sy.to(t))
         t = sy.res(sy.other(t))
     }
     if left != 1 { t = sy.to(t) }
-    off = sy.fits(off, t)
     return piece(a, off, t)
 }

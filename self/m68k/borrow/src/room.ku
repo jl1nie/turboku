@@ -1,0 +1,6 @@
+// for vars 609a4621
+pub fn vars(n: u16) -> []mut Option<Shared<event.Var>> from static { return unsafe { &mut (mem.take(usize(n) * mem.WORD) as *Option<Shared<event.Var>>)[0..n] } }
+// for WAYS 6ed337af
+// Tables that stay. The stack of sources while a function is read, and the steps while it is judged, are never there
+// at the same time, so they share one.
+const WAYS: usize = 60 + (mem.WORD - 2) * 90

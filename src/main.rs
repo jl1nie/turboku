@@ -192,6 +192,9 @@ fn main() {
             std::fs::write(out, ku::irfile::write(&p, &["main".into()])).unwrap_or_else(|e| fail(&format!("{out}: {e}")))
         }
         // Everything that the compiler for FUZIX needs, in one folder.
+        // The sources of the compiler for the m68k, and the way back: see src/m68k/own.rs.
+        ["own", to] => ku::m68k::own::write(Path::new(env!("CARGO_MANIFEST_DIR")), Path::new(to)).unwrap_or_else(|e| fail(&e)),
+        ["own", "from", from] => ku::m68k::own::take(Path::new(env!("CARGO_MANIFEST_DIR")), Path::new(from)).unwrap_or_else(|e| fail(&e)),
         ["kit", to] if target.is_some_and(|t| t.name == "netbsd") => ku::kit68(Path::new(to)).unwrap_or_else(|e| fail(&e)),
         ["kit", to] => ku::kit(Path::new(to)).unwrap_or_else(|e| fail(&e)),
         // What runs it under NitrOS-9 Level 2.

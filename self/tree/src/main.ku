@@ -107,7 +107,6 @@ fn main(args: [][]u8) -> u8 {
         return 1
     }
     // A little less than ku-parse leaves for the stack: what that has ends lower.
-    mem.apart = true
     mem.start(1344, 150)
     oops.me = args[0]
     oops.out = args[4]

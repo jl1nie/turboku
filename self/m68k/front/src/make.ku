@@ -1,0 +1,33 @@
+// for held cfdbd676
+pub fn held(o: Shared<fr.Node>) -> Shared<fr.Node> { return part(o, sy.fits(u16(sy.niche(o.ty) == 0), sy.to(o.ty)), sy.to(o.ty)) }
+// for deref d0d1cdf2
+pub fn deref(e: Shared<fr.Node>) -> Shared<fr.Node> {
+    let p = leads_to(e)
+    if p.op == fr.ADD || p.op == fr.ELEM { p.a = leads_to(p.a) }
+    let t = sy.to(p.ty)
+    if p.op == fr.ADDR { return part(p.a, 0, t) }
+    if p.op == fr.ADD && fr.as_two(p).b.op == fr.CONST && (mem.WORD == 2 || fr.high(fr.as_two(p).b) == 0 && fr.as_two(p).b.val < 0x8000) {
+        let r = fr.one(fr.DEREF, t, p.a)
+        r.val = fr.as_two(p).b.val
+        return r
+    }
+    return fr.one(fr.DEREF, t, p)
+}
+// for cut 263187d8
+// Keeps the bits that the type has.
+pub fn cut(e: Shared<fr.Node>, ty: u8) {
+    let n = fr.as_num(e)
+    let k = sy.k(ty)
+    n.how = 0
+    n.ty = ty
+    if k == sy.U32 || mem.WORD != 2 && k == sy.PTR { return }
+    if k == sy.U8 || k == sy.I8 || k == sy.BOOL { n.val &= 255 }
+    if k == sy.I8 && n.val > 127 { n.val |= 0xff00 }
+    if k == sy.I32 { if n.high > 32767 { n.how = 1 } } else {
+        n.high = 0
+        if (k == sy.I8 || k == sy.I16) && n.val > 32767 {
+            n.how = 1
+            n.high = 0xffff
+        }
+    }
+}

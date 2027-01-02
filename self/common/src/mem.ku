@@ -6,13 +6,6 @@ use os
 use say
 use arena
 
-// How long an address is where the compiler runs. All numbers for addresses have two bytes: on a machine
-// with longer ones the memory of every stage lies at the same place, and the numbers say how far behind
-// BASE something is there (see os.memory).
-pub const WORD: usize = sizeof(usize)
-pub const BASE: usize = (WORD - 2) * 0x4000 * 16
-// What stands behind a byte in a struct, if something of more than one comes next.
-pub const PAD: usize = WORD / 2 - 1
 var pool: arena.Arena
 var first: usize                  // where it begins
 pub var least: usize
@@ -72,9 +65,9 @@ pub fn bytes(k: usize) -> []mut u8 from static { return unsafe { &mut keep(k)[0.
 // What was kept since `here` was that, and the same as numbers.
 pub fn since(from: usize) -> []u8 from static { return unsafe { (from as *u8)[0..here() - from] } }
 pub fn words(from: usize) -> []mut u16 from static { return unsafe { &mut (from as *u16)[0..(here() - from) >> 1] } }
-// An address for a row that grows behind what stays, while nothing else does. This is done very often.
+// A word for a row that grows behind what stays, while nothing else does. This is done very often.
 pub fn next() -> *u8 {
-    let p = lower(WORD)
+    let p = lower(2)
     if arena.left(&pool) < 64 { room() }
     return p
 }
@@ -144,22 +137,12 @@ pub fn spare(k: usize) -> *u8 {
 }
 // Takes all from behind the variables of the stage, but for a stack of `keep` bytes. A function
 // that asks for `deep` needs `below` of these at most until the next one does.
-pub var apart: bool             // where there is BASE: leaves what is numbered from there to somebody else
 pub fn start(keep: usize, below: usize) {
-    var got = os.memory(keep)
+    let got = os.memory(keep)
     if got.len == 0 { say.bad("out of memory") }
-    if BASE != 0 {
-        if (&got[0]) as usize != BASE || got.len < BASE / 4 { say.bad("out of memory") }
-        got = if apart { &mut got[BASE / 8..][..0xfff0] } else { &mut got[..0xfff0] }
-    }
     unsafe { arena.give(&mut pool, got) }
     first = here()
     stack = top() + below
-    if BASE != 0 {
-        // There the stack is somewhere else, and has room for much more.
-        var here: [1]u8
-        stack = ((&here[0]) as usize) - BASE / 2
-    }
     under = below
     least = got.len
     all = got.len

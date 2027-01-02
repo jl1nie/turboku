@@ -1,0 +1,103 @@
+// for stages 49fd4fdf
+fn stages(out: []u8, name: []u8, inside: []u8, lib: []u8) {
+    let heads = paths.two(home, "/heads")
+    let made = is_ready(inside, heads)
+    // All stages, what they get, and `--` before each. How the short names are meant is in
+    // next.ku.
+    add("--")
+    add(paths.two(home, "/ku-lex"))
+    add(paths.two(out, ".j"))
+    add(name)
+    for j in 0..project.count { add(paths.join(project.folder(j), inside)) }
+    if made { add(heads) } else { add(lib) }
+    three("*decl", "*.j", "*.k")
+    add("*.k1")
+    three("*parse", "*.k", "*.j")
+    add("*.k0")
+    add("*.k1")
+    if check { add("-c") }
+    three("*tree", "*.k0", "*.j")
+    add("*.k")
+    add("*.k1")
+    if made {
+        add("-a")
+        add(paths.two(home, "/facts"))
+    }
+    if mem.WORD == 4 {
+        for_netbsd()
+        return
+    }
+    three("*lower", "*.k", "*.k1")
+    if free { add("-R") }
+    if listed { add("-S") }
+    if check {
+        three("*link", "*", "-")
+        return
+    }
+    var tree: []u8 = "*.k1"
+    if level != 0 {
+        three("*opt", tree, "*.k2")
+        tree = "*.k2"
+    }
+    // What was made of the same functions the last time is in OUT.o.
+    if level == 2 {
+        // There are no lines in that.
+        if !listed && os.is_there(paths.two(out, ".o")) { three("*cache", tree, "-r") }
+        three("*gen2", tree, "*")
+        if !listed { three("*cache", tree, "-w") }
+    } else { three("*gen", tree, "*") }
+    let parts = paths.two(home, "/parts")
+    if listed {
+        three("*list", tree, "*")
+        add(parts)
+        add(name)
+    }
+    three("*link", "*", parts)
+    add("-")
+    let kur = paths.two(home, "/kur")
+    if !alone && os.is_there(kur) {
+        add("-m")
+        add(kur)
+    }
+    if made { add(paths.two(home, "/code")) }
+}
+// From the trees to a program for NetBSD.
+fn for_netbsd() {
+    three("*code", "*.k", "*.k1")
+    if free { add("-R") }
+    three("*elf", if check { "-" } else { "*.k1" }, "*")
+    add(paths.two(home, "/parts"))
+    add("-")
+}
+// for main b124a6b4
+fn main(args: [][]u8) -> u8 {
+    var i: usize = 1
+    while i < args.len {
+        let a = args[i]
+        i += 1
+        if a.len > 1 && a[0] == '-' {
+            match a[1] {
+                'O' => {
+                    if a.len != 3 || a[2] < '0' || a[2] > '2' { help() }
+                    level = a[2] - '0'
+                }
+                'L' | 'o' => {
+                    if i == args.len { help() }
+                    if a[1] == 'L' { home = args[i] } else { to = args[i] }
+                    i += 1
+                }
+                'p' => only = true
+                'R' => free = true
+                'c' => check = true
+                'l' => ahead = true
+                'k' => alone = true
+                'S' => listed = true
+                _ => help()
+            }
+        } else { file = args[i - 1] }
+    }
+    let lib = paths.two(home, "/lib")
+    if mem.WORD == 4 && (ahead || listed) { help() }
+    if ahead { return library(lib) }
+    return program(lib)
+}

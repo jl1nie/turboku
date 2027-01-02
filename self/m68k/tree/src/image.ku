@@ -1,0 +1,46 @@
+// for common cea8fda5
+// What all functions have in common.
+pub fn common() {
+    // It has to be behind what this stage has, and to end where the stack begins.
+    let from = spot.all.from
+    let n = spot.all.size
+    behind = from + n
+    top = 0xfff0
+    if mem.BASE == 0 {
+        top = u16(mem.top())
+        if from < u16(mem.begin()) + 256 || from + n > top { wrong() }
+        mem.take(usize(top - from))
+    }
+    unsafe { load.bytes(&mut ((usize(from) + mem.BASE) as *u8)[0..n]) }
+}
+// for function 876f616a
+// What one has: gives its statements.
+pub fn function() -> Option<Shared<fr.St>> {
+    sy.owns = load.byte() != 0
+    unsafe {
+        load.bytes(&mut ((&fr.whole) as *u8)[0..sizeof(fr.Whole)])
+        load.bytes(&mut ((&fr.fun) as *u8)[0..sizeof(fr.Fun)])
+    }
+    sy.temps = types()
+    let from = load.word()
+    let k = load.word()
+    if from + k > top { wrong() }
+    // What all have in common has grown since that function was there: now it needs more.
+    if from < behind { say.bad("out of memory") }
+    unsafe { load.bytes(&mut ((usize(from) + mem.BASE) as *u8)[0..k]) }
+    return fr.whole.body
+}
+// for id 54c5ed60
+// The number of a function or a variable of the program. The first time it takes the place of its
+// parameters, or of the name of a variable, which nobody needs here, and it is no longer READY. With
+// SAID a call needs the parameters: there are two bytes behind them.
+pub fn id(s: Shared<sy.Sym>) -> u16 {
+    if s.what & sy.GLOBAL != 0 { return of_global(s) }
+    let at = if s.what & sy.KIND == sy.FN && s.flags & sy.SAID != 0 { (usize(sy.said(s) + 1) + mem.BASE) as *u16 } else { &s.pos as *u16 }
+    if s.flags & sy.READY != 0 {
+        s.flags &= ~sy.READY
+        unsafe { at.* = file.ids }
+        file.ids += 1
+    }
+    return unsafe { at.* }
+}

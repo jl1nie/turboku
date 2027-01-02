@@ -1,0 +1,3 @@
+// for MOST 516d49df
+// The events that the value made at d comes to.
+const MOST: u8 = 60 + u8(mem.WORD - 2) * 90

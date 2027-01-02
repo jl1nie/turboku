@@ -1,0 +1,52 @@
+const SMALL: u8 = 10
+// for type cf5a8ecb
+fn type() -> u8 {
+    let ask = asked
+    asked = false
+    let t = load.byte()
+    var n: u16 = 0
+    if t & KIND == MEMORY {
+        if mem.WORD != 2 { load.word() }
+        n = load.word()
+    }
+    // What its variants have.
+    if mem.WORD != 2 && t & KIND == SMALL { while load.byte() != 255 {} }
+    var own_: Option<Shared<event.Own>> = None
+    if t & OWNS != 0 && !pointer(t) {
+        let k = load.byte()
+        if k == kinds {
+            kinds += 1
+            let o = new event.Own(owners, k, false, None, None)
+            owners = Some(o)
+            shape(o, t & (KIND | VIEWS) == MEMORY | VIEWS)
+        }
+        own_ = owners
+        while let Some(o) = own_ && o.kind != k { own_ = o.next }
+    }
+    owns = own_
+    if ask { told = own_ }
+    size = n
+    return t
+}
+// for literal d613586d
+fn literal(op: u8, k: u8) {
+    if op == STR {
+        load.num()
+        let n = load.num()
+        for i in 0..n { load.byte() }
+        empty = n == 0
+        solid = true
+        return
+    }
+    if k == 6 || k == 7 || mem.WORD != 2 && (k == PTR || k & LED == LED) { load.word() }
+    last = load.word()
+}
+// for bytes 95b0e876
+fn bytes(t: u8) -> u16 {
+    let k = t & KIND
+    if k == 1 || k == 2 || k == 3 { return 1 }
+    if mem.WORD != 2 { return if k == SLICE { 8 } else if k == SMALL { 6 } else if k == 4 || k == 5 { 2 } else { 4 } }
+    if k == 6 || k == 7 || k == SLICE { return 4 }
+    if k == SMALL { return 3 }
+    return 2
+}

@@ -30,13 +30,10 @@ pub fn common() {
     let from = spot.all.from
     let n = spot.all.size
     behind = from + n
-    top = 0xfff0
-    if mem.BASE == 0 {
-        top = u16(mem.top())
-        if from < u16(mem.begin()) + 256 || from + n > top { wrong() }
-        mem.take(usize(top - from))
-    }
-    unsafe { load.bytes(&mut ((usize(from) + mem.BASE) as *u8)[0..n]) }
+    top = u16(mem.top())
+    if from < u16(mem.begin()) + 256 || from + n > top { wrong() }
+    mem.take(usize(top - from))
+    unsafe { load.bytes(&mut (usize(from) as *u8)[0..n]) }
 }
 // What one has: gives its statements.
 pub fn function() -> Option<Shared<fr.St>> {
@@ -51,7 +48,7 @@ pub fn function() -> Option<Shared<fr.St>> {
     if from + k > top { wrong() }
     // What all have in common has grown since that function was there: now it needs more.
     if from < behind { say.bad("out of memory") }
-    unsafe { load.bytes(&mut ((usize(from) + mem.BASE) as *u8)[0..k]) }
+    unsafe { load.bytes(&mut (usize(from) as *u8)[0..k]) }
     return fr.whole.body
 }
 // The next stage has the number of a node where this one has what gives its memory.
@@ -62,7 +59,7 @@ pub fn set_node(s: Shared<sy.Sym>, n: u8) { unsafe { ((&s.drops) as *u16).* = u1
 // SAID a call needs the parameters: there are two bytes behind them.
 pub fn id(s: Shared<sy.Sym>) -> u16 {
     if s.what & sy.GLOBAL != 0 { return of_global(s) }
-    let at = if s.what & sy.KIND == sy.FN && s.flags & sy.SAID != 0 { (usize(sy.said(s) + 1) + mem.BASE) as *u16 } else { &s.pos as *u16 }
+    let at = if s.what & sy.KIND == sy.FN && s.flags & sy.SAID != 0 { usize(sy.said(s) + 1) as *u16 } else { &s.pos as *u16 }
     if s.flags & sy.READY != 0 {
         s.flags &= ~sy.READY
         unsafe { at.* = file.ids }

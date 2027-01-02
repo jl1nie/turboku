@@ -1,0 +1,2 @@
+// for EACH 22d811d6
+const EACH: u16 = sizeof(Life)

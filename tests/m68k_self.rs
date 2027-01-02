@@ -22,8 +22,9 @@ fn made_by(kit: &Path, to: &Path) {
     std::thread::scope(|s| for _ in 0..4 {
         s.spawn(|| while let Some(n) = STAGES.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
             let root = to.with_extension(n);
-            copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("self"), &root.join("self"));
+            // The kit has the sources too.
             copy(kit, &root.join("kit"));
+            std::fs::rename(root.join("kit/self"), root.join("self")).unwrap();
             let mut w = run::World::new(run::Disk::Folder(root.clone()), b"");
             w.timeout = std::time::Duration::from_secs(900);
             let end = w.run(&std::fs::read(kit.join("ku")).unwrap(), &["/kit/ku", "-L", "/kit", &format!("/self/{n}")], &[]);

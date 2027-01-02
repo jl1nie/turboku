@@ -37,11 +37,7 @@ fn d(x: u8) {
     much += 1
     patch(run, much)
     b(x)
-    far += 1
 }
-// How much there is of the variable. What is between two parts of it is 0.
-var far: u16
-fn to_even(t: u8) { while sy.fits(far, t) != far { d(0) } }
 // Two of them.
 fn dd(x: u16) {
     d(u8(x >> 8))
@@ -68,17 +64,14 @@ fn data(ty: u8) {
     mem.deep()
     var t = sy.res(ty)
     let k = sy.k(t)
-    to_even(t)
     // One by one, as there may be an array among them.
     if k == sy.TUPLE && lex.eat('(') {
-        let all = t
         for i in 1..sy.n(t) {
             data(sy.to(t))
             lex.comma()
             t = sy.res(sy.other(t))
         }
         data(t)
-        to_even(all)
         lex.closes()
         return
     }
@@ -95,7 +88,6 @@ fn data(ty: u8) {
             data(sy.subst(f.ty, t))
             if sy.behind(f) != None { lex.comma() }
         }
-        to_even(t)
         lex.closes()
         return
     }
@@ -110,12 +102,10 @@ fn data(ty: u8) {
         if n > 255 { d(0) }
         d(0)
         let at = mem.n - 1
-        to_even(sy.to(t))
         let i = elements(t, n)
         patch(at, u8(i))
         if n > 255 { patch(at - 1, u8(i >> 8)) }
         zeros((n - i) * sy.size(sy.to(t)))
-        to_even(t)
         return
     }
     value(expr.expr(), t)
@@ -135,7 +125,6 @@ fn text(p: []u8, k: u8, t: u8, its: u8) {
     ends()
     if k == sy.SLICE {
         if sy.n(t) != 0 && l != 0 { spot.bad(why.THIS_IS_ONLY) }
-        if mem.WORD != 2 { dd(0) }
         dd(u16(l))
     }
 }
@@ -155,7 +144,7 @@ fn value(v: Shared<fr.Node>, ty: u8) {
         if let Some(a) = fr.as_call(e).args && a.a.op == fr.PAIR && a.a.a.op == fr.STR { a.a = a.a.a }
         ops.fit(e, t)
         let Some(a) = fr.as_call(e).args else {
-            zeros(u16(mem.WORD))
+            dd(0)
             return
         }
         e = a.a
@@ -195,7 +184,6 @@ pub fn variable(s: Shared<sy.Sym>) {
     let mine = mem.bytes(5)
     make.first_value(s)
     leads = 0
-    far = 0
     ends()
     make.strict = true
     if sy.has_owner(s.ty) { spot.bad(why.EXPECTED_A_CONSTANT) }

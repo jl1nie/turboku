@@ -1,0 +1,30 @@
+// for LARGE 9a926432
+const LARGE: u16 = 7 + u16(mem.WORD) * 3 + u16(mem.PAD)
+// for room 948d1f5f
+fn room(s: Shared<sy.Sym>) -> u16 {
+    let k = s.what & sy.KIND
+    if k == sy.GLOBAL { return SMALL }
+    if k != sy.TYPE { return SIZE }
+    if s.flags & (sy.OWN | sy.NODE) == 0 { return LARGE - u16(mem.WORD) }
+    return LARGE
+}
+// for start d2fdd78b
+pub fn start() {
+    spot.file = 0
+    spot.all.types = 0
+    sy.temps = u8(sy.TYPES)
+    for i in 0..8 { sy.fresh(i, 0, 0, 0) }
+    // For numbers and conditions in trees; never bound.
+    sy.fresh(sy.INT, 0, 0, 0)
+    sy.fresh(sy.COND, 0, 0, 0)
+    // It is as wide as an address.
+    sy.fresh(sy.WORD, 0, 0, 1)
+    spot.all.first = end()
+    spot.all.most = 0
+    unsafe { spot.all.files[0].syms = spot.all.first }
+    none(0)
+    for i in 0..7 {
+        add(token.TYPES + i, sy.TYPE, sy.READY | sy.PUB).ty = u8(i) + sy.BOOL
+    }
+    add(token.USIZE, sy.TYPE, sy.READY | sy.PUB).ty = sy.USIZE
+}

@@ -1,0 +1,174 @@
+// for seen fc4fe7cf
+var seen: [sy.TYPES]u8               // of each type, once it was asked for
+// for room 45aeadd8
+// Room for what is known of all variables that are there now, and of `more` others with these.
+fn room(more: u8) -> Shared<Snap> {
+    return new Snap(false, count, count, mem.take(usize(count + more) * mem.WORD) as *Option<Shared<Set>>, mem.take(usize(more) * mem.WORD) as *Option<Shared<fr.Var>>)
+}
+// for part 3436c96e
+// The part of this type that is so many bytes behind its start.
+fn part(from: u16, want: u8) {
+    var off = from
+    loop {
+        let t = sy.res(it.ty)
+        let k = sy.k(t)
+        if off == 0 && (put.same(t, want) || k == sy.SLICE && sy.k(want) == k) || sy.sure(want) == sy.VOID { break }
+        match k {
+            sy.STRUCT => {
+                var n = FIELD
+                var found = t
+                var at: u16 = 0
+                for f in sy.fields(sy.sym(t).list) {
+                    found = sy.subst(f.ty, t)
+                    at = sy.fits(at, found)
+                    let size = sy.size(found)
+                    if off < at + size { break }
+                    at += size
+                    n += 1
+                }
+                off -= at
+                if found == t { break }
+                goes(found, n)
+            }
+            sy.TUPLE => {
+                if mem.WORD == 2 {
+                    let size = sy.size(sy.to(t))
+                    if off < size { goes(sy.to(t), FIELD) } else {
+                        off -= size
+                        goes(sy.other(t), FIELD + 1)
+                    }
+                    it.how &= ~NODE
+                    continue
+                }
+                // Where the one at hand begins.
+                var at: u16 = 0
+                var rest = t
+                for j in 1..sy.n(t) {
+                    at = sy.fits(at, sy.to(rest))
+                    if off < at + sy.size(sy.to(rest)) {
+                        goes(sy.to(rest), FIELD)
+                        break
+                    }
+                    at += sy.size(sy.to(rest))
+                    rest = sy.res(sy.other(rest))
+                    goes(rest, FIELD + 1)
+                    if j + 1 == sy.n(t) { at = sy.fits(at, rest) }
+                }
+                off -= at
+            }
+            sy.ARR | sy.LIST => {
+                let e = sy.to(t)
+                if k == sy.LIST {
+                    let size = sy.fits(1 + u16(sy.n(t) > 255), e)
+                    if off < size {
+                        it.how |= ASKS
+                        break
+                    }
+                    off -= size
+                    if has(e) & HOLDS != 0 { it.how |= SHUT }
+                }
+                off %= max(sy.size(e), 1)
+                goes(e, ELEM)
+                // All of them.
+                if sy.k(want) == sy.ARR && off == 0 && put.same(sy.to(want), e) { break }
+            }
+            sy.ENUM => {
+                if off == 0 && sy.niche(t) == 0 && sy.k(want) == sy.U8 {
+                    it.how |= ASKS
+                    break
+                }
+                if it.how & NODE == 0 && inside(t) & HOLDS != 0 { it.how |= SHUT }
+                if !of_variant(t, off, want) {
+                    it.how |= PART
+                    it.ty = want
+                    break
+                }
+                off -= fit_at
+                goes(fit, FIELD + u8(fit_at))
+            }
+            sy.SLICE => {
+                // Where it begins is as good as all of it.
+                if sy.k(want) != sy.PTR { it.how |= ASKS }
+                break
+            }
+            _ => break
+        }
+        it.how &= ~NODE
+    }
+    it.roots = of_place(it.ty, it.roots)
+}
+// for of_variant 7f7e2109
+fn of_variant(t: u8, off: u16, want: u8) -> bool {
+    var some = false
+    let first = u16(sy.niche(t) == 0)
+    for v in sy.fields(sy.sym(t).list) {
+        var at = first
+        for f in sy.fields(sy.values(v)) {
+            let x = sy.subst(f.ty, t)
+            at = sy.fits(at, x)
+            let size = sy.size(x)
+            if off >= at && off - at < size && reaches(x, off - at, want) {
+                if at > 200 || some && (fit_at != at || fit_size != size) { return false }
+                some = true
+                fit = x
+                fit_at = at
+                fit_size = size
+            }
+            at += size
+        }
+    }
+    return some
+}
+// for reaches 6a839b7d
+fn reaches(x: u8, from: u16, want: u8) -> bool {
+    mem.deep()
+    let t = sy.res(x)
+    if from == 0 && (put.same(t, want) || sy.k(t) == sy.PTR && sy.k(want) == sy.PTR) { return true }
+    let off = from
+    match sy.sure(t) {
+        sy.STRUCT => {
+            var at: u16 = 0
+            for f in sy.fields(sy.sym(t).list) {
+                let q = sy.subst(f.ty, t)
+                at = sy.fits(at, q)
+                let size = sy.size(q)
+                if off < at + size { return reaches(q, off - at, want) }
+                at += size
+            }
+        }
+        sy.TUPLE => {
+            if mem.WORD == 2 {
+                let size = sy.size(sy.to(t))
+                return if off < size { reaches(sy.to(t), off, want) } else { reaches(sy.other(t), off - size, want) }
+            }
+            var at: u16 = 0
+            var rest = t
+            for j in 1..sy.n(t) {
+                let q = sy.to(rest)
+                at = sy.fits(at, q)
+                if off < at + sy.size(q) { return reaches(q, off - at, want) }
+                at += sy.size(q)
+                rest = sy.res(sy.other(rest))
+            }
+            return reaches(rest, off - sy.fits(at, rest), want)
+        }
+        sy.ARR => return sy.k(want) == sy.ARR || reaches(sy.to(t), off % max(sy.size(sy.to(t)), 1), want)
+        sy.LIST => return true
+        sy.SLICE => return true
+        sy.ENUM => {
+            for v in sy.fields(sy.sym(t).list) {
+                var at = u16(sy.niche(t) == 0)
+                if off < at { return true }
+                for f in sy.fields(sy.values(v)) {
+                    let q = sy.subst(f.ty, t)
+                    at = sy.fits(at, q)
+                    let size = sy.size(q)
+                    if off >= at && off - at < size && reaches(q, off - at, want) { return true }
+                    at += size
+                }
+            }
+        }
+        _ => {}
+    }
+    return false
+}

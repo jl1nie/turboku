@@ -1,0 +1,159 @@
+// for d d948fdbd
+fn d(x: u8) {
+    if much == 253 {
+        run = mem.n
+        much = 0
+        b(0)
+    }
+    much += 1
+    patch(run, much)
+    b(x)
+    far += 1
+}
+// How much there is of the variable. What is between two parts of it is 0.
+var far: u16
+fn to_even(t: u8) { while sy.fits(far, t) != far { d(0) } }
+// for data d5064c9e
+fn data(ty: u8) {
+    mem.deep()
+    var t = sy.res(ty)
+    let k = sy.k(t)
+    to_even(t)
+    // One by one, as there may be an array among them.
+    if k == sy.TUPLE && lex.eat('(') {
+        let all = t
+        for i in 1..sy.n(t) {
+            data(sy.to(t))
+            lex.comma()
+            t = sy.res(sy.other(t))
+        }
+        data(t)
+        to_even(all)
+        lex.closes()
+        return
+    }
+    if (k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST) && lex.eat('(') {
+        data(t)
+        lex.closes()
+        return
+    }
+    if k == sy.STRUCT {
+        let Some(s) = decl.made() else { spot.bad(why.EXPECTED_A_CONSTANT) }
+        if s != sy.sym(t) { syms.differ(t, s.ty) }
+        lex.left()
+        for f in s.list.follow(sy.behind) {
+            data(sy.subst(f.ty, t))
+            if sy.behind(f) != None { lex.comma() }
+        }
+        to_even(t)
+        lex.closes()
+        return
+    }
+    if k == sy.ARR && lex.eat('[') {
+        if elements(t, 0xffff) != sy.n(t) { spot.bad(why.THE_ARRAY_HAS) }
+        return
+    }
+    if k == sy.LIST && lex.eat('[') {
+        // How many there are comes first, and is known last.
+        let n = sy.n(t)
+        ends()
+        if n > 255 { d(0) }
+        d(0)
+        let at = mem.n - 1
+        to_even(sy.to(t))
+        let i = elements(t, n)
+        patch(at, u8(i))
+        if n > 255 { patch(at - 1, u8(i >> 8)) }
+        zeros((n - i) * sy.size(sy.to(t)))
+        to_even(t)
+        return
+    }
+    value(expr.expr(), t)
+}
+// for text 514a8bf5
+fn text(p: []u8, k: u8, t: u8, its: u8) {
+    if k < sy.PTR || k > sy.SLICE || sy.k(sy.to(t)) != sy.U8 { syms.differ(t, its) }
+    let l = p.len
+    if k == sy.ARR {
+        if l > usize(sy.n(t)) { spot.bad(why.THE_ARRAY_HAS) }
+        for c in p { d(c) }
+        zeros(sy.n(t) - u16(l))
+        return
+    }
+    let i = file.string(p)
+    b(255)
+    n(i)
+    ends()
+    if k == sy.SLICE {
+        if sy.n(t) != 0 && l != 0 { spot.bad(why.THIS_IS_ONLY) }
+        if mem.WORD != 2 { dd(0) }
+        dd(u16(l))
+    }
+}
+// for value 05628c41
+// A value that was read, for a place of type `ty`.
+fn value(v: Shared<fr.Node>, ty: u8) {
+    mem.deep()
+    var e = v
+    var t = ty
+    var k = sy.k(t)
+    if e.op == fr.PAIR && e.a.op == fr.STR {
+        // A text for a slice in a struct.
+        if k != sy.ARR && k != sy.PTR { k = sy.SLICE }
+        e = e.a
+    }
+    if e.op == fr.MAKE && sy.niche(t) != 0 {
+        // A pointer, or none; that of a text is one here.
+        if let Some(a) = fr.as_call(e).args && a.a.op == fr.PAIR && a.a.a.op == fr.STR { a.a = a.a.a }
+        ops.fit(e, t)
+        let Some(a) = fr.as_call(e).args else {
+            zeros(u16(mem.WORD))
+            return
+        }
+        e = a.a
+        t = sy.res(e.ty)
+        k = sy.k(t)
+    }
+    if e.op == fr.ADDR && sy.k(e.ty) == sy.FUN {
+        make.same(e, t)
+        let f = syms.number(fr.as_sym(e.a.a))
+        b(254)
+        w(f)
+        halves(mem.bytes(2), 0, f)
+        leads += 1
+        ends()
+        return
+    }
+    if e.op == fr.STR {
+        text(fr.as_text(e).text, k, t, e.ty)
+        return
+    }
+    let c = ops.fit(e, t)
+    if c.op != fr.CONST { spot.bad(why.EXPECTED_A_CONSTANT) }
+    make.settle(c)
+    if sy.size(t) == 4 {
+        dd(fr.high(c))
+    }
+    if sy.size(t) >= 2 { dd(c.val) } else { d(u8(c.val)) }
+}
+// for variable d5641ee0
+pub fn variable(s: Shared<sy.Sym>) {
+    let from = file.here()
+    // Before a token is read: a text lies in what is free.
+    let mine = mem.bytes(5)
+    make.first_value(s)
+    leads = 0
+    far = 0
+    ends()
+    make.strict = true
+    if sy.has_owner(s.ty) { spot.bad(why.EXPECTED_A_CONSTANT) }
+    data(s.ty)
+    make.strict = false
+    lex.over()
+    b(0)
+    raw.known('D', s)
+    file.body()
+    halves(mine, 0, syms.number(s))
+    halves(mine, 2, u16(file.here() - from))
+    mine[4] = leads
+}

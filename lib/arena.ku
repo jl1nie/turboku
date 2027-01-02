@@ -19,8 +19,6 @@ use heap
 // Whether the program has a mark at all: the compiler puts false here if `arena.mark` is nowhere in it.
 // Then nothing below asks for what only marks need.
 const MARKS: bool = true
-// 1 where what has more than one byte lies at even places, else 0.
-const EVEN: usize = sizeof((u8, u16)) - 3
 
 pub own struct Arena {
     low: usize                  // numbers up to here
@@ -44,14 +42,15 @@ pub fn start(a: &mut Arena, n: usize) {
     let p = heap.more(n)
     a.low = p
     a.most = p
-    a.high = if EVEN != 0 { p + n & ~1 } else { p + n }
+    // Where a tuple like this has 4 bytes, what has more than one byte lies at an even place.
+    a.high = if sizeof((u8, u16)) == 4 { p + n & ~1 } else { p + n }
 }
 pub unsafe fn give(a: &mut Arena, room: []mut u8) {
     if room.len == 0 { return }
     let p = (&room[0]) as usize
     a.low = p
     a.most = p
-    a.high = if EVEN != 0 { p + room.len & ~1 } else { p + room.len }
+    a.high = if sizeof((u8, u16)) == 4 { p + room.len & ~1 } else { p + room.len }
 }
 // How many bytes nobody has had yet.
 pub fn left(a: &Arena) -> usize { return a.high - if MARKS { a.most } else { a.low } }
@@ -59,7 +58,7 @@ pub fn left(a: &Arena) -> usize { return a.high - if MARKS { a.most } else { a.l
 // ---- what `new` calls ----
 // In a program without `mark`, and for memory that is used in another way.
 pub fn take(a: &mut Arena, n: usize) -> *u8 {
-    let n = if EVEN != 0 { n + 1 & ~1 } else { n }
+    let n = if sizeof((u8, u16)) == 4 { n + 1 & ~1 } else { n }
     if n > left(a) { full() }
     a.high -= n
     return a.high as *u8
@@ -80,7 +79,7 @@ fn more(a: &mut Arena, k: &mut Kind, n: usize) -> *u8 {
     var p: usize = 0
     if k.end != 0 { p = unsafe { (k.end as *usize).* } }
     var all = if n < 32 { n * 4 } else { n }
-    if EVEN != 0 { all = all + 1 & ~1 }
+    if sizeof((u8, u16)) == 4 { all = all + 1 & ~1 }
     if p == 0 {
         if a.open == 0 { return take(a, n) }
         p = take(a, all + sizeof(usize)) as usize

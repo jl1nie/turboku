@@ -1,0 +1,80 @@
+// for main 9580fe07
+fn main(args: [][]u8) -> u8 {
+    if args.len < 5 {
+        con.write("ku-tree IN TOKENS TREES OUT [FOR ku-borrow...]\n")
+        return 1
+    }
+    // A little less than ku-parse leaves for the stack: what that has ends lower.
+    mem.apart = true
+    mem.start(1344, 150)
+    oops.me = args[0]
+    oops.out = args[4]
+    // Only for the texts of names.
+    let Ok(f) = os.open(args[2], os.READ) else { say.bad("cannot open the tokens") }
+    spot.tokens = Some(f)
+    load.open(args[1])
+    let high = load.word()
+    let at = u32(high) << 16 | u32(load.word())
+    let begin = load.here()
+    load.go(at)
+    all_common()
+    load.go(begin)
+    file.start(args[3])
+    file.word(0)
+    put.spell(spot.name_of(1))
+    oops.caught = true
+    mem.settle()
+    judge.start()
+    catch.keep(&catch.place as *u16)
+    sy.brief = true
+    near = 255
+    loop {
+        sy.deep = 0
+        mem.clear()
+        record()
+        let Some(s) = symbol else { break }
+        match letter {
+            0 => break
+            'S' => {
+                file.byte(letter)
+                far = 0
+                let i = load.num()
+                if i >= file.AHEAD {
+                    far = file.ids - i
+                    file.ids += 1
+                }
+                file.num(i + far)
+                let n = load.num()
+                file.num(n)
+                copied(n)
+            }
+            'D' => {
+                put.heading(letter, s)
+                file.word(sy.size(u8(put.takes)))
+                first()
+            }
+            'G' | 'K' => put.empty(s)
+            'X' => put.outside(s)
+            'N' => {
+                put.heading(letter, s)
+                used = file.ids
+            }
+            _ => {
+                judge.function(s, body)
+                put.function(s, body)
+            }
+        }
+    }
+    load.close()
+    if oops.count != 0 {
+        let _ = os.unlink(args[1])
+        oops.finish()
+    }
+    file.byte(0)
+    file.closes(file.ids, used, 4)
+    put.known(args[1])
+    if args.len > 5 { borrow(args) }
+    con.putn(u16(mem.least))
+    con.write(" bytes were free\n")
+    return 0
+}

@@ -7,7 +7,6 @@
 //
 // Those of the projects that it needs are read too.
 use con
-use mem
 use os
 use str
 use paths
@@ -124,8 +123,7 @@ fn settings() -> []u8 from static {
     }
     line = 0
     if called.len == 0 { bad("the name is missing") }
-    // A program for FUZIX can be one for NetBSD as well, as the files of both have the same names.
-    if !str.eq(target, "fuzix") && !(mem.WORD == 4 && str.eq(target, "netbsd")) { bad("this is not for the target fuzix") }
+    if !str.eq(target, "fuzix") { bad("this is not for the target fuzix") }
     return called
 }
 // Without a project: one folder.

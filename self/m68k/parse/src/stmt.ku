@@ -1,0 +1,159 @@
+// for binding 8061ac01
+fn binding(l: &mut make.List) {
+    var flags: u8 = 0
+    let short = lex.tok == token.VAR
+    lex.next()
+    if short || lex.eat(token.MUT) { flags = fr.VMUT }
+    if lex.eat(token.ELSE) {
+        or_else(l, flags)
+        return
+    }
+    var named: u16 = 0
+    var f = spot.file
+    if lex.tok != '(' {
+        named = lex.id()
+        if lex.eat('.') {
+            f = syms.file_of(named)
+            named = lex.id()
+        }
+    }
+    if lex.eat('(') {
+        if named != 0 && (f == sy.NOWHERE || !take.is_struct(syms.find(f, named))) {
+            // A variant.
+            while !lex.eat('=') { lex.next() }
+            take.with_variants(expr.expr())
+            lex.want(token.ELSE)
+        } else { taken_apart(l, named, f, flags) }
+        return
+    }
+    if f != spot.file { lex.left() }
+    var t = sy.VOID
+    if lex.eat(':') {
+        t = decl.ty()
+        sy.size(t)
+    }
+    var value: Option<Shared<fr.Node>> = None
+    if flags & fr.VMUT == 0 && lex.tok != '=' { lex.want('=') }
+    if lex.eat('=') {
+        if t != sy.VOID { value = Some(expr.given(t)) } else {
+            if ops.is_closure() { spot.bad(why.A_CLOSURE_NEEDS) }
+            let e = make.written(expr.expr())
+            make.firm(e)
+            if named == token.NONE && fr.is_place(e) && sy.has_owner(e.ty) { spot.bad(why.LET_GOES) }
+            value = Some(make.leads_to(e))
+            t = sy.plain(e.ty)
+            if t == sy.VOID { spot.bad(why.THIS_GIVES_NOTHING) }
+        }
+    }
+    if named != 0 && value == None && kinds.points(t) { spot.wrong(why.HOLDS_POINTERS, named) }
+    let old = fr.fun.vars
+    let v = fr.local(make.declare(t, named, flags))
+    if let Some(e) = value {
+        make.starts(l, v, e)
+        // Nobody has the value.
+        if named == token.NONE { make.stay(l, old) }
+        if e.op == fr.CONST && flags & fr.VMUT == 0 && sy.k(t) == sy.PTR && fr.high(e) == 0 {
+            fr.as_var(v).lo = 3
+            fr.as_var(v).hi = e.val
+        }
+    } else {
+        make.add(l, without(v, t))
+    }
+}
+// for taken_apart 0a496979
+// A struct or a tuple, from behind the '(' on.
+fn taken_apart(l: &mut make.List, name: u16, f: u8, flags: u8) {
+    mem.deep()
+    var of: Option<Shared<sy.Sym>> = None
+    if name != 0 { of = syms.find(f, name) }
+    var names: [16]u16
+    let k = names_of(&mut names)
+    let e = expr.expr()
+    let t = make.typed(e)
+    var rest = t
+    var fields: Option<Shared<sy.Field>> = None
+    if let Some(s) = of {
+        if sy.n(t) != syms.number(s) { syms.differ(s.ty, t) }
+        make.inside(s)
+        fields = s.list
+    } else if sy.k(t) != sy.TUPLE || sy.n(t) != u16(k) { spot.bad(why.THAT_IS_NOT) }
+    let p = make.place_once(e, l)
+    let place = fr.is_place(e)
+    if let Some(s) = of && s.flags & sy.OWN != 0 { make.leaves(p, place) }
+    var off: u16 = 0
+    for i in 0..k {
+        var q = rest
+        if of != None {
+            let Some(at) = fields else { spot.bad(why.MORE_NAMES_THAN) }
+            q = sy.subst(at.ty, t)
+            fields = sy.behind(at)
+        } else if i + 1 != k {
+            q = sy.to(q)
+            rest = sy.res(sy.other(rest))
+        }
+        q = make.found_in(e, q)
+        off = sy.fits(off, q)
+        let n = names[i] & 0x7fff
+        if n != token.NONE {
+            make.bind(l, fr.local(make.declare(q, n, flags | u8(names[i] >> 15))), make.part(p, off, q))
+            if sy.moves(q) { make.leaves(p, place) }
+        } else if sy.has_owner(q) { spot.bad(why.HAS_NO_NAME) }
+        off += sy.size(q)
+    }
+    if fields != None { spot.bad(why.A_NAME_IS) }
+    make.apart(l, p)
+}
+// for a_value 21569010
+// An assignment, or something that is called.
+fn a_value(l: &mut make.List, want: u8, alone: bool) {
+    if want != sy.VOID && ops.is_closure() {
+        give(l, expr.given(want))
+        return
+    }
+    let before = make.acts
+    var e = expr.expr()
+    let op = lex.tok
+    // With a '=' behind it?
+    let i = token.sign(op - 128)
+    if op == '=' || i >= 8 && i < 18 {
+        lex.next()
+        make.writable(e)
+        if op == '=' {
+            make.sets(l, e, expr.given(e.ty))
+        } else {
+            // The value first, then the place and what it holds.
+            var x = expr.expr()
+            if make.acts != before { x = make.once(x, l) }
+            e = make.place_once(e, l)
+            make.sets(l, e, ops.fit(ops.binary(fr.LAND + i, make.part(e, 0, e.ty), x), e.ty))
+        }
+    } else {
+        let acts = e.op == fr.CALL || e.op == fr.CALLV || e.op == fr.DO
+        let lost = take.is_result(sy.res(e.ty))
+        // What & and a part of an array are only gets its type where it goes.
+        if want != sy.VOID && (e.ty != sy.VOID || e.op == fr.PLACES) {
+            let line = spot.line
+            lex.lines()
+            let here = spot.line
+            // What is wrong with it is said where it stands.
+            spot.line = line
+            if alone || lex.tok == '}' {
+                give(l, ops.fit(e, want))
+                spot.line = here
+                return
+            }
+            if acts && !lost { spot.line = here }
+        }
+        if !acts { spot.bad(why.THIS_EXPRESSION_HAS) }
+        if lost { spot.bad(why.THIS_MAY_HAVE) }
+        if e.op == fr.DO && fr.as_do(e).b.op == fr.CONST { make.join(l, fr.as_do(e).first) } else { make.add(l, make.does(fr.EXPR, e)) }
+        if e.op == fr.CALL && fr.as_call(e).what.flags & sy.NEVER != 0 { make.add(l, make.plain(fr.NEVER)) }
+        // The end of its line is behind it already.
+        if want != sy.VOID && e.ty != sy.VOID {
+            if !(op == token.NL || op == ';') { lex.stmt_end() }
+        } else { lex.stmt_end() }
+        if e.ty != sy.VOID && op == token.NL && !alone { lex.starts_new() }
+        return
+    }
+    lex.stmt_end()
+}

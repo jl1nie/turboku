@@ -1,0 +1,4 @@
+// for place 39726f84
+// The way back from a function at any depth to a place that was kept.
+// The address, the stack and what a call keeps: 4 words, or 13 of 4 bytes.
+pub var place: [4 + (sizeof(usize) - 2) * 11]u16

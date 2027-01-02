@@ -1,0 +1,4 @@
+// for SIZE 33240add
+const SIZE: u8 = u8(mem.WORD) * 2 + 6             // of a Name
+// for LEN 1f0b6fec
+const LEN: u8 = u8(mem.WORD) * 2 + 3               // where `len` is in it

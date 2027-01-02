@@ -1,0 +1,27 @@
+// for length d6a66faf
+// How many values it has.
+fn length(s: Shared<Cur>, l: &mut make.List) -> Shared<fr.Node> {
+    var n = s.b
+    if s.kind == BETWEEN {
+        // The turns are 1 and those behind the first one, so that nothing is above a u16.
+        let k = below(s.a, s.b)
+        if k != 0 {
+            n = make.word(0)
+            if k == 2 {
+                n.val = (s.b.val - s.a.val - 1) / s.by + 1
+                if n.val == 0 { spot.bad(why.THIS_NUMBER_DOES) }
+            }
+        } else {
+            n = make.kept(make.word(0), l)
+            var d = make.taken_as(sy.USIZE, make.node(fr.SUB, s.a.ty, kinds.again(s.b), kinds.again(s.a)))
+            if sy.k(s.a.ty) == sy.I8 { d = make.node(fr.AND, sy.USIZE, d, make.word(255)) }
+            if mem.WORD != 2 && sy.k(s.a.ty) == sy.I16 { d = make.node(fr.AND, sy.USIZE, d, make.word(0xffff)) }
+            // One more than there are steps before the last one: this fits.
+            if s.by != 1 { d = ops.binary(fr.ADD, ops.binary(fr.DIV, ops.binary(fr.SUB, d, make.word(1)), make.word(s.by)), make.word(1)) }
+            make.add(l, make.when(make.compare(fr.LT, kinds.again(s.a), kinds.again(s.b)), make.set(n, d)))
+        }
+        return n
+    }
+    if s.by == 1 { return n }
+    return make.once(ops.binary(fr.DIV, ops.binary(fr.ADD, kinds.again(n), make.word(s.by - 1)), make.word(s.by)), l)
+}

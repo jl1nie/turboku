@@ -1,0 +1,225 @@
+// for values a1c70ce5
+// `short`: the last one may be missing, and is 0 then.
+fn values(l: Option<Shared<sy.Field>>, of: u8, short: bool) -> Option<Shared<fr.Item>> {
+    var r = make.Items(None, None)
+    var rest = l
+    if rest != None || lex.tok == '(' {
+        lex.left()
+        while let Some(f) = rest {
+            if lex.tok == ')' { spot.bad(why.A_VALUE_IS) }
+            make.item(&mut r, given(sy.subst(f.ty, of)))
+            rest = sy.behind(f)
+            if short && rest != None && lex.tok == ')' {
+                make.item(&mut r, fr.constant(sy.U16, 0))
+                break
+            }
+            if rest != None { lex.comma() }
+        }
+        lex.closes()
+    }
+    return r.head
+}
+// for build 94f0ad29
+fn build(s: Shared<sy.Sym>, n: u16) -> Shared<fr.Node> {
+    let node = makes(s)
+    let v = ops.variant(s, n)
+    let t = ops.opened(s)
+    let a = values(sy.values(v), t, false)
+    if node { room = sy.of_node(sy.values(v), t, 1) } else if a == None && sy.k(t) == sy.ENUM && s.val == 0 && sy.size(t) == 1 { return fr.constant(t, u16(v.ty)) }
+    return make.made(t, a, u16(v.ty) + 1)
+}
+// for parameter a1b7e89b
+// Its name comes, with `mut` in front if it changes.
+pub fn parameter(ty: u8) {
+    var t = ty
+    let how = sy.lent(t)
+    sy.seen(if how != 0 { sy.to(t) } else { t })
+    var flags = fr.VPARAM
+    let change = lex.eat(token.MUT)
+    if change { flags |= fr.VMUT }
+    let w = sy.width(t)
+    if how != 0 {
+        flags |= fr.VLENT
+        if how == sy.READ { flags |= fr.VREAD }
+    } else if w == 0 || w == 3 && mem.WORD == 2 {
+        // For the next stage: 1 when it is given.
+        t = sy.make(sy.PTR, t, 0, 1)
+        flags = fr.VLENT | fr.VPARAM
+        if !change { flags |= fr.VREAD }
+    }
+    let v = make.declare(t, lex.id(), flags)
+    // A large one that comes by value.
+    if how == 0 { v.lo = 1 }
+}
+// for symbol 33fa1925
+fn symbol(s: Shared<sy.Sym>) -> Shared<fr.Node> {
+    make.ready(s)
+    match s.what & sy.KIND {
+        sy.CONST => {
+            if s.flags & sy.USED != 0 { spot.bad(why.IN_A_CIRCLE) }
+            let n = fr.number(u8(s.flags & sy.MUT != 0), s.pos)
+            if s.flags & sy.LONG != 0 {
+                n.val = sy.word(s.pos + 2)
+                fr.as_num(n).high = usize(sy.word(s.pos))
+            }
+            if s.ty != sy.VOID { n.ty = s.ty }
+            return n
+        }
+        sy.GLOBAL => {
+            sy.use_(s)
+            return fr.one(fr.GLOB, s.ty, kinds.of_sym(s))
+        }
+        sy.FN => {
+            if lex.tok == '(' { return call(s) }
+            sy.use_(s)
+            return ops.function(s, sy.make(sy.FUN, s.ty, decl.args_of(sy.params(s)), 0))
+        }
+        _ => {}
+    }
+    if sy.k(s.ty) == sy.ENUM {
+        lex.want('.')
+        return build(s, lex.id())
+    }
+    if sy.k(s.ty) == sy.STRUCT {
+        make.inside(s)
+        let node = makes(s)
+        let t = ops.opened(s)
+        // An Error may have a number behind its text.
+        let a = values(s.list, t, sy.is_in(s, 0) && sy.name(s) == token.ERROR)
+        if node { room = sy.of_node(s.list, t, 0) }
+        return make.made(t, a, 0)
+    }
+    if s.ty == sy.BOOL { spot.bad(why.TO_GET_A) }
+    lex.left()
+    let n = expr()
+    lex.closes()
+    return ops.cast(n, s.ty)
+}
+// for shown 1ae43651
+// The call for a SHOW, now that all types are known.
+pub fn shown(e: Shared<fr.Node>) -> Shared<fr.Node> {
+    let into = e.val & fr.FORMAT != 0
+    var how = u8(e.val >> 8) & 127
+    let wide = e.val & 255
+    let plain = !into && wide == 0
+    var x = e.a
+    let k = sy.sure(x.ty)
+    // What is called with it, and with which number.
+    var f: u16 = 0
+    if k < sy.U8 || k > sy.I32 {
+        if how & 9 != 0 { spot.bad(why.X_AND_C) }
+        if k == sy.BOOL { f = token.FMT << 8 | token.YES } else {
+            if k != sy.PTR && k != sy.SLICE || sy.k(sy.to(x.ty)) != sy.U8 { spot.bad(why.CANNOT_BE_WRITTEN) }
+            if k == sy.PTR { f = token.TEXTS << 8 | token.FROM }
+        }
+        if f != 0 { x = ops.calls_with(f, x, None) }
+        f = 0
+        if wide != 0 { f = token.FMT << 8 | token.FILL }
+        how = 0
+    } else {
+        let sign = kinds.signed(x.ty)
+        let long = sy.long(x.ty)
+        var t = sy.U16
+        if how & 8 != 0 {
+            f = if plain { token.CON << 8 | token.PUTC } else { token.FMT << 8 | token.SINGLE }
+            t = sy.U8
+            how = 0
+        } else if plain && how == 0 && !sign && !long { f = token.CON << 8 | token.PUTN } else {
+            if sign && how & 1 == 0 { how |= 4 }
+            // In hex a negative byte has two digits.
+            if k == sy.I8 && how & 1 != 0 { x = ops.cast(x, sy.U8) }
+            f = token.FMT << 8 | token.DIGITS
+            if long {
+                f = token.FMT << 8 | token.WIDE
+                t = sy.U32
+            }
+        }
+        x = ops.cast(x, t)
+        if f >> 8 == token.CON { return ops.calls_with(f, x, None) }
+    }
+    if f != 0 { x = ops.calls_with(f, x, Some(fr.constant(sy.U16, u16(how) << 8 | wide))) }
+    if into { return x }
+    return ops.calls_with(token.CON << 8 | token.WRITE, x, None)
+}
+// for primary 38922e0a
+fn primary() -> Shared<fr.Node> {
+    let t = lex.tok
+    match t {
+        token.NUM | token.TRUE | token.FALSE => {}
+        token.NULL => spot.bad(why.THERE_IS_NO_NULL)
+        token.STR => return ops.quoted()
+        token.BARE => return bare(kinds.unknown(sy.ANY), false)
+        token.PRINT | token.FORMAT => return make.printed(t == token.FORMAT)
+        token.SIZEOF => {
+            lex.next()
+            lex.left()
+            let r = fr.number(0, sy.size(make.whole(decl.ty())))
+            lex.right()
+            return r
+        }
+        '(' => {
+            lex.next()
+            var r = expr()
+            if lex.tok == ',' {
+                var l = make.Items(None, None)
+                let t = decl.several(r, &mut l)
+                return make.made(t, l.head, 0)
+            }
+            if lex.eat(token.DOTS) { r = make.node(fr.RANGE, sy.VOID, r, expr()) }
+            lex.right()
+            return r
+        }
+        token.NAME => return name(lex.id())
+        _ => {
+            if is_value(t) { return make.value(kinds.unknown(sy.ANY)) }
+            spot.bad(why.EXPECTED_AN_EXPRESSION)
+        }
+    }
+    let r = fr.number(0, lex.num)
+    fr.as_num(r).high = usize(lex.high)
+    if t == token.NUM { r.ty = lex.kind } else {
+        make.cut(r, sy.BOOL)
+        r.val = u16(t == token.TRUE)
+    }
+    lex.next()
+    return r
+}
+// for member f61145ba
+fn member(x: Shared<fr.Node>, n: u16) -> Shared<fr.Node> {
+    var a = make.there(x)
+    if n == token.LEN {
+        if a.op == fr.PAIR && a.a.op == fr.STR { return fr.number(0, fr.as_two(a).b.val) }
+        // How long an array is stands in its type: nothing is read.
+        if make.kind(a) != sy.PTR || sy.k(sy.to(a.ty)) != sy.ARR { a = make.behind_it(a) } else { a = make.deref(a) }
+        let t = make.typed(a)
+        match sy.k(t) {
+            sy.ARR => return fr.number(0, sy.n(t))
+            sy.SLICE => return ops.piece(a, u16(mem.WORD), sy.USIZE)
+            sy.LIST => return make.taken_as(sy.USIZE, ops.count(make.placed(a)))
+            _ => {}
+        }
+    }
+    a = make.behind_it(a)
+    let t = make.typed(a)
+    let k = sy.k(t)
+    if k == sy.LIST { return make.asked(a, n) }
+    let node = k == sy.ENUM && sy.is_node(t)
+    if k != sy.STRUCT && !node { spot.wrong(why.IS_ASKED_OF, n) }
+    let s = sy.sym(t)
+    make.inside(s)
+    var rest = s.list
+    var off: u16 = 0
+    if node && let Some(v) = rest {
+        rest = sy.values(v)
+        off = 1
+    }
+    for f in rest.follow(sy.behind) {
+        if node && f.step & sy.COMMON == 0 { break }
+        let e = sy.subst(f.ty, t)
+        off = sy.fits(off, e)
+        if f.name == n { return ops.piece(a, off, e) }
+        off += sy.size(e)
+    }
+    if node { spot.wrong(why.NOT_EVERY_ONE, n) }
+    spot.wrong(why.IS_NOT_IN_THAT_STRUCT, n)
+}

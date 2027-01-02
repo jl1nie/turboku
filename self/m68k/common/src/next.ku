@@ -1,0 +1,26 @@
+// for go 3a017039
+// What was in memory is no longer needed: there go the addresses of what the next one gets, a 0, and the texts.
+pub fn go(args: [][]u8, k: usize) -> ! {
+    let rest = args[k + 1..]
+    let list = mem.at(mem.begin()) as *usize
+    unsafe { texts = &mut mem.at(mem.begin())[(rest.len + 1) * mem.WORD..1200] }
+    // The first name is in the folder of this program, and up to the next `--` they may be short.
+    var before = up_to(args[0], '/')
+    var mine = true
+    for (i, a) in rest.enumerate() {
+        unsafe { list[i] = (&texts[used]) as usize }
+        mine = mine && !str.eq(a, "--")
+        if mine && a.len != 0 && a[0] == '*' {
+            put(before)
+            if i == 0 { put("ku-") }
+            put(a[1..])
+        } else { put(a) }
+        put("\0")
+        before = up_to(args[1], '.')
+        if before.len != 0 { before = before[..before.len - 1] }
+    }
+    unsafe { list[rest.len] = 0 }
+    let _ = unsafe { os.sys(os.SYS_EXECVE, list[0], list as usize, (&list[rest.len]) as usize) }
+    say.where = ""
+    say.bad("cannot start the next stage")
+}

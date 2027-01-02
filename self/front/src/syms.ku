@@ -12,7 +12,7 @@ use sy
 // How large one is: a global, a function or a constant, and a type.
 const SMALL: u16 = 4
 const SIZE: u16 = 6
-const LARGE: u16 = 7 + u16(mem.WORD) * 3 + u16(mem.PAD)
+const LARGE: u16 = 13
 // One that no name leads to, for a closure.
 pub fn unnamed(id: u16) -> Shared<sy.Sym> {
     let s = sy.of(u16(mem.take(usize(SIZE)) as usize))
@@ -27,7 +27,7 @@ fn room(s: Shared<sy.Sym>) -> u16 {
     let k = s.what & sy.KIND
     if k == sy.GLOBAL { return SMALL }
     if k != sy.TYPE { return SIZE }
-    if s.flags & (sy.OWN | sy.NODE) == 0 { return LARGE - u16(mem.WORD) }
+    if s.flags & (sy.OWN | sy.NODE) == 0 { return LARGE - 2 }
     return LARGE
 }
 // Each has a number, which types and the next stage know it by.
@@ -192,8 +192,8 @@ pub fn start() {
     // For numbers and conditions in trees; never bound.
     sy.fresh(sy.INT, 0, 0, 0)
     sy.fresh(sy.COND, 0, 0, 0)
-    // It is as wide as an address.
-    sy.fresh(sy.WORD, 0, 0, 1)
+    // Here it is as wide as a u16.
+    sy.fresh(sy.U16, 0, 0, 1)
     spot.all.first = end()
     spot.all.most = 0
     unsafe { spot.all.files[0].syms = spot.all.first }

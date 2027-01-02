@@ -1,0 +1,60 @@
+// for nothing 724683d5
+// Lists in a new variable start with nothing in them. Of arrays, and what has some, nobody looks
+// whether something was put there before it is read. So that it is a value of its type all the
+// same, slices, enums and bools start as in a global: empty, the first variant, false.
+fn nothing(n: Shared<fr.Node>) {
+    mem.deep()
+    let t = sy.res(n.ty)
+    let k = sy.k(t)
+    if sy.niche(t) != 0 {
+        let c = fr.as_call(fr.bare(fr.MAKE, t))
+        c.args = None
+        let none = kinds.of_call(c)
+        none.val = 1
+        add(gets(fr.SET, n, none))
+        return
+    }
+    match k {
+        sy.LIST => {
+            if n.op == fr.LOCAL { fr.as_var(n.a).flags |= fr.VADDR }
+            zero(n, if sy.n(t) > 255 { if mem.WORD == 2 { sy.USIZE } else { sy.U16 } } else { sy.U8 })
+        }
+        sy.BOOL => zero(n, 0)
+        sy.SLICE => zero(part(n, u16(mem.WORD), sy.USIZE), 0)
+        sy.ENUM => zero(n, sy.U8)
+        sy.TUPLE => {
+            if mem.WORD == 2 {
+                let first = sy.to(t)
+                nothing(part(n, 0, first))
+                nothing(part(n, sy.size(first), sy.other(t)))
+                return
+            }
+            var rest = t
+            var off: u16 = 0
+            for i in 1..sy.n(t) {
+                let q = sy.to(rest)
+                off = sy.fits(off, q)
+                nothing(part(n, off, q))
+                off += sy.size(q)
+                rest = sy.res(sy.other(rest))
+            }
+            nothing(part(n, sy.fits(off, rest), rest))
+        }
+        sy.ARR => elements(n, t)
+        _ => {}
+    }
+    if k == sy.STRUCT || k == sy.ENUM {
+        var rest = sy.sym(t).list
+        var off: u16 = 0
+        if k == sy.ENUM {
+            off = 1
+            if let Some(v) = rest { rest = sy.values(v) }
+        }
+        for f in rest.follow(sy.behind) {
+            let q = sy.subst(f.ty, t)
+            off = sy.fits(off, q)
+            nothing(part(n, off, q))
+            off += sy.size(q)
+        }
+    }
+}

@@ -10,12 +10,12 @@ pub fn known(id: u16, n: u16) -> Shared<fr.Known> {
 }
 pub fn ends(n: usize) -> []mut fr.Span from static { return unsafe { &mut (mem.take(n * sizeof(fr.Span)) as *fr.Span)[0..n] } }
 // The variables of a function by their numbers.
-pub fn vars(n: u16) -> []mut Shared<fr.Var> from static { return unsafe { &mut (mem.take(usize(n) * mem.WORD) as *Shared<fr.Var>)[0..n] } }
+pub fn vars(n: u16) -> []mut Shared<fr.Var> from static { return unsafe { &mut (mem.take(usize(n) * 2) as *Shared<fr.Var>)[0..n] } }
 // One that `moves` looks after: how it is written, whose it is, and its name.
 pub struct Kept { place: Shared<fr.Node>, of: Shared<fr.Fun>, name: []u8, how: u8 } new unsafe lend.take
 // By their numbers, below 256. Most functions have only a few: memory is taken for 16 at a time, until
 // `moves` is done with the function.
-const EACH: u16 = u16(mem.WORD) * 4 + 1 + u16(mem.PAD)
+const EACH: u16 = 9
 var blocks: [16]u16
 pub var bytes: usize            // how many that is
 fn block(v: u16) {
@@ -29,7 +29,7 @@ pub fn starts() {
     block(0)
 }
 pub fn kept(v: u16) -> Shared<Kept> {
-    let p = usize(blocks[v >> 4] + (v & 15) * EACH) + mem.BASE
+    let p = blocks[v >> 4] + (v & 15) * EACH
     return unsafe { ((&p) as *Shared<Kept>).* }
 }
 pub fn keep(v: u16, place: Shared<fr.Node>, of_: Shared<fr.Fun>, how: u8) -> Shared<Kept> {
@@ -112,7 +112,7 @@ pub fn go(s: Ways) {
     let Ways(w) = s
     way_ = w
 }
-fn all(w: Shared<Way>) -> *u8 { return (&w.next) as *u8 + mem.WORD * 2 + 2 }
+fn all(w: Shared<Way>) -> *u8 { return (&w.next) as *u8 + 6 }
 pub fn of(w: Shared<Way>, v: u16) -> u8 { return unsafe { (all(w)[v >> 2] >> ((u8(v) & 3) * 2)) & 3 } }
 pub fn set(w: Shared<Way>, v: u16, x: u8) {
     let p = all(w) + (v >> 2)

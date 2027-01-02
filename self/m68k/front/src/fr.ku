@@ -1,0 +1,30 @@
+// for Const 791933ec
+// how: 1 below zero, 2 the end of a range, 3 any type may cut it; high: the word above, as long as an
+// address, because `val` has to lie where a Node has it.
+pub struct Const { op: u8, ty: u8, high: usize, val: u16, how: u8 } new unsafe mem.take
+// for bare 31f7b9d0
+pub fn bare(op: u8, ty: u8) -> Shared<Node> {
+    let size = bytes(op)
+    let p = mem.take(size)
+    let n = made(p as usize)
+    sy.seen(ty)
+    n.op = op
+    n.ty = ty
+    as_st(n).next = None
+    n.val = 0
+    // What is behind these.
+    for i in (4 + mem.WORD..size).rev() { unsafe { p[i] = 0 } }
+    return n
+}
+const TWO: usize = 2 + mem.WORD * 2
+// for bytes 628add71
+pub fn bytes(op: u8) -> usize {
+    if op < ELEM { return TWO + usize(op == CONST) }
+    if op == ELEM { return TWO + 4 }
+    if op >= IF && op <= UNTIL { return TWO + mem.WORD * 2 + usize(op == LOOP) }
+    if op == INIT || op == APART { return TWO + mem.WORD + 1 }
+    if op == CHAIN { return TWO + mem.WORD * 9 + 3 + mem.PAD }
+    return TWO + usize(op == SET || op == MATCH) * mem.WORD
+}
+// for high ea53a56f
+pub fn high(n: Shared<Node>) -> u16 { return u16(unsafe { ((&n) as *Shared<Const>).*.high }) }

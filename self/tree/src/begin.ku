@@ -56,28 +56,15 @@ fn nothing(n: Shared<fr.Node>) {
     match k {
         sy.LIST => {
             if n.op == fr.LOCAL { fr.as_var(n.a).flags |= fr.VADDR }
-            zero(n, if sy.n(t) > 255 { if mem.WORD == 2 { sy.USIZE } else { sy.U16 } } else { sy.U8 })
+            zero(n, if sy.n(t) > 255 { sy.USIZE } else { sy.U8 })
         }
         sy.BOOL => zero(n, 0)
-        sy.SLICE => zero(part(n, u16(mem.WORD), sy.USIZE), 0)
+        sy.SLICE => zero(part(n, 2, sy.USIZE), 0)
         sy.ENUM => zero(n, sy.U8)
         sy.TUPLE => {
-            if mem.WORD == 2 {
-                let first = sy.to(t)
-                nothing(part(n, 0, first))
-                nothing(part(n, sy.size(first), sy.other(t)))
-                return
-            }
-            var rest = t
-            var off: u16 = 0
-            for i in 1..sy.n(t) {
-                let q = sy.to(rest)
-                off = sy.fits(off, q)
-                nothing(part(n, off, q))
-                off += sy.size(q)
-                rest = sy.res(sy.other(rest))
-            }
-            nothing(part(n, sy.fits(off, rest), rest))
+            let first = sy.to(t)
+            nothing(part(n, 0, first))
+            nothing(part(n, sy.size(first), sy.other(t)))
         }
         sy.ARR => elements(n, t)
         _ => {}
@@ -91,7 +78,6 @@ fn nothing(n: Shared<fr.Node>) {
         }
         for f in rest.follow(sy.behind) {
             let q = sy.subst(f.ty, t)
-            off = sy.fits(off, q)
             nothing(part(n, off, q))
             off += sy.size(q)
         }

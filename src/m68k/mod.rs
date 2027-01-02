@@ -4,6 +4,7 @@ pub mod asm;
 pub mod build;
 pub mod code;
 pub mod elf;
+pub mod own;
 pub mod parts;
 pub mod run;
 pub mod text;

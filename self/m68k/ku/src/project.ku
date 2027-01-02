@@ -1,0 +1,32 @@
+use mem
+// for settings be50ada5
+// Reads one of these files and gives its name.
+fn settings() -> []u8 from static {
+    var called: []u8 = ""
+    var target: []u8 = "multicomp"
+    var deps = false
+    loop {
+        blanks()
+        if peek() == '[' {
+            at += 1
+            if !str.eq(word(), "deps") || peek() != ']' { bad("only [deps] is known here") }
+            at += 1
+            deps = true
+        } else if letter(peek()) {
+            let k = word()
+            let v = value()
+            if deps { add(paths.join(here, v), k) } else if str.eq(k, "name") { called = v } else if str.eq(k, "target") { target = v } else { bad("there are name, target and [deps]") }
+        }
+        blanks()
+        if peek() == '#' { while peek() != '\n' { at += 1 } }
+        if peek() != '\n' { bad("expected the end of the line") }
+        if at == size { break }
+        at += 1
+        line += 1
+    }
+    line = 0
+    if called.len == 0 { bad("the name is missing") }
+    // A program for FUZIX can be one for NetBSD as well, as the files of both have the same names.
+    if !str.eq(target, "fuzix") && !(mem.WORD == 4 && str.eq(target, "netbsd")) { bad("this is not for the target fuzix") }
+    return called
+}

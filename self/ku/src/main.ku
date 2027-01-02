@@ -18,9 +18,6 @@
 // there, so that nothing else is needed. With -k it is only the program, as FUZIX has it. FOLDER
 // has kur there, and has it nowhere else: that is how this program knows.
 //
-// On a machine with longer addresses, which is NetBSD on a 68030 or 68040, other stages make its programs.
-// There is enough memory for all of a program, so nothing is made ahead: -l and -S are only for FUZIX.
-//
 // -l makes these files ready ahead: FOLDER/heads has what a program sees of them, FOLDER/code
 // what they do, and FOLDER/facts what ku-borrow has to know of that. -O0 takes these when they
 // are there; -O1 and -O2 put small functions into others and so need the sources. When a file
@@ -106,10 +103,6 @@ fn stages(out: []u8, name: []u8, inside: []u8, lib: []u8) {
         add("-a")
         add(paths.two(home, "/facts"))
     }
-    if mem.WORD == 4 {
-        for_netbsd()
-        return
-    }
     three("*lower", "*.k", "*.k1")
     if free { add("-R") }
     if listed { add("-S") }
@@ -143,14 +136,6 @@ fn stages(out: []u8, name: []u8, inside: []u8, lib: []u8) {
         add(kur)
     }
     if made { add(paths.two(home, "/code")) }
-}
-// From the trees to a program for NetBSD.
-fn for_netbsd() {
-    three("*code", "*.k", "*.k1")
-    if free { add("-R") }
-    three("*elf", if check { "-" } else { "*.k1" }, "*")
-    add(paths.two(home, "/parts"))
-    add("-")
 }
 // The library: its headings, all stages over all of it, and its code.
 fn library(lib: []u8) -> u8 {
@@ -249,7 +234,6 @@ fn main(args: [][]u8) -> u8 {
         } else { file = args[i - 1] }
     }
     let lib = paths.two(home, "/lib")
-    if mem.WORD == 4 && (ahead || listed) { help() }
     if ahead { return library(lib) }
     return program(lib)
 }

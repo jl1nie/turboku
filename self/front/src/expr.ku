@@ -33,7 +33,7 @@ fn values(l: Option<Shared<sy.Field>>, of: u8, short: bool) -> Option<Shared<fr.
             make.item(&mut r, given(sy.subst(f.ty, of)))
             rest = sy.behind(f)
             if short && rest != None && lex.tok == ')' {
-                make.item(&mut r, fr.constant(sy.U16, 0))
+                make.item(&mut r, make.word(0))
                 break
             }
             if rest != None { lex.comma() }
@@ -115,7 +115,7 @@ fn build(s: Shared<sy.Sym>, n: u16) -> Shared<fr.Node> {
     let v = ops.variant(s, n)
     let t = ops.opened(s)
     let a = values(sy.values(v), t, false)
-    if node { room = sy.of_node(sy.values(v), t, 1) } else if a == None && sy.k(t) == sy.ENUM && s.val == 0 && sy.size(t) == 1 { return fr.constant(t, u16(v.ty)) }
+    if node { room = sy.sum(sy.values(v), t) + 1 } else if a == None && sy.k(t) == sy.ENUM && s.val == 0 && sy.size(t) == 1 { return fr.constant(t, u16(v.ty)) }
     return make.made(t, a, u16(v.ty) + 1)
 }
 // A variable by its name. That of an outer function is reached by way of what it left.
@@ -209,7 +209,7 @@ pub fn parameter(ty: u8) {
     if how != 0 {
         flags |= fr.VLENT
         if how == sy.READ { flags |= fr.VREAD }
-    } else if w == 0 || w == 3 && mem.WORD == 2 {
+    } else if w == 0 || w == 3 {
         // For the next stage: 1 when it is given.
         t = sy.make(sy.PTR, t, 0, 1)
         flags = fr.VLENT | fr.VPARAM
@@ -336,7 +336,7 @@ fn symbol(s: Shared<sy.Sym>) -> Shared<fr.Node> {
             let n = fr.number(u8(s.flags & sy.MUT != 0), s.pos)
             if s.flags & sy.LONG != 0 {
                 n.val = sy.word(s.pos + 2)
-                fr.as_num(n).high = usize(sy.word(s.pos))
+                fr.as_num(n).high = sy.word(s.pos)
             }
             if s.ty != sy.VOID { n.ty = s.ty }
             return n
@@ -362,7 +362,7 @@ fn symbol(s: Shared<sy.Sym>) -> Shared<fr.Node> {
         let t = ops.opened(s)
         // An Error may have a number behind its text.
         let a = values(s.list, t, sy.is_in(s, 0) && sy.name(s) == token.ERROR)
-        if node { room = sy.of_node(s.list, t, 0) }
+        if node { room = sy.sum(s.list, t) }
         return make.made(t, a, 0)
     }
     if s.ty == sy.BOOL { spot.bad(why.TO_GET_A) }
@@ -550,7 +550,7 @@ pub fn shown(e: Shared<fr.Node>) -> Shared<fr.Node> {
         x = ops.cast(x, t)
         if f >> 8 == token.CON { return ops.calls_with(f, x, None) }
     }
-    if f != 0 { x = ops.calls_with(f, x, Some(fr.constant(sy.U16, u16(how) << 8 | wide))) }
+    if f != 0 { x = ops.calls_with(f, x, Some(make.word(u16(how) << 8 | wide))) }
     if into { return x }
     return ops.calls_with(token.CON << 8 | token.WRITE, x, None)
 }
@@ -588,7 +588,7 @@ fn primary() -> Shared<fr.Node> {
         }
     }
     let r = fr.number(0, lex.num)
-    fr.as_num(r).high = usize(lex.high)
+    fr.as_num(r).high = lex.high
     if t == token.NUM { r.ty = lex.kind } else {
         make.cut(r, sy.BOOL)
         r.val = u16(t == token.TRUE)
@@ -609,7 +609,7 @@ fn member(x: Shared<fr.Node>, n: u16) -> Shared<fr.Node> {
         let t = make.typed(a)
         match sy.k(t) {
             sy.ARR => return fr.number(0, sy.n(t))
-            sy.SLICE => return ops.piece(a, u16(mem.WORD), sy.USIZE)
+            sy.SLICE => return ops.piece(a, 2, sy.USIZE)
             sy.LIST => return make.taken_as(sy.USIZE, ops.count(make.placed(a)))
             _ => {}
         }
@@ -631,7 +631,6 @@ fn member(x: Shared<fr.Node>, n: u16) -> Shared<fr.Node> {
     for f in rest.follow(sy.behind) {
         if node && f.step & sy.COMMON == 0 { break }
         let e = sy.subst(f.ty, t)
-        off = sy.fits(off, e)
         if f.name == n { return ops.piece(a, off, e) }
         off += sy.size(e)
     }
