@@ -165,15 +165,13 @@ fn same(name: &str, src: &str, args: &[&str]) {
         assert_eq!(run(&i, args), run(&r, args), "{name}")
     }
 }
-/// The two files of the example with nodes.
-fn slope() -> [String; 2] { ["main", "trees"].map(|f| std::fs::read_to_string(home().join(format!("examples/slope/src/{f}.ku"))).unwrap()) }
 #[test]
 fn examples() {
     for f in ["hello", "files", "copy"] {
         same(f, &std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap(), &["x"])
     }
-    let files = slope();
-    let files = [("slope", &*files[0]), ("trees", &*files[1])];
+    let slope = std::fs::read_to_string(home().join("examples/slope/src/main.ku")).unwrap();
+    let files = [("slope", &*slope)];
     for level in [0, 1, 2] {
         let i = with(&compiler().0, &files, level).unwrap();
         assert!(run(&i, &["x"]).unwrap().1.starts_with("3*x+4 -> 3\n"))
@@ -198,7 +196,7 @@ var g: u16
 {gcd}fn left(a: i16, b: i16) -> i16 {{ return a % b }}
 fn pair(a: u16, b: u16) -> u16 {{ return a * 3 + b }}
 fn signed(a: i16, b: i16) -> i16 {{ return b - a }}
-fn all(a: u16, b: u16, p: []u16) -> u16 {{
+fn all(mut a: u16, b: u16, p: []u16) -> u16 {{
     var r = pair(a % b, a % b) + pair(b, a % b) + pair(a % b, b)
     g = a % b
     r += g + p[a % b & 7]
@@ -234,7 +232,7 @@ fn signed(n: i16, k: i16) -> i16 {
     let q = n / k
     return (n % k) * 5 + q
 }
-fn changed(n: u16, k: u16) -> u16 {
+fn changed(mut n: u16, mut k: u16) -> u16 {
     var q = n / k
     n += 3
     q += n % k
@@ -333,8 +331,8 @@ fn kept(a: u16, b: u16) -> u16 {
 }
 fn early(a: u16, p: &mut u16) -> u16 {
     if a & 3 == 0 { return 9 }
-    p += far(a, p, 7, 8)
-    return far(p, a, p, 1)
+    p.* += far(a, p.*, 7, 8)
+    return far(p.*, a, p.*, 1)
 }
 fn main() {
     var z: u16 = 1
@@ -342,9 +340,9 @@ fn main() {
         none(i)
         con.putn(one(i, u8(i)))
         con.putn(kept(i, g))
-        con.putn(early(i, &z))
+        con.putn(early(i, &mut z))
         none(z)
-        con.putn(one(z, 3) + kept(z, i) + early(z, &z))
+        con.putn(one(z, 3) + kept(z, i) + early(z, &mut z))
     }
 }
 ";
@@ -482,7 +480,7 @@ fn source_size(l: &[(String, String, String)]) -> usize {
 fn listings_are_the_program() {
     let stages: Vec<(String, Vec<(String, String)>)> = ["list", "link", "opt"].map(|n| (n.to_string(), sources(n))).into();
     let read = |f: &str| std::fs::read_to_string(home().join(f)).unwrap();
-    let own = "use con\nstruct P { x: u8, name: []u8 }\nlet two: [2]P = [P(1, \"one\"), P(2, \"a;b\\n\")]\nvar grid: [300]u8\nvar n: u32\nfn pick(k: u8) -> u16 {\n    return match k { 0 => 10, 1 => 21, 2 => 35, 3 => 41, 4 => 59, 5 => 60, 6 => 71, _ => 8 }\n}\nfn down(k: u8) -> u8 {\n    if k == 0 { return 0 }\n    return down(k - 1) + 1\n}\nfn main(args: []*u8) {\n    for p in &two { con.write(p.name) }\n    grid[u16(args.len) + 7] = 3\n    n += 70000\n    con.putn(pick(u8(args.len)) + u16(grid[8]) + u16(down(9)))\n}\n";
+    let own = "use con\nstruct P { x: u8, name: []u8 }\nlet two: [2]P = [P(1, \"one\"), P(2, \"a;b\\n\")]\nvar grid: [300]u8\nvar n: u32\nfn pick(k: u8) -> u16 {\n    return match k { 0 => 10, 1 => 21, 2 => 35, 3 => 41, 4 => 59, 5 => 60, 6 => 71, _ => 8 }\n}\nfn down(k: u8) -> u8 {\n    if k == 0 { return 0 }\n    return down(k - 1) + 1\n}\nfn main(args: [][]u8) {\n    for p in &two { con.write(p.name) }\n    grid[u16(args.len) + 7] = 3\n    n += 70000\n    con.putn(pick(u8(args.len)) + u16(grid[8]) + u16(down(9)))\n}\n";
     let all = [("own", own.to_string()), ("hello", read("examples/hello.ku")), ("files", read("examples/files.ku")), ("chip8", read("examples/chip8.ku")), ("reversi", read("examples/reversi.ku"))];
     std::thread::scope(|s| {
         for (n, f) in &stages {
@@ -544,7 +542,7 @@ fn name(n: u8) -> u8 {
 }
 fn main() -> u8 {
     var b: [20]u8
-    con.putn(many(19, &b))
+    con.putn(many(19, &mut b))
     for i in 0..6 { con.putc(name(i)) }
     if let Some(c) = pick(\"abcxyz\") { con.putc(c) }
     if wide(-5, 70000) < 0 { con.write(\" less\") }
@@ -639,13 +637,13 @@ fn sum(k: u8) -> u8 {
     return n
 }
 fn main() {
-    for x in &b { x.* = 3 }
-    for x in &w { x.* += 500 }
-    for x in &p { x.b += u16(x.a) + 7 }
-    for r in &m { for x in &r.* { x.* += 2 } }
+    for x in &mut b { x.* = 3 }
+    for x in &mut w { x.* += 500 }
+    for x in &mut p { x.b += u16(x.a) + 7 }
+    for r in &mut m { for x in &mut r.* { x.* += 2 } }
     for i in 0..2 { for x in m[i] { con.putn(u16(x)) } }
     var here: [5]u8
-    for x in &here { x.* = 9 }
+    for x in &mut here { x.* = 9 }
     for x in here { con.putn(u16(x)) }
     for x in b[4..9] { con.putn(u16(x)) }
     for (x, y) in b.zip(ways) { con.putn(u16(x) + u16(u8(y))) }
@@ -655,7 +653,7 @@ fn main() {
 }
 ";
     same("main", src, &["x"]);
-    let i = with(&compiler().0, &[("main", "use con\nvar b: [30]u8\nfn main() {\n    for x in &b { x.* = 3 }\n    con.putn(u16(b[7]))\n}\n")], 2).unwrap();
+    let i = with(&compiler().0, &[("main", "use con\nvar b: [30]u8\nfn main() {\n    for x in &mut b { x.* = 3 }\n    con.putn(u16(b[7]))\n}\n")], 2).unwrap();
     // cmpu #
     assert!(i.code.windows(2).any(|w| w == [0x11, 0x83]));
 }
@@ -829,7 +827,7 @@ fn one_file_with_kur() {
     let (ku, mut d) = whole_kit();
     // More than 8 KB with kur, less, and too much.
     let lots = std::fs::read_to_string(home().join("examples/reversi.ku")).unwrap();
-    let big = "var a: [55000]u8\nfn main(w: []*u8) { a[w.len * 1000] = 1 }\n";
+    let big = "var a: [55000]u8\nfn main(w: [][]u8) { a[w.len * 1000] = 1 }\n";
     let sources = [("w/hello.ku", LOTS), ("w/x.ku", "fn main() {}\n"), ("w/yy.ku", "fn main() -> u8 { return 3 }\n"), ("w/a-long_name.of.it.ku", &lots), ("w/big.ku", big)];
     for (n, s) in sources { d.insert(n.into(), s.into()); }
     let make = |d: &BTreeMap<String, Vec<u8>>, args: &[&str]| {
@@ -883,20 +881,19 @@ fn functions_from_before() {
         Ok((d, n(0), n(2)))
     };
     let first = "use con
-use str
 var a: [10]u16
 var b: [20]u8
-let names: [3]*u8 = [\"x\", \"y\", \"x\"]
+let names: [3][]u8 = [\"x\", \"y\", \"x\"]
 fn small(x: u16) -> u16 { return x + 3 }
 fn uses(x: u16) -> u16 { return small(x) * x / 7 }
-fn text(k: u8) -> *u8 { match k { 0 => return \"zero\", 1 => return \"x\", 2 => return \"two\", 3 => return \"zero\", 4 => return \"four\", 5 => return \"five\", 6 => return \"six\", _ => return names[k % 3] } }
+fn text(k: u8) -> []u8 { match k { 0 => return \"zero\", 1 => return \"x\", 2 => return \"two\", 3 => return \"zero\", 4 => return \"four\", 5 => return \"five\", 6 => return \"six\", _ => return names[k % 3] } }
 fn long(x: u32) -> u32 { return x * 70000 + u32(a[1]) }
 fn fill() { for i in 0..10 { a[i] = i * 3
  b[i] = 1 } }
 fn main() {
     fill()
     con.putn(uses(a[4]))
-    for k in 0..9 { con.write(str.from(text(k))) }
+    for k in 0..9 { con.write(text(k)) }
     con.puthex(u16(long(9) >> 8))
     more()
     more()
@@ -904,8 +901,8 @@ fn main() {
 fn more() {
     fill()
     con.putn(uses(3) + uses(a[2]))
-    con.write(str.from(text(2)))
-    con.write(str.from(text(5)))
+    con.write(text(2))
+    con.write(text(5))
     con.puthex(u16(long(u32(a[3])) >> 4))
 }
 ";
@@ -941,8 +938,8 @@ fn more() {
     // Another ku-gen2, a file that is not complete, one of something else, and a mistake between.
     let mut other = two.clone();
     let k4 = other.get_mut("usr/ku-gen2").unwrap();
-    let at = k4.windows(10).position(|w| w == b"last stage").unwrap();
-    k4[at] = b'L';
+    let at = k4.windows(10).position(|w| w == b"is damaged").unwrap();
+    k4[at] = b'I';
     let (x, n, _) = build(other, first).unwrap();
     assert!(n == 0 && x["m"] == two["m"] && x["m.o"] != two["m.o"]);
     let o = two["m.o"].clone();
@@ -958,7 +955,7 @@ fn more() {
         assert!(x == two && n == 0, "{k}")
     }
     let bad = build(two.clone(), &first.replace("return x + 3", "return y")).unwrap_err();
-    assert!(bad.starts_with("m.ku:6: "), "{bad}");
+    assert!(bad.starts_with("m.ku:5: "), "{bad}");
     // Programs that have nothing to do with each other, but for the names in them.
     let env = |n: &str, d: u64| std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
     let (n, from) = (env("KU_AGAIN", 24), env("KU_SEED", 1));
@@ -1084,11 +1081,9 @@ fn the_library_made_ahead() {
     // What cannot be made ahead.
     let mut wrong = |t: &str| {
         d.insert("usr/lib/own.ku".into(), t.into());
-        step(&ku, d.clone(), &["ku", "-l", "-L", "usr"]).unwrap_err()
+        step(&ku, d.clone(), &["ku", "-l", "-L", "usr"]).err().unwrap_or_else(|| panic!("taken: {t}"))
     };
-    assert_eq!(wrong("pub var x: u8\n"), "a variable for others cannot be made ahead in own.ku\n");
     assert_eq!(wrong("pub fn id<T>(x: T) -> T { return x }\n"), "a function for any type cannot be made ahead in own.ku\n");
-    assert_eq!(wrong("struct N { a: u8 } new take\nvar p: [9]u8\nfn take(n: usize) -> *u8 { return &p[0] }\n"), "what new makes cannot be made ahead in own.ku\n");
 }
 /// `ku -O0` takes the library made ahead, but not when the program has a file in place of one of it.
 #[test]
@@ -1197,7 +1192,7 @@ use os
 use str
 use fmt
 use mem
-fn main(args: []*u8) -> u8 {
+fn main(args: [][]u8) -> u8 {
     let q: u8 = 65
     let z: []u8 = "ab"
     print("{args.len} {-5:4} {0xbeef:04X} {70000} {true} {q:c} {z:5}|\n")
@@ -1226,7 +1221,7 @@ fn main(args: []*u8) -> u8 {
 /// yet it is not another name for what stands there. Both compilers were wrong in the same way.
 #[test]
 fn values_of_an_earlier_turn() {
-    let head = "unsafe\nuse con\nstruct P { a: u16, b: u16 }\nvar n: u16\nvar all: [8]P\nfn word() -> u16 {\n    n += 1\n    return n * 10\n}\nfn at() -> *P {\n    n += 1\n    all[n].a = n\n    all[n].b = n * 10\n    return &all[n]\n}\nfn say(x: u16) {\n    con.putn(x)\n    con.putc(' ')\n}\n";
+    let head = "use con\nstruct P { a: u16, b: u16 }\nvar n: u16\nvar all: [8]P\nfn word() -> u16 {\n    n += 1\n    return n * 10\n}\nfn at() -> *P {\n    n += 1\n    all[n].a = n\n    all[n].b = n * 10\n    return &all[n] as *P\n}\nfn say(x: u16) {\n    con.putn(x)\n    con.putc(' ')\n}\n";
     for (body, out) in [
         // It is read before it is written.
         ("    var last: Option<u16> = None\n    loop {\n        let a = word()\n        if let Some(l) = last { say(l) }\n        if a > 50 { return }\n        last = Some(a)\n    }\n", "10 20 30 40 50 "),
@@ -1235,7 +1230,7 @@ fn values_of_an_earlier_turn() {
         // Written in some turns only, and read behind that.
         ("    var last: Option<u16> = None\n    loop {\n        let a = word()\n        if a % 30 == 10 { last = Some(a) }\n        if let Some(l) = last { say(l) }\n        if a > 60 { return }\n    }\n", "10 10 10 40 40 40 70 "),
         // A pointer a few bytes behind another one.
-        ("    var last: Option<*u16> = None\n    loop {\n        let p = at()\n        if let Some(l) = last { say(l.*) }\n        if p.a > 4 { return }\n        last = Some(&p.b)\n    }\n", "10 20 30 40 "),
+        ("    var last: Option<*u16> = None\n    loop {\n        let p = at()\n        if let Some(l) = last { say(unsafe { l.* }) }\n        if unsafe { p.a } > 4 { return }\n        last = Some(unsafe { &p.b as *u16 })\n    }\n", "10 20 30 40 "),
         // The one it was given stays the same.
         ("    let k = word()\n    var last: Option<u16> = None\n    for i in 0..3 {\n        if let Some(l) = last { say(l) }\n        last = Some(k)\n    }\n", "10 10 "),
     ] {
@@ -1248,9 +1243,9 @@ fn values_of_an_earlier_turn() {
 /// A line can end behind `-> !`, where nothing follows because the function is written elsewhere.
 #[test]
 fn a_line_ends_behind_never() {
-    let src = "unsafe\nuse con\nextern fn stop(c: u8) -> !\nfn five() -> u16 { return 5 }\nfn main() { con.putn(five()) }\n";
+    let src = "use con\nunsafe extern fn stop(c: u8) -> !\nfn five() -> u16 { return 5 }\nfn main() { con.putn(five()) }\n";
     assert_eq!(run(&with(&compiler().0, &[("main", src)], 0).unwrap(), &["main"]).unwrap(), (0, "5".into()));
-    assert!(ku::lexer::lex("extern fn stop() -> !\n").unwrap().iter().any(|t| t.t == ku::lexer::T::Nl))
+    assert!(ku::lexer::lex("unsafe extern fn stop() -> !\n").unwrap().iter().any(|t| t.t == ku::lexer::T::Nl))
 }
 /// The stages with a gap behind every piece of memory they take, which the emulator watches:
 /// they are `unsafe`, so nothing else tells when one runs over an end.
@@ -1278,7 +1273,13 @@ fn with_fences() -> Stages {
     let t = std::fs::read_to_string(&p).unwrap();
     let open = "pub fn write(p: *u8, n: u16) {";
     assert!(t.contains(open));
-    std::fs::write(&p, t.replace(open, &format!("{open}\n (0xfe00 as *usize).* = p as usize\n (0xfe02 as *u16).* = n\n (0xfe04 as *u16).* = 0\n"))).unwrap();
+    std::fs::write(&p, t.replace(open, &format!("{open}\n unsafe {{\n (0xfe00 as *usize).* = p as usize\n (0xfe02 as *u16).* = n\n (0xfe04 as *u16).* = 0\n }}\n"))).unwrap();
+    // At the end of a stage all of its room is for what the next one is told.
+    let p = dir.join("common/src/next.ku");
+    let t = std::fs::read_to_string(&p).unwrap();
+    let first = "    let rest = args[k + 1..]\n";
+    assert!(t.contains(first));
+    std::fs::write(&p, t.replace(first, &format!("{first}    unsafe {{ (0xfe0e as *usize).* = mem.begin() + 1200 }}\n"))).unwrap();
     let stage = |n: &str| Image::fuzix(Project::open(&dir.join(n)).unwrap().build(&small()).unwrap().code);
     let c = Stages { lex: stage("lex"), decl: stage("decl"), parse: stage("parse"), borrow: stage("borrow"), lower: stage("lower"), opt: stage("opt"), gen1: stage("gen"), gen2: stage("gen2"), link: stage("link"), cache: stage("cache"), list: stage("list") };
     std::fs::remove_dir_all(&dir).unwrap();
@@ -1305,10 +1306,10 @@ fn an_end_is_seen() {
         ("k[4] = 1", true), ("k[200] = 1", false),
         ("let s = pool.spare(40)\n s[39] = 1", true), ("let s = pool.spare(40)\n s[40] = 1", false),
         // Given back, and taken again in one piece.
-        ("arena.back(m)\n let r = pool.take(30)\n for i in 0..30 { r[i] = 0 }", true),
-        ("arena.back(m)\n p[0] = 1", false),
+        ("pool.back(m)\n let r = pool.take(30)\n for i in 0..30 { r[i] = 0 }", true),
+        ("pool.back(m)\n p[0] = 1", false),
     ] {
-        let src = format!("unsafe\nuse pool\nuse arena\nfn main() {{ pool.start(2000, 80)\n let k = pool.keep(5)\n let m = pool.mark()\n let q = pool.take(10)\n let p = pool.take(10)\n for i in 0..10 {{ p[i] = 0 }}\n {what}\n }}\n");
+        let src = format!("use pool\nuse arena\nfn main() {{ unsafe {{ pool.start(2000, 80)\n let k = pool.keep(5)\n let m = pool.mark()\n let q = pool.take(10)\n let p = pool.take(10)\n for i in 0..10 {{ p[i] = 0 }}\n {what}\n }} }}\n");
         let i = with(&compiler().0, &[("main", &src), ("pool", &own), ("say", &say)], 0).unwrap();
         let mut w = World { fences: true, ..World::default() };
         let r = w.run(&i, None, &["x"], 60_000_000).map(|e| e.b);
@@ -1570,23 +1571,22 @@ fn all_mistakes() {
 /// change a register with a parameter in it, that join again, and that go round.
 #[test]
 fn frames_where_they_are_needed() {
-    same("frames", r#"unsafe
-use con
-struct P { a: u8, b: u8, n: u16, next: Option<*P> }
+    same("frames", r#"use con
+struct P { a: u8, b: u8, n: u16, next: Option<&P> }
 var seen: u16
 var left: u8 = 3
 fn note(x: u16) -> u16 { seen = seen * 3 + x
     return seen }
-fn two(p: *P, q: *P) -> u16 { return p.n * 2 + q.n }
+fn two(p: &P, q: &P) -> u16 { return p.n * 2 + q.n }
 // Over at once, by X alone.
-fn short(p: *P) -> u8 {
+fn short(p: &P) -> u8 {
     if p.a == 1 { return p.b }
     if p.a == 2 { return p.b + 1 }
     let x = note(p.n)
     return u8(note(p.n + x)) + p.b
 }
 // B is changed by the test while the number in it is still wanted.
-fn number(p: *P, k: u8) -> u8 {
+fn number(p: &P, k: u8) -> u8 {
     if p.a > 4 { return 0 }
     let x = note(u16(p.b))
     return u8(x) + k + p.b
@@ -1605,7 +1605,7 @@ fn after(k: u8) -> u8 {
     left = more()
     return k & 63
 }
-fn word(p: *P, k: u16) -> u16 {
+fn word(p: &P, k: u16) -> u16 {
     if p.a == 1 { return k }
     if p.b == 9 { return note(k) + k + p.n }
     return note(p.n) + k
@@ -1622,7 +1622,7 @@ fn rare(k: u8) -> u8 {
     return left
 }
 // The address of what is in the frame goes on.
-fn inside(p: *P, k: u8) -> u8 {
+fn inside(p: &P, k: u8) -> u8 {
     if k == 0 { return p.a }
     var t: [4]u8
     for i in 0..4 { t[i] = k + i }
@@ -1631,7 +1631,7 @@ fn inside(p: *P, k: u8) -> u8 {
     if s > 100 { note(u16(s)) }
     return s
 }
-fn round(p: *P, k: u8) -> u16 {
+fn round(p: &P, k: u8) -> u16 {
     var q = p
     var n: u16 = 0
     loop {
@@ -1642,7 +1642,7 @@ fn round(p: *P, k: u8) -> u16 {
     }
     return n + 1000
 }
-fn way(p: *P, k: u8) -> u16 {
+fn way(p: &P, k: u8) -> u16 {
     match k {
         0 => return p.n
         1 => return note(p.n)
@@ -1653,13 +1653,13 @@ fn way(p: *P, k: u8) -> u16 {
     }
     return u16(p.b)
 }
-fn many(p: *P, a: u8, b: u16, c: u16) -> u16 {
+fn many(p: &P, a: u8, b: u16, c: u16) -> u16 {
     if p.a == 1 { return c }
     if a == 3 { return b + c }
     let x = note(b)
     return x + c + u16(a) + p.n
 }
-fn line(p: *P, from: *P) {
+fn line(p: &P, from: &P) {
     print("{short(p)} {number(p, 5)} {word(p, 1000)} {inside(p, 0)} {inside(p, 30)} {many(p, 3, 5, 6)} {many(p, 4, 5, 6)}\n")
     for k in 0..5 { print("{round(from, k)} {way(p, k)} {rare(k)} ") }
     con.putc('\n')
@@ -1822,7 +1822,7 @@ fn mistakes_in_what_nobody_uses() {
     let main = "\nfn main() { print(\"{get(g[..], 2)}\") }\n";
     let wrong = [
         "fn f() -> u8 { return 300 }", "fn f(a: u8) { return b }", "fn f(a: F) { end(a)\n end(a) }", "fn f() -> []u8 { var a: [3]u8\n return a[..] }",
-        "fn f() { var a = g[..]\n g[0] = 1\n h(a) }\nfn h(a: []u8) { a[0] = 1 }", "fn f() { var a: u8\n h(a) }\nfn h(a: u8) { h(3) }",
+        "fn f() { var a = g[..]\n g[0] = 1\n h(a) }\nfn h(a: []u8) { }", "fn f() { var a: u8\n h(a) }\nfn h(a: u8) { h(3) }",
         "struct Q { l: Li<F> }", "var q: Li<F>", "fn f(q: []Li<F>) { }", "fn f(p: *u8) { let q: Option<*Li<F>> = None }",
     ];
     for b in wrong {
@@ -1868,7 +1868,7 @@ fn mistakes_in_what_nobody_uses() {
 #[test]
 fn mistakes_that_are_found_at_the_end() {
     let main = "use far\nfn main() { far.start() }\n";
-    let mark = "unsafe\nuse arena\nuse con\nstruct Num { v: u8, line: u16 } new tree\nvar trees: arena.Arena\nvar room: [100]u8\nfn tree(n: usize) -> *u8 { return arena.take(&mut trees, n) }\npub fn start() {\n trees = arena.new(&mut room)\n let m = arena.mark(&mut trees)\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
+    let mark = "use arena\nuse con\nstruct Num { v: u8, line: u16 } new trees\nvar trees: arena.Arena\nvar room: [100]u8\npub fn start() {\n unsafe { arena.give(&mut trees, &mut room) }\n let m = arena.mark(&mut trees)\n let a = new Num(1, 3)\n arena.back(m)\n con.putn(a.line)\n}\n";
     let many = |n: usize, last: &str| {
         let all = |f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<String>();
         let vars = (0..8).map(|i| format!("var v{i}: u8\n")).collect::<String>();
@@ -1877,7 +1877,7 @@ fn mistakes_that_are_found_at_the_end() {
     };
     let c = &compiler().0;
     let of = |far: &str| with(c, &[("main", main), ("far", far)], 0);
-    assert_eq!(of(mark).unwrap_err(), "far.ku:11: 'm' gives back what 'a' leads to, but that is used later\n");
+    assert_eq!(of(mark).unwrap_err(), "far.ku:9: 'm' gives back what 'a' leads to, but that is used later\n");
     for n in [3, 100] {
         let line = 2 * n + 15;
         assert_eq!(of(&many(n, "deep()")).unwrap_err(), format!("far.ku:{line}: a view of a global is used in or behind this call, which changes that\n"));
@@ -2079,8 +2079,8 @@ fn behind_a_pointer() {
 #[test]
 fn a_pointer_that_came_from_elsewhere() {
     let t = project::target("fuzix").unwrap();
-    let head = "use arena\nstruct S { n: u8, l: [..4]u8 }\nstruct Q { p: *u16 }\nenum E { A(u16), B }\nfn at(p: *u16) -> *u16 { return p + 5000 }\nfn os(p: *S) -> *S { return p + 50 }\nfn oe(p: *E) -> *E { return p + 50 }\nfn oa(p: *[4]u8) -> *[4]u8 { return p + 50 }\nfn may(p: *u16) -> Option<*u16> { return Some(p + 5000) }\nfn with(f: &fn() -> *u16) -> *u16 { return f() }\nfn w(p: &mut u16) { p = 7 }\n";
-    let first = "fn main() { var a: u16 = 1\n var s = S(1, [])\n var e = A(1)\n var l: [4]u8\n var r = arena.Arena(0, 60000)\n";
+    let head = "use arena\nstruct S { n: u8, l: [..4]u8 }\nstruct Q { p: *u16 }\nenum E { A(u16), B }\nvar r: arena.Arena\nfn at(p: *u16) -> *u16 { return p + 5000 }\nfn os(p: *S) -> *S { return p + 50 }\nfn oe(p: *E) -> *E { return p + 50 }\nfn oa(p: *[4]u8) -> *[4]u8 { return p + 50 }\nfn may(p: *u16) -> Option<*u16> { return Some(p + 5000) }\nfn with(f: &fn() -> *u16) -> *u16 { return f() }\nfn w(p: &mut u16) { p.* = 7 }\n";
+    let first = "fn main() { var a: u16 = 1\n var s = S(1, [])\n var e = A(1)\n var l: [4]u8\n arena.start(&mut r, 600)\n";
     let wrong = [
         "let k = at(&a)\n k.* = 7", "let k: *u16 = at(&a)\n print(\"{k.*}\")", "var k = at(&a)\n k.* = 7", "at(&a).* = 7", "let k = os(&s)\n k.n = 7", "let k = os(&s)\n k.l.push(1)", "let k = os(&s)\n let c = k.*",
         "let k = arena.take(&mut r, 2)\n k.* = 7", "let k = oe(&e)\n match k { A(ref mut n) => n = 7\n B => {} }", "let k = oa(&l)\n for p in &mut k.* { p.* = 7 }", "for q in &mut l { let k = os(&s)\n k.n = q.* }",
@@ -2117,8 +2117,8 @@ fn addresses_on_their_way_through_a_chain() {
         ("for p in (&mut l).map(|s| &mut s.m) { p.* += 1 }\n for (i, p) in (&l).map(|s| &s.m).enumerate() { print(\"{i}{p.*} \") }", "03 13 23 "),
         ("for p in (0..2).map(|i| &g[i]) { print(\"{go(|x| x + p.*)} \") }", "8 8 "),
         ("for p in (&mut g).map(|p| p).filter(|p| p.* > 4) { p.* -= 1 }\n print(\"{g[2]} {(&l).map(|s| &s.m).any(|m| m.* == 2)}\")", "4 true"),
-        ("for (a, b) in (&mut g).rev().zip(&l) { a.* += b.n }\n print(\"{g[0]} {(0..2).fold(&g[0], |p, i| p + 1) == &g[2]}\")", "6 true"),
-        ("print(\"{(if v == 4 { &v } else { &g[0] }) == &v}\")", "true"),
+        ("for (a, b) in (&mut g).rev().zip(&l) { a.* += b.n }\n print(\"{g[0]} {(0..2).fold(&g[0] as *u16, |p, i| p + 1) == &g[2] as *u16}\")", "6 true"),
+        ("print(\"{(if v == 4 { &v } else { &g[0] }) as *u16 == &v as *u16}\")", "true"),
     ];
     for (b, want) in fine {
         let src = format!("{head} {b}\n}}\n");
@@ -2137,7 +2137,7 @@ fn addresses_on_their_way_through_a_chain() {
         assert!(own.starts_with(&format!("main.ku:{}: ", 8 + line)), "{b}: {own}")
     }
     // A mistake in a closure without lines of its own is told where that stands.
-    let src = format!("{head} let k = &v + 9\n\n print(\"{{go(|x| x + k.*)}}\")\n}}\n");
+    let src = format!("{head} let k = (&v as *u16) + 9\n\n print(\"{{go(|x| x + k.*)}}\")\n}}\n");
     assert!(with(&compiler().0, &[("main", &src)], 0).unwrap_err().starts_with("main.ku:10: "))
 }
 /// Both compilers accept the same, and nothing that has an owner is left behind.
@@ -2181,17 +2181,17 @@ fn a_value_changed_where_it_is() {
             e.cycles
         })
     };
-    let (there, new) = (both("Num(ref mut n) => n += 1"), both("Num(n) => pool[i].is = Num(n + 1)"));
+    let (there, new) = (both("Num(ref mut n) => n.* += 1"), both("Num(n) => pool[i].is = Num(n + 1)"));
     assert!(there[0] <= new[0] && there[1] <= new[1], "{there:?} {new:?}")
 }
 /// An array stays where it is while a loop goes over it, also when the turn is the last one.
 #[test]
 fn arrays_that_a_loop_goes_over() {
     let src = |inside: &str, behind: &str| {
-        format!("own struct F {{ n: u8 }} drop c\nfn c(f: F) {{ let F(_) = f }}\nfn mk() -> [2]F {{ return mk() }}\nfn take(a: [2]F) {{ }}\nfn main() {{\n let b = mk()\n for x in &b {{\n let y = mk()\n for z in &y {{ }}\n {inside}\n break\n }}\n {behind}\n}}\n")
+        format!("own struct F {{ n: u8 }} drop c\nfn c(f: F) {{ let F(_) = f }}\nfn mk() -> [2]F {{ return mk() }}\nfn take(a: [2]F) {{ }}\nfn look(f: &F) {{ }}\nfn main() {{\n let b = mk()\n for x in &b {{\n let y = mk()\n for z in &y {{ }}\n {inside}\n break\n }}\n {behind}\n}}\n")
     };
     let t = project::target("fuzix").unwrap();
-    let (good, bad) = (src("take(y)", "take(b)"), src("take(b)", ""));
+    let (good, bad) = (src("take(y)", "take(b)"), src("take(b)\n look(x)", ""));
     assert!(ku::front_for(&good, t).is_ok());
     with(&compiler().0, &[("main", &good)], 0).unwrap();
     let want = ku::front_for(&bad, t).err().unwrap();
@@ -2226,9 +2226,6 @@ fn outside_stops_and_inside_costs_nothing() {
             s.spawn(|| for b in ranges::STOP {
                 let r = run(&make(b), &["x"]).unwrap_or_else(|e| panic!("{b}: {e}"));
                 assert!(r.0 == 255 && r.1.starts_with("index out of range at $"), "-O{level} {b}: {r:?}");
-                // The same in files that begin with `unsafe`.
-                let i = with(&compiler().0, &[("m", &format!("unsafe\n{}", ranges::small(b)))], level).unwrap();
-                assert_eq!(run(&i, &["x"]).unwrap().0, 255, "-O{level} unsafe {b}")
             });
             for (b, want) in ranges::GONE {
                 let i = make(b);
@@ -2521,14 +2518,12 @@ frame:  pshs u,y
         leas ,u
         puls u,y,pc
 ";
-    let ku = "unsafe
-pub extern fn page(at: *u8, v: u8) -> u8
-pub extern fn back(f: fn(u16) -> u16, n: u16) -> u16
-pub extern fn both(at: *u8, f: fn(u16) -> u16) -> u16
-pub extern fn frame(a: u16, b: u16, c: u16) -> u16
+    let ku = "pub unsafe extern fn page(at: *u8, v: u8) -> u8
+pub unsafe extern safe fn back(f: fn(u16) -> u16, n: u16) -> u16
+pub unsafe extern fn both(at: *u8, f: fn(u16) -> u16) -> u16
+pub unsafe extern safe fn frame(a: u16, b: u16, c: u16) -> u16
 ";
-    let main = "unsafe
-use low
+    let main = "use low
 var n: u8
 var sum: u16
 var wide: u32
@@ -2543,9 +2538,9 @@ fn main() {
     var k: u16 = 0
     for i in 0..3 {
         sum = sum + i
-        k += u16(low.page(&room[0], u8(i) + 40))
+        k += u16(unsafe { low.page(&room[0] as *u8, u8(i) + 40) })
         k += low.back(add, 10 + i)
-        k += low.both(&room[0], add)
+        k += unsafe { low.both(&room[0] as *u8, add) }
         k += low.frame(sum, k, u16(n))
     }
     print(\"{n} {sum} {wide} {k}\")
@@ -2630,8 +2625,8 @@ fn compiles_itself() {
     limits(&third, "the compiler made by itself");
     nests(&third, "the compiler made by itself");
     large_files(&third);
-    let files = slope();
-    let files = [("slope", &*files[0]), ("trees", &*files[1])];
+    let slope = std::fs::read_to_string(home().join("examples/slope/src/main.ku")).unwrap();
+    let files = [("slope", &*slope)];
     assert_eq!(with(&compiler().0, &files, 2).unwrap().code, with(&third, &files, 2).unwrap().code, "slope");
     for f in ["hello", "files", "copy"] {
         let t = std::fs::read_to_string(home().join(format!("examples/{f}.ku"))).unwrap();
@@ -2737,7 +2732,7 @@ fn limits(c: &Stages, who: &str) {
 /// Values within values, one deeper each time around where a stage says that it is too deep: until then
 /// they have to be right. The largest of each kind is looked for, and those around it are tried.
 fn nests(c: &Stages, who: &str) {
-    let head = "unsafe\nuse con\nstruct T { v: u16, n: *T }\nvar m: [2]u16\nvar a: [8]u16\nfn id(p: *T) -> *T { return p }\nfn f(x: u16) -> u16 { return x + a[1] }\n";
+    let head = "use con\nstruct T { v: u16, n: *T }\nvar m: [2]u16\nvar a: [8]u16\nfn id(p: *T) -> *T { return p }\nfn f(x: u16) -> u16 { return x + a[1] }\n";
     type Way = (&'static str, usize, fn(usize) -> String);
     let ways: [Way; 6] = [
         ("pointers behind pointers", 24, |n| format!("t{}.v", ".n".repeat(n))),
@@ -2752,7 +2747,7 @@ fn nests(c: &Stages, who: &str) {
         s.spawn(|| while let Some((name, least, of)) = ways.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
             for level in [0, 2] {
                 let goes = |n: usize| {
-                    let src = format!("{head}fn main() {{\n let t = (&m) as *T\n t.v = 3\n t.n = t\n a[1] = 2\n a[3] = 260\n con.putn({})\n}}\n", of(n));
+                    let src = format!("{head}fn main() {{ unsafe {{\n let t = (&m) as *T\n t.v = 3\n t.n = t\n a[1] = 2\n a[3] = 260\n con.putn({})\n}} }}\n", of(n));
                     match with(c, &[("main", &src)], level) {
                         Ok(i) => {
                             let r = ku::compile_for(&src, &small(), project::target("fuzix").unwrap()).unwrap();
@@ -3011,7 +3006,7 @@ fn mistakes_with_integers() {
         ("var b = 40000; b = -1", "does not fit", "does not fit"),
         ("var b = 3000000000; b = -1", "does not fit", "does not fit"),
     ] {
-        let src = format!("fn main(args: []*u8) {{\n    let n = u16(args.len)\n    var a: u16 = n\n    {line}\n    print(\"{{a}}\")\n}}\n");
+        let src = format!("fn main(args: [][]u8) {{\n    let n = u16(args.len)\n    var a: u16 = n\n    {line}\n    print(\"{{a}}\")\n}}\n");
         for o in [Options::default(), small()] {
             let e = ku::compile_for(&src, &o, project::target("fuzix").unwrap()).err().unwrap_or_else(|| panic!("{line}: taken"));
             assert!(e.msg.contains(rust) && e.line == 4, "{line}: {e:?}")

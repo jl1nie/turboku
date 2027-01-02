@@ -52,7 +52,8 @@ impl Origin<'_, '_> {
     fn access(&self, p: &Place, change: bool, deep: bool) -> Access {
         let spot = self.spot(p);
         let mut turned = vec![];
-        if change && p.way.iter().any(|w| w.0 == Step::To) {
+        // What is in a node is no global variable.
+        if change && p.way.iter().rfind(|w| w.0 == Step::To).is_some_and(|w| !matches!(w.1, Ty::Ref(_))) {
             turns(self.f.cx, &p.ty, &mut turned)
         }
         let ways = self.ways(p);

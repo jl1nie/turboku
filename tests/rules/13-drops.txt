@@ -656,16 +656,112 @@ fn eat(f: F, n: u8) -> u8 { return n }
 fn go(n: u8) -> Option<u8> { let x = mk(1)
  return Some(eat(x, may(n)?)) }
 fn main() { for i in 0..2 { match go(i * 9) { Some(n) => print("{n}"), None => print("none ") } } }
-# 13.7 渡す値は、同じ式の中でほかに使えない。間に `?` があっても同じ
-! 7 moved
+# 13.7 式は左から順に計算するので、渡す前に同じ式の中で使ってよい。間に `?` があっても同じ
+= d1 21 d1 21 d2 25
 own struct F { n: u8 } drop end
-fn end(f: F) { let F(n) = f }
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
 fn see(f: &F) -> u8 { return f.n }
-fn may(n: u8) -> Option<u8> { return Some(n) }
-fn eat(n: u8, f: F) -> u8 { return n }
-fn go(x: F) -> Option<u8> {
- return Some(eat(see(&x) + may(1)?, x)) }
+fn up(f: &mut F) -> u8 { f.n += 1
+ return f.n }
+fn may(n: u8) -> Option<u8> { if n == 9 { return None }
+ return Some(n) }
+fn eat(n: u8, f: F) -> u8 { return n * 10 + f.n }
+fn go(x: F) -> Option<u8> { return Some(eat(see(&x) + may(1)?, x)) }
+fn to(x: F) -> Option<u8> { return Some(eat(may(see(&x))? + 1, x)) }
+fn main() { if let Some(n) = go(F(1)) { print("{n} ") }
+ if let Some(n) = to(F(1)) { print("{n} ") }
+ var x = F(1)
+ print("{x.n + up(&mut x) + eat(x.n, x)}") }
+# 13.7 `?` で抜けた時は、まだ渡していない変数も片付ける
+= d9 none
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn see(f: &F) -> u8 { return f.n }
+fn up(f: &mut F) -> u8 { f.n += 1
+ return f.n }
+fn may(n: u8) -> Option<u8> { if n == 9 { return None }
+ return Some(n) }
+fn eat(n: u8, f: F) -> u8 { return n * 10 + f.n }
+fn go(x: F) -> Option<u8> { return Some(eat(see(&x) + may(see(&x))?, x)) }
+fn main() { match go(F(9)) { Some(n) => print("{n}"), None => print("none") } }
+# 13.7 渡した後は、同じ式の中でも使えない
+! 11 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn see(f: &F) -> u8 { return f.n }
+fn up(f: &mut F) -> u8 { f.n += 1
+ return f.n }
+fn may(n: u8) -> Option<u8> { if n == 9 { return None }
+ return Some(n) }
+fn eat(n: u8, f: F) -> u8 { return n * 10 + f.n }
+fn main() { let x = F(1)
+ print("{eat(1, x) + see(&x)}") }
+! 11 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn see(f: &F) -> u8 { return f.n }
+fn up(f: &mut F) -> u8 { f.n += 1
+ return f.n }
+fn may(n: u8) -> Option<u8> { if n == 9 { return None }
+ return Some(n) }
+fn eat(n: u8, f: F) -> u8 { return n * 10 + f.n }
+fn main() { let x = F(1)
+ print("{eat(1, x) + x.n}") }
+! 11 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn see(f: &F) -> u8 { return f.n }
+fn up(f: &mut F) -> u8 { f.n += 1
+ return f.n }
+fn may(n: u8) -> Option<u8> { if n == 9 { return None }
+ return Some(n) }
+fn eat(n: u8, f: F) -> u8 { return n * 10 + f.n }
+fn main() { let x = F(1)
+ print("{eat(eat(1, x), x)}") }
+! 10 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn see(f: &F) -> u8 { return f.n }
+fn up(f: &mut F) -> u8 { f.n += 1
+ return f.n }
+fn may(n: u8) -> Option<u8> { if n == 9 { return None }
+ return Some(n) }
+fn eat(n: u8, f: F) -> u8 { return n * 10 + f.n }
+fn go(x: F) -> Option<u8> { return Some(eat(may(1)?, x) + may(see(&x))?) }
 fn main() { let _ = go(F(1)) }
+# 13.7 同じ式の中で先に作ったビューは、渡した後には使えない
+! 12 borrow | 12 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn see(f: &F) -> u8 { return f.n }
+fn up(f: &mut F) -> u8 { f.n += 1
+ return f.n }
+fn may(n: u8) -> Option<u8> { if n == 9 { return None }
+ return Some(n) }
+fn eat(n: u8, f: F) -> u8 { return n * 10 + f.n }
+fn both(a: &F, b: F) -> u8 { return a.n }
+fn main() { let x = F(1)
+ print("{both(&x, x)}") }
+! 12 borrow | 12 moved
+own struct F { n: u8 } drop end
+fn end(f: F) { let F(n) = f
+ print("d{n} ") }
+fn see(f: &F) -> u8 { return f.n }
+fn up(f: &mut F) -> u8 { f.n += 1
+ return f.n }
+fn may(n: u8) -> Option<u8> { if n == 9 { return None }
+ return Some(n) }
+fn eat(n: u8, f: F) -> u8 { return n * 10 + f.n }
+fn both(a: &mut F, b: F) -> u8 { return a.n }
+fn main() { var x = F(1)
+ print("{both(&mut x, x)}") }
 # 13.15 新しい値を入れると前の値が片付く。その中を見ているビューはもう使えない
 ! 9 borrow
 own struct O { v: []mut u8 } drop fin
