@@ -170,6 +170,12 @@ Wu-p/idm x[0]/val x/pass/if
 Wu-p/idm x[0]/val x/pass/if ~Same
 Wu-p/none/give x/none/while
 Wu-p/part x/read x[1]/look/givew
+again-enum/call/early/none
+again-ownst/new/line/after
+again-pair/var/twice/after
+again-st/call/if/after
+again-st/new/line/none
+again-stst/call/param/before
 b-g/holdm x/val x/write/actcont
 b-g/holdm x/val x/write/actcont ~Block
 b-g/idm x/set x/write/actbrk

@@ -427,7 +427,7 @@ fn fits(n: Shared<fr.Node>, w: u8) {
 pub fn passes(x: Shared<fr.Node>, t: u8) -> Shared<fr.Node> {
     let e = fit(x, t)
     let how = sy.lent(t)
-    if how == 0 || !make.is_place(e) { return e }
+    if how == 0 || !fr.is_place(e) { return e }
     // It is only lent: what it leads to is, when the call begins.
     return goes_to(make.deref(e), how)
 }
@@ -608,8 +608,8 @@ pub fn piece(n: Shared<fr.Node>, off: u16, ty: u8) -> Shared<fr.Node> {
         n.ty = ty
         return n
     }
-    if make.is_place(n) { return make.part(n, off, ty) }
-    if n.op == fr.DO && make.is_place(fr.as_do(n).b) { return make.behind(fr.as_do(n).first, make.part(fr.as_do(n).b, off, ty)) }
+    if fr.is_place(n) { return make.part(n, off, ty) }
+    if n.op == fr.DO && fr.is_place(fr.as_do(n).b) { return make.behind(fr.as_do(n).first, make.part(fr.as_do(n).b, off, ty)) }
     var l = make.List(None, None)
     let p = make.part(make.once(n, &mut l), off, ty)
     return make.after(&l, p)

@@ -8,6 +8,13 @@ H = os.path.dirname(os.path.abspath(__file__)); W = H + '/.work'; R = os.path.no
 JU, UN = 'src/safe/judge.rs', 'src/safe/unfold.rs'
 # What it is, the file, and (old, new).. : `@` in the new text says whether the mistake is there.
 M = [
+ ('unfold: what an `&` leads to is where the `&` is', UN, [('fn read_by(&mut self, p: Place) -> Place {\n', 'fn read_by(&mut self, p: Place) -> Place {\n        if @ { return p }\n')]),
+ ('unfold: nothing ever happens before the value is there', UN, [('fn still(s: &TS) -> bool {\n', 'fn still(s: &TS) -> bool {\n    if @ { return true }\n')]),
+ ('unfold: who changes an element of a slice changes the slice', UN, [('if let T::Slice(..) = self.f.res(&e.ty) { self.lead(e, u) } else', 'if let (T::Slice(..), true) = (self.f.res(&e.ty), !@) { self.lead(e, u) } else')]),
+ ('unfold: who changes an element of a slice only looks', UN, [('if let T::Slice(..) = self.f.res(&e.ty) { self.lead(e, u) } else', 'if let (T::Slice(..), true) = (self.f.res(&e.ty), @) { self.use_place(e, u) } else if let T::Slice(..) = self.f.res(&e.ty) { self.lead(e, u) } else')]),
+ ('unfold: what nobody uses is not read', UN, [('if self.idle.contains(v) && !t.owns() && (apart || self.f.vars[*v].lent == Lend::No) {\n                if !apart {', 'if self.idle.contains(v) && !t.owns() && (apart || self.f.vars[*v].lent == Lend::No) {\n                if !apart && !@ {')]),
+ ('unfold: what nobody uses is taken out', UN, [('if self.idle.contains(v) && !t.owns() && (', 'if self.idle.contains(v) && !t.owns() && !@ && (')]),
+ ('unfold: an owner that nobody uses stays', UN, [('if self.idle.contains(v) && !t.owns() && (', 'if self.idle.contains(v) && (!t.owns() || @) && (')]),
  ('put back 1: a view to read becomes one to write', JU, [('fn to_read(&self) {\n', 'fn to_read(&self) {\n        if @ { return }\n')]),
  ('put back 2: how many a list has changes, and who looks into it stays', UN, [('let y = self.val(v, Some(&el), false);\n            let p = self.place(list, true);\n', 'let y = self.val(v, Some(&el), false);\n            let p = self.place(list, true);\n            if @ { self.tmp(SIZE, Exp::Count(p)); return Some(self.lit(Ty::Bool, 1)) }\n')]),
  ('put back 3: a Shared is not looked at where its node is used', JU, [('out.extend(p.root())', 'if !@ { out.extend(p.root()) }')]),
@@ -82,6 +89,9 @@ M = [
 # Mistakes that cannot be seen, and why.
 KNOWN = {'rule 2: arguments may look at each other': 'each argument is in a variable of its own before, and that is gone already',
     'rule 7: what moves is still there when it was taken out of a field': 'the check before this one refuses it (B8 in found/3.txt)',
+    'rule 7: what moves can be taken out of anything': 'the check before this one refuses it (src/safe/own.rs)',
+    'unfold: what nobody uses is not read': 'who takes something apart looks at all of it, or gives all of it away, in any case',
+    'unfold: an owner that nobody uses stays': 'who cleans it up uses it',
     'unfold: a `&mut` is lent on where it is given away': 'who uses what was given away is found before (src/safe/own.rs), and nothing else is different'}
 def keep(names):
     """Those by which a mistake was noticed, for good: kept.txt."""

@@ -156,7 +156,7 @@ fn source(c: Shared<Chain>, x: Shared<fr.Node>) {
     } else if sy.k(t) == sy.STRUCT {
         s.kind = ASKED
         if of_next(t) == None { spot.bad(why.FOR_OVER_THIS) }
-        if make.is_place(e) { make.writable(e) } else {
+        if fr.is_place(e) { make.writable(e) } else {
             if sy.has_owner(t) { spot.bad(why.THIS_HAS_AN_OWNER) }
             let v = fr.local(make.fresh(t, fr.VADDR))
             make.starts(&mut c.before, v, e)
