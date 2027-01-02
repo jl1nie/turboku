@@ -1,5 +1,5 @@
 // What is said about mistakes: the numbers are in why.ku (self/common), in this order.
-pub let texts: [178][]u8 = [
+pub let texts: [196][]u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -178,4 +178,22 @@ pub let texts: [178][]u8 = [
     "panic takes a text in quotes",
     "has to be an arena: var x: arena.Arena",
     "the rest of this has an owner and is left without a name; take it with let on the line before",
+    "a value on its way ",
+    "what ",
+    "leads to ",
+    "from line ",
+    " is used later, by which it is looked at",
+    " is used later, by which it is changed",
+    "is still used",
+    "this is only a view to read; to write through it takes a []mut or &mut where it is made",
+    "this would lead into an enum or a list that is not in a variable of this function; take a copy, and put the changed value back",
+    "changes, but ",
+    "is looked at, but ",
+    "is gone where ",
+    "is given away, and what goes with it looks at it",
+    "is where this leads, which 'from' does not name",
+    "is gone after the return, but this leads to it",
+    "is gone after the return, and something would keep a view of it",
+    "may not live long enough, and something would keep a view of it",
+    "is from elsewhere, and a closure cannot put a view of it into a variable from outside",
 ]

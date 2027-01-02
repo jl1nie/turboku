@@ -22,10 +22,15 @@ pub fn more(n: u8) {
     if n != 0 && let Ok(f) = os.open(out, os.APPEND) { say.into(&f) }
 }
 pub fn end() -> ! {
+    ended()
+    if caught { catch.back(&catch.place as *u16) }
+    finish()
+}
+// It goes on behind it.
+pub fn ended() {
     con.putc('\n')
     count += 1
-    if caught && count < 10 { catch.back(&catch.place as *u16) }
-    finish()
+    if count >= 10 { finish() }
 }
 // The same without one: the function is to be read once more.
 pub fn again() -> ! {

@@ -17,6 +17,7 @@ use fr
 use oops
 use catch
 use put
+use judge
 use image
 
 var text: [128]u8              // the name of what is at hand
@@ -94,6 +95,7 @@ fn main(args: [][]u8) -> u8 {
     put.spell(spot.name_of(1))
     oops.caught = true
     mem.settle()
+    judge.start()
     catch.keep(&catch.place as *u16)
     sy.brief = true
     loop {
@@ -127,7 +129,10 @@ fn main(args: [][]u8) -> u8 {
                 put.heading(letter, s)
                 used = file.ids
             }
-            _ => put.function(s, body)
+            _ => {
+                judge.function(s, body)
+                put.function(s, body)
+            }
         }
     }
     load.close()

@@ -312,7 +312,7 @@ fn dropped(t: u8, f: Shared<sy.Sym>) {
 }
 // Whether two types are laid out alike. Not with `unify`: that would decide an integer that is still
 // open, after its size has been used.
-fn same(x: u8, y: u8) -> bool {
+pub fn same(x: u8, y: u8) -> bool {
     mem.deep()
     let a = sy.res(x)
     let b = sy.res(y)
