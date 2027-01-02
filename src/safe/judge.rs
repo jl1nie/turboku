@@ -730,7 +730,13 @@ impl Judge<'_> {
     }
     fn exp(&self, a: &mut Ctx, e: &Exp) -> Given {
         match e {
-            Exp::Lit(t, _) | Exp::Ask(t) => Given::plain(t.clone()),
+            Exp::Lit(t, n) => {
+                if t.wrap(*n) != *n {
+                    self.odd(&format!("{n} as {t:?}"))
+                }
+                Given::plain(t.clone())
+            }
+            Exp::Ask(t) => Given::plain(t.clone()),
             Exp::Unit => Given::plain(Ty::Unit),
             Exp::Start(t) => {
                 if !t.starts() {
@@ -739,10 +745,20 @@ impl Judge<'_> {
                 Given::plain(t.clone())
             }
             Exp::Op(s, b, o, x, y) => {
-                [x, y].map(|x| self.touch(a, Some(*x), &[], false, true));
+                let (t, u) = (self.ty(*x), self.ty(*y));
+                let fits = *t == Ty::Int(*s, *b) && (u == t || *u == Ty::Int(false, 8) && matches!(o, Op::Shl | Op::Shr));
+                if !fits && !(*t == Ty::Bool && *u == Ty::Bool && matches!(o, Op::Eq | Op::Ne)) {
+                    self.odd(&format!("{t:?} {o:?} {u:?}"))
+                }
+                for x in [x, y] {
+                    self.touch(a, Some(*x), &[], false, true)
+                }
                 Given::plain(if matches!(o, Op::Eq | Op::Ne | Op::Lt | Op::Le | Op::Gt | Op::Ge) { Ty::Bool } else { Ty::Int(*s, *b) })
             }
             Exp::Conv(t, x) => {
+                if !matches!((self.ty(*x), t), (Ty::Int(..) | Ty::Bool, Ty::Int(..))) {
+                    self.odd(&format!("{:?} as {t:?}", self.ty(*x)))
+                }
                 self.touch(a, Some(*x), &[], false, true);
                 Given::plain(t.clone())
             }
@@ -799,7 +815,7 @@ impl Judge<'_> {
             }
             Exp::Count(p) | Exp::Len(p) => {
                 let i = self.place(a, p);
-                if !matches!(i.ty, Ty::List(..) | Ty::Slice(..)) {
+                if !matches!((e, &i.ty), (Exp::Count(_), Ty::List(..)) | (Exp::Len(_), Ty::Slice(..))) {
                     self.odd("how many are in something else")
                 }
                 self.filled(a, &i.rs);
@@ -812,6 +828,9 @@ impl Judge<'_> {
                 let i = self.place(a, p);
                 self.filled(a, &i.rs);
                 let Ty::List(_, t) = i.ty.clone() else { return self.nothing("a list") };
+                if t.owns() {
+                    self.odd("a list of what has an owner gets another one")
+                }
                 self.nums(a, p, &[]);
                 self.put(a, &Pi { ty: (*t).clone(), ..i }, &Place::Ent(Box::new(p.clone()), *x), g, false, true);
                 Given::plain(Ty::Bool)
@@ -820,14 +839,25 @@ impl Judge<'_> {
                 let i = self.place(a, p);
                 self.filled(a, &i.rs);
                 let Ty::List(_, t) = i.ty.clone() else { return self.nothing("a list") };
+                if !i.w {
+                    self.to_read()
+                }
+                if t.owns() {
+                    self.odd("a list of what has an owner gives the last one")
+                }
                 let (rs, ls) = self.value_of(a, &Pi { ty: (*t).clone(), rs: of_place(&t, &i.rs), ..i.clone() });
                 self.old(&i, &ls);
                 self.nums(a, p, &[]);
                 self.put(a, &Pi { ty: Ty::Unit, ..i }, &Place::Ent(Box::new(p.clone()), 0), Given::plain(Ty::Unit), true, true);
                 Given { ty: (*t).clone(), rs, ls }
             }
-            Exp::New(_, _, x) => {
+            Exp::New(n, j, x) => {
                 let g = self.take(a, *x);
+                let k = &self.p.nodes[*n];
+                match (&g.ty, k.variants.get(*j)) {
+                    (Ty::Pair(c, v), Some(w)) if **c == k.common && **v == *w => (),
+                    _ => self.odd("a node with something else in it"),
+                }
                 // Nodes stay: so what is kept there has to. And nobody cleans them up.
                 if g.ty.owns() {
                     self.odd("a node with an owner")
@@ -835,11 +865,15 @@ impl Judge<'_> {
                 if !g.ty.plain() {
                     self.can_keep(&g.rs, &Root::new(At::Stat), true)
                 }
-                let Exp::New(n, ..) = e else { unreachable!() };
                 Given::plain(Ty::Node(*n))
             }
             Exp::Same(x, y) => {
-                [x, y].map(|x| self.touch(a, Some(*x), &[], false, true));
+                if !matches!((self.ty(*x), self.ty(*y)), (Ty::Node(n), Ty::Node(m)) if n == m) {
+                    self.odd("these are not nodes of one kind")
+                }
+                for x in [x, y] {
+                    self.touch(a, Some(*x), &[], false, true)
+                }
                 Given::plain(Ty::Bool)
             }
             Exp::Mk(x, y) => {
@@ -856,8 +890,11 @@ impl Judge<'_> {
                 }
                 Given { rs: of_val(t, g.rs), ls: g.ls, ty: t.clone() }
             }
-            Exp::Is(p, _) => {
+            Exp::Is(p, j) => {
                 let i = self.place(a, p);
+                if i.ty.variant(*j).is_none() {
+                    self.odd("a variant that is not there")
+                }
                 self.filled(a, &i.rs);
                 self.nums(a, p, &[]);
                 self.touch(a, i.x, &i.way, false, false);

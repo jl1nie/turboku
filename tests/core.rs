@@ -36,26 +36,52 @@ fn cases() -> Vec<Case> {
     }
     out
 }
-/// What the Rust version says and the trees of the program.
-fn trees(c: &Case, dir: &Path) -> String {
+/// The files of a program, read.
+fn load(c: &Case, dir: &Path) -> ku::Res<Vec<ku::modules::Module>> {
     std::fs::create_dir_all(dir).unwrap();
     for (n, s) in &c.files[1..] {
         std::fs::write(dir.join(format!("{n}.ku")), s).unwrap()
     }
     let places = Places { dirs: vec![dir.to_path_buf()], target: ku::project::target("fuzix").unwrap().files, root: dir.to_path_buf() };
-    let r = ku::modules::load("main.ku", &c.files[0].1, &places).map(|m| ku::trees(&m));
+    let r = ku::modules::load("main.ku", &c.files[0].1, &places);
     std::fs::remove_dir_all(dir).unwrap();
-    let (said, text) = match r {
+    r
+}
+fn line(t: &str) -> String {
+    t.replace(['\n', '\t'], " | ")
+}
+/// What the Rust version says and the trees of the program.
+fn trees(c: &Case, dir: &Path) -> String {
+    let (said, text) = match load(c, dir).map(|m| ku::trees(&m)) {
         Ok((Ok(_), t)) => ("=".to_string(), t),
         Ok((Err(e), t)) => (format!("! {e}"), t),
         Err(e) => (format!("! {e}"), String::new()),
     };
-    format!("### {}\n{}\n{text}", c.name, said.replace(['\n', '\t'], " | "))
+    format!("### {}\n{}\n{text}", c.name, line(&said))
+}
+/// What the rules say, and the program in the form they see.
+fn judged(c: &Case, dir: &Path) -> String {
+    let (said, form) = match load(c, dir) {
+        Ok(m) => {
+            let j = ku::judged(&m);
+            (j.to_string(), j.core.unwrap_or_else(|e| format!("outside: {e}")))
+        }
+        Err(e) => (format!("stops {e}"), "outside: not read".into()),
+    };
+    format!("{}\t{}\t{form}\n", c.name, line(said.trim_end()))
 }
 fn run(c: &mut Command) -> String {
     let o = c.output().unwrap_or_else(|e| panic!("{c:?}: {e}"));
     assert!(o.status.success(), "{c:?}: {}", String::from_utf8_lossy(&o.stderr));
     String::from_utf8(o.stdout).unwrap()
+}
+/// How often each of these was, and where first.
+fn tell(whys: &BTreeMap<String, (usize, &str)>) {
+    if std::env::var("KU_WHY").is_ok() {
+        for (w, (n, first)) in whys {
+            println!("{n:7} {w}   ({first})")
+        }
+    }
 }
 /// A mistake without what is only so in this program.
 fn kind(t: &str) -> String {
@@ -65,34 +91,17 @@ fn kind(t: &str) -> String {
     }
     out.chars().map(|c| if c.is_ascii_digit() { '0' } else { c }).collect::<String>().replace("00", "0").replace("00", "0").chars().take(110).collect()
 }
-// DEBUG
-#[test]
-fn says() {
-    let Ok(to) = std::env::var("KU_SAY") else { return };
-    let (all, next) = (cases(), AtomicUsize::new(0));
-    let out = Mutex::new(vec![String::new(); all.len()]);
-    std::thread::scope(|s| {
-        for k in 0..4 {
-            let (all, next, out, to) = (&all, &next, &out, &to);
-            std::thread::Builder::new().stack_size(256 << 20).spawn_scoped(s, move || loop {
-                let n = next.fetch_add(1, Ordering::Relaxed);
-                let Some(c) = all.get(n) else { break };
-                let t = trees(c, &PathBuf::from(format!("{to}.d{k}")));
-                let l = t.lines().nth(1).unwrap().to_string();
-                out.lock().unwrap()[n] = format!("{}\t{l}", c.name);
-            }).unwrap();
-        }
-    });
-    std::fs::write(to, out.into_inner().unwrap().join("\n")).unwrap()
-}
-#[test]
-fn what_the_core_says() {
-    let Ok(lean) = std::env::var("KU_LEAN") else { return eprintln!("without KU_LEAN nobody asks the core") };
+/// Lean, with the core built, and a folder for what is between: `f` writes what Lean is to read of some programs; the
+/// lines that it says of them, in their parts.
+fn ask(all: &[Case], how: &str, f: impl Fn(&[Case], &Path) -> PathBuf + Sync) -> Option<Vec<[String; 3]>> {
+    let Ok(lean) = std::env::var("KU_LEAN") else {
+        eprintln!("without KU_LEAN nobody asks the core");
+        return None;
+    };
     let core = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("verify/core");
     let built = std::env::var("KU_CORE").map_or_else(|_| core.join("out"), PathBuf::from);
-    let at = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("core-{}", std::process::id()));
-    std::fs::create_dir_all(&at).unwrap();
-    let (all, next, sums) = (cases(), AtomicUsize::new(0), Mutex::new((BTreeMap::new(), vec![], BTreeMap::new())));
+    let at = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{how}-{}", std::process::id()));
+    let (next, out) = (AtomicUsize::new(0), Mutex::new(vec![]));
     // In parts, as Lean has one thread.
     let parts: Vec<&[Case]> = all.chunks(500).collect();
     std::thread::scope(|s| {
@@ -100,43 +109,78 @@ fn what_the_core_says() {
             std::thread::Builder::new().stack_size(256 << 20).spawn_scoped(s, || loop {
                 let n = next.fetch_add(1, Ordering::Relaxed);
                 let Some(part) = parts.get(n) else { break };
-                let (dump, programs) = (at.join(format!("{n}.trees")), at.join(format!("{n}.core")));
-                std::fs::write(&dump, part.iter().map(|c| trees(c, &at.join(format!("{n}")))).collect::<String>()).unwrap();
-                run(Command::new("python3").arg(core.join("examples/tocore.py")).args([&dump, &programs]));
+                let dir = at.join(n.to_string());
+                std::fs::create_dir_all(&dir).unwrap();
+                let programs = f(part, &dir);
                 let path = format!("{lean}/lib/lean:{}", built.display());
-                let said = run(Command::new(format!("{lean}/bin/lean")).env("LEAN_PATH", path).arg("--run").arg(core.join("KuCore/Read.lean")).arg(&programs).arg("judge"));
-                let mut sums = sums.lock().unwrap();
-                for l in said.lines() {
+                let said = run(Command::new(format!("{lean}/bin/lean")).env("LEAN_PATH", path).arg("--run").arg(core.join("KuCore/Read.lean")).arg(&programs).arg(how));
+                out.lock().unwrap().extend(said.lines().map(|l| {
                     let l: Vec<&str> = l.split('\t').collect();
-                    let [name, rust, core, ..] = l[..] else { panic!("{l:?}") };
-                    let core = core.split([' ', ':']).next().unwrap();
-                    // Who stopped before the rules says nothing of them.
-                    let rust = if rust == "=" { "takes" } else if rust.ends_with("(without the tree of a function)") { "stops before" } else { "refuses" };
-                    *sums.0.entry((rust, core.to_string())).or_insert(0) += 1;
-                    let why = match (rust, &*core) {
-                        ("refuses", "takes") => Some(l[1]),
-                        (_, "outside" | "unread") => Some(l[2]),
-                        _ => None,
-                    };
-                    if let Some(w) = why {
-                        sums.2.entry(format!("{rust}, {core}: {}", kind(w))).or_insert((0, name.to_string())).0 += 1
-                    }
-                    if rust == "takes" && core == "refuses" {
-                        sums.1.push(name.to_string())
-                    }
-                }
+                    [l[0].to_string(), l[1].to_string(), l[2].to_string()]
+                }))
             }).unwrap();
         }
     });
     std::fs::remove_dir_all(&at).unwrap();
-    let (sums, wrong, why) = sums.into_inner().unwrap();
+    Some(out.into_inner().unwrap())
+}
+/// The judgement in Rust (src/safe/judge.rs) is the one that is proven: both say the same of a program in the form that
+/// the Rust version made of it.
+#[test]
+fn the_judge_is_the_core() {
+    let Some(said) = ask(&cases(), "rules", |part, dir| {
+        let to = dir.join("core");
+        std::fs::write(&to, part.iter().map(|c| judged(c, &dir.join("files"))).collect::<String>()).unwrap();
+        to
+    }) else { return };
+    let (mut sums, mut wrong, mut whys) = (BTreeMap::new(), vec![], BTreeMap::new());
+    for [name, rust, core] in &said {
+        let (r, c) = (rust.split(' ').next().unwrap(), core.split([' ', ':']).next().unwrap());
+        *sums.entry((r, c)).or_insert(0) += 1;
+        if c == "outside" {
+            whys.entry(format!("{r}, {core}")).or_insert((0, name.as_str())).0 += 1
+        } else if c != r {
+            wrong.push(format!("{name}: {rust} / {core}"))
+        }
+    }
+    for ((rust, core), n) in &sums {
+        println!("{n:7} judge.rs {rust}, the core {core}")
+    }
+    tell(&whys);
+    assert!(wrong.is_empty(), "{} are not the same:\n{}", wrong.len(), wrong[..wrong.len().min(40)].join("\n"))
+}
+/// The other way from the source to the core: `tocore.py` makes its own form of the trees.
+#[test]
+fn what_the_core_says() {
+    let tocore = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("verify/core/examples/tocore.py");
+    let Some(said) = ask(&cases(), "judge", |part, dir| {
+        let (dump, programs) = (dir.join("trees"), dir.join("core"));
+        std::fs::write(&dump, part.iter().map(|c| trees(c, &dir.join("files"))).collect::<String>()).unwrap();
+        run(Command::new("python3").arg(&tocore).args([&dump, &programs]));
+        programs
+    }) else { return };
+    let (mut sums, mut wrong, mut whys) = (BTreeMap::new(), vec![], BTreeMap::new());
+    for [name, rust, core] in &said {
+        let (said, outside) = (rust, core);
+        let core = core.split([' ', ':']).next().unwrap();
+        // Who stopped before the rules says nothing of them.
+        let rust = if rust == "=" { "takes" } else if rust.ends_with("(without the tree of a function)") { "stops before" } else { "refuses" };
+        *sums.entry((rust, core)).or_insert(0) += 1;
+        let why = match (rust, core) {
+            ("refuses", "takes") => Some(said),
+            (_, "outside" | "unread") => Some(outside),
+            _ => None,
+        };
+        if let Some(w) = why {
+            whys.entry(format!("{rust}, {core}: {}", kind(w))).or_insert((0, name.as_str())).0 += 1
+        }
+        if rust == "takes" && core == "refuses" {
+            wrong.push(name.as_str())
+        }
+    }
     for ((rust, core), n) in &sums {
         println!("{n:7} the Rust version {rust}, the core {core}")
     }
-    if std::env::var("KU_WHY").is_ok() {
-        for (w, (n, first)) in &why {
-            println!("{n:7} {w}   ({first})")
-        }
-    }
+    tell(&whys);
     assert!(wrong.is_empty(), "the core refuses these:\n{}", wrong.join("\n"))
 }

@@ -169,11 +169,18 @@ pub(crate) struct Prog {
     pub fns: Vec<Sig>,
     pub nodes: Vec<Node>,
     pub sigs: Vec<Sig>,
-    /// What the functions do, as far as somebody wants to read it.
+    /// What the functions do, as far as that is known.
     pub bodies: Vec<Option<Fn>>,
     pub main: Option<usize>,
 }
 
+impl Prog {
+    pub fn keep(&mut self, n: usize, f: Fn) {
+        let l = self.fns.len().max(n + 1);
+        self.bodies.resize_with(l, || None);
+        self.bodies[n] = Some(f)
+    }
+}
 impl Ty {
     /// What variant `j` holds.
     pub fn variant(&self, j: usize) -> Option<&Ty> {
@@ -181,6 +188,14 @@ impl Ty {
             Ty::Alt(a, _) if j == 0 => Some(a),
             Ty::Alt(_, b) => b.variant(j - 1),
             _ => None,
+        }
+    }
+    /// The number that is left of `n` in a value of this type.
+    pub fn wrap(&self, n: i64) -> i64 {
+        match *self {
+            Ty::Int(true, b) => n << (64 - b) >> (64 - b),
+            Ty::Int(false, b) => n & ((1 << b) - 1),
+            _ => n,
         }
     }
     /// There may be a value in it that somebody has to clean up.
@@ -220,11 +235,12 @@ impl Ty {
     }
 }
 
-/// Writes a program as `verify/core/KuCore/Read.lean` reads it.
+/// Writes a program as `verify/core/KuCore/Read.lean` reads it. What a global variable begins with is not in it, as the
+/// rules do not ask for that.
 pub(crate) fn dump(p: &Prog) -> Result<String, String> {
     let mut o = String::from("( prog [");
     for (t, m) in &p.globs {
-        write!(o, " ( glob {} {} {} )", ty(t), *m as u8, zero(t)?).unwrap()
+        write!(o, " ( glob {} {} ( unit ) )", ty(t), *m as u8).unwrap()
     }
     o += " ] [";
     for (n, f) in p.fns.iter().enumerate() {
@@ -265,26 +281,6 @@ fn ty(t: &Ty) -> String {
         Ty::Own(n, t) => format!("( own {n} {} )", ty(t)),
         Ty::Fn(k, n) => format!("( fun {} {n} )", *k as u8),
     }
-}
-/// A first value of a global variable: what is in it does not matter to the rules.
-fn zero(t: &Ty) -> Result<String, String> {
-    Ok(match t {
-        Ty::Int(..) | Ty::Bool => "( num 0 )".into(),
-        Ty::Unit => "( unit )".into(),
-        Ty::Pair(a, b) => format!("( pair {} {} )", zero(a)?, zero(b)?),
-        Ty::Arr(n, t) => format!("( many {n} {} )", zero(t)?),
-        Ty::List(n, t) => format!("( gap {n} {} )", ty(t)),
-        Ty::Alt(a, b) => match (zero(a), zero(b)) {
-            (Ok(v), _) => format!("( tag {} {} 0 {v} )", ty(a), ty(b)),
-            (Err(_), Ok(v)) if **b != Ty::Unit => format!("( tag {} {} 1 {v} )", ty(a), ty(b)),
-            (e, _) => return e,
-        },
-        Ty::Slice(..) => "( nil )".into(),
-        Ty::Fn(..) => return Err("a global variable with a function".into()),
-        Ty::Ref(..) => return Err("a global variable with a reference".into()),
-        Ty::Node(_) => return Err("a global variable with a node".into()),
-        Ty::Own(..) => return Err("a global variable with an owner".into()),
-    })
 }
 struct Dump<'a> {
     f: &'a Fn,

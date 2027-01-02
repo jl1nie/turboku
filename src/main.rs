@@ -9,6 +9,7 @@ const USAGE: &str = "ku (working name): a small typed language for the 6809
   ku new NAME              make a project: NAME/ku.toml and NAME/src/main.ku
   ku build [FILE] [-o OUT] write the image (a project's goes to build/)
   ku check [FILE]          only look for mistakes, in all functions
+  ku judge FILE [--core]   what the eight rules say of it, for programs to read; --core: and it in the form they see
   ku run [FILE] [-- ARGS]  compile and run here (or run a finished program for fuzix): for multicomp on rs6809's Multicomp machine,
                            for fuzix with its system calls imitated; files are those of
                            this folder
@@ -26,6 +27,7 @@ fn main() {
     let (mut words, mut out, mut max) = (vec![], None, 2_000_000_000u64);
     let mut o = Options::default();
     let mut target = None;
+    let mut core = false;
     let mut args: Vec<&str> = Vec::new();
     let mut i = 0;
     while i < a.len() {
@@ -36,6 +38,7 @@ fn main() {
         match a[i].as_str() {
             "--size" => o.size = 30.0,
             "--plain" => o.search = false,
+            "--core" => core = true,
             "--no-inline" => o.inline = Inline::Off,
             "--all-inline" => o.inline = Inline::All,
             "--no-range-checks" => o.range = Range::None,
@@ -79,6 +82,19 @@ fn main() {
                 None => here().check(&o),
             }.unwrap_or_else(|e| fail(&e));
             println!("no mistakes")
+        }
+        ["judge", f] => {
+            let src = std::fs::read_to_string(f).unwrap_or_else(|e| fail(&format!("{f}: {e}")));
+            let places = modules::Places { dirs: vec![modules::folder(f)], target: target.unwrap_or(&project::TARGETS[0]).files, ..Default::default() };
+            match modules::load(f, &src, &places).map(|m| ku::judged(&m)) {
+                Ok(j) => {
+                    print!("{j}");
+                    if core {
+                        println!("{}", j.core.unwrap_or_else(|e| format!("outside: {e}")))
+                    }
+                }
+                Err(e) => println!("stops\n-\t{}\t{}\t{}", e.file.as_deref().unwrap_or("-"), e.line, e.msg.replace('\n', " ")),
+            }
         }
         ["build", f @ ..] if f.len() < 2 => {
             let (img, t, name) = image(f.first());

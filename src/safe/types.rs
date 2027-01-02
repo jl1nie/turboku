@@ -157,7 +157,7 @@ pub(crate) fn leads(cx: &Cx, f: &ast::Func, t: &crate::sema::FnTy) -> Res<Option
     }
     if some.len() > 1 {
         let n: Vec<&str> = some.iter().map(|i| f.params[*i].0.as_str()).collect();
-        cx.view(f.line, format!("'{}' has to say into which of {} it leads", f.name, n.join(", ")))
+        cx.mistake(Some(5), f.line, format!("'{}' has to say into which of {} it leads", f.name, n.join(", ")))
     }
     Ok(Some(some))
 }

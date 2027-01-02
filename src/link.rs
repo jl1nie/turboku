@@ -108,7 +108,7 @@ pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
     let mut names = Vec::new();
     for (n, f) in p.funcs.iter().enumerate().filter(|f| funcs[f.0]) {
         if let Some(t) = &f.text {
-            let bad = |e: String| Err(crate::Error { line: 0, msg: format!("the assembly text of {}: {e}", f.name), file: None, more: vec![] });
+            let bad = |e: String| Err(crate::Error { line: 0, msg: format!("the assembly text of {}: {e}", f.name), file: None, more: vec![], rule: None });
             let t = match text::parse(t, &f.name) {
                 Ok(t) => t,
                 Err(e) => return bad(e),

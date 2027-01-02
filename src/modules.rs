@@ -48,7 +48,7 @@ fn read(name: &str, file: &str, src: &str, places: &Places) -> Res<Module> {
         if f.text.is_none() {
             continue;
         }
-        let bad = |t: String| Err(Error { line: f.line, msg: t, file: Some(file.into()), more: vec![] });
+        let bad = |t: String| Err(Error { line: f.line, msg: t, file: Some(file.into()), more: vec![], rule: None });
         if text.is_none() {
             let own = places.target.iter().find(|t| t.0.strip_suffix(".s") == Some(name) && file.ends_with(COMES)).map(|t| t.1.to_string());
             let p = Path::new(file).with_extension("s");
@@ -129,7 +129,7 @@ fn starter(m: &mut Module) -> Res<Vec<Top>> {
 fn visit(m: Module, places: &Places, open: &mut Vec<String>, done: &mut Vec<Module>) -> Res<()> {
     open.push(m.name.clone());
     for (n, line) in &m.uses {
-        let bad = |t: String| Err(Error { line: *line, msg: t, file: Some(m.file.clone()), more: vec![] });
+        let bad = |t: String| Err(Error { line: *line, msg: t, file: Some(m.file.clone()), more: vec![], rule: None });
         if let Some(at) = open.iter().position(|o| o == n) {
             let ring: Vec<&str> = open[at..].iter().chain([n]).map(|s| s.as_str()).collect();
             return bad(format!("files cannot use each other in a circle: {}", ring.join(" -> ")));
@@ -141,7 +141,7 @@ fn visit(m: Module, places: &Places, open: &mut Vec<String>, done: &mut Vec<Modu
         found.dedup();
         let next = match (&found[..], places.target.iter().chain(crate::project::LIB).find(|t| t.0 == n)) {
             ([p], _) => {
-                let src = std::fs::read_to_string(p).map_err(|e| Error { line: *line, msg: format!("{}: {e}", p.display()), file: Some(m.file.clone()), more: vec![] })?;
+                let src = std::fs::read_to_string(p).map_err(|e| Error { line: *line, msg: format!("{}: {e}", p.display()), file: Some(m.file.clone()), more: vec![], rule: None })?;
                 read(n, &p.display().to_string(), &src, places)?
             }
             ([], Some((_, src))) => read(n, &format!("{n}.ku{COMES}"), src, places)?,
@@ -189,7 +189,7 @@ pub fn join(mods: &[Module]) -> Res<Vec<Top>> {
         for t in &m.items {
             let (n, line) = name(&t.item);
             if m.uses.iter().any(|u| u.0 == *n) {
-                return Err(Error { line, msg: format!("'{n}' is the name of a file used here"), file: Some(m.file.clone()), more: vec![] });
+                return Err(Error { line, msg: format!("'{n}' is the name of a file used here"), file: Some(m.file.clone()), more: vec![], rule: None });
             }
             own.insert(n.clone(), t.public);
         }

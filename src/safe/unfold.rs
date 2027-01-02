@@ -39,6 +39,8 @@ enum Key {
 #[derive(Default, Debug)]
 pub(crate) struct Core {
     pub prog: Prog,
+    /// A mistake was told before: what is wrong there is unfolded as if it were right.
+    pub early: bool,
     ids: HashMap<Key, usize>,
 }
 
@@ -606,7 +608,7 @@ impl<'a> Unfold<'a, '_, '_> {
         x
     }
     fn lit(&mut self, t: Ty, n: i64) -> X {
-        self.tmp(t.clone(), Exp::Lit(t, n))
+        self.tmp(t.clone(), Exp::Lit(t.clone(), t.wrap(n)))
     }
     fn unit(&mut self) -> X {
         self.tmp(Ty::Unit, Exp::Unit)
@@ -1183,6 +1185,11 @@ impl<'a> Unfold<'a, '_, '_> {
         };
         t.unwrap_or_else(|| self.ty(&e.ty))
     }
+    /// An integer as one of this type.
+    fn int(&mut self, x: X, s: bool, n: u8) -> X {
+        let t = Ty::Int(s, n);
+        if self.vars[x].ty == t { x } else { self.tmp(t.clone(), Exp::Conv(t, x)) }
+    }
     fn bin(&mut self, o: BinOp, a: &'a TE, b: &'a TE, t: &T) -> X {
         let o = match o {
             BinOp::Add => Op::Add, BinOp::Sub => Op::Sub, BinOp::Mul => Op::Mul, BinOp::Div => Op::Div, BinOp::Rem => Op::Mod,
@@ -1203,7 +1210,18 @@ impl<'a> Unfold<'a, '_, '_> {
         let (x, y) = (self.val(a, None, true), self.val(b, None, true));
         let t = self.ty(t);
         match (&self.vars[x].ty, &self.vars[y].ty) {
-            (Ty::Int(s, n), Ty::Int(..)) => self.tmp(t, Exp::Op(*s, *n, o, x, y)),
+            (Ty::Int(s, n), Ty::Int(r, m)) => {
+                // The smaller one fits into the other: that is how numbers of two types get here. A shift goes as far as
+                // a byte says.
+                let (s, n) = if m > n && !matches!(o, Op::Shl | Op::Shr) { (*r, *m) } else { (*s, *n) };
+                let (x, y) = (self.int(x, s, n), if matches!(o, Op::Shl | Op::Shr) { self.int(y, false, 8) } else { self.int(y, s, n) });
+                let b = if t == Ty::Bool { t.clone() } else { Ty::Int(s, n) };
+                let r = self.tmp(b.clone(), Exp::Op(s, n, o, x, y));
+                match t {
+                    Ty::Int(s, n) if t != b => self.int(r, s, n),
+                    _ => r,
+                }
+            }
             (Ty::Bool, Ty::Bool) => self.tmp(t, Exp::Op(false, 1, o, x, y)),
             (Ty::Node(n), Ty::Node(m)) if n == m => {
                 let r = self.tmp(Ty::Bool, Exp::Same(x, y));
@@ -1504,6 +1522,7 @@ impl<'a> Unfold<'a, '_, '_> {
                 let (Ty::Int(s, n), T::Ptr(_) | T::U8 | T::I8 | T::U16 | T::I16 | T::U32 | T::I32 | T::Usize) = (self.pty(&p), self.f.res(&l.ty)) else { return self.set(l, e) };
                 let x = self.tmp(Ty::Int(s, n), Exp::Get(p.clone()));
                 let y = self.val(r, None, false);
+                let y = self.int(y, s, n);
                 let z = self.tmp(Ty::Int(s, n), Exp::Op(s, n, Op::Add, x, y));
                 self.push(Stmt::Set(p, Exp::Get(Place::Var(z))))
             }

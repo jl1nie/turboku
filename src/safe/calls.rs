@@ -298,7 +298,7 @@ pub(crate) fn check(cx: &Cx) -> Vec<Error> {
     let mut out: Vec<Error> = vec![];
     let mut tell = |file: &Rc<str>, line: u32, msg: String| {
         if !out.iter().any(|e| e.line == line && e.file.as_ref() == Some(file)) {
-            out.push(Error { line, msg, file: Some(file.clone()), more: vec![] })
+            out.push(Error { line, msg, file: Some(file.clone()), more: vec![], rule: None })
         }
     };
     let k = Known::new(&w);

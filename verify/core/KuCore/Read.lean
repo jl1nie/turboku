@@ -156,9 +156,11 @@ def main (args : List String) : IO Unit := do
       match readProg p with
       | .error e => IO.println s!"{n}\t{said}\tunread {e}"
       | .ok P =>
-        let a := P.takenBy true; let b := P.takenBy false
+        -- `rules`: what global variables begin with is not asked. The Rust version writes its own form of a program without that.
+        let taken := fun strict => if how == "rules" then P.fns.all (fnOk strict P) && (match P.fns[P.main]? with | some F => F.params.isEmpty | none => false) else P.takenBy strict
+        let a := taken true; let b := taken false
         let bad := (P.fns.zipIdx.filter fun f => !fnOk true P f.1).map (·.2)
-        let r := if how == "judge" || !a && !b then "-" else tries P
+        let r := if how == "judge" || how == "rules" || !a && !b then "-" else tries P
         if how == "why" then
           for (f, i) in P.fns.zipIdx do if !fnOk true P f then IO.println s!"   fn {i}: {whyFn true P f}"
         IO.println s!"{n}\t{said}\t{if a then "takes" else s!"refuses {bad}"}\t{if b then "takes" else "refuses"}\t{r}"

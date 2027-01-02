@@ -29,7 +29,7 @@ pub(crate) struct View<'a, 'b> {
 impl View<'_, '_> {
     pub fn tell(&self, line: u32, text: String) {
         if self.said.borrow_mut().insert((line, text.clone())) {
-            self.o.f.cx.view(line, text)
+            self.o.f.cx.mistake(None, line, text)
         }
     }
     pub fn flows(&self) -> RefMut<'_, Flows> {

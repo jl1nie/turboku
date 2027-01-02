@@ -80,7 +80,11 @@ impl Cx {
     }
     /// A mistake with views. They are told when there are no others; of a function only the first.
     pub(crate) fn view(&self, line: u32, msg: impl Into<String>) {
-        self.found.borrow_mut().push(crate::Error { line, msg: msg.into(), file: Some(self.file.clone()), more: vec![] })
+        self.mistake(Some(2), line, msg)
+    }
+    /// The rule is one of the eight, 0 where that cannot be told, or nothing if it is another one.
+    pub(crate) fn mistake(&self, rule: Option<u8>, line: u32, msg: impl Into<String>) {
+        self.found.borrow_mut().push(crate::Error { line, msg: msg.into(), file: Some(self.file.clone()), more: vec![], rule })
     }
     /// The function is named here; an `unsafe fn` only in `unsafe { }`.
     fn usable(&self, f: usize, line: u32) -> Res<()> {
@@ -99,7 +103,7 @@ impl Cx {
         self.used.set(true);
         self.follows.set(true);
         if self.open == 0 {
-            self.view(line, format!("{what} is only used in unsafe {{ }}"))
+            self.mistake(None, line, format!("{what} is only used in unsafe {{ }}"))
         }
     }
 }
@@ -741,6 +745,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
     let (mut funcs, mut wrong) = (Vec::new(), Vec::new());
     // Of the headings, and of what globals begin with, each one counts.
     let mut viewed = cx.found.take();
+    cx.core.borrow_mut().early = !viewed.is_empty();
     let mut spare: Vec<Cx> = items.iter().map(|_| Cx::default()).collect();
     let mut read = Vec::new();
     for (top, own) in items.iter().zip(&mut spare) {
@@ -779,6 +784,7 @@ fn all(cx: &mut Cx, items: &[Top], file: &mut Rc<str>) -> Res<ir::Program> {
         }
     }
     crate::Error::all(wrong)?;
+    crate::safe::asked::keep(&cx.core.borrow());
     viewed.extend(crate::safe::calls::check(cx));
     crate::Error::all(viewed)?;
     funcs.append(&mut cx.closures);
@@ -1743,7 +1749,7 @@ impl<'a> FnCx<'a> {
             if n > 4 {
                 let msg = format!("each call copies the {n} bytes of '{0}', which is only read; '{0}: &{1}' lends it", c.vars[v].name, c.cx.show(&t));
                 let file = Some(c.cx.file.clone());
-                c.cx.notes.push(crate::Error { line: f.line, msg, file, more: vec![] })
+                c.cx.notes.push(crate::Error { line: f.line, msg, file, more: vec![], rule: None })
             }
         }
         Ok(body)
@@ -3071,10 +3077,11 @@ impl<'a> FnCx<'a> {
             }
             TEK::Deref(p) if matches!(p.k, TEK::Local(v) if self.vars[v].lent == Lend::Read) => {
                 let TEK::Local(v) = p.k else { unreachable!() };
+                let to_read = |msg| Err(crate::Error { line: l.line, msg, file: None, more: vec![], rule: Some(2) });
                 if !self.vars[v].param {
-                    return err(l.line, format!("'{0}' is only lent for reading; to change it, write ref mut {0} in the pattern", self.vars[v].name));
+                    return to_read(format!("'{0}' is only lent for reading; to change it, write ref mut {0} in the pattern", self.vars[v].name));
                 }
-                err(l.line, format!("'{0}' is only lent for reading; to change it, take it as '{0}: &mut {1}'", self.vars[v].name, self.cx.show(&self.res(&l.ty))))
+                to_read(format!("'{0}' is only lent for reading; to change it, take it as '{0}: &mut {1}'", self.vars[v].name, self.cx.show(&self.res(&l.ty))))
             }
             TEK::Deref(p) if matches!(self.res(&p.ty), Ty::Lent(_, false)) && !matches!(p.k, TEK::Addr(..)) => {
                 self.cx.view(l.line, "this is only a view to read; to write through it takes &mut where it is made");

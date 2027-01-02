@@ -29,7 +29,8 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
     let bodies = trace::all(f, body);
     let owners = bodies.iter().enumerate().try_for_each(|(n, t)| own::check(f, t, n, &mut plan));
     trees::acts(me, &plan.acts);
-    owners?;
+    // Who gives away what moves, or what has an owner, twice.
+    owners.map_err(|e| crate::Error { rule: Some(7), ..e })?;
     let new = std::env::var("KU_OLD").is_err();
     if !new { crate::safe::rules::all(f, &bodies, me, &plan) }
     let (first, mut more) = (f.cx.found.borrow().len(), 0);
@@ -48,12 +49,14 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
     }
     if new && !f.cx.is_extern(me) {
         let mut core = std::mem::take(&mut *f.cx.core.borrow_mut());
+        core.early |= first > 0;
         let l = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::safe::unfold::all(f, body, me, &flags, &mut core))).unwrap_or_else(|e| { f.cx.view(0, format!("PANIC {:?}", e.downcast_ref::<String>())); vec![] }); // DEBUG
-        for (_, x) in &l {
-            if std::env::var("KU_TREE").is_ok() { eprintln!("{x:#?}") }
-            for m in crate::safe::judge::judge(&core.prog, x) {
-                f.cx.view(m.line, m.text)
+        for (n, x) in l {
+            if std::env::var("KU_TREE").is_ok() { eprintln!("{x:#?}") } // DEBUG
+            for m in crate::safe::judge::judge(&core.prog, &x) {
+                f.cx.mistake(Some(m.rule), m.line, m.text)
             }
+            core.prog.keep(n, x)
         }
         f.cx.core.replace(core);
         // What the rules say comes first.

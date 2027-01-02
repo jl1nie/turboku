@@ -17,6 +17,7 @@ pub(crate) mod own;
 pub(crate) mod rules;
 pub(crate) mod shown;
 pub(crate) mod trace;
+pub mod asked;
 pub(crate) mod trees;
 pub(crate) mod types;
 pub(crate) mod views;
