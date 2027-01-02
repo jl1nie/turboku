@@ -1,6 +1,8 @@
 import KuCore.Calls
 /-! # Everything that gives a value -/
 namespace KuCore
+set_option linter.unusedSectionVars false
+variable [Sigs]
 variable {W : World} {E : Env} {G : Tys} {P : Prog} {σ : Mem} {A : Ctx}
 
 /-- The value is what the rules say of it, and so is all else. -/
@@ -65,9 +67,9 @@ theorem take_sat (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {x 
     have hh : ∀ m r, v.has m r → Held σ E A m r := fun m r z => ⟨x, t, rs, ls, o, v, ax, ex, c, z⟩
     have nl : lost A ls x = false := by simpa using nl
     refine sat_bind.2 ?_
-    cases cp : t.copy with
+    cases cp : t.again with
     | true =>
-      have : v.owns = false := f.owns (copy_owns cp)
+      have : v.owns = false := f.owns (again_owns cp)
       simp only [wipe, this, Bool.false_eq_true, ite_false, ite_true]
       have le := touch_le true A (some x) [] false true
       exact ⟨hp, vs.le le, f, full, fun m r z => ⟨near_ofVal f z (near m r z), hh m r z⟩, fun m r => Held.le le, fun _ _ _ l _ _ => l, fun y => touch_owned ..⟩
@@ -450,6 +452,32 @@ theorem argOf_eq {a : Ty × List Root × List Loan} {x : Arg} (h : argOf A a = s
     obtain ⟨b, _, c, _, h⟩ := h
     simp at h; subst h; exact ⟨rfl, rfl, rfl⟩
 
+theorem argsOf_mem : ∀ {l : List (Ty × List Root × List Loan)} {args : List Arg}, argsOf A l = some args → ∀ x, x ∈ args → ∃ a, a ∈ l ∧ argOf A a = some x := by
+  intro l
+  induction l with
+  | nil => intro args h x m; simp [argsOf] at h; subst h; simp at m
+  | cons a l ih =>
+    intro args h x m
+    simp only [argsOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨y, hy, ys, hs, h⟩ := h
+    simp at h; subst h
+    rcases List.mem_cons.1 m with rfl | m
+    · exact ⟨a, by simp, hy⟩
+    · obtain ⟨b, m, h⟩ := ih hs x m; exact ⟨b, by simp [m], h⟩
+
+theorem argsOf_ex : ∀ {l : List (Ty × List Root × List Loan)} {args : List Arg}, argsOf A l = some args → ∀ a, a ∈ l → ∃ x, x ∈ args ∧ argOf A a = some x := by
+  intro l
+  induction l with
+  | nil => intro args _ a m; simp at m
+  | cons b l ih =>
+    intro args h a m
+    simp only [argsOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨y, hy, ys, hs, h⟩ := h
+    simp at h; subst h
+    rcases List.mem_cons.1 m with rfl | m
+    · exact ⟨y, by simp, hy⟩
+    · obtain ⟨x, m, h⟩ := ih hs a m; exact ⟨x, by simp [m], h⟩
+
 theorem argsOf_get : ∀ (l : List (Ty × List Root × List Loan)) (args : List Arg) (vs : List Val), argsOf A l = some args → Passed W E G σ l vs →
     vs.length = args.length ∧ ∀ (i : Nat) (v : Val), vs[i]? = some v → ∃ x, args[i]? = some x ∧ Fits G v x.ty ∧ v.full = true ∧ ∀ m r, v.has m r → W.near E G σ x.D x.ls m r := by
   intro l
@@ -488,34 +516,52 @@ theorem passed_near : ∀ {l : List (Ty × List Root × List Loan)} {ws : List V
       · obtain ⟨a, b, _⟩ := p.1.2.2 m r k; exact ⟨b, _, a⟩
       · exact ih p.2 mem k
 
-theorem call_sat {call : Nat → List Val → M Val} (hc : CallOk P call) (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {f : Nat} {F : Fn} (hf : P.fns[f]? = some F)
+theorem run_sat (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {F : Fn} {run : M Val}
     {l : List (Ty × List Root × List Loan)} {ws : List Val} (ps : Passed W E G σ l ws) (cal : Calm G fun m r => (∃ v, v ∈ ws ∧ v.has m r) ∨ Held σ E A m r) {g : Given} (h : callOf W.S A F l = some g) :
-    Sat (call f ws) σ (GivenOk P W E G g) := by
+    (∀ W' : World, W'.Good P → Entry P W' G σ F ws → Sat run σ (Left P W' G F)) → Sat run σ (GivenOk P W E G g) := by
+  intro hc
   simp only [callOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-  obtain ⟨args, ha, h⟩ := h
+  obtain ⟨args, ha, more, hm, h⟩ := h
   split at h
   · rename_i c
     simp at h; subst h
     obtain ⟨c1, c2, c3⟩ := c
-    have ck : Checked W (after args A) F args := by
-      refine ⟨c1, fun x m => List.all_eq_true.1 c2 x m, fun x m st => ?_, fun x m st => after_mem args A x m st⟩
+    have ck : Checked W (after (args ++ more) A) F args more := by
+      refine ⟨c1, fun x m fn st r rm rd at_ => ?_, fun x m => List.all_eq_true.1 c2 x m, fun x m st => ?_, fun x m st => after_mem (args ++ more) A x m st⟩
+      · obtain ⟨a, am, ha⟩ := argsOf_mem ha x m
+        obtain ⟨ty, dd, _⟩ := argOf_eq ha
+        have : (.ref true a.1, [r], a.2.2) ∈ each l := by
+          refine List.mem_flatMap.2 ⟨a, am, ?_⟩
+          rw [← ty, if_pos fn]
+          refine List.mem_map.2 ⟨r, List.mem_filter.2 ⟨dd ▸ rm, ?_⟩, rfl⟩
+          obtain ⟨y, h | h⟩ := at_ <;> simp [rd, h]
+        obtain ⟨x', m', h'⟩ := argsOf_ex hm _ this
+        obtain ⟨t', d', _⟩ := argOf_eq h'
+        refine ⟨x', m', d', ?_⟩
+        have : a.1.plain = false := by
+          rw [← ty]; cases q : x.ty <;> simp [q, Ty.isFn] at fn
+          rename_i k n
+          cases k with
+          | true => rfl
+          | false => simp [q, Ty.stores] at st
+        simp [Arg.puts, t', Ty.stores, this, Ty.isFn]
       have := List.all_eq_true.1 c3 x m
       simp only [st, Bool.not_true, Bool.false_or] at this
       exact fun r m' => List.all_eq_true.1 this r m'
-    have vs1 := vs.le (after_le args A)
+    have vs1 := vs.le (after_le (args ++ more) A)
     generalize hS : (fun (m : Bool) (r : Addr) => (∃ v, v ∈ ws ∧ v.has m r) ∨ Held σ E A m r) = S at cal
-    have ri : Ring W E G σ (after args A) (W.ring G S) := ring_ok gd hp vs1 cal (fun m r h => by subst hS; exact .inr (h.le (after_le args A))) fun m a h => by
+    have ri : Ring W E G σ (after (args ++ more) A) (W.ring G S) := ring_ok gd hp vs1 cal (fun m r h => by subst hS; exact .inr (h.le (after_le (args ++ more) A))) fun m a h => by
       subst hS; exact h.elim (fun ⟨v, mem, h⟩ => passed_near ps mem h) fun h => h.near vs
     obtain ⟨len, get⟩ := argsOf_get l args ws ha ps
-    have en : Entry P (W.inner E G σ args (after args A) F (W.ring G S)) G σ F ws := by
+    have en : Entry P (W.inner E G σ args (after (args ++ more) A) F (W.ring G S)) G σ F ws := by
       refine ⟨⟨rfl, rfl⟩, inner_heap gd hp vs1 F args ri, by rw [len, ← c1]; simp, fun i v t e pt => ?_⟩
       obtain ⟨x, ex, fx, full, r⟩ := get i v e
       rw [ck.ty ex] at pt; cases pt
       have ve := view_ext gd hp.toOld
-      refine ⟨fx, full, fun m q k => ⟨x, ex, (r m q k).1.mono (fun _ _ => id) ve (fun _ => id), fun d => (fx.flat d k).mono ve, ?_, (r m q k).2.2.mono (fun _ _ => id) ve fun _ h _ => h⟩⟩
+      refine ⟨fx, full, fun m q k => ⟨x, ex, (r m q k).1.mono (fun _ _ => id) ve (fun _ => id), fun d => (fx.flat d k).mono ve, ?_, (r m q k).2.2.mono (fun _ _ => id) ve fun _ h _ => h, fun s e => ((fx.calm s k).resolve_left (by simp [e])).mono ve⟩⟩
       obtain ⟨_, U, t, _, g, s, _⟩ := (r m q k).2.1
       exact ⟨q, .inl ⟨m, id, by subst hS; exact .inl ⟨v, List.mem_of_getElem? e, k⟩⟩, .refl ⟨U, ve _ _ g, s⟩⟩
-    refine (hc f F _ G σ ws hf (inner_good gd hp vs1 ck ri) en).mono fun v σ' k => ?_
+    refine (hc _ (inner_good gd hp vs1 ck ri) en).mono fun v σ' k => ?_
     obtain ⟨G', ex, hp', fv, full, r⟩ := k
     obtain ⟨hp'', vs', held, cal, _⟩ := inner_back gd hp vs1 ri ex hp'
     have good := inner_good gd hp vs1 ck ri
@@ -528,22 +574,10 @@ theorem call_sat {call : Nat → List Val → M Val} (hc : CallOk P call) (gd : 
         have fin : ∀ x, args[p]? = some x → x ∈ (args.zipIdx.filter fun a => F.src.contains a.2).map (·.1) := fun x e =>
           List.mem_map.2 ⟨(x, p), List.mem_filter.2 ⟨by rw [List.mem_zipIdx_iff_getElem?]; exact e, by simpa using src⟩, rfl⟩
         have ks : ∀ x, args[p]? = some x → ∀ l, l ∈ x.ks → l ∈ x.ls := fun x e l h => by
-          have : ∀ (l : List (Ty × List Root × List Loan)) (args : List Arg), argsOf A l = some args → ∀ x, x ∈ args → ∃ a, argOf A a = some x := by
-            intro l
-            induction l with
-            | nil => intro args h x m; simp [argsOf] at h; subst h; simp at m
-            | cons a l ih =>
-              intro args h x m
-              simp only [argsOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-              obtain ⟨y, hy, ys, hs, h⟩ := h
-              simp at h; subst h
-              rcases List.mem_cons.1 m with rfl | m
-              · exact ⟨a, hy⟩
-              · exact ih ys hs x m
-          obtain ⟨a, ha⟩ := this _ _ ha x (List.mem_of_getElem? e)
+          obtain ⟨a, _, ha⟩ := argsOf_mem ha x (List.mem_of_getElem? e)
           rw [(argOf_eq ha).2.2]; exact List.mem_append_right _ h
         have one : ∃ x, args[p]? = some x ∧ W.dens E (W.view G) (x.D ++ x.B) m q ∧ W.ring G S m q ∧ Cover W E (W.view G) x.ls m q := by
-          rcases pq with ⟨x, e, d, _, r, cv⟩ | ⟨x, e, d, _, r, cv⟩
+          rcases pq with ⟨x, e, d, _, r, cv, _⟩ | ⟨x, e, d, _, r, cv, _⟩
           · exact ⟨x, e, dens_append.2 (.inl d), r, cv⟩
           · exact ⟨x, e, dens_append.2 (.inr d), r, cv.mono (fun _ _ => id) (fun _ _ => id) fun l h _ => ks x e l h⟩
         obtain ⟨x, e, d, r, cv⟩ := one
@@ -554,6 +588,31 @@ theorem call_sat {call : Nat → List Val → M Val} (hc : CallOk P call) (gd : 
         exact ⟨ri.sees _ _ se, ⟨⟨.stat, true⟩, List.mem_cons_self, ⟨lt, SolidA.old gd (view_old hp.toOld) lb so⟩, by simp⟩, sees_live gd hp'' se gq, .old lb⟩
     exact ⟨G', ex, hp'', vs', fv, full, fun m q k => near_ofVal fv k (key m q k).2, cal.mono fun m q k => k.elim (fun k => (key m q k).1) (held m q)⟩
   · simp at h
+
+theorem call_sat {call : Nat → List Val → M Val} (hc : CallOk P call) (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {f : Nat} {F : Fn} (hf : P.fns[f]? = some F)
+    {l : List (Ty × List Root × List Loan)} {ws : List Val} (ps : Passed W E G σ l ws) (cal : Calm G fun m r => (∃ v, v ∈ ws ∧ v.has m r) ∨ Held σ E A m r) {g : Given} (h : callOf W.S A F l = some g) :
+    Sat (call f ws) σ (GivenOk P W E G g) := run_sat gd hp vs ps cal h fun W' good en => hc f F W' G σ ws hf good en
+
+/-- What is called is in a value. -/
+theorem via_sat {call : Nat → List Val → M Val} (hc : CallOk P call) (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {k : Bool} {n : Nat} {S : Sig} (hs : P.sigs[n]? = some S)
+    {q : List Root × List Loan} {l : List (Ty × List Root × List Loan)} {w : Val} {ws : List Val} (ps : Passed W E G σ ((.fn k n, q) :: l) (w :: ws))
+    (cal : Calm G fun m r => (∃ v, v ∈ w :: ws ∧ v.has m r) ∨ Held σ E A m r) {g : Given} (h : callOf W.S A ⟨.fn k n :: S.params, S.ret, S.src, .skip⟩ ((.fn k n, q) :: l) = some g) :
+    Sat (match w :: ws with | .fn f _ v :: vs => call f (v.parts ++ vs) | _ => broken) σ (GivenOk P W E G g) := by
+  have ps' := ps
+  obtain ⟨⟨fw, full, px⟩, py⟩ := ps'
+  cases w <;> simp only [Fits] at fw <;> first | exact fw.elim | simp [Val.full] at full
+  rename_i f t v
+  obtain ⟨⟨ok, ct⟩, _, _, fv⟩ := fw
+  have fit := gd.sigs _ _ _ ok
+  unfold Prog.fits at fit
+  split at fit
+  · rename_i F S' hf hs'
+    rw [hs] at hs'; cases hs'
+    simp only [Bool.decide_and, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at fit
+    refine run_sat gd hp vs ps cal h fun W' good en => ?_
+    obtain ⟨g1, e1, back⟩ := entry_via good (by simpa using fit.1) fit.2.1 (fun p m => by simpa using fit.2.2 p m) ct fv en
+    exact (hc f F _ G σ _ hf g1 e1).mono back
+  · simp at fit
 
 /-- A variant of its type, with what it holds. -/
 theorem inj_ok : ∀ {t u : Ty} {j : Nat} {v : Val}, t.variant j = some u → Fits G v u → v.full = true → Fits G (t.inj j v) t ∧ (t.inj j v).full = true ∧ ∀ m r, (t.inj j v).has m r → v.has m r := by
@@ -1163,6 +1222,48 @@ theorem exp_sat {call : Nat → List Val → M Val} (hc : CallOk P call) (inp : 
     refine sat_bind.2 ((takes_sat gd xs σ A l B hp vs ht).mono fun ws σ' k => ?_)
     obtain ⟨hp1, vs1, ps, hw, back, _⟩ := k
     exact call_sat hc gd hp1 vs1 hf ps (vs.calm.mono fun m r k => k.elim (fun ⟨v, mem, k⟩ => hw v mem m r k) (back m r)) h
+  | fn k n f t x =>
+    simp only [exp, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨a, ha, h⟩ := h
+    split at h
+    · rename_i c
+      simp at h; subst h
+      obtain ⟨rfl, c, ct, no, pl⟩ := c
+      refine sat_bind.2 ((take_sat gd hp vs ha).mono fun v σ' z => ?_)
+      obtain ⟨hp1, vs1, f1, l1, r1, back, _⟩ := z
+      simp only [f1.owns (by simpa using no), Bool.false_eq_true, ite_false]
+      have fw : Fits G (.fn f a.ty v) (.fn k n) := ⟨⟨gd.made _ _ _ c, ct⟩, by simpa using no, fun e => by simpa [e] using pl, f1⟩
+      exact .here hp1 vs1 fw l1 (fun m r q => near_ofVal fw q (r1 m r q).1) (calm_took vs (fun m r q => (r1 m r q).2) back)
+    · simp at h
+  | via x xs =>
+    simp only [exp, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨⟨t, s⟩, ax, h⟩ := h
+    cases t <;> simp only [reduceCtorEq] at h
+    rename_i k n
+    simp only [Option.bind_eq_some_iff] at h
+    obtain ⟨S, hs, ⟨l, B⟩, ht, h⟩ := h
+    refine sat_bind.2 ((takes_sat gd (x :: xs) σ A l B hp vs ht).mono fun ws σ' z => ?_)
+    obtain ⟨hp1, vs1, ps, hw, back, _⟩ := z
+    have hl : ∃ q l', l = (.fn k n, q) :: l' := by
+      simp only [takes, Option.bind_eq_bind, Option.bind_eq_some_iff] at ht
+      obtain ⟨g', tk, ht⟩ := ht
+      split at ht
+      · simp at ht
+      · simp only [Option.bind_eq_some_iff] at ht
+        obtain ⟨⟨l', _⟩, _, ht⟩ := ht
+        simp at ht
+        have : g'.ty = .fn k n := by
+          simp only [take, ax, Option.bind_eq_bind, Option.bind_some] at tk
+          split at tk
+          · split at tk
+            · simp at tk
+            · simp at tk; subst tk; rfl
+          · simp at tk
+        exact ⟨_, l', by rw [← ht.1, this]⟩
+    obtain ⟨q, l', rfl⟩ := hl
+    cases ws with
+    | nil => exact ps.elim
+    | cons w ws => exact via_sat hc gd hp1 vs1 hs ps (vs.calm.mono fun m r k => k.elim (fun ⟨v, mem, k⟩ => hw v mem m r k) (back m r)) h
   | new n j x =>
     simp only [exp, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨g', tk, t, ct, h⟩ := h

@@ -267,6 +267,13 @@ def eval (inp : Nat → Int) (call : Nat → List Val → M Val) (E : Env) : Exp
     match ← move E x with
     | .pair (.mark m) v => if m = n then pure v else broken
     | _ => broken
+  | .fn _ _ f t x => do
+    let v ← move E x
+    if v.owns then broken else pure (.fn f t v)
+  | .via x xs => do
+    match ← vars E (x :: xs) with
+    | .fn f _ v :: vs => call f (v.parts ++ vs)
+    | _ => broken
 
 inductive Flow | next | brk | cont | ret (v : Val)
 

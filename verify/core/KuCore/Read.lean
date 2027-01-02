@@ -24,6 +24,7 @@ partial def ty : S → R Ty
   | .l [.w "ref", m, t] => return .ref (← flag m) (← ty t)
   | .l [.w "own", n, t] => return .own (← nat n) (← ty t)
   | .l [.w "slice", m, t] => return .slice (← flag m) (← ty t)
+  | .l [.w "fun", k, n] => return .fn (← flag k) (← nat n)
   | _ => .error "type"
 partial def value : S → R Val
   | .l [.w "num", n] => return .num (← int n) | .l [.w "unit"] => .ok .unit | .l [.w "nil"] => .ok .nil
@@ -57,6 +58,8 @@ def xp : S → R Exp
   | .l [.w "inj", t, j, x] => return .inj (← ty t) (← nat j) (← nat x)
   | .l [.w "new", n, j, x] => return .new (← nat n) (← nat j) (← nat x) | .l [.w "same", x, y] => return .same (← nat x) (← nat y)
   | .l [.w "call", f, .l xs] => return .call (← nat f) (← xs.mapM nat)
+  | .l [.w "fun", k, n, f, t, x] => return .fn (← flag k) (← nat n) (← nat f) (← ty t) (← nat x)
+  | .l [.w "via", x, .l xs] => return .via (← nat x) (← xs.mapM nat)
   | _ => .error "expression"
 def how : S → R (Option Bool) | .w "none" => .ok none | h => return some (← flag h)
 partial def st : S → R Stmt
@@ -68,9 +71,10 @@ partial def st : S → R Stmt
   | .l [.w "brk"] => .ok .brk | .l [.w "cont"] => .ok .cont | .l [.w "ret", x] => return .ret (← nat x) | .l [.w "stop"] => .ok .stop
   | _ => .error "statement"
 def prog : S → R Prog
-  | .l [.w "prog", .l gs, .l fs, m, .l ns] => return ⟨← gs.mapM fun | .l [.w "glob", t, m, v] => return ⟨← ty t, ← flag m, ← value v⟩ | _ => .error "global",
+  | .l [.w "prog", .l gs, .l fs, m, .l ns, .l ss] => return ⟨← gs.mapM fun | .l [.w "glob", t, m, v] => return ⟨← ty t, ← flag m, ← value v⟩ | _ => .error "global",
       ← fs.mapM fun | .l [.w "fn", .l ps, r, .l src, b] => return ⟨← ps.mapM ty, ← ty r, ← src.mapM nat, ← st b⟩ | _ => .error "function", ← nat m,
-      ← ns.mapM fun | .l [.w "type", c, .l vs] => return ⟨← ty c, ← vs.mapM ty⟩ | _ => .error "node type"⟩
+      ← ns.mapM fun | .l [.w "type", c, .l vs] => return ⟨← ty c, ← vs.mapM ty⟩ | _ => .error "node type",
+      ← ss.mapM fun | .l [.w "sig", .l ps, r, .l src] => return ⟨← ps.mapM ty, ← ty r, ← src.mapM nat⟩ | _ => .error "signature"⟩
   | _ => .error "program"
 def readProg (s : String) : R Prog := match (many [] ((s.splitOn " ").filter (· ≠ ""))).1 with | [x] => prog x | _ => .error "one program"
 /-- The first statement that the rules refuse, and what is known there. -/

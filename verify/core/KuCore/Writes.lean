@@ -1,6 +1,8 @@
 import KuCore.Places
 /-! # Writing: what holds before holds afterwards -/
 namespace KuCore
+set_option linter.unusedSectionVars false
+variable [Sigs]
 variable {W : World} {E : Env} {G : Tys} {P : Prog} {σ : Mem} {A : Ctx}
 
 theorem Sat.and {m : M α} {σ : Mem} {Q R : α → Mem → Prop} (h : Sat m σ Q) (k : Sat m σ R) : Sat m σ fun a σ' => Q a σ' ∧ R a σ' := by

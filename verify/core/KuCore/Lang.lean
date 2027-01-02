@@ -1,6 +1,6 @@
 /-! # The small core of ku: types, values, programs
 
-Integers and `bool`, structs, enums, arrays, lists and slices, references, functions, global variables, nodes, and types with an owner. A struct is pairs of pairs, an array is
+Integers and `bool`, structs, enums, arrays, lists and slices, references, functions, global variables, nodes, types with an owner, and closures. A struct is pairs of pairs, an array is
 its first element and the rest, an enum its first variant or one of the rest: so a place is a way of `first` / `second` and every proof
 about places is about one list.
 
@@ -29,6 +29,9 @@ inductive Ty
   | slot (n j : Nat) (t : Ty)
   /-- `own struct` number `n`, with this in it: each value has one owner, who passes it on or takes it apart -/
   | own (n : Nat) (t : Ty)
+  /-- what can be called, with signature number `n` of the program. `&fn(..)` if `k`: a closure, in which there may be references. `fn(..)`
+  if not: there are none in it -/
+  | fn (k : Bool) (n : Nat)
   deriving Repr, DecidableEq, Inhabited
 
 /-- An object, and the way to the part of it: `false` the first of a pair, the first element or what the first variant
@@ -59,6 +62,8 @@ inductive Val
   | kind (n j : Nat)
   /-- what a value of an `own struct` begins with: while it is there, somebody has to clean it up -/
   | mark (n : Nat)
+  /-- function `f` of the program, and what it is given first each time: the parts of `v`, which is of type `t` -/
+  | fn (f : Nat) (t : Ty) (v : Val)
   /-- no value has been put here -/
   | junk
   deriving Repr, DecidableEq, Inhabited
@@ -129,6 +134,10 @@ inductive Exp
   | own (n x : Nat)
   /-- takes it apart, which is how it ends: gives what it held -/
   | apart (n x : Nat)
+  /-- function `f`, which gets the parts of what is in `x` first each time: `t` is the type of that -/
+  | fn (k : Bool) (n f : Nat) (t : Ty) (x : Nat)
+  /-- calls what is in variable `x` -/
+  | via (x : Nat) (xs : List Nat)
   deriving Repr, Inhabited
 
 inductive Stmt
@@ -172,12 +181,35 @@ structure Node where
   variants : List Ty
   deriving Repr, Inhabited
 
+/-- What is known of a function that is called by a value: what it is given each time, what it gives back, and where that may look:
+`0` is what it has from the one who made it, `i + 1` is parameter `i`. -/
+structure Sig where
+  params : List Ty
+  ret : Ty
+  src : List Nat
+  deriving Repr, Inhabited
+
 structure Prog where
   globs : List Glob
   fns : List Fn
   main : Nat
   nodes : List Node
+  sigs : List Sig := []
   deriving Repr, Inhabited
+
+/-- The parts of a pair of pairs that ends with `unit`. -/
+def Ty.parts : Ty → List Ty
+  | .pair a b => a :: b.parts
+  | _ => []
+def Val.parts : Val → List Val
+  | .pair a b => a :: b.parts
+  | _ => []
+
+/-- Function `f`, given the parts of something of type `t` first, is one of signature `n`. -/
+def Prog.fits (P : Prog) (f : Nat) (t : Ty) (n : Nat) : Bool :=
+  match P.fns[f]?, P.sigs[n]? with
+  | some F, some S => F.params = t.parts ++ S.params ∧ F.ret = S.ret ∧ F.src.all fun p => S.src.contains (if p < t.parts.length then 0 else p - t.parts.length + 1)
+  | _, _ => false
 
 /-- What lies in a node of variant `j` of node type `n`. -/
 def Prog.content (P : Prog) (n j : Nat) : Option Ty := do
@@ -308,7 +340,7 @@ def Val.set : Val → List Bool → Val → Option Val
 def Val.full : Val → Bool
   | .junk => false
   | .pair a b => a.full && b.full
-  | .tag _ _ _ v => v.full
+  | .tag _ _ _ v | .fn _ _ v => v.full
   | .gap _ _ c => c
   | _ => true
 
@@ -316,7 +348,7 @@ def Val.full : Val → Bool
 def Val.owns : Val → Bool
   | .mark _ => true
   | .pair a b => a.owns || b.owns
-  | .tag _ _ _ v => v.owns
+  | .tag _ _ _ v | .fn _ _ v => v.owns
   | _ => false
 
 /-- What is left where a value was that somebody else has now: its room. -/
@@ -335,7 +367,7 @@ def Val.shape : Val → Ty → Bool
   | .pair a b, .list (n + 1) t => a.shape t && b.shape (.list n t)
   | .gap m u _, .list n t => n = m ∧ t = u
   | .tag c d _ _, .alt a b => a = c ∧ b = d
-  | .node _, .node _ | .junk, .node _ => true
+  | .node _, .node _ | .junk, .node _ | .fn .., .fn .. | .junk, .fn .. => true
   | .pair a b, .slot n j t => a = .kind n j && b.shape t
   | .pair a b, .own n t => (a = .mark n || a = .junk) && b.shape t
   | .junk, .alt .. | .ref .., .ref .. | .junk, .ref .. | .slice .., .slice .. | .nil, .slice .. | .junk, .slice .. => true
@@ -352,6 +384,7 @@ def Val.like : Val → Val → Bool
   | .tag a b _ _, .tag c d _ _ => a = c ∧ b = d
   | .tag .., .junk | .junk, .tag .. => true
   | .node _, .node _ | .node _, .junk | .junk, .node _ | .kind .., .kind .. | .mark _, .mark _ | .mark _, .junk | .junk, .mark _ => true
+  | .fn .., .fn .. | .fn .., .junk | .junk, .fn .. => true
   | .junk, .junk => true
   | _, _ => false
 
@@ -384,7 +417,7 @@ def startV (inp : Nat → Int) : Ty → Nat → Val × Nat
     (.tag a b false x, k)
   | .ref .., k => (.junk, k)
   | .slice .., k => (.nil, k)
-  | .node _, k | .slot .., k | .own .., k => (.junk, k)
+  | .node _, k | .slot .., k | .own .., k | .fn .., k => (.junk, k)
 
 /-- A variable that has no value yet: it has its room. -/
 def junkV : Ty → Val

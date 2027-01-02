@@ -3,6 +3,8 @@ import KuCore.Inv
 
 `Sat m σ Q`: started in `σ`, `m` breaks nothing, and if it comes to an end, `Q` holds then. -/
 namespace KuCore
+set_option linter.unusedSectionVars false
+variable [Sigs]
 
 def Sat (m : M α) (σ : Mem) (Q : α → Mem → Prop) : Prop :=
   match m σ with

@@ -22,6 +22,7 @@ def Ty.plain : Ty → Bool
   | .node _ => true
   | .slot _ _ t | .own _ t => t.plain
   | .ref .. | .slice .. => false
+  | .fn k _ => !k
 
 /-- Behind a reference in it there are references. -/
 def Ty.deep : Ty → Bool
@@ -33,6 +34,7 @@ def Ty.deep : Ty → Bool
   | .node _ => false
   | .slot _ _ t | .own _ t => t.deep
   | .ref _ t | .slice _ t => !t.plain
+  | .fn k _ => k
 
 /-- It can be copied: there is no `&mut` and no `[]mut` in it, and nothing with an owner. -/
 def Ty.copy : Ty → Bool
@@ -45,6 +47,14 @@ def Ty.copy : Ty → Bool
   | .slot _ _ t => t.copy
   | .own .. => false
   | .ref m _ | .slice m _ => !m
+  | .fn k _ => !k
+
+def Ty.isFn : Ty → Bool
+  | .fn .. => true
+  | _ => false
+
+/-- It stays in a variable when it is taken from there: it can be copied, or it is a closure, which is lent again. -/
+def Ty.again (t : Ty) : Bool := t.copy || t.isFn
 
 /-- Whoever has it can put references where it leads. -/
 def Ty.stores : Ty → Bool
@@ -56,6 +66,18 @@ def Ty.stores : Ty → Bool
   | .node _ => false
   | .slot _ _ t | .own _ t => t.stores
   | .ref m t | .slice m t => m && !t.plain
+  | .fn k _ => k
+
+def Ty.isView : Ty → Bool
+  | .ref .. | .slice .. => true
+  | _ => false
+
+/-- What a closure may have of one variable of outside: a reference, a slice, what it was given to call, or something that nobody can put references
+into. And all that it has is pairs of these, with `unit` behind. -/
+def Ty.caught : Ty → Bool
+  | .pair a b => (a.isFn || a.isView || !a.stores) && b.caught
+  | .unit => true
+  | _ => false
 
 /-- A variable of this type may be without a first value. -/
 def Ty.starts : Ty → Bool
@@ -64,7 +86,7 @@ def Ty.starts : Ty → Bool
   | .arr _ t => t.starts
   | .list .. => true
   | .alt a _ => a.starts
-  | .ref .. | .node _ | .slot .. | .own .. => false
+  | .ref .. | .node _ | .slot .. | .own .. | .fn .. => false
 
 /-! ## What is known -/
 
@@ -310,7 +332,7 @@ def take (strict : Bool) (A : Ctx) (x : Nat) : Option Given := do
   let (t, s) ← A[x]?
   match s with
   | .has rs ls => if lost A ls x then none else some ⟨t, ofVal t rs, ls,
-      if t.copy then touch strict A (some x) [] false true
+      if t.again then touch strict A (some x) [] false true
       else if strict then setSt (touch strict A (some x) [] true true) x .empty else A⟩
   | _ => none
 
@@ -402,9 +424,17 @@ def argOf (A : Ctx) (a : Ty × List Root × List Loan) : Option Arg := do
   let ks := loansAt A (a.2.1 ++ b)
   some ⟨a.1, a.2.1, b, a.2.2 ++ ks, ks⟩
 
+/-- Who is called can put what lies behind this argument where it leads. A closure does not do that with all that it has, but with
+each of the variables by itself: so for each of them there is an argument more (`each`). -/
+def Arg.puts (a : Arg) : Bool := a.ty.stores && !a.ty.isFn
+
+/-- What `par` and the global variables lead to was seen to when that was given. -/
+def each (l : List (Ty × List Root × List Loan)) : List (Ty × List Root × List Loan) := l.flatMap fun a =>
+  if a.1.isFn then (a.2.1.filter fun r => r.deep && match r.at_ with | .loc _ | .past _ => true | _ => false).map fun r => (.ref true a.1, [r], a.2.2) else []
+
 /-- What the function that is called may have put there. -/
 def after (args : List Arg) (A : Ctx) : Ctx :=
-  args.foldl (fun A a => if a.ty.stores then addTo a.B a.ks (a.D ++ a.B) A else A) A
+  args.foldl (fun A a => if a.puts then addTo a.B a.ks (a.D ++ a.B) A else A) A
 
 /-- Where an argument leads there are values, and a deep root of it leads only to what the argument says. -/
 def closed (A : Ctx) (a : Arg) : Bool :=
@@ -421,10 +451,11 @@ def argsOf (A : Ctx) : List (Ty × List Root × List Loan) → Option (List Arg)
 
 def callOf (stores : Nat → Bool) (A : Ctx) (F : Fn) (l : List (Ty × List Root × List Loan)) : Option Given := do
   let args ← argsOf A l
-  let A' := after args A
+  let more ← argsOf A (each l)
+  let A' := after (args ++ more) A
   if args.map (·.ty) = F.params
-    ∧ args.all (closed A')
-    ∧ args.all (fun a => !a.ty.stores || (a.D ++ a.B).all (canKeep stores a.B))
+    ∧ (args ++ more).all (closed A')
+    ∧ (args ++ more).all (fun a => !a.puts || (a.D ++ a.B).all (canKeep stores a.B))
   then
     let from_ := (args.zipIdx.filter fun a => F.src.contains a.2).map (·.1)
     some ⟨F.ret, ofVal F.ret (⟨.stat, true⟩ :: from_.flatMap fun a => a.D ++ a.B), from_.flatMap (·.ls), A'⟩
@@ -564,6 +595,18 @@ def exp (strict : Bool) (stores : Nat → Bool) (P : Prog) (A : Ctx) : Exp → O
     let F ← P.fns[f]?
     let (l, A) ← takes strict A xs
     callOf stores A F l
+  | .fn k n f t x => do
+    let g ← take strict A x
+    if g.ty = t ∧ P.fits f t n ∧ t.caught ∧ !t.owns ∧ (k ∨ t.plain) then some ⟨.fn k n, ofVal (.fn k n) g.rs, g.ls, g.A⟩ else none
+  | .via x xs => do
+    -- Nothing is read but the type: whoever is called has what the closure has, and may be called again and again.
+    let (t, _) ← A[x]?
+    match t with
+    | .fn k n => do
+      let S ← P.sigs[n]?
+      let (l, A) ← takes strict A (x :: xs)
+      callOf stores A ⟨.fn k n :: S.params, S.ret, S.src, .skip⟩ l
+    | _ => none
 where
   sliceAt (P : Prog) (A : Ctx) (p : Place) : Option PI := do
     let i ← place P A p
@@ -644,8 +687,8 @@ def turns (body : Ctx → Option Out) : Nat → Ctx → Option (Ctx × Out)
     | some J => turns body n J
     | none => none
 
-/-- Parameter `p` leads to where references can be put. -/
-def Fn.stores (F : Fn) (p : Nat) : Bool := ((F.params[p]?).map Ty.stores).getD false
+/-- What lies behind parameter `p` can be put where that leads, if anything can. Of a closure nobody knows which of its variables that is. -/
+def Fn.stores (F : Fn) (p : Nat) : Bool := !(F.params[p]?).any Ty.isFn
 
 /-- It is a variable, and nothing is there. -/
 def vacant (A : Ctx) : Place → Bool
@@ -774,6 +817,7 @@ def initOk (P : Prog) : Ty → Val → Bool
   | .alt a b, .tag a' b' c v => a = a' && b = b' && initOk P (if c then b else a) v
   | .ref m t, .ref m' a => m == m' && match P.globs[a.obj]? with | some G => G.ty.sub a.way == some t && G.ty.solid a.way | none => false
   | .slice .., .nil => true
+  | .fn k n, .fn f t v => !k && P.fits f t n && t.caught && !t.owns && t.plain && initOk P t v
   | .slice m t, .slice m' a n => m == m' && match P.globs[a.obj]? with
     | some G => G.ty.solid a.way && match G.ty.sub a.way with | some (.arr k u) => u = t ∧ n ≤ k ∧ n < 2 ^ sizeBits | _ => false
     | none => false

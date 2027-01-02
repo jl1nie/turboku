@@ -1,6 +1,8 @@
 import KuCore.Stmts
 /-! # The last theorem -/
 namespace KuCore
+set_option linter.unusedSectionVars false
+variable [Sigs]
 variable {W : World} {E : Env} {G : Tys} {P : Prog} {σ : Mem} {A : Ctx}
 
 /-- The rules take every function, each by itself. -/
@@ -514,7 +516,7 @@ theorem exec_ok (tk : Taken true P) (inp : Nat → Int) : ∀ n, ExecOk P true (
 
 /-! ## The start -/
 
-theorem initOk_fits {G : Tys} (hG : ∀ g Q, P.globs[g]? = some Q → G g = some Q.ty) (t : Ty) (v : Val) (h : initOk P t v = true) :
+theorem initOk_fits {G : Tys} (hs : ∀ f t n, Sigs.ok f t n ↔ P.fits f t n = true) (hG : ∀ g Q, P.globs[g]? = some Q → G g = some Q.ty) (t : Ty) (v : Val) (h : initOk P t v = true) :
     Fits G v t ∧ v.full = true ∧ ∀ m r, v.has m r → r.obj < P.globs.length ∧ SolidA G r := by
   fun_induction initOk P t v
   case case1 => simpa [Fits, Val.full, Val.has] using h
@@ -552,7 +554,12 @@ theorem initOk_fits {G : Tys} (hG : ∀ g Q, P.globs[g]? = some Q → G g = some
       obtain ⟨_, rfl⟩ := k; exact ⟨(List.getElem?_eq_some_iff.1 e).1, Q.ty, _, hG _ _ e, h⟩
     · simp at h
   case case11 => simp [Fits, Val.full, Val.has]
-  case case12 m t m' a n =>
+  case case12 k n f t v ih =>
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+    obtain ⟨⟨⟨⟨⟨_, c⟩, ct⟩, no⟩, pl⟩, h⟩ := h
+    obtain ⟨f, l, r⟩ := ih h
+    exact ⟨⟨⟨(hs _ _ _).2 c, ct⟩, no, fun _ => pl, f⟩, l, r⟩
+  case case13 m t m' a n =>
     simp only [Bool.and_eq_true, beq_iff_eq] at h
     obtain ⟨rfl, h⟩ := h
     split at h
@@ -572,7 +579,7 @@ theorem initOk_fits {G : Tys} (hG : ∀ g Q, P.globs[g]? = some Q → G g = some
     · simp at h
   all_goals simp at h
 
-theorem start_ok (hi : P.globs.all (fun Q => initOk P Q.ty Q.init) = true) (ns : ∀ Q, Q ∈ P.globs → Q.ty.isSlot = false) (F : Fn) (hF : F.params = []) (fog : Nat → Addr → Nat → Int) (slots : List (Nat × Nat)) (pick : Nat → Nat × Nat → Nat) :
+theorem start_ok (hs : ∀ f t n, Sigs.ok f t n ↔ P.fits f t n = true) (hi : P.globs.all (fun Q => initOk P Q.ty Q.init) = true) (ns : ∀ Q, Q ∈ P.globs → Q.ty.isSlot = false) (F : Fn) (hF : F.params = []) (fog : Nat → Addr → Nat → Int) (slots : List (Nat × Nat)) (pick : Nat → Nat × Nat → Nat) :
     ∃ W G, World.Good W P ∧ W.S = F.stores ∧ Heap P W G (P.mem fog slots pick) ∧ Vars W G (P.mem fog slots pick) [] F.start := by
   -- What a place for a node will be. Of a kind that there is not, nothing can be made there.
   let kind : Nat × Nat → Ty := fun k => match P.content k.1 k.2 with
@@ -591,7 +598,7 @@ theorem start_ok (hi : P.globs.all (fun Q => initOk P Q.ty Q.init) = true) (ns :
     intro o v e
     simp only [Prog.mem, Option.map_eq_some_iff] at e
     obtain ⟨Q, e, rfl⟩ := e
-    exact ⟨Q, e, rfl, initOk_fits hG _ _ (List.all_eq_true.1 hi Q (List.mem_of_getElem? e))⟩
+    exact ⟨Q, e, rfl, initOk_fits hs hG _ _ (List.all_eq_true.1 hi Q (List.mem_of_getElem? e))⟩
   have sl : ∀ o n j t, G₀ o = some (.slot n j t) → o < N ∧ P.content n j = some t := by
     intro o n j t e
     by_cases l : o < P.globs.length
@@ -609,6 +616,8 @@ theorem start_ok (hi : P.globs.all (fun Q => initOk P Q.ty Q.init) = true) (ns :
       · simp at k
   refine ⟨W, G, ?_, rfl, ?_, ?_⟩
   · constructor
+    · exact fun _ _ _ => (hs _ _ _).1
+    · exact fun _ _ _ => (hs _ _ _).2
     · exact Nat.le_add_right _ _
     · exact Nat.le_refl _
     · exact fun g Q e => ext _ _ (hG g Q e)
@@ -668,9 +677,11 @@ theorem start_ok (hi : P.globs.all (fun Q => initOk P Q.ty Q.init) = true) (ns :
   · refine ⟨by simp [Fn.start, hF], by simp, fun x t s m => by simp [Fn.start, hF] at m, fun x t o v m => by simp [Fn.start, hF] at m, ?_⟩
     rintro b m r ⟨x, _, _, _, _, _, a, _⟩; simp [Fn.start, hF] at a
 
+omit [Sigs] in
 /-- **What the rules take never breaks memory**: whatever comes in, whatever numbers lie in the room of an enum, wherever there is room for
 nodes and whichever of them is used again, however long it runs. -/
 theorem taken_safe (P : Prog) (h : P.taken = true) : P.Safe := by
+  letI : Sigs := ⟨fun f t n => P.fits f t n = true⟩
   unfold Prog.taken Prog.takenBy at h
   simp only [Bool.and_eq_true] at h
   obtain ⟨⟨hi, hf⟩, hm⟩ := h
@@ -678,7 +689,7 @@ theorem taken_safe (P : Prog) (h : P.taken = true) : P.Safe := by
   intro inp fog slots pick n
   split at hm
   · rename_i F e
-    obtain ⟨W, G, gd, hS, hp, vs⟩ := start_ok hi (fun Q m => by
+    obtain ⟨W, G, gd, hS, hp, vs⟩ := start_ok (fun _ _ _ => Iff.rfl) hi (fun Q m => by
       have := List.all_eq_true.1 hi Q m
       revert this; cases Q.ty <;> cases Q.init <;> simp [Ty.isSlot, initOk]) F (by simpa using hm) fog slots pick
     have ok := tk _ F e

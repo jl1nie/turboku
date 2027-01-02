@@ -6,6 +6,10 @@ namespace KuCore
 /-- The type of each object that ever was. An object keeps its type, and its number is not used again. -/
 abbrev Tys := Nat → Option Ty
 
+/-- Which functions are of which signature, if they are given something of this type first: the program says it (`Prog.fits`). -/
+class Sigs where
+  ok : Nat → Ty → Nat → Prop
+
 /-- Something with elements: how many, and of which type. -/
 def Ty.items : Ty → Option (Nat × Ty)
   | .arr n t | .list n t => some (n, t)
@@ -14,10 +18,13 @@ def Ty.items : Ty → Option (Nat × Ty)
 /-- The reference `r` is in the value, made by `&mut` if `m`. A slice is a reference to each of its elements. -/
 def Val.has : Val → Bool → Addr → Prop
   | .pair a b, m, r => a.has m r ∨ b.has m r
-  | .tag _ _ _ v, m, r => v.has m r
+  | .tag _ _ _ v, m, r | .fn _ _ v, m, r => v.has m r
   | .ref k a, m, r => m = k ∧ r = a
   | .slice k a n, m, r => m = k ∧ ∃ i, i < n ∧ r = a.to (elem i)
   | _, _, _ => False
+
+set_option linter.unusedSectionVars false
+variable [Sigs]
 
 /-- A value of the type. A reference leads to an object that has such a part, by its type; whether that is still there is not said. -/
 def Fits (G : Tys) : Val → Ty → Prop
@@ -42,6 +49,8 @@ def Fits (G : Tys) : Val → Ty → Prop
   | .node o, .node n => ∃ j t, G o = some (.slot n j t)
   | .pair a b, .slot n j t => a = .kind n j ∧ Fits G b t
   | .pair a b, .own n t => (a = .mark n ∨ a = .junk) ∧ Fits G b t
+  | .junk, .fn .. => True
+  | .fn f t v, .fn k n => (Sigs.ok f t n ∧ t.caught = true) ∧ t.owns = false ∧ (k = false → t.plain = true) ∧ Fits G v t
   | _, _ => False
 
 /-- It leads to something without references. -/
@@ -248,6 +257,7 @@ theorem Fits.typed {G : Tys} {t : Ty} {v : Val} {m : Bool} {r : Addr} (f : Fits 
   fun_induction Fits G v t
   all_goals first
     | exact f.elim
+    | (rename_i ih; exact ih f.2.2.2 h)
     | (rename_i iha ihb; exact h.elim (iha f.1) (ihb f.2))
     | exact h.elim
     | (obtain ⟨_, rfl⟩ := h; obtain ⟨_, U, g, s⟩ := f; exact ⟨U, _, g, s⟩)
@@ -270,6 +280,9 @@ theorem Fits.plain {G : Tys} {t : Ty} {v : Val} {m : Bool} {r : Addr} (f : Fits 
   | tag a b c v ih =>
     cases t <;> simp [Fits] at f; simp [Ty.plain] at p; simp only [Val.has]
     exact ih f.2.2 (by split <;> simp [p])
+  | fn f t v ih =>
+    cases t <;> simp [Fits] at f; simp [Ty.plain] at p
+    exact ih f.2.2.2 (f.2.2.1 p)
   | _ => cases t <;> simp [Fits] at f <;> simp_all [Val.has, Ty.plain]
 
 theorem Fits.flat {G : Tys} {t : Ty} {v : Val} {m : Bool} {r : Addr} (f : Fits G v t) (d : t.deep = false) (h : v.has m r) : FlatA G r := by
@@ -293,6 +306,7 @@ theorem Fits.flat {G : Tys} {t : Ty} {v : Val} {m : Bool} {r : Addr} (f : Fits G
   | tag a b c v ih =>
     cases t <;> simp [Fits] at f; simp [Ty.deep] at d
     exact ih f.2.2 (by split <;> simp [d]) h
+  | fn f t v ih => cases t <;> simp [Fits] at f; simp [Ty.deep] at d; exact absurd h (f.2.2.2.plain (f.2.2.1 d))
   | ref k a =>
     cases t <;> simp [Fits] at f; simp [Ty.deep] at d; simp [Val.has] at h; obtain ⟨_, rfl⟩ := h
     obtain ⟨_, U, a, b⟩ := f; exact ⟨U, _, a, b, d⟩
@@ -324,6 +338,7 @@ theorem Fits.calm {G : Tys} {t : Ty} {v : Val} {m : Bool} {r : Addr} (f : Fits G
   | tag a b c v ih =>
     cases t <;> simp [Fits] at f; simp [Ty.stores] at d
     exact ih f.2.2 (by split <;> simp [d]) h
+  | fn f t v ih => cases t <;> simp [Fits] at f; simp [Ty.stores] at d; exact absurd h (f.2.2.2.plain (f.2.2.1 d))
   | ref k a =>
     cases t <;> simp [Fits] at f; simp [Ty.stores] at d; simp [Val.has] at h; obtain ⟨rfl, rfl⟩ := h
     obtain ⟨rfl, U, a, b⟩ := f
@@ -360,6 +375,7 @@ theorem Fits.copied {G : Tys} {t : Ty} {v : Val} {m : Bool} {r : Addr} (f : Fits
   | tag a b c v ih =>
     cases t <;> simp [Fits] at f; simp [Ty.copy] at d
     exact ih f.2.2 (by split <;> simp [d]) h
+  | fn f t v ih => cases t <;> simp [Fits] at f; simp [Ty.copy] at d; exact absurd h (f.2.2.2.plain (f.2.2.1 d))
   | ref k a => cases t <;> simp [Fits] at f; simp [Ty.copy] at d; simp [Val.has] at h; rw [h.1, f.1, d]
   | slice k a n => cases t <;> simp [Fits] at f; simp [Ty.copy] at d; simp [Val.has] at h; rw [h.1, f.1, d]
   | _ => simp [Val.has] at h
@@ -415,6 +431,7 @@ theorem startV_ok {G : Tys} (inp : Nat → Int) : ∀ (t : Ty) (k : Nat), t.star
   | node n => intro k h; simp [Ty.starts] at h
   | slot n j t => intro k h; simp [Ty.starts] at h
   | own n t => intro k h; simp [Ty.starts] at h
+  | fn b n => intro k h; simp [Ty.starts] at h
 
 theorem junkV_ok {G : Tys} : ∀ (t : Ty), Fits G (junkV t) t := by
   intro t
@@ -850,13 +867,60 @@ theorem list_ok {G : Tys} {t : Ty} {v : Val} : ∀ {k : Nat}, Fits G v (.list k 
     exact ⟨0, n, rfl, by omega, fun i h => absurd h (by omega), b, by simp [Val.get]⟩
   | _ => intro k f; simp [Fits] at f
 
+/-! ## What a closure has -/
+
+theorem parts_has : ∀ {v w : Val} {i : Nat} {m : Bool} {r : Addr}, v.parts[i]? = some w → w.has m r → v.has m r := by
+  intro v
+  induction v with
+  | pair a b _ ih =>
+    intro w i m r e h
+    cases i with
+    | zero => simp [Val.parts] at e; subst e; exact .inl h
+    | succ i => simp only [Val.parts, List.getElem?_cons_succ] at e; exact .inr (ih e h)
+  | _ => intro w i m r e; simp [Val.parts] at e
+
+/-- Its parts are values of the parts of the type, and of each it is known what the references in it can be. -/
+theorem parts_fits {G : Tys} : ∀ {t : Ty} {v : Val}, t.caught = true → Fits G v t → v.full = true → v.parts.length = t.parts.length ∧
+    ∀ (i : Nat) (w : Val), v.parts[i]? = some w → ∃ u, t.parts[i]? = some u ∧ Fits G w u ∧ w.full = true ∧ (u.isFn || u.isView || !u.stores) = true := by
+  intro t
+  induction t with
+  | pair a b _ ih =>
+    intro v h f l
+    cases v <;> simp only [Fits] at f
+    rename_i x y
+    simp only [Ty.caught, Bool.and_eq_true] at h
+    simp only [Val.full, Bool.and_eq_true] at l
+    obtain ⟨len, get⟩ := ih h.2 f.2 l.2
+    refine ⟨by simp [Val.parts, Ty.parts, len], fun i w e => ?_⟩
+    cases i with
+    | zero => simp [Val.parts] at e; subst e; exact ⟨a, by simp [Ty.parts], f.1, l.1, h.1⟩
+    | succ i => simp only [Val.parts, List.getElem?_cons_succ] at e; simpa [Ty.parts] using get i w e
+  | unit => intro v _ f _; cases v <;> simp only [Fits] at f; exact ⟨rfl, fun i w e => by simp [Val.parts] at e⟩
+  | _ => intro v h; simp [Ty.caught] at h
+
+/-- All references in a reference or a slice lead to one object, and by one way. -/
+theorem Fits.single {G : Tys} {u : Ty} {w : Val} {m k : Bool} {a c : Addr} (f : Fits G w u) (h : u.isView = true) (x : w.has m a) (y : w.has k c) : m = k ∧ a.obj = c.obj := by
+  cases u <;> simp [Ty.isView] at h <;> cases w <;> simp only [Fits] at f <;> simp only [Val.has] at x y
+  · exact ⟨x.1.trans y.1.symm, by rw [x.2, y.2]⟩
+  · obtain ⟨rfl, i, _, rfl⟩ := x; obtain ⟨rfl, j, _, rfl⟩ := y; exact ⟨rfl, rfl⟩
+
 /-! ## What has an owner -/
 
 theorem copy_owns {t : Ty} (h : t.copy = true) : t.owns = false := by
   induction t <;> simp_all [Ty.copy, Ty.owns]
 
+/-- What stays when it is taken has no owner. -/
+theorem again_owns {t : Ty} (h : t.again = true) : t.owns = false := by
+  simp only [Ty.again, Bool.or_eq_true] at h
+  rcases h with h | h
+  · exact copy_owns h
+  · cases t <;> simp_all [Ty.owns, Ty.isFn]
+
 theorem nums_owns {t : Ty} (h : t.nums = true) : t.owns = false := by
   induction t <;> simp_all [Ty.nums, Ty.owns]
+
+theorem plain_stores {t : Ty} (h : t.plain = true) : t.stores = false := by
+  induction t <;> simp_all [Ty.plain, Ty.stores]
 
 /-- There is nothing with an owner where the type has none. -/
 theorem Fits.owns {G : Tys} {t : Ty} {v : Val} (f : Fits G v t) (h : t.owns = false) : v.owns = false := by
@@ -864,6 +928,7 @@ theorem Fits.owns {G : Tys} {t : Ty} {v : Val} (f : Fits G v t) (h : t.owns = fa
   all_goals first
     | exact f.elim
     | rfl
+    | (rename_i ih; exact ih f.2.2.2 f.2.1)
     | (rename_i iha ihb; simp [Ty.owns] at h; simp [Val.owns, iha f.1 h.1, ihb f.2 h.2])
     | (rename_i iha ihb; obtain ⟨m, rfl, a, b⟩ := f; simp only [Ty.owns] at h; simp [Val.owns, iha a h, ihb m b (by simpa [Ty.owns] using h)])
     | (simp [Ty.owns] at h; done)

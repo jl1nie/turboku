@@ -17,12 +17,17 @@ def seq(a, b):
     return ('seq', a, b)
 def has_arr(t): return t[0] in ('arr', 'list') or t[0] == 'own' and has_arr(t[2]) or t[0] == 'pair' and (has_arr(t[1]) or has_arr(t[2]))
 def owns(t): return t[0] == 'own' or t[0] in ('pair', 'alt', 'arr', 'list') and any(owns(x) for x in t[1:] if isinstance(x, tuple))
-def copies(t): return t[0] != 'own' and not (t[0] in ('ref', 'slice') and t[1]) and (t[0] in ('ref', 'slice') or all(copies(x) for x in t[1:] if isinstance(x, tuple)))
-def starts(t): return starts(t[1]) if t[0] == 'alt' else t[0] not in ('ref', 'node', 'own') and all(starts(x) for x in t[1:] if isinstance(x, tuple) and t[0] in ('pair', 'arr'))
+def views(t): return t[0] in ('ref', 'slice') or t[0] == 'fun' and t[1] or any(views(x) for x in t[1:] if isinstance(x, tuple))
+def copies(t): return not t[1] if t[0] == 'fun' else t[0] != 'own' and not (t[0] in ('ref', 'slice') and t[1]) and (t[0] in ('ref', 'slice') or all(copies(x) for x in t[1:] if isinstance(x, tuple)))
+def starts(t): return starts(t[1]) if t[0] == 'alt' else t[0] not in ('ref', 'node', 'own', 'fun') and all(starts(x) for x in t[1:] if isinstance(x, tuple) and t[0] in ('pair', 'arr'))
 def product(fs):
     if not fs: return UNIT
     r = fs[-1]
     for f in reversed(fs[:-1]): r = ('pair', f, r)
+    return r
+def row(ts):
+    r = UNIT
+    for t in reversed(ts): r = ('pair', t, r)
     return r
 def variant(t, j): return t[1] if j == 0 else variant(t[2], j - 1)
 def part(p, i, m):
@@ -74,7 +79,7 @@ class Case:
                 if l.startswith('Z '): f = read(l[2:]); s.trees[int(f[0])] = f
                 if l.startswith('YA '): f = read(l[3:]); s.acts[int(f[0])] = {int(n): a for n, a in f[1]}
             s.trees = {i: strip(f, s.acts.get(i, {})) for i, f in s.trees.items()}
-        s.stubs = 0; s.globs = []; s.where = {}; s.fns = {}; s.order = []; s.nodes = []
+        s.stubs = 0; s.globs = []; s.where = {}; s.fns = {}; s.order = []; s.nodes = []; s.shapes = []
     # types
     def ty(s, t, sub=(), ptr=None):
         n, a = name(t), args(t)
@@ -100,7 +105,18 @@ class Case:
             for v in reversed(d['variants']): r = ('alt', product([s.ty(x, sub2) for x in v[1]]), r)
             return r
         if n == 'Ref': return ('node', s.node(a[0]))
-        raise Out({'Ptr': 'pointer', 'Fn': 'function value', 'Clo': 'closure'}.get(n, n))
+        if n in ('Fn', 'Clo'): return ('fun', int(n == 'Clo'), s.shape(a[0][1] if isinstance(a[0], tuple) else a[0]))
+        raise Out({'Ptr': 'pointer'}.get(n, n))
+    def shape(s, d):
+        """The number of a signature. What is given back may look where the closure and the parameters do."""
+        ps = [s.ty(p) for p in d['params']]; ret = s.ty(d['ret'])
+        x = ('sig', ps, ret, [0] + [i + 1 for i, p in enumerate(ps) if views(p)] if views(ret) else [])
+        if x not in s.shapes: s.shapes.append(x)
+        return s.shapes.index(x)
+    def made(s, key, f):
+        """A function that is none of the program: `f` gives it."""
+        if key not in s.fns: s.fns[key] = len(s.order); s.order.append(f)
+        return s.fns[key]
     def is_node(s, t): return name(t) in ('Struct', 'Enum') and (s.structs if name(t) == 'Struct' else s.enums)[int(args(t)[0])]['node'] == 'true'
     def node(s, t):
         k = (name(t), int(args(t)[0]))
@@ -139,7 +155,7 @@ class Case:
         if t[0] == 'list': return ('gap', t[1], t[2])
         if t[0] == 'slice': return ('nil',)
         if t[0] == 'alt': return ('tag', t[1], t[2], 0, s.zero(t[1]))
-        raise Out('global with a reference')
+        raise Out('global with a function' if t[0] == 'fun' else 'global with a reference')
     # functions
     def fn(s, i):
         if i not in s.fns:
@@ -148,7 +164,7 @@ class Case:
     def sig(s, i):
         g = s.sigs[i]; ps = [s.ty(p) for p in g[1][1]['params']]; ret = s.ty(g[1][1]['ret'])
         src = g[3][1][0] if g[3] != 'None' else None
-        if src is None: src = [k for k, p in enumerate(ps) if 'ref' in str(p) or 'slice' in str(p)] if 'ref' in str(ret) or 'slice' in str(ret) else []
+        if src is None: src = [k for k, p in enumerate(ps) if views(p)] if views(ret) else []
         return ps, ret, [int(x) for x in src], g[2][0] == 'true'
     def lib(s, i): return '.' in s.sigs[i][0]
     def stub(s, i):
@@ -174,18 +190,19 @@ class Case:
         out = []; k = 0
         while k < len(s.order):
             i = s.order[k]; k += 1
-            if s.marks(i): out.append(s.stub(i))
+            if callable(i): out.append(i())
+            elif s.marks(i): out.append(s.stub(i))
             elif i in s.trees and not s.lib(i): out.append(Fn(s, i).go())
             elif s.lib(i) or bad: out.append(s.stub(i)); s.stubs += not s.lib(i)
             else: raise Out('no tree')
-        if bad and not any(i in s.trees for i in s.order if not s.lib(i)): raise Out('the compiler stopped before the trees')
-        return ('prog', [('glob', t, m, s.zero(t)) for t, m in s.globs], out, main, s.all_nodes())
+        if bad and not any(i in s.trees for i in s.order if not callable(i) and not s.lib(i)): raise Out('the compiler stopped before the trees')
+        return ('prog', [('glob', t, m, s.zero(t)) for t, m in s.globs], out, main, s.all_nodes(), s.shapes)
 class Fn:
     def __init__(s, c, i):
         s.c, s.i = c, i; f = c.trees[i]
         s.vars = f[2]; s.body = f[3]; s.texts = f[5]; s.ptr = {}; s.written = set(); s.writing = False; s.early_ = set()
-        if f[4]: raise Out('closure')
-        s.look(f[3])
+        s.clos = f[4]; s.caps = {}; s.made = {}
+        s.look(f[3]); s.look([x[2] for x in f[4]])
     def look(s, x):
         """What the pointers made by `&x` are for."""
         if isinstance(x, list):
@@ -193,16 +210,25 @@ class Fn:
         elif isinstance(x, dict):
             for y in x.values(): s.look(y)
         elif isinstance(x, tuple):
+            if x[0] == 'Init' and name(K(x[1][0])) == 'Local' and s.vars[v := int(args(K(x[1][0]))[0])][1] == 'Made' and name(s.vars[v][2]) in ('Slice', 'Ptr'): s.made[v] = x[1][1]
             if x[0] in ('Init', 'Set') and name(K(x[1][0])) == 'Local' and name(K(x[1][1])) == 'Addr':
                 s.ptr[int(args(K(x[1][0]))[0])] = int(args(K(x[1][1]))[1] == 'true')
-            if x[0] in ('Set', 'Update'):
-                e = x[1][0]
-                if name(K(e)) == 'Index' and name(K(args(K(e))[0])) == 'Half':
-                    d = args(K(args(K(e))[0]))[0]
-                    if name(K(d)) == 'Do' and name(K(args(K(d))[1])) == 'Local': s.written.add(int(args(K(args(K(d))[1]))[0]))
+            if x[0] in ('Set', 'Update') or x[0] == 'Addr' and x[1][1] == 'true': s.through(x[1][0])
             if x[0] == 'Each': s.ptr.setdefault(int(x[1][0]), 0)
             s.look(x[1])
+    def through(s, e):
+        """What the compiler made on the way to this place is for writing."""
+        v = s.root(e, False)
+        if v in s.ptr and name(K(e)) != 'Local': s.ptr[v] = 1
+        while name(K(e)) != 'Local' or int(args(K(e))[0]) in s.made:
+            n, a = name(K(e)), args(K(e))
+            if n == 'Local': v = int(a[0]); s.written |= {v} if name(s.vars[v][2]) == 'Slice' else set(); e = s.made[v]
+            elif n == 'Do': s.look(a[0]); e = a[1]
+            elif n in ('Field', 'Index', 'Half', 'Slice', 'Addr'): e = a[0]
+            elif n == 'Bin': e = a[1]
+            else: break
     def vty(s, v):
+        if v in s.caps: return s.caps[v][1]
         t = s.c.ty(s.vars[v][2], ptr=s.ptr.get(v))
         return ('slice', 1, t[2]) if v in s.written else t
     def ety(s, e):
@@ -224,6 +250,78 @@ class Fn:
         ps, ret, src, never = s.c.sig(s.i); s.ret = ret
         env = Env({i: i for i in range(len(ps))}, len(ps))
         return ('fn', ps, ret, src, s.block(s.body, env, lambda env: ('skip',)))
+    # closures
+    def root(s, e, far=True):
+        """The variable where the way of this place or view begins."""
+        n, a = name(K(e)), args(K(e))
+        if n == 'Local': return s.root(s.made[int(a[0])]) if far and int(a[0]) in s.made else int(a[0])
+        if n == 'Do': return s.root(a[1], far)
+        if n == 'Bin' and a[0] == 'Add': return s.root(a[1], far)
+        return s.root(a[0], far) if n in ('Field', 'Index', 'Half', 'Deref', 'Slice', 'Addr', 'Cast') else None
+    def changes(s, x, v, t):
+        """Whether a closure changes `v`, or what that leads to."""
+        if isinstance(x, list): return any(s.changes(y, v, t) for y in x)
+        if isinstance(x, dict): return any(s.changes(y, v, t) for y in x.values())
+        if not isinstance(x, tuple): return False
+        n, a = x
+        if n in ('Set', 'Update') and s.root(a[0]) == v: return True
+        if n == 'Init' and name(K(a[0])) == 'Local' and s.ptr.get(int(args(K(a[0]))[0])) and s.root(a[1]) == v: return True
+        if n == 'Each' and isinstance(a, list) and s.vty(int(a[0]))[1] and s.root(a[2]) == v: return True
+        if n == 'MatchE' and s.root(a[0]) == v and any(s.vty(int(b[0]))[0] == 'ref' and s.vty(int(b[0]))[1] for z in a[1] for b in z[1]): return True
+        if n == 'Closure': return s.changes(s.clos[int(a[0])][2], v, t)
+        if n == 'TE':
+            k, b = name(a['k']), args(a['k'])
+            if k == 'Addr' and b[1] == 'true' and s.root(b[0]) == v: return True
+            if k == 'Slice' and name(a['ty']) == 'Slice' and args(a['ty'])[1] == 'true' and s.root(b[0]) == v: return True
+            if k == 'Replace' and s.root(b[0]) == v: return True
+            if t[0] in ('ref', 'slice') and t[1] and s.is_place(x) and s.root(x) == v and views(w := s.ety(x)) and not copies(w):
+                return name(a['ty']) != 'Slice' or args(a['ty'])[1] == 'true'
+            if k == 'Call':
+                ps = s.c.sig(int(b[0]))[0]
+                return any(s.changes(y, v, t) for p, y in zip(ps, b[1]) if not (s.is_place(y) and s.root(y) == v and copies(p)))
+            return s.changes(a['k'], v, t)
+        return s.changes(a, v, t)
+    def sets(s, x, v):
+        """Whether it, or a field of it, gets another value."""
+        def me(e):
+            while name(K(e)) == 'Field': e = args(K(e))[0]
+            return name(K(e)) == 'Local' and int(args(K(e))[0]) == v
+        if isinstance(x, list): return any(s.sets(y, v) for y in x)
+        if isinstance(x, dict): return any(s.sets(y, v) for y in x.values())
+        if not isinstance(x, tuple): return False
+        if x[0] in ('Set', 'Update', 'Replace') and me(x[1][0]): return True
+        if x[0] == 'Closure': return s.sets(s.clos[int(x[1][0])][2], v)
+        if x[0] == 'Addr' and me(x[1][0]) and x[1][1] == 'true': return True
+        return s.sets(x[1], v)
+    def gives(s, x, v):
+        """Whether it is given away as a whole: then it is not only lent on."""
+        if isinstance(x, list): return any(s.gives(y, v) for y in x)
+        if isinstance(x, dict): return any(s.gives(y, v) for y in x.values())
+        if not isinstance(x, tuple): return False
+        me = lambda e: isinstance(e, tuple) and e[0] == 'TE' and name(K(e)) == 'Local' and int(args(K(e))[0]) == v
+        if x[0] == 'Init' and me(x[1][1]): return name(K(x[1][0])) != 'Local' or s.vars[int(args(K(x[1][0]))[0])][1] != 'Made'
+        if x[0] in ('Set', 'Replace', 'Do') and me(x[1][1]) or x[0] == 'Return' and x[1][0] != 'None' and me(x[1][0][1][0]) or x[0] == 'Make' and any(map(me, x[1][1])): return True
+        if x[0] == 'Closure': return s.gives(s.clos[int(x[1][0])][2], v)
+        return s.gives(x[1], v)
+    def closure(s, n, t, env, k):
+        """Each variable of outside is lent: to be changed, if the closure does that. What is lent already is lent on."""
+        c = s.clos[n]; vs = list(dict.fromkeys(int(v) for v in c[4])); caps = {}
+        for v in vs:
+            u = s.vty(v); m = int(s.changes(c[2], v, u))
+            if u[0] == 'fun' and u[1]: caps[v] = (False, u)
+            elif u[0] in ('ref', 'slice') and not s.sets(c[2], v) and not (u[1] and s.gives(c[2], v)): caps[v] = (False, (u[0], int(m and u[1]), u[2]))
+            else: caps[v] = (True, u, m)
+        ts = [('ref', caps[v][2], caps[v][1]) if caps[v][0] else caps[v][1] for v in vs]
+        g = s.c.made((s.i, 'closure', n), lambda: Inner(s, n, t, vs, caps, ts).go())
+        def more(i, xs, env):
+            if i == len(vs): return s.row(ts, xs, env, lambda x, env: s.tmp(env, t, ('fun', t[1], t[2], g, row(ts), x), k))
+            next_ = lambda x, env: more(i + 1, xs + [x], env)
+            def one(p, env):
+                if caps[vs[i]][0]: return s.tmp(env, ts[i], ('lend', ts[i][1], p), next_)
+                if ts[i][0] in ('ref', 'slice'): return s.reborrow(p, s.vty(vs[i]), ts[i], env, next_)
+                return s.tmp(env, ts[i], ('get', p), next_)
+            return s.place(('TE', {'k': ('Local', [str(vs[i])]), 'ty': s.vars[vs[i]][2]}), env, one)
+        return more(0, [], env)
     # values: `k` gets the variable that has it
     def tmp(s, env, t, e, k): return ('decl', t, seq(('set', ('var', env.d), e), k(env.d, env.new())))
     def lit(s, env, t, n, k): return s.tmp(env, t, ('lit', t, n), k)
@@ -235,7 +333,7 @@ class Fn:
         if n == 'Local':
             v = int(a[0])
             if v not in env.m: raise Out('a variable from elsewhere')
-            return k(('var', env.m[v]), env)
+            return k(('deref', ('var', env.m[v])) if v in s.caps and s.caps[v][0] else ('var', env.m[v]), env)
         if n == 'Global':
             g = s.c.globals[int(a[0])]
             return k(('glob', s.c.glob(int(a[0]), s.c.ty(g[1]), int(g[2] == 'true'))), env)
@@ -277,6 +375,13 @@ class Fn:
         if name(K(e)) != 'Deref': raise Out('node as a value')
         x = args(K(e))[0]
         return s.place(x, env, k) if s.is_place(x) else s.val(x, env, lambda x, env: k(('var', x), env))
+    def row(s, ts, xs, env, k):
+        """All that a closure has: pairs, with `unit` behind."""
+        def pair(j, x, tt, env):
+            if j < 0: return k(x, env)
+            u = ('pair', ts[j], tt)
+            return s.tmp(env, u, ('mk', xs[j], x), lambda x, env: pair(j - 1, x, u, env))
+        return s.tmp(env, UNIT, ('unit',), lambda x, env: pair(len(xs) - 1, x, UNIT, env))
     def together(s, ts, xs, env, k):
         """The values in these variables as one."""
         if not ts: return s.tmp(env, UNIT, ('unit',), k)
@@ -299,7 +404,7 @@ class Fn:
         """`if let Some(v) = e` of an `Option<Shared<T>>`, as the compiler writes it out: `v` and `e`."""
         if name(K(c)) != 'Do' or len(args(K(c))[0]) != 1: return None
         l, x = args(K(c)); l = l[0]
-        if l[0] != 'Init' or name(K(x)) != 'Bin' or args(K(x))[0] != 'Ne' or name(K(l[1][1])) != 'Cast' or name(T(l[1][1])) != 'Ref' or name(K(args(K(x))[2])) != 'Int': return None
+        if l[0] != 'Init' or name(K(x)) != 'Bin' or args(K(x))[0] != 'Ne' or name(K(l[1][1])) != 'Cast' or name(T(l[1][1])) not in ('Ref', 'Fn') or name(K(args(K(x))[2])) != 'Int': return None
         e = args(K(l[1][1]))[0]
         return (int(args(K(l[1][0]))[0]), e) if name(T(e)) == 'Enum' else None
     def some(s, v, e, env, yes, no):
@@ -348,7 +453,9 @@ class Fn:
             else: m = int(a[1] == 'true')
             if name(T(e)) == 'Ptr' and s.c.ty(args(T(e))[0]) != s.ety(a[0]): raise Out('pointer')
             t = ('ref', m, s.ety(a[0]))
-            return s.place(a[0], env, lambda p, env: s.tmp(env, t, ('lend', m, p), k))
+            s.writing = bool(m)
+            def done(p, env): s.writing = False; return s.tmp(env, t, ('lend', m, p), k)
+            return s.place(a[0], env, done)
         t = s.ety(e)
         if n == 'Bin':
             o, x, y = a
@@ -453,7 +560,22 @@ class Fn:
         if n == 'Show':
             if a[2]: raise Out('text with a place')
             return s.val(a[0], env, lambda x, env: s.tmp(env, UNIT, ('unit',), k), lend=True)
-        raise Out({'CallP': 'function value', 'Func': 'function value', 'Closure': 'closure', 'Plain': 'closure'}.get(n, n))
+        if n == 'Closure': return s.closure(int(a[0]), t, env, k)
+        if n == 'CallP':
+            sig = s.c.shapes[s.ety(a[0])[2]]
+            def more(f, i, xs, env):
+                if i == len(a[1]): return s.tmp(env, sig[2], ('via', f, xs), k)
+                return s.val(a[1][i], env, lambda x, env: more(f, i + 1, xs + [x], env), want=sig[1][i], lend=True)
+            return s.val(a[0], env, lambda f, env: more(f, 0, [], env))
+        if n in ('Func', 'Plain'):
+            _, ps, ret, src = s.c.shapes[t[2]]; h = int(n == 'Plain'); d = len(ps) + h; xs = list(range(h, d))
+            inner = lambda e, has: lambda: ('fn', has + ps, ret, inside(src, h), ('decl', ret, ('seq', ('set', ('var', d), e()), ('ret', d))))
+            if n == 'Func':
+                f = int(a[0]); g = s.c.made(('named', f, t[2]), inner(lambda: ('call', s.c.fn(f), xs), []))
+                return s.tmp(env, UNIT, ('unit',), lambda x, env: s.tmp(env, t, ('fun', t[1], t[2], g, UNIT, x), k))
+            u = ('fun', 0, t[2]); g = s.c.made(('plain', t[2]), inner(lambda: ('via', 0, xs), [u]))
+            return s.val(a[0], env, lambda x, env: s.row([u], [x], env, lambda x, env: s.tmp(env, t, ('fun', t[1], t[2], g, row([u]), x), k)))
+        raise Out(n)
     # owners
     def mentions(s, x, v):
         if isinstance(x, tuple):
@@ -462,6 +584,16 @@ class Fn:
             return s.mentions(x[1], v)
         if isinstance(x, dict): return any(s.mentions(y, v) for y in x.values())
         return isinstance(x, list) and any(s.mentions(y, v) for y in x)
+    def behind(s, x, a, v, n=0):
+        """2 if `v` is named somewhere behind the statement with the parts `a`, 1 if that statement was there, otherwise 0."""
+        if isinstance(x, tuple):
+            if x[1] is a: return 1
+            if n: return 2 if s.mentions(x, v) else 1
+            return s.behind(x[1], a, v)
+        for y in x.values() if isinstance(x, dict) else x if isinstance(x, list) else []:
+            n = s.behind(y, a, v, n)
+            if n == 2: return 2
+        return n
     def unpack(s, y, t, m, env, k):
         """The `m` values that variable `y` has, each in a variable of its own."""
         def go(y, j, xs, env):
@@ -655,6 +787,8 @@ class Fn:
             # If a way takes what is in a variable with an owner, the variable is over in the other ways too, where nothing is to be cleaned up.
             gone = t is not None and owns(t) and (name(K(a[0])) == 'Local' or not s.is_place(a[0])) and any(owns(s.vty(int(v))) for z in a[1] for v, _ in z[1])
             me = int(args(K(a[0]))[0]) if gone and name(K(a[0])) == 'Local' else None
+            # Unless it is used behind this: then whatever way takes it puts another one there.
+            if me is not None and s.behind(s.body, a, me) == 2: gone = False
             def arms(p, env):
                 def rest(env):
                     if not gone or s.mentions(a[2], me): return s.sub(a[2], env)
@@ -705,6 +839,18 @@ class Fn:
             e2 = env.new(v)
             return ('ite', c, ('decl', t, seq(('set', ('var', env.d), ('conv', t, i)), seq(s.lit(e2, WIDE, 1, lambda o, e: ('set', ('var', i), ('op', 1, 32, 'add', i, o))), s.sub(b, e2)))), ('brk',))
         return ('loop', s.tmp(env, BOOL, ('op', 1, 32, 'lt', i, h), turn))
+def inside(src, m):
+    """Where a result may look, by the parameters of the function that a closure of `m` variables is."""
+    return [p for x in src for p in (range(m) if x == 0 else [x - 1 + m])]
+class Inner(Fn):
+    """The function that a closure is: first it is given what the closure has, each variable by itself."""
+    def __init__(s, up, n, t, vs, caps, has):
+        s.__dict__.update(up.__dict__); s.caps = caps; s.early_ = set(); s.writing = False
+        s.vs, s.has, s.body, s.params = vs, has, up.clos[n][2], [int(v) for v in up.clos[n][1]]
+        _, s.ps, s.ret, s.src = s.c.shapes[t[2]]
+    def go(s):
+        m = len(s.vs); env = Env({v: i for i, v in enumerate(s.vs + s.params)}, m + len(s.ps))
+        return ('fn', s.has + s.ps, s.ret, inside(s.src, m), s.block(s.body, env, lambda env: ('skip',)))
 def show(x):
     if isinstance(x, tuple): return '( ' + ' '.join(map(show, x)) + ' )'
     if isinstance(x, list): return '[ ' + ' '.join(map(show, x)) + ' ]'

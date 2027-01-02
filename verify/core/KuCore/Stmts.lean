@@ -1,6 +1,8 @@
 import KuCore.Exps
 /-! # Statements, functions, programs: the rules are enough -/
 namespace KuCore
+set_option linter.unusedSectionVars false
+variable [Sigs]
 variable {W : World} {E : Env} {G : Tys} {P : Prog} {σ : Mem} {A : Ctx}
 
 /-- How a statement ends, and that what is known there is right. -/

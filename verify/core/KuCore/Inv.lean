@@ -4,6 +4,8 @@ import KuCore.Values
 A call has a *world*: the objects that were there before it, and for each parameter two sets of references: where it leads (`D`), and
 what lies behind that (`B`), each with whether it can be written by that way. The world is chosen by who calls. Of the caller nothing else is said: no list of what the function does. -/
 namespace KuCore
+set_option linter.unusedSectionVars false
+variable [Sigs]
 
 structure World where
   /-- how many global variables and places for nodes: these objects are there as long as the program runs -/
@@ -60,7 +62,21 @@ def Pre : Ty → List Step → List Bool → Prop
   | .arr _ t, .elem :: l, w | .list _ t, .elem :: l, w => ∃ i w', w = elem i ++ w' ∧ Pre t l w'
   | _, _, _ => False
 
+/-- What lies behind `c`, as far as one gets: what may be in the object that it leads to, and so on. `w`: whether `c` can be written. -/
+inductive Behind (G : Tys) (ok : Nat → Bool → Addr → Prop) (w : Bool) (c : Addr) : Bool → Addr → Prop
+  | here {m r} : DeepA G c → ok c.obj m r → Behind G ok w c (w && m) r
+  | more {k a m r} : Behind G ok w c k a → DeepA G a → ok a.obj m r → Behind G ok w c (k && m) r
+  | part {m r z} : Behind G ok w c m r → Part G r z → Behind G ok w c m z
+  | down {r} : Behind G ok w c true r → Behind G ok w c false r
+
+/-- All that lies behind `c`, and what stays anyway, can be put there, and where that can be written. -/
+def World.Free (W : World) (c : Addr) : Prop := ∀ a m r, a = c ∨ Behind W.G₀ W.ok true c true a → DeepA W.G₀ a →
+  Behind W.G₀ W.ok true c m r ∨ Stays W.ng W.G₀ m r → W.ok a.obj m r
+
 structure World.Good (W : World) (P : Prog) : Prop where
+  /-- what is meant by a signature is what the program says -/
+  sigs : ∀ f t n, Sigs.ok f t n → P.fits f t n = true
+  made : ∀ f t n, P.fits f t n = true → Sigs.ok f t n
   ng : P.globs.length ≤ W.ng
   ngb : W.ng ≤ W.base
   glob : ∀ g Q, P.globs[g]? = some Q → W.G₀ g = some Q.ty
@@ -82,6 +98,8 @@ structure World.Good (W : World) (P : Prog) : Prop where
   closed : ∀ p w a m r, W.D p w a ∨ W.B p w a → DeepA W.G₀ a → W.ok a.obj m r → W.B p (w && m) r ∨ Stays W.ng W.G₀ (w && m) r
   /-- what lies behind it can be put there, and what stays anyway -/
   stores : ∀ p a m r, W.S p = true → W.D p true a ∨ W.B p true a → DeepA W.G₀ a → W.B p m r ∨ Stays W.ng W.G₀ m r → W.ok a.obj m r
+  /-- and for each reference by itself: of a closure it is not known which of its variables has it -/
+  free : ∀ p c, W.D p true c → W.Free c
   globs : ∀ o m r, o < W.ng → (W.ok o m r ↔ r.obj < W.ng ∧ SolidA W.G₀ r)
   /-- nobody takes away what the parameters lead into, or what the caller still looks at -/
   known : ∀ p m a, W.D p m a ∨ W.B p m a → W.K a
@@ -116,6 +134,66 @@ structure Old (W : World) (G : Tys) : Prop where
 
 theorem Heap.toOld {P : Prog} {W : World} {G : Tys} {σ : Mem} (hp : Heap P W G σ) : Old W G := ⟨hp.old⟩
 instance {P : Prog} {W : World} {G : Tys} {σ : Mem} : CoeOut (Heap P W G σ) (Old W G) := ⟨Heap.toOld⟩
+
+/-! ## What lies behind a reference -/
+
+theorem Behind.deep {G : Tys} {ok : Nat → Bool → Addr → Prop} {w m : Bool} {c r : Addr} (h : Behind G ok w c m r) : DeepA G c := by
+  induction h with
+  | here d _ => exact d
+  | more _ _ _ ih => exact ih
+  | part _ _ ih => exact ih
+  | down _ ih => exact ih
+
+theorem Behind.calm {G : Tys} {ok : Nat → Bool → Addr → Prop} {m : Bool} {c r : Addr} (h : Behind G ok false c m r) : m = false := by
+  induction h with
+  | here _ _ => rfl
+  | more _ _ _ ih => simp [ih]
+  | part _ _ ih => exact ih
+  | down _ _ => rfl
+
+/-- It is within whatever is closed. -/
+theorem Behind.within {G : Tys} {ok : Nat → Bool → Addr → Prop} {w : Bool} {c : Addr} {Y : Bool → Addr → Prop} (first : ∀ m r, ok c.obj m r → DeepA G c → Y (w && m) r)
+    (next : ∀ k a m r, Y k a → DeepA G a → ok a.obj m r → Y (k && m) r) (part : ∀ m r z, Y m r → Part G r z → Y m z) (down : ∀ r, Y true r → Y false r) {m : Bool} {r : Addr}
+    (h : Behind G ok w c m r) : Y m r := by
+  induction h with
+  | here d k => exact first _ _ k d
+  | more _ d k ih => exact next _ _ _ _ ih d k
+  | part _ p ih => exact part _ _ _ ih p
+  | down _ ih => exact down _ ih
+
+theorem Behind.le {G : Tys} {ok : Nat → Bool → Addr → Prop} {w m k : Bool} {c r : Addr} (h : Behind G ok w c k r) (l : m = true → k = true) : Behind G ok w c m r := by
+  cases m with
+  | true => rw [l rfl] at h; exact h
+  | false => cases k with
+    | true => exact .down h
+    | false => exact h
+
+/-- What lies behind a part of something lies behind that, and what lies behind a slice lies behind each of its elements. -/
+theorem Behind.of {G : Tys} {ok : Nat → Bool → Addr → Prop} {w m : Bool} {c a r : Addr} (h : Behind G ok w a m r) (o : a.obj = c.obj) (d : DeepA G c) : Behind G ok w c m r :=
+  h.within (Y := Behind G ok w c) (fun _ _ k _ => .here d (o ▸ k)) (fun _ _ _ _ y d k => .more y d k) (fun _ _ _ y p => .part y p) fun _ y => .down y
+
+theorem Part.deep {G : Tys} {c a : Addr} (p : Part G c a) (d : DeepA G a) : DeepA G c := by
+  obtain ⟨w, U, t, u, rfl, g, s, _, e⟩ := p
+  obtain ⟨U', t', g', s', pl⟩ := d
+  simp only [Addr.to] at g' s'
+  rw [g] at g'; cases g'
+  have : t' = u := by
+    have : U.sub (c.way ++ w) = some u := by rw [sub_append, s]; exact e
+    rw [this] at s'; cases s'; rfl
+  subst this
+  refine ⟨U, t, g, s, ?_⟩
+  cases q : t.plain with
+  | false => rfl
+  | true => rw [sub_plain e q] at pl; exact absurd pl (by simp)
+
+theorem World.Free.part {W : World} {c a : Addr} (h : W.Free c) (p : Part W.G₀ c a) : W.Free a := by
+  have o : a.obj = c.obj := by obtain ⟨_, _, _, _, rfl, _⟩ := p; rfl
+  intro b m r hb db k
+  have dc : DeepA W.G₀ c := hb.elim (fun e => p.deep (e ▸ db)) fun h => p.deep h.deep
+  have k' : Behind W.G₀ W.ok true c m r ∨ Stays W.ng W.G₀ m r := k.imp (fun k => k.of o dc) id
+  rcases hb with e | hb
+  · rw [e, o]; exact h c m r (.inl rfl) dc k'
+  · exact h b m r (.inr (hb.of o dc)) db k'
 
 /-! ## Where a reference leads -/
 

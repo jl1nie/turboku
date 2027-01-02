@@ -10,3 +10,6 @@ import KuCore.Examples
 #print axioms KuCore.Examples.grove_safe
 #print axioms KuCore.Examples.owners
 #print axioms KuCore.Examples.files_safe
+#print axioms KuCore.Examples.counted_safe
+#print axioms KuCore.Examples.shorter_safe
+#check @KuCore.taken_safe
