@@ -1434,6 +1434,7 @@ fn the_rules(c: &Stages) {
     let all = rules::all();
     let one = |r: &rules::Case, level: u8| {
         let files: Vec<_> = r.files.iter().map(|(n, t)| (&**n, &**t)).collect();
+        if rules::bare(&r.files) { return Err("BARE".into()) }
         if matches!(r.want, rules::Want::Wrong(..)) { return all_of_it(c, &files).map(|_| (0, "no mistakes".into())) }
         run(&with(c, &files, level)?, &["x"])
     };

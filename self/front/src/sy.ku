@@ -60,7 +60,8 @@ pub const GLOBAL: u8 = 64       // val: address
 pub const CONST: u8 = 96        // ty: VOID while no type is given
 pub const TYPE: u8 = 128        // ty; struct and enum
 pub const KIND: u8 = 0xe0
-pub const ABOVE: u8 = 31
+pub const ABOVE: u8 = 15
+pub const HAND: u8 = 16         // and of a function: an interrupt may call it
 // Flags.
 pub const PUB: u8 = 1
 pub const MUT: u8 = 2           // and of a constant: below zero
@@ -76,6 +77,7 @@ pub const INIT: u8 = 32
 pub const SAID: u8 = 32         // of a function: there is a `from`
 pub const DONE: u8 = 64         // of a function or variable: it is in the program
 pub const BARE: u8 = 128        // of a function: only `unsafe { }` may use it
+pub const ATOMIC: u8 = 128      // of a variable: shared with interrupts
 pub const KINDS: u8 = 128       // of a variable without a name: what an arena, whose number is in `pos`, knows of a type
 const FREE: u8 = 32             // of a struct or enum: nothing in it has an owner
 
@@ -138,7 +140,7 @@ pub fn lent(t: u8) -> u8 {
     return READ + u8(table.tn[r] & 1)
 }
 pub fn lent_to(t: u8, how: u8) -> u8 { return make(PTR, t, 0, u16(how) + 1) }
-// 13 bits are enough: ku-lex has no room for 8,192 names.
+// 12 bits are enough: ku-lex has no room for 4,096 names.
 pub fn name(s: Shared<Sym>) -> u16 { return u16(s.what & ABOVE) << 8 | u16(s.low) }
 pub fn wrong(t: u8, s: Shared<Sym>) -> ! { spot.wrong(t, name(s)) }
 // The symbols of a file lie together.

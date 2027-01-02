@@ -14,6 +14,50 @@ use why
 use oops
 use put
 
+// ---- what keeps interrupts off ----
+pub var handled: bool           // one calls a function of this program
+pub var within: bool            // the function at hand may be called by one
+pub var off: bool               // none comes here
+// What the next block begins with: a variable that stands for that none comes as long as it is there. The next stages
+// look who uses an atomic var without one, and who looks at it for longer. CALLS: it is what the library gives,
+// which is undone where it ends. KNOWN: none comes in any case.
+pub var first: u8
+const KNOWN: u8 = 1
+const CALLS: u8 = 2
+fn holds_off() {
+    let how = first
+    first = 0
+    if how == 0 { return }
+    put.b(token.LET)
+    put.named(names.intern("atomic { }"))
+    put.b('=')
+    if how == CALLS {
+        put.needs("atomic$")
+        put.named(names.intern("atomic$"))
+        put.b('.')
+        put.named(names.intern("off"))
+        put.b('(')
+        put.b(')')
+    } else { put.typed(2, 0) }
+    put.b(';')
+}
+fn is_atomic() -> bool { return word(token.ATOMIC) && lex.ahead() == '{' }
+// An `atomic { }` is a block like others. In one of those nothing changes.
+fn atomic(valued: bool) -> bool {
+    put.next()
+    let was = off
+    if !was { first = if handled { CALLS } else { KNOWN } }
+    off = true
+    let plain = block(valued)
+    off = was
+    return plain
+}
+// What an interrupt calls itself.
+pub fn handler() {
+    first = KNOWN
+    off = true
+}
+
 var start: usize                // where the function begins that is read
 // Those found so far, for when they have to be said here.
 struct Wrong { file: u8, line: u16, what: u8, which: u8 }
@@ -210,8 +254,8 @@ fn leads() {
     put.b(token.LEADS)
     put.b(mask)
 }
-// To the { of the body.
-pub fn head() {
+// To the { of the body. Gives whether it takes nothing and gives nothing.
+pub fn head() -> bool {
     many = 0
     want('(')
     while lex.tok != ')' {
@@ -226,11 +270,14 @@ pub fn head() {
         if !eat(',') { break }
     }
     want(')')
-    if eat(token.ARROW) && !eat('!') {
+    if !eat(token.ARROW) { return many == 0 }
+    if !eat('!') {
         ty()
         if lex.tok == token.NAME && lex.word == token.FROM { leads() }
     }
+    return false
 }
+pub fn takes_none(none: bool) { if !none { fail(why.THE_INTERRUPT_GIVES, 0) } }
 
 // ---- patterns ----
 // A name for a value: `ref n` and `ref mut n` go as the & that they are, `mut n` as it is.
@@ -305,7 +352,7 @@ fn is_behind(t: u8) -> bool { return t == '.' || t == '[' || t == '(' || t == '?
 fn primary(all: bool) {
     let t = lex.tok
     let made = word(token.NEW)
-    if word(token.UNSAFE) {
+    if word(token.UNSAFE) || is_atomic() {
         opened(all)
         return
     }
@@ -333,10 +380,14 @@ fn primary(all: bool) {
                 want('|')
             }
             // That is a function of its own.
+            let was = off
+            off = false
             if lex.tok == '{' { block(true) } else { value() }
+            off = was
             busy = false
         }
         token.PRINT | token.FORMAT => {
+            if within { fail(why.NO_PRINT, 0) }
             put.take()
             want('(')
             if t == token.FORMAT {
@@ -364,13 +415,16 @@ fn primary(all: bool) {
         token.IF | token.MATCH | token.LOOP | '{' => opened(all)
         _ => fail(why.EXPECTED_AN_EXPRESSION, 0)
     }
-    if made && lex.tok == token.NAME { put.take() }
+    if made && lex.tok == token.NAME {
+        if within { fail(why.NO_NODE, 0) }
+        put.take()
+    }
 }
 // What begins with a word, or is a block, as a value.
 fn opened(all: bool) {
     let line = lex.line
     let at = mem.n
-    let bare = lex.tok == token.NAME
+    let bare = word(token.UNSAFE)
     busy = !whole(true)
     if bare && only { mem.made()[brace] = '(' }
     began = line
@@ -465,6 +519,7 @@ fn lines() { while lex.tok == token.NL || lex.tok == ';' { put.take() } }
 // nothing else.
 pub fn block(valued: bool) -> bool {
     want('{')
+    holds_off()
     lines()
     var many: u8 = 0
     var plain = false
@@ -514,6 +569,7 @@ fn whole(valued: bool) -> bool {
     mem.deep()
     let t = lex.tok
     if t == token.NAME {
+        if lex.word == token.ATOMIC { return atomic(valued) }
         lex.tok = token.BARE
         put.take()
         put.line()
@@ -580,7 +636,7 @@ fn stmt(valued: bool) -> bool {
     mem.deep()
     let t = lex.tok
     var plain = false
-    if word(token.UNSAFE) {
+    if word(token.UNSAFE) || is_atomic() {
         plain = whole(valued)
         only = false
         return plain

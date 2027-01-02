@@ -41,7 +41,7 @@ pub fn find(n: Shared<names.Name>, f: u8) -> Option<Shared<names.Const>> {
     while let Some(c) = rest && c.file != f { rest = c.next }
     return rest
 }
-fn typed(ty: u8, val: u16) {
+pub fn typed(ty: u8, val: u16) {
     b(token.TYPED)
     b(ty)
     w(val)
@@ -157,7 +157,7 @@ pub fn take() {
     }
     next()
 }
-fn needs(s: []u8) { uses |= u32(1) << number(names.intern(s)) }
+pub fn needs(s: []u8) { uses |= u32(1) << number(names.intern(s)) }
 // Writes a name, or the constant that it is. True when the token behind it is there already.
 fn name(as_it_is: bool) -> bool {
     let m = lex.name()

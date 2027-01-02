@@ -16,6 +16,7 @@ use moves
 use bounds
 use reach
 use room
+use token
 
 // ---- the trees ----
 var views: bool                 // there is a slice in the last type
@@ -227,11 +228,18 @@ fn block() -> Option<Shared<fr.St>> {
         }
         if op == fr.LINE { lines.next() }
         if op == fr.LINE && !fr.marks && !low.listed { continue }
-        let s = Some(stmt(op))
+        let it = stmt(op)
+        if op == fr.INIT && says_nothing(it) { continue }
+        let s = Some(it)
         if let Some(l) = last { l.next = s } else { first = s }
         last = s
     }
     return None
+}
+// An `atomic { }` where no interrupt comes in any case. Who uses what in there was looked at before.
+fn says_nothing(s: Shared<fr.St>) -> bool {
+    if let Set(ref x) = s && let Local(v, _, _) = x.a { return v.flags & fr.VHELD != 0 && v.ty < 128 }
+    return false
 }
 fn flag() -> u8 {
     if fr.marks { return load.byte() }
@@ -317,7 +325,10 @@ fn read(f: Shared<fr.Fun>) {
             v.lo = load.word()
             v.hi = load.word()
         }
-        if m & 128 != 0 { load.num() }
+        if m & 128 != 0 {
+            let name = load.num()
+            if name == token.HELD { v.flags |= fr.VHELD }
+        }
         table[i] = v
     }
     loop {

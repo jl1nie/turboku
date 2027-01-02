@@ -1,5 +1,5 @@
 // What is said about mistakes: the numbers are in why.ku (self/common), in this order.
-pub let texts: [205][]u8 = [
+pub let texts: [219][]u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -178,6 +178,20 @@ pub let texts: [205][]u8 = [
     "panic takes a text in quotes",
     "has to be an arena: var x: arena.Arena",
     "the rest of this has an owner and is left without a name; take it with let on the line before",
+    "'atomic' goes before var, for what is shared with interrupts, or before { } around what uses that",
+    "'interrupt' goes right before fn: a function that an interrupt may call",
+    "the interrupt gives nothing and takes nothing: interrupt fn irq() { ... }",
+    "there is another interrupt fn of that name; a program has one, which calls what belongs to each device",
+    "no interrupt gets to a program here, the system takes them: interrupt fn irq and firq are for a board without one",
+    "print and format use variables of their own, so an interrupt fn has neither",
+    "an interrupt fn cannot make a node: it could come while another one is made",
+    "an atomic var cannot hold a view, a Shared or a function: what that leads to is not kept from the interrupts",
+    "has nodes in it, which are used anywhere, so it cannot be an atomic var",
+    "this is an atomic var: write atomic { } around what uses it",
+    "an interrupt fn uses no var but atomic ones: this one may be in use when the interrupt comes",
+    "is none that an interrupt may call; write interrupt fn in front of it, if it uses no var but atomic ones",
+    "is only called by the interrupt; put what it does into another interrupt fn, and use that",
+    "an interrupt fn calls by name, or what it gets as &fn(...): nobody knows what this one uses",
     "a value on its way ",
     "what ",
     "leads to ",
