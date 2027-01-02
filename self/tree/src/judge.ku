@@ -1514,11 +1514,7 @@ fn gets_one(s: Shared<fr.St>) {
             if sy.k(it.ty) == sy.LIST { length(s) }
             return
         }
-        let whole = it.way == None && it.how & PART == 0
-        // Who goes there is still on its way, and the function is called only behind that.
-        if whole && s.op == fr.SET && is_there(v) && gave(state[slot(v)]) && let Some(x) = state[slot(v)] && as_lost(x.item).when >> 3 == when >> 3 && as_lost(x.item).when & 7 < when & 7 { tell(TWICE, spot.line, Some(v), false, None, 0) }
-        if whole && s.op == fr.SET && is_there(v) { clean(v, slot(v)) }
-        fills(whole, g, false)
+        gets_it(s, g)
         return
     }
     let id = begins()
@@ -1529,7 +1525,17 @@ fn gets_one(s: Shared<fr.St>) {
         if sy.k(it.ty) == sy.LIST { length(s) }
         return
     }
-    fills(false, g, false)
+    gets_it(s, g)
+}
+fn gets_it(s: Shared<fr.St>, g: Option<Shared<Set>>) {
+    // A large parameter came by its address.
+    let whole = it.way == None && it.how & PART == 0 && if let Some(v) = it.x { s.a.op == fr.LOCAL || v.lo == 1 } else { false }
+    if whole && s.op == fr.SET && let Some(v) = it.x && is_there(v) {
+        // Who goes there is still on its way, and the function is called only behind that.
+        if gave(state[slot(v)]) && let Some(x) = state[slot(v)] && as_lost(x.item).when >> 3 == when >> 3 && as_lost(x.item).when & 7 < when & 7 { tell(TWICE, spot.line, Some(v), false, None, 0) }
+        clean(v, slot(v))
+    }
+    fills(whole, g, false)
 }
 // How many are in a list changes: one more, which was put there just now, one less, or none.
 fn length(s: Shared<fr.St>) {
