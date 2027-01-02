@@ -196,7 +196,8 @@ fn all_that_comes_with_ku_is_right() {
         ku::check(&m).unwrap_or_else(|e| panic!("{e}"));
     }
 }
-/// Every program of this repository but the compiler itself, which `selfhost` builds: also those that no other
+/// Every program of this repository but the compiler itself, which `selfhost` builds, and what the proof before this
+/// one tried, which has the library of that time: also those that no other
 /// test runs by itself, as they need a machine for it.
 #[test]
 fn every_program_here_compiles() {
@@ -205,7 +206,7 @@ fn every_program_here_compiles() {
             let p = e.unwrap().path();
             let n = p.file_name().unwrap().to_string_lossy();
             if p.is_dir() {
-                if !n.starts_with('.') && n != "target" && n != "build" && (n != "self" || d != Path::new(env!("CARGO_MANIFEST_DIR"))) { walk(&p, out) }
+                if !n.starts_with('.') && !(p.ends_with("verify/lean") || p.ends_with("verify/found")) && n != "target" && n != "build" && (n != "self" || d != Path::new(env!("CARGO_MANIFEST_DIR"))) { walk(&p, out) }
             } else if n.ends_with(".ku") {
                 out.push(p.clone())
             }

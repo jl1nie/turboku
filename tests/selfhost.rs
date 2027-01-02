@@ -176,7 +176,7 @@ fn examples() {
     let files = [("slope", &*files[0]), ("trees", &*files[1])];
     for level in [0, 1, 2] {
         let i = with(&compiler().0, &files, level).unwrap();
-        assert!(run(&i, &["x"]).unwrap().1.starts_with("3*x+4 -> 3, 26 bytes\n"))
+        assert!(run(&i, &["x"]).unwrap().1.starts_with("3*x+4 -> 3\n"))
     }
 }
 /// What is left of a division is in X already when it goes there, and right wherever it goes.

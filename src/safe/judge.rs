@@ -31,7 +31,7 @@ impl Ty {
             Ty::Int(..) | Ty::Bool | Ty::Unit | Ty::Node(_) => true,
             Ty::Pair(a, b) | Ty::Alt(a, b) => a.plain() && b.plain(),
             Ty::Arr(_, t) | Ty::List(_, t) | Ty::Own(_, t) => t.plain(),
-            Ty::Ref(..) | Ty::Slice(..) => false,
+            Ty::Ref(..) | Ty::Slice(..) | Ty::Rec(_) => false,
             Ty::Fn(k, _) => !k,
         }
     }
@@ -43,6 +43,7 @@ impl Ty {
             Ty::Arr(_, t) | Ty::List(_, t) | Ty::Own(_, t) => t.deep(),
             Ty::Ref(_, t) | Ty::Slice(_, t) => !t.plain(),
             Ty::Fn(k, _) => *k,
+            Ty::Rec(_) => unreachable!("only a reference leads there"),
         }
     }
     /// It can be copied: there is no `&mut` and no `[]mut` in it, and nothing with an owner.
@@ -54,6 +55,7 @@ impl Ty {
             Ty::Own(..) => false,
             Ty::Ref(m, _) | Ty::Slice(m, _) => !m,
             Ty::Fn(k, _) => !k,
+            Ty::Rec(_) => unreachable!("only a reference leads there"),
         }
     }
     fn is_fn(&self) -> bool {
@@ -71,6 +73,7 @@ impl Ty {
             Ty::Arr(_, t) | Ty::List(_, t) | Ty::Own(_, t) => t.stores(),
             Ty::Ref(m, t) | Ty::Slice(m, t) => *m && !t.plain(),
             Ty::Fn(k, _) => *k,
+            Ty::Rec(_) => unreachable!("only a reference leads there"),
         }
     }
     fn is_view(&self) -> bool {
@@ -92,7 +95,7 @@ impl Ty {
             Ty::Pair(a, b) => a.starts() && b.starts(),
             Ty::Arr(_, t) => t.starts(),
             Ty::Alt(a, _) => a.starts(),
-            Ty::Ref(..) | Ty::Node(_) | Ty::Own(..) | Ty::Fn(..) => false,
+            Ty::Ref(..) | Ty::Node(_) | Ty::Own(..) | Ty::Fn(..) | Ty::Rec(_) => false,
         }
     }
 }
@@ -463,14 +466,14 @@ impl Judge<'_> {
             Place::Deref(p) => {
                 let i = self.place(a, p);
                 match i.ty.clone() {
-                    Ty::Ref(m, t) => self.behind_it(a, i, m, &t, &[Step::Deref]),
+                    Ty::Ref(m, t) => self.behind_it(a, i, m, self.p.open(&t), &[Step::Deref]),
                     _ => self.no_place(i, "what a reference leads to"),
                 }
             }
             Place::At(p, _) => {
                 let i = self.place(a, p);
                 match i.ty.clone() {
-                    Ty::Slice(m, t) => self.behind_it(a, i, m, &t, &[Step::Deref, Step::Elem]),
+                    Ty::Slice(m, t) => self.behind_it(a, i, m, self.p.open(&t), &[Step::Deref, Step::Elem]),
                     _ => self.no_place(i, "an element of a slice"),
                 }
             }
@@ -557,8 +560,10 @@ impl Judge<'_> {
         self.lost(&ls, x);
         if self.owned(x) && rs.iter().any(|r| r.at == At::Loc(x)) {
             rs.retain(|r| r.at != At::Loc(x));
+            if !ls.iter().any(|l| l.x == x && !l.way.contains(&Step::Deref)) {
             // A function that got a `&mut` of a `&mut` of it can have put that there.
-            self.wrong(1, format!("{} is given away, and what goes with it may look at it", self.name(x)))
+                self.wrong(1, format!("{} is given away, and what goes with it may look at it", self.name(x)))
+            }
         }
         if t.again() { self.touch(a, Some(x), &[], false, true) } else { self.give(a, x) }
         Given { rs: of_val(&t, rs), ls, ty: t }
@@ -648,9 +653,9 @@ impl Judge<'_> {
     }
     /// A value of the first type is wanted as one of the second.
     fn same(&self, t: &Ty, u: &Ty) {
-        if t != u {
+        if !self.p.same(t, u) {
             match (t, u) {
-                (Ty::Ref(false, a), Ty::Ref(true, b)) | (Ty::Slice(false, a), Ty::Slice(true, b)) if a == b => self.to_read(),
+                (Ty::Ref(false, a), Ty::Ref(true, b)) | (Ty::Slice(false, a), Ty::Slice(true, b)) if self.p.same(a, b) => self.to_read(),
                 _ => self.odd(&format!("a {t:?} where a {u:?} goes")),
             }
         }
@@ -920,8 +925,9 @@ impl Judge<'_> {
                 let g = self.take(a, *x);
                 let (f, s) = (&self.p.fns[*f], &self.p.sigs[*n]);
                 let m = t.parts().len();
-                let fits = f.params.iter().eq(t.parts().into_iter().chain(&s.params)) && f.ret == s.ret && f.src.iter().all(|p| s.src.contains(&if *p < m { 0 } else { p - m + 1 }));
-                if g.ty != *t || !fits || !t.caught() || t.owns() || !k && !t.plain() {
+                let want = t.parts().into_iter().chain(&s.params);
+                let fits = f.params.len() == m + s.params.len() && f.params.iter().zip(want).all(|(t, u)| self.p.same(t, u)) && self.p.same(&f.ret, &s.ret) && f.src.iter().all(|p| s.src.contains(&if *p < m { 0 } else { p - m + 1 }));
+                if !self.p.same(&g.ty, t) || !fits || !t.caught() || t.owns() || !k && !t.plain() {
                     self.odd("a function that is not what is wanted")
                 }
                 let u = Ty::Fn(*k, *n);

@@ -187,6 +187,42 @@ def behind_read():
                 act = {'mut': [('do', ('call', 'g', [('addr', 1, r)]))], 'read': [('do', ('call', 'h', [('addr', 0, r)]))], 'clo': [('do', ('call', 'run', [('clo', [], None, see + W.look(('*', V('q')), R) if W.look(('*', V('q')), R) else see)]))], 'two': [('do', ('call', 'k', [('addr', 1, r), ('addr', 0, V('t'))]))]}[call]
                 use = {'end': [], 'look': see, 'src': [('set', V('s'), num(6))], 'ret': [('if', get(('g', 'yes')), [('ret', None)], [])] + see}[then]
                 P.fn('main', [], None, [('let', 's', U8, num(2)), ('let', 't', U8, num(3))] + mk + [('let', 'r', R, ('addr', 0, b)), ('let', 'q', ('ref', 0, R), ('addr', 0, r))] * 1 + act + use); prune(P); yield f'read-{kind}/{call}/{then}', P
-ALL = (behind_read, new_node, in_a_list, first_what, owner_ends, other_ref, pair_of_views, owners, stored, two_steps, deep_result)
+def set_again():
+    """A variable that has an owner in it gets another value: what was there is cleaned up then, and what is there now at the end."""
+    for kind in 'own', 'st', 'stst', 'pair', 'ownst', 'opt', 'enum', 'arr':
+        for src in 'new', 'var', 'call', 'param':
+            for flow in 'line', 'if', 'loop', 'twice', 'taken', 'param', 'early':
+                for use in 'none', 'before', 'after':
+                    P = Prog(); P.globs.append(('yes', BOOL)); W = World('', 'u', 'l'); W.P = P; x = V('x'); O = P.struct('O', [('g', U8)], drop='done')
+                    P.fn('done', [('o', O)], None, [('take', O, ['g'], get(V('o'))), obs(get(V('g')))])
+                    S = P.struct('S', [('f', O), ('g', U8)]) if kind in ('st', 'stst', 'ownst') else None; o = lambda n: ('make', O, None, [num(n)]); st = lambda n: ('make', S, None, [o(n), num(n + 1)])
+                    if kind == 'own': T, mk, see = O, o, obs(get(('f', x, 'g')))
+                    elif kind == 'st': T, mk, see = S, st, obs(get(('f', x, 'g')))
+                    elif kind == 'stst': T = P.struct('T', [('f', S), ('g', U8)]); mk = lambda n: ('make', T, None, [st(n), num(n + 2)]); see = obs(get(('f', ('f', x, 'f'), 'g')))
+                    elif kind == 'pair': T = P.struct('T', [('f', O), ('g', O)]); mk = lambda n: ('make', T, None, [o(n), o(n + 1)]); see = obs(get(('f', ('f', x, 'g'), 'g')))
+                    elif kind == 'ownst': T = P.struct('T', [('f', S), ('g', U8)], drop='done2'); mk = lambda n: ('make', T, None, [st(n), num(n + 2)]); see = obs(get(('f', ('f', x, 'f'), 'g'))); P.fn('done2', [('o', T)], None, [('take', T, ['s', 'g'], get(V('o'))), obs(get(V('g')))])
+                    elif kind == 'opt': T = ('opt', O); mk = lambda n: ('make', T, 'Some', [o(n)]); see = None
+                    elif kind == 'enum': T = P.enum('E', [('A', [O]), ('B', [])]); mk = lambda n: ('make', T, 'A', [o(n)]); see = None
+                    else: T = ('arr', 2, O); mk = None; see = obs(get(('f', idx(x, 0), 'g')))
+                    if see is None and use != 'none' or kind == 'arr' and (src != 'new' or flow in ('taken', 'param')): continue
+                    if src == 'param' and flow in ('loop', 'twice', 'param'): continue
+                    k = [10]
+                    def value():
+                        k[0] += 10; n = k[0]
+                        if src == 'new': return [], mk and mk(n)
+                        if src == 'var': return [('let', f'z{n}', T, mk(n))], get(V(f'z{n}'))
+                        if src == 'call': return [], ('call', 'again', [num(n)])
+                        return [], get(V('p'))
+                    if src == 'call': P.fn('again', [('n', U8)], T, [('ret', mk(7))])
+                    def put(): l, e = value(); return l + [('set', x if kind != 'arr' else idx(x, 0), e if kind != 'arr' else o(k[0]))]
+                    first = [('let', 'x', T, mk(1))] if kind != 'arr' else [('var', 'x', T), ('set', idx(x, 0), o(1)), ('set', idx(x, 1), o(2))]; say = [see] if see else []
+                    b = {'line': put, 'if': lambda: [('if', get(('g', 'yes')), put(), [])], 'loop': lambda: [('for', 'i', num(0), num(2), put())], 'twice': lambda: put() + put(), 'param': put,
+                         'taken': lambda: [('let', 'w', T, get(x))] + put(), 'early': lambda: put() + [('if', get(('g', 'yes')), [('ret', None)], [])]}[flow]()
+                    b = (say if use == 'before' else []) + b + (say if use == 'after' else [])
+                    if flow == 'param' or src == 'param':
+                        ps = ([('x', T)] if flow == 'param' else []) + ([('p', T)] if src == 'param' else []); P.fn('test', ps, None, (first if flow != 'param' else []) + b); P.fn('main', [], None, [('do', ('call', 'test', [mk(3 + 5 * i) for i in range(len(ps))]))])
+                    else: P.fn('main', [], None, first + b)
+                    prune(P); yield f'again-{kind}/{src}/{flow}/{use}', P
+ALL = (set_again, behind_read, new_node, in_a_list, first_what, owner_ends, other_ref, pair_of_views, owners, stored, two_steps, deep_result)
 def every():
     for f in ALL: yield from f()
