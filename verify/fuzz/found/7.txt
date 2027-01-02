@@ -1,0 +1,21 @@
+# 7回目: eight-rules の 290773e2 で見つけた違い(2027年1月3日)。順に見る書き方をつないだ物
+# `### 名前 正しい答え`。どちらもRust版の断りすぎで、壊れる側ではない。ku版(884df896)は正しく通す
+
+## P3 `&mut` の要素を受けた名前 `y` を、`.rev()` か `.enumerate()` の後で別の名前に渡すと、「given away inside the loop」「was given away」と断る。
+##    `for y in &mut x` や `.filter(..)` の後なら通る。`y` は回ごとに新しいので、通すのが正しい
+### P3a takes
+fn main() { var x: [..2]u8
+ for y in (&mut x).rev() { let k = y } }
+### P3b takes
+fn main() { var x: [2]u8
+ for (n, y) in (&mut x).enumerate() { let k = y } }
+### P3c takes
+fn main() { var x: [2]u8
+ let m = (&mut x).rev().map(|y| { let k = y
+  1 }).sum() }
+## P4 関数の結果の `&mut` を `.zip(..)` で順に見ると、相手が何でも「'x' changes, but a value on its way ..」と断る。結果を先に名前に入れるか、`.enumerate()` なら通る。
+##    仕様の「順に見る物は、ループの前に1度だけ作る」に合わない。核の形で、関数を2度呼んでいるように見える
+### P4 takes
+fn id(mut a: &mut [3]u8) -> &mut [3]u8 { return a }
+fn t(mut x: [3]u8, w: [2]u8) { for (y, z) in id(&mut x).zip(&w) { } }
+fn main() { }

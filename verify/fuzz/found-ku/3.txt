@@ -1,0 +1,80 @@
+# ku版(枝 ku-eight-rules の 884df896)で見つけた違い(2027年1月3日)。順に見る書き方をつないだ物が中心。more.py の chains で、まとめて見つかる。
+# `### 名前 正しい答え`。Rust版(290773e2)は全部正しく答える。Leanも同じ。ただし N11 はグローバル変数なので、Leanは壊れないとして通す(コンパイラだけの断り方)。
+
+# N: ku版が通すが、規則が断る物
+## N10 (壊れる) 構造体の欄の配列 `x.l` を `.rev()` で順に見ると、`x.l` でなく、次の欄を貸した事になる。終わりの番地(`x.l` の先頭 + 長さ)から道を作っているように見える。
+##     `x.l[..]`、`x.l[1..]`、`p.l`、`.rev()` の後に何をつないでも同じ。リストの欄、変数そのもの、`x[1]` は正しい
+### N10a no 1
+enum E { No, Ls([]u8), Nu(u8) }
+struct S { f: u8, l: [2]E }
+fn main() { var x: S
+ x.l[1] = Ls("abc")
+ for y in (&mut x.l).rev() { if let Ls(ref s) = x.l[1] { y.* = Nu(3)
+ if s[0] != 97 { panic("broken") }
+ break } } }
+### N10b no 1
+struct S { l: [2]u8, f: u8 }
+fn t(x: &mut S) { for y in (&mut x.l[..]).rev() { let q = x.l[0]
+ y.* = q } }
+fn main() { }
+### N10c no 1
+struct S { f: u8, l: [2]u8 }
+fn main() { var x: S
+ let m = (&mut x.l).rev().find(|y| y.* == 0)
+ x.l[1] = 1
+ if let Some(k) = m { k.* = 1 } }
+### N10d no 1
+struct S { l: [2]u8, f: u8 }
+fn main() { var x: S
+ for (z, y) in (&x.l).rev().zip(&mut x.l) { y.* = z.* } }
+## N10と同じ原因で、次の欄 `x.v` を見るのは断る
+### N10e takes
+struct S { l: [3]u8, v: u8 }
+fn main() { var x: S
+ for y in (&mut x.l).rev() { y.* = x.v } }
+## N11 グローバル変数を順に見て、`enumerate` や `zip` の組を1つの名前 `y` で受けると、`y` が使われている間に `g` を見ても、`g` をもう1度 `&mut` で貸しても通す。
+##     `(n, y)` と分けて受けるか、`g` を変えるなら断る。N5と同じ種類。メモリが壊れる例は作れなかった(列挙型とリストの中は規則5が先に断る)
+### N11a no 1
+var g: [2]u8
+fn main() { for y in (&mut g).enumerate() { let q = g[0]
+ y.1.* = q } }
+### N11b no 1
+var g: [2]u8
+fn main() { for y in (&mut g).zip(&mut g) { } }
+### N11c no 1
+var g: [2]u8
+fn main() { let n = (&mut g).enumerate().map(|y| { let q = g[0]
+ y.1.* = 1
+ q }).sum() }
+
+# O: ku版だけが断る物
+## O4 `&mut` の入った組を `find` で探すと「a value on its way is given away and used in the same expression」と断る。`enumerate` と `zip` の後。組でないか、読むだけの `&` なら通る
+### O4 takes
+fn main() { var x: [2]u8
+ let t = (&mut x).enumerate().find(|y| y.1.* > 0)
+ if let Some(k) = t { k.1.* = 2 } }
+## O5 グローバル変数の、欄の中の欄 `g.i.b` を貸している間に、隣の `g.i.a` を使う。浅い欄(`g.b` と `g.f`)や、グローバルでない変数なら通る
+### O5a takes
+struct I { a: u8, b: [3]u8 }
+struct S { f: u8, i: I }
+var g: S
+fn main() { let q = &mut g.i.b
+ g.i.a = 1
+ q[0] = 1 }
+### O5b takes
+struct I { a: u8, b: [3]u8 }
+struct S { f: u8, i: I }
+var g: S
+fn main() { for y in &mut g.i.b { let k = g.i.a
+ y.* = k } }
+## O3の残り。構造体が関数の引数なら直っているが、関数の中の変数だとまだ断る。`x.g` を `&mut` で貸している間に、`Shared` の欄 `x.f` の先を `if let`、`match`、`let ... else` で見る
+### O3b takes
+use arena
+var trees: arena.Arena
+enum K { Nu(u8), In(bool) } new trees
+struct S { f: Shared<K>, g: u8 }
+fn t(w: S) { var x = w
+ var y: &mut u8 = &mut x.g
+ if let In(z) = x.f { let k = z }
+ y.* = 1 }
+fn main() { }

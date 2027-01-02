@@ -1,2 +1,4 @@
-P1	found: no 1 is right, and the compiler says: takes; done
-P2	found: takes is right, and the compiler says: line 3: whether this is safe cannot be told: a Arr(2, Bool) where a Bool goes; -
+P3a	found: takes is right, and the compiler says: line 2: 'y' is given away inside the loop, so the next turn would not have it; -
+P3b	found: takes is right, and the compiler says: line 2: 'y' was given away on line 2; -
+P3c	found: takes is right, and the compiler says: line 2: 'y' is given away inside the loop, so the next turn would not have it; -
+P4	found: takes is right, and the compiler says: line 2: 'x' changes, but a value on its way from line 2 is used later, by which it is changed; -

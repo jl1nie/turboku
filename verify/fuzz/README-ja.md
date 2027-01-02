@@ -68,7 +68,13 @@ kuのソースと、核の形は、同じ例から別々に作ります(`lang.py
 
 ku版のFUZIXの外からメモリは見えないので、出た数は `Told` の代わりに画面へ書かせます。長い組は `compare.py` の `ku-fuzz` を置き換えて比べます(`KU` を見ます)。
 
-### 68k版を比べる
+### Leanに聞かない、書き方の表
+
+    python3 more.py chains 3000 7
+
+`gen.py` の表に無い書き方を、Rust版とku版(`$KU`)の2つにかけて、答えと動きが同じかだけを見ます。表は4つです。`values` は `if`、`match`、`loop`、ブロックの値が参照の物、`opens` は変数の一部を開く物、`chains` は順に見る書き方をつないだ物、`order` は1つの式の中で2つの値が同じ物に触る物です。数と種は省けます。2つが違った時は、仕様とLeanで、どちらが正しいかを人が決めます。2つが同じ間違いをした時は分かりません。
+
+## 68k版を比べる
 
     cargo build --release --manifest-path m68k/Cargo.toml --target-dir .work/k68
     .work/k68/release/ku-fuzz-68 .work/a.ku check                                 # 68kとしての判定の答えだけ。QEMUは要らない
