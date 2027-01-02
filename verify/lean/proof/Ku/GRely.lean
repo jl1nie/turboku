@@ -74,7 +74,7 @@ theorem over_app : ∀ {p : List Sel}, Over (p ++ w) (p ++ k) → Over w k
 /-! ## The promise -/
 structure Puts (c : Cx) (g : Call) (ρ : Env) : Prop where
   told : ∀ l m, (l, m) ∈ c.said.stores → g.puts l m
-  wrote : ∀ (q : Loan) (a : Base.At), Listed c q → (∃ x d, q.loc = .out x d) → a.o < g.start → Way g ρ q false a.o a.way → g.wrote q.loc a.o a.way
+  wrote : ∀ (q : Loan) (o : Nat) (way : List Sel), Listed c q → (∃ x d, q.loc = .out x d) → o < g.start → Reaches g ρ q o way → g.wrote q.loc o way
   before : ∀ x d m, (.out x d, m) ∈ c.said.stores → ∀ r, Tells g ρ m r → Firm g r ∨ r.o < g.start
   text : ∀ l m, (l, m) ∈ c.said.stores → ∀ (q : Loan) (a : Base.At), q.loc = l → Way g ρ q false a.o a.way → ∀ r, Tells g ρ m r → (g.T a.o).text = false ∨ (g.T a.o).node = true
   apart : ∀ l m, (l, m) ∈ c.said.stores → ∀ (q : Loan) (o : Nat) (way : List Sel), q.loc = l → Listed c q → Reaches g ρ q o way → ∀ y d k, g.hot (.out y d) → g.outs y d k → k.o = o → Over way k.way → l ≠ .out y d →
@@ -86,7 +86,7 @@ structure Puts (c : Cx) (g : Call) (ρ : Env) : Prop where
 theorem Puts.rely {c : Cx} {g : Call} {ρ : Env} (P : Puts c g ρ) (own : Own c g ρ) (only : ∀ n l, l ∈ (c.t.globs.getD n {}).loans → Still l.loc) (onlyN : ∀ l, l ∈ c.t.nodes.loans → Still l.loc) : Rely c g ρ := by
   have shown : ∀ y d k, g.outs y d k → k.o < g.globs ∨ (g.T k.o).node = true → 1 ≤ d ∧ ∀ a, (k.o < g.globs ∧ InT c (.glob k.o) a) ∨ ((g.T k.o).node = true ∧ InT c .node a) → g.near y (min (d + 1) 3) a :=
     fun y d k hk _ => ⟨P.one y d k hk, fun a ha => own.shown y d k hk a ha⟩
-  refine ⟨P.told, P.wrote, P.before, fun l m hm q a e hq hw y d k hot hk ho hov ne r hr => ?_, P.tabs, shown, own.locals, fun o ho => (own.kinds o ho).1⟩
+  refine ⟨P.told, fun q a h1 h2 h3 h4 => P.wrote q a.o a.way h1 h2 h3 ⟨false, _, [], h4, by simp, fun e => by cases e⟩, P.before, fun l m hm q a e hq hw y d k hot hk ho hov ne r hr => ?_, P.tabs, shown, own.locals, fun o ho => (own.kinds o ho).1⟩
   have hard := P.apart l m hm q a.o a.way e hq ⟨false, _, [], hw, by simp, fun e => by cases e⟩ y d k hot hk ho hov ne r hr
   have go : ∀ a' : Loan, Tbl c g a.o a' → Tells g ρ a' r → Still a'.loc → Firm g r ∧ 1 ≤ d ∧ ∃ l, ByOther g y (min (d + 1) 3) l r ∧ Spot g l r := fun a' h1 h2 h3 =>
     ⟨firm_of_still h2 h3, P.one y d k hk, a'.loc, byOther_of (own.shown y d k hk a' (by rw [ho]; exact h1)) h2 h3, here_of_still h2 h3⟩

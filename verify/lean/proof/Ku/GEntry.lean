@@ -35,7 +35,7 @@ def entryCall (c c' : Cx) (g : Call) (st : St) (l : List Nat) (vs : List Val) : 
   { entryBase c c' g st l vs with
     began := st.objs
     hit := fun o _ => Hard (entryBase c c' g st l vs) o ∨ ∃ p ∈ c'.said.writes, ∃ x d k, p.1 = .out x d ∧ outsAt st (firstOf l vs) x d k ∧ k.o = o
-    wrote := fun l0 o w => ∃ p ∈ c'.said.writes, p.1 = l0 ∧ ∃ (q : Loan) (ρ0 : Env), q.loc = p.1 ∧ (c'.exact q.loc = true → q.way = p.2.1) ∧ Way (entryBase c c' g st l vs) ρ0 q false o w
+    wrote := fun l0 o w => ∃ p ∈ c'.said.writes, p.1 = l0 ∧ ∃ (q : Loan) (ρ0 : Env), q.loc = p.1 ∧ (c'.exact q.loc = true → q.way = p.2.1) ∧ ∃ b w0 rest, Way (entryBase c c' g st l vs) ρ0 q b o w0 ∧ w = w0 ++ rest ∧ (b = true → ∃ i r, rest = .idx i :: r)
     puts := fun l m => (l, m) ∈ c'.said.stores
     safe := fun r => r.o < st.objs.length ∧ ¬ Hard g r.o ∧ RefT g.S g.T r ∧ Leads st r ∧ Spared c' (entryBase c c' g st l vs) r }
 /-- One who is called, seen from the call. `c'`: the judge at the callee. -/

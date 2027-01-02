@@ -98,7 +98,7 @@ theorem Enters.puts_at (h : Enters c c' g k ρ st f d k' l vs used B) (cl : Clea
     obtain ⟨z, hz, q', e', w⟩ := h.place_back le s3 e (no _ _ hm).1 hw
     have := s5 z hz
     exact ⟨q', w, by rw [e']; exact this.1, by have := this.2 m' hm'; unfold KeptW at this ⊢; rw [e']; exact this⟩
-  refine ⟨fun _ _ h => h, fun q a hq e lt hw => have ⟨es, h1⟩ := listed_out h.clo hq e; ⟨_, h1, rfl, q, ρ1, rfl, fun e => by simp [e], back_way (g := g') le (Nat.lt_of_lt_of_le (size ▸ lt) entryT_le.1) hw⟩,
+  refine ⟨fun _ _ h => h, fun q o way hq e lt hw => have ⟨es, h1⟩ := listed_out h.clo hq e; ⟨_, h1, rfl, q, ρ1, rfl, fun e => by simp [e], back_reaches (g := g') le (Nat.lt_of_lt_of_le (size ▸ lt) entryT_le.1) hw⟩,
     fun x e m hm r hr => ?_, fun l0 m hm q a e hw r hr => ?_, fun l0 m hm q o way e hq hw y d k0 hot hk ho hov ne r hr => ?_, fun l0 m hm q a e hw r hr => ?_, fun y d k0 hk => ?_⟩
   · obtain ⟨m', t, _⟩ := here hm hr
     exact (h.old_or_firm cl t).symm
