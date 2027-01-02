@@ -1,0 +1,17 @@
+# 2 コメントは // から行の終わりまで。文字列と文字の中ではコメントにならない
+= a//b // 1 3
+// first line
+fn add(a: u8, // one
+ b: u8) -> u8 { return a + // more
+  b }
+/// as any other { "
+fn main() { // behind " '
+ print("a//b ") // "c"
+ let c = '/' // '
+ let s = "//"
+ print("{s} {u8(c == '/')} {add(1, // x
+  2)}") } // end
+! 2 syntax
+fn main() {
+ /* no */
+ print("a") }

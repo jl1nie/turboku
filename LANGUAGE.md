@@ -38,6 +38,10 @@ fn area(s: &Shape) -> u16 {
 }
 ```
 
+### Comments
+
+A comment goes from `//` to the end of the line. It can stand on a line of its own or behind what the line says, also in the middle of an expression that goes on in the next line. In a text and in a character, as in `"a//b"` and `'/'`, it is no comment. There is no other kind: `/* */` is an error, and `///` is a comment like any other.
+
 ### For those who know Rust
 
 Where something is written as in Rust, it is meant to do the same. These are the places where it does not, and no message tells:
@@ -73,6 +77,7 @@ These have another way of writing. Whoever writes them as in Rust gets a message
 | A part with an owner is named, not `_` (chapter 13, rule 5) | `let (a, _) = t` |
 | `let n = pair().1` on the line before (chapter 13, rule 10) | `if pair().1 > 0 { ... }` |
 | No statements in the middle of an expression (chapter 7) | A block can stand anywhere |
+| A comment over several lines has `//` on each (chapter 2) | `/* ... */` |
 | `main` is only started by the system; the program cannot call it (chapter 20) | `main()` can be called like any other |
 | Generic types, but no generic functions and no traits (chapter 6) | Both |
 
