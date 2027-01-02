@@ -1,7 +1,7 @@
 //! Point 1 of M68K.md. `tests/m68k/forms.txt` holds, one to a line, the bytes, the relocations
 //! and the text of every form, made from the table of the encoder: any other encoder can be
 //! checked against it. With GNU `as` for the m68k the text of every form is assembled for the
-//! 68040 and has to give the same. `M68K_BLESS=1` writes the file anew after that.
+//! 68040 and has to give the same. `KU_M68K_BLESS=1` writes the file anew after that.
 use ku::m68k::asm::*;
 use ku::m68k::elf::{Reloc, RelKind};
 use std::collections::HashSet;
@@ -237,13 +237,13 @@ fn every_form_is_as_the_assembler_makes_it() {
         }
         assert!(wrong.is_empty(), "{} of {} forms differ:\n{}", wrong.len(), forms.len(), wrong.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
         println!("{} forms are as `as` makes them", forms.len());
-        if std::env::var_os("M68K_BLESS").is_some() {
+        if std::env::var_os("KU_M68K_BLESS").is_some() {
             std::fs::write(&file, lines.iter().map(|l| format!("{l}\n")).collect::<String>()).unwrap();
         }
     } else {
         eprintln!("skipped: no {AS}; only the stored forms are compared");
     }
-    let stored = std::fs::read_to_string(&file).expect("tests/m68k/forms.txt: make it with M68K_BLESS=1");
+    let stored = std::fs::read_to_string(&file).expect("tests/m68k/forms.txt: make it with KU_M68K_BLESS=1");
     let stored: Vec<&str> = stored.lines().collect();
     for (a, b) in lines.iter().zip(&stored) {
         assert_eq!(a, b, "not what is stored");
