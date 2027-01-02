@@ -100,8 +100,8 @@ pub(crate) enum Do {
     Aim(Place),
     /// Which variant is there.
     Tag(Place),
-    /// How many are in a list: with that all of it changes.
-    Change(Place),
+    /// How many are in a list: with that all of it changes. `true`: one comes, and the others stay.
+    Change(Place, bool),
     /// Names for parts of what is there; whether it is a struct that is taken apart.
     Open(Place, Vec<(V, Part)>, bool),
     /// The result, who is called, what that gets and how: by value or lent for the call.
@@ -146,7 +146,7 @@ impl Trace {
         self.evs.iter().any(|e| match &e.what {
             Do::Def(_, parts) => parts.iter().any(part),
             Do::Open(_, names, _) => names.iter().any(|n| part(&n.1)),
-            Do::Put(p, _) | Do::Swap(_, p, _) | Do::Change(p) => by(p),
+            Do::Put(p, _) | Do::Swap(_, p, _) | Do::Change(p, _) => by(p),
             Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Call(..)
             | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) | Do::Point(_) => false,
         })
@@ -367,7 +367,7 @@ impl Tracer<'_, '_> {
                 let v = self.val(p);
                 let change = matches!(self.ty(e), Ty::Slice(_, true));
                 let v = v.into_iter().map(|p| if let Part::Lend(p, _) = p { Part::Lend(p, change) } else { p }).collect();
-                let t = self.named(self.ty(p), v, line);
+                let t = self.named(self.ty(e), v, line);
                 self.seen(n);
                 self.took(t)
             }
@@ -764,7 +764,7 @@ impl Tracer<'_, '_> {
         if let Some(list) = self.count(l) {
             self.seen(e);
             let p = self.place(list);
-            self.ev(Do::Change(p), l.line);
+            self.ev(Do::Change(p, matches!(e.k, TEK::Bin(BinOp::Add, ..))), l.line);
             return;
         }
         let v = self.whole(e);

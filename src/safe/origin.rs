@@ -346,7 +346,7 @@ impl<'a, 'b> Origin<'a, 'b> {
     pub fn after(&mut self, e: &Ev, s: &mut State, held: &[V], gone: &[V]) {
         self.marks(e, s);
         match &e.what {
-            Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(_) | Do::Drop(_) => (),
+            Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(..) | Do::Drop(_) => (),
             Do::Begin(v) => self.ends(s, &[*v]),
             Do::Def(v, parts) => {
                 let h = parts.iter().flat_map(|p| self.part(s, p, *v, held, e.line)).collect();

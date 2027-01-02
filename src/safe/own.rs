@@ -152,7 +152,7 @@ impl Own<'_, '_> {
                     return err(self.gave[v].0, format!("'{}' is given away behind && or ||, which may not happen; use an if of its own", self.name(v)));
                 }
             }
-            Do::Join | Do::Head | Do::Begin(_) | Do::Def(..) | Do::Put(..) | Do::Swap(..) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(_) | Do::Open(..) | Do::Call(..)
+            Do::Join | Do::Head | Do::Begin(_) | Do::Def(..) | Do::Put(..) | Do::Swap(..) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(..) | Do::Open(..) | Do::Call(..)
             | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) | Do::Point(_) => (),
         }
         let all = self.join(&ways);
@@ -370,7 +370,7 @@ impl Own<'_, '_> {
                 self.touch(p);
                 self.at(s, p, e)?
             }
-            Do::Change(p) => self.touch(p),
+            Do::Change(p, _) => self.touch(p),
             Do::Open(p, names, apart) => {
                 let takes = *apart && matches!(p.ty, Ty::Struct(i, _) if self.f.cx.structs[i].own) || names.iter().any(|n| self.f.takes(n.0));
                 match p.all_of() {

@@ -240,7 +240,7 @@ impl View<'_, '_> {
             self.does(&a, s)
         }
         match &e.what {
-            Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(_) | Do::Open(..) | Do::Drop(_) | Do::Return(None)
+            Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(..) | Do::Open(..) | Do::Drop(_) | Do::Return(None)
             | Do::Point(_) => (),
             Do::Def(v, parts) => self.together(s, *v, parts, e.line),
             Do::Put(p, t) | Do::Swap(_, p, t) | Do::Fill(p, t) => self.stays(s, p, *t, e.line),

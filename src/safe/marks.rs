@@ -69,7 +69,7 @@ impl Origin<'_, '_> {
             Do::Swap(old, p, t) => if let Some(v) = self.mark_of(p) { vec![(v, *old, p.all_of().is_none()), (*t, v, false)] } else { vec![] },
             // Who gets a mark and gives one may give the same.
             Do::Call(r, _, args) if self.held(*r) => args.iter().filter(|a| self.held(a.0)).map(|a| (a.0, *r, false)).collect(),
-            Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Put(..) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(_) | Do::Call(..)
+            Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Put(..) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(..) | Do::Call(..)
             | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) | Do::Point(_) => vec![],
         }
     }

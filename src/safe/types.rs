@@ -18,6 +18,38 @@ fn inside(cx: &Cx, t: &Ty) -> Vec<Ty> {
 pub(crate) fn views(cx: &Cx, t: &Ty) -> bool {
     matches!(t, Ty::Slice(..) | Ty::Lent(..) | Ty::Clo(_)) || inside(cx, t).iter().any(|t| views(cx, t))
 }
+/// There is no reference in it (`Ty.plain` of the proof, and so are those that follow).
+pub(crate) fn plain(cx: &Cx, t: &Ty) -> bool {
+    !views(cx, t)
+}
+/// Behind a reference in it there are references.
+pub(crate) fn deep(cx: &Cx, t: &Ty) -> bool {
+    match t {
+        Ty::Lent(t, _) | Ty::Slice(t, _) => views(cx, t),
+        Ty::Clo(_) => true,
+        t => inside(cx, t).iter().any(|t| deep(cx, t)),
+    }
+}
+/// Whoever has it can put references where it leads.
+pub(crate) fn stores(cx: &Cx, t: &Ty) -> bool {
+    match t {
+        Ty::Lent(t, m) | Ty::Slice(t, m) => *m && views(cx, t),
+        Ty::Clo(_) => true,
+        t => inside(cx, t).iter().any(|t| stores(cx, t)),
+    }
+}
+/// Nothing but integers: whatever bits lie there, they are a value of it. What has an owner is none.
+pub(crate) fn numbers(cx: &Cx, t: &Ty) -> bool {
+    match t {
+        Ty::Arr(_, t) => numbers(cx, t),
+        Ty::Struct(i, _) => !cx.structs[*i].own && inside(cx, t).iter().all(|t| numbers(cx, t)),
+        t => t.int() || *t == Ty::Void,
+    }
+}
+/// An enum with nothing but integers in all its variants.
+pub(crate) fn loose(cx: &Cx, t: &Ty) -> bool {
+    matches!(t, Ty::Enum(..)) && inside(cx, t).iter().all(|t| numbers(cx, t))
+}
 /// The enums in it that carry values: another variant, and they are something else.
 pub(crate) fn turns(cx: &Cx, t: &Ty, out: &mut Vec<Ty>) {
     if let Ty::Enum(i, _) = t && cx.enums[*i].variants.iter().any(|v| !v.1.is_empty()) && !out.contains(t) {

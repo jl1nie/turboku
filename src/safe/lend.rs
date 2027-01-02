@@ -79,7 +79,7 @@ impl Origin<'_, '_> {
             Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Aim(_) | Do::Call(..) | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_)
             | Do::Point(_) | Do::Fill(..) => vec![],
             Do::Def(v, parts) => parts.iter().filter_map(|p| self.access_of(p, *v)).collect(),
-            Do::Put(p, _) | Do::Change(p) => vec![self.access(p, true, false)],
+            Do::Put(p, _) | Do::Change(p, _) => vec![self.access(p, true, false)],
             Do::Swap(_, p, _) => vec![self.access(p, true, true)],
             Do::Look(p, deep) => vec![self.access(p, false, *deep)],
             Do::Tag(p) => vec![self.access(p, false, false)],
@@ -128,7 +128,7 @@ impl Origin<'_, '_> {
             }
             // How long something is says nothing of where it leads.
             Do::Look(p, false) | Do::Tag(p) if !p.way.iter().any(|w| w.0 == Step::To) => (),
-            Do::Look(p, _) | Do::Tag(p) | Do::Change(p) => read(p),
+            Do::Look(p, _) | Do::Tag(p) | Do::Change(p, _) => read(p),
             Do::Aim(_) => (),
             Do::Open(p, names, _) => {
                 read(p);
@@ -190,7 +190,7 @@ impl View<'_, '_> {
         for (l, _, c) in has {
             let loan = &self.o.loans[*l];
             match &loan.of {
-                Of::Place(p) if (!a.stray || inner(p)) && (a.change || *c == May::Change) && overlap(p, a) => {
+                Of::Place(p) if (matches!(p.root, Root::Global(_)) || !super::rules::new()) && (!a.stray || inner(p)) && (a.change || *c == May::Change) && overlap(p, a) => {
                     let how = if *c == May::Change { "changed" } else { "looked at" };
                     let (what, does) = (self.spot(p), if a.change { "changes" } else { "is looked at" });
                     self.tell(line, format!("{what} {does}, but {who} from line {} is used later, by which it is {how}", loan.line));

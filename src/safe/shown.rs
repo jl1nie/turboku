@@ -103,7 +103,7 @@ impl Names {
             Do::Look(p, deep) => format!("look {}{}", self.place(p), if *deep { "" } else { " only" }),
             Do::Aim(p) => format!("aim {}", self.place(p)),
             Do::Tag(p) => format!("tag {}", self.place(p)),
-            Do::Change(p) => format!("change {}", self.place(p)),
+            Do::Change(p, _) => format!("change {}", self.place(p)),
             Do::Open(p, n, apart) => {
                 let from = self.place(p);
                 let n: Vec<String> = n.iter().map(|(v, p)| format!("{} = {}", self.v(*v), self.part(p))).collect();

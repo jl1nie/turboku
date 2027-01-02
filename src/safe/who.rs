@@ -47,7 +47,7 @@ pub(crate) fn codes(f: &FnCx, t: &[Trace], me: usize) -> Vec<Vec<BTreeSet<Callee
                 Do::Open(_, names, _) => goes.extend(names.iter().filter_map(|(v, p)| part(*v, p))),
                 Do::Put(p, v) | Do::Swap(_, p, v) if clo(*v) => if let Some(to) = p.all_of() { goes.push((k, to, From::In(*v))) },
                 Do::Call(r, ..) if clo(*r) => goes.push((k, *r, From::Is(Callee::Value))),
-                Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Put(..) | Do::Swap(..) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(_)
+                Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Put(..) | Do::Swap(..) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(..)
                 | Do::Call(..) | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) | Do::Point(_) => (),
             }
         }
