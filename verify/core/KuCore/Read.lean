@@ -142,21 +142,24 @@ def tries (P : Prog) : String :=
   if P.nodes.isEmpty then went P 1 3000 else if went P 1 60 == "BROKEN" || went P 2 60 == "BROKEN" then "BROKEN" else went P 97 400
 end KuCore
 open KuCore
+/-- `FILE`: what the rules and the machine say of each program. `FILE judge`: only the rules. `FILE why`: also where
+a function is not as it has to be. -/
 def main (args : List String) : IO Unit := do
   let h ← IO.FS.Handle.mk args[0]! .read
+  let how := args.getD 1 ""
   repeat do
     let l ← h.getLine
     if l.isEmpty then break
     match (l.trimAsciiEnd.toString.splitOn "\t") with
-    | [n, w, said, p] =>
-      if p.startsWith "outside" then IO.println s!"{n}\t{w}\t{said}\t{p}" else
+    | [n, said, p] =>
+      if p.startsWith "outside" then IO.println s!"{n}\t{said}\t{p}" else
       match readProg p with
-      | .error e => IO.println s!"{n}\t{w}\t{said}\tunread {e}"
+      | .error e => IO.println s!"{n}\t{said}\tunread {e}"
       | .ok P =>
         let a := P.takenBy true; let b := P.takenBy false
         let bad := (P.fns.zipIdx.filter fun f => !fnOk true P f.1).map (·.2)
-        let r := if !a && !b then "-" else tries P
-        if args.length > 1 then
+        let r := if how == "judge" || !a && !b then "-" else tries P
+        if how == "why" then
           for (f, i) in P.fns.zipIdx do if !fnOk true P f then IO.println s!"   fn {i}: {whyFn true P f}"
-        IO.println s!"{n}\t{w}\t{said}\t{if a then "takes" else s!"refuses {bad}"}\t{if b then "takes" else "refuses"}\t{r}"
-    | l => IO.println s!"? {l.length}"
+        IO.println s!"{n}\t{said}\t{if a then "takes" else s!"refuses {bad}"}\t{if b then "takes" else "refuses"}\t{r}"
+    | l => throw (IO.userError s!"{l.length} parts in a line")

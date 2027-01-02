@@ -1,0 +1,28 @@
+name: The eight rules and the proven core
+on:
+  push:
+    paths:
+      - '.github/workflows/core.yml'
+      - 'src/safe/**'
+      - 'src/moves.rs'
+      - 'src/sema.rs'
+      - 'tests/core.rs'
+      - 'tests/rules/**'
+      - 'verify/core/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Lean 4.37.1
+        run: |
+          curl --fail --location --retry 3 https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+      - name: What the core refuses, the Rust version does not take
+        run: LEAN="$RUNNER_TEMP/lean-4.37.1-linux" verify/core/compare.sh

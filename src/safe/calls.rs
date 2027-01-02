@@ -12,7 +12,7 @@ use super::origin::{Of, Spot};
 use super::trace::{Root, Step};
 use crate::Error;
 use crate::ir::V;
-use crate::sema::{Cx, Giver, Ty};
+use crate::sema::{Cx, FnTy, Giver, Ty};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
@@ -25,8 +25,8 @@ pub(crate) fn inner(me: usize, n: usize) -> usize {
 pub(crate) enum Callee {
     /// This function or closure.
     Fn(usize),
-    /// Any that is a value.
-    Value,
+    /// Any that is a value, of this type if that is known: a number of `Flows::types`.
+    Value(Option<usize>),
     /// What this parameter of the function or closure gets.
     Param(usize, V),
 }
@@ -100,8 +100,9 @@ pub(crate) struct Flows {
     gives: HashMap<usize, HashSet<Of>>,
     /// The parameters of functions and closures.
     params: HashMap<usize, Vec<V>>,
-    /// Functions and closures that are values: somebody who has one may call it.
-    values: BTreeSet<usize>,
+    /// Functions and closures that are values, with their types: somebody who has one may call it.
+    values: BTreeSet<(usize, usize)>,
+    types: Vec<Rc<FnTy>>,
     late: Vec<Late>,
     over: Vec<Over>,
     past: Vec<Past>,
@@ -145,8 +146,19 @@ impl Flows {
         self.params.insert(of, p);
     }
     /// This one is a value.
-    pub fn value(&mut self, f: usize) {
-        self.values.insert(f);
+    pub fn value(&mut self, f: usize, t: &Rc<FnTy>) {
+        let t = self.of_type(t);
+        self.values.insert((f, t));
+    }
+    pub fn of_type(&mut self, t: &Rc<FnTy>) -> usize {
+        self.types.iter().position(|x| x.params == t.params && x.ret == t.ret).unwrap_or_else(|| {
+            self.types.push(t.clone());
+            self.types.len() - 1
+        })
+    }
+    /// Those that a value may be.
+    fn any(&self, t: Option<usize>) -> impl Iterator<Item = usize> {
+        self.values.iter().filter(move |v| t.is_none_or(|t| t == v.1)).map(|v| v.0)
     }
     /// A call; gives its number.
     pub fn site(&mut self, s: Site) -> usize {
@@ -218,7 +230,7 @@ impl<'a> Known<'a> {
     fn who(&self, l: &[Callee]) -> BTreeSet<usize> {
         l.iter().flat_map(|c| match c {
             Callee::Fn(f) => BTreeSet::from([*f]),
-            Callee::Value => self.w.values.clone(),
+            Callee::Value(t) => self.w.any(*t).collect(),
             Callee::Param(f, v) => self.gets.get(&(*f, *v)).cloned().unwrap_or_default(),
         }).collect()
     }
@@ -228,7 +240,7 @@ impl<'a> Known<'a> {
         for c in s.who.iter().chain(s.args.iter().flatten()) {
             match c {
                 Callee::Fn(f) => out.extend(self.does.get(f).into_iter().flatten()),
-                Callee::Value => out.extend(self.w.values.iter().filter_map(|f| self.does.get(f)).flatten()),
+                Callee::Value(t) => out.extend(self.w.any(*t).filter_map(|f| self.does.get(&f)).flatten()),
                 Callee::Param(f, v) => out.extend(self.w.known.get(&Does::Calls(*f, *v))),
             }
         }

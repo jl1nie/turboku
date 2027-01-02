@@ -59,7 +59,16 @@ impl Ty {
         }
     }
 }
+impl Clo {
+    pub(crate) fn kind(&self) -> Rc<FnTy> {
+        self.ty.clone()
+    }
+}
 impl Cx {
+    /// How long each text of the program is.
+    pub(crate) fn texts(&self) -> Vec<usize> {
+        self.strs.iter().map(|s| s.len()).collect()
+    }
     pub(crate) fn fn_name(&self, f: usize) -> String {
         self.fn_ids.iter().find(|x| *x.1 == f).map_or("?".into(), |x| x.0.clone())
     }
@@ -367,6 +376,7 @@ pub(crate) struct Cx {
 }
 
 pub fn check(items: &[Top], range: crate::codegen::Range) -> Res<ir::Program> {
+    crate::safe::trees::begin();
     let mut cx = Cx { range, ..Cx::default() };
     let mut file: Rc<str> = "".into();
     let r = all(&mut cx, items, &mut file);
@@ -1540,7 +1550,7 @@ impl Cx {
                 return err(e.line, format!("expected {}, found {}", self.show(t), self.show(&Ty::Fn(self.sigs[f].clone()))));
             }
             // It may be what a call of a value reaches.
-            self.safe.get_mut().value(f);
+            self.safe.get_mut().value(f, &self.sigs[f]);
             out.push(Datum::Func(f));
             return Ok(());
         }
@@ -1718,8 +1728,9 @@ impl<'a> FnCx<'a> {
                 return err(v.line, format!("the type of '{}' is not known", v.name));
             }
         }
-        c.plain_words(&mut body);
         let me = c.cx.fn_ids[&f.name];
+        crate::safe::trees::body(c, me, &body, "Y");
+        c.plain_words(&mut body);
         let whole = crate::moves::check(c, &mut body, me)?;
         for v in 0..f.params.len() {
             let t = c.res(&c.vars[v].ty);

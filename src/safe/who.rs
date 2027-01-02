@@ -30,12 +30,16 @@ pub(crate) fn codes(f: &FnCx, t: &[Trace], me: usize) -> Vec<Vec<BTreeSet<Callee
         // What is in a place that nobody follows may be any.
         let from = |p: &Place| match p.all_of() {
             Some(v) if clo(v) => From::In(v),
-            _ => From::Is(Callee::Value),
+            _ => From::Is(Callee::Value(None)),
         };
         let part = |to: V, p: &Part| match p {
             Part::Code(c) if clo(to) => Some((k, to, From::Is(Callee::Fn(value(c))))),
             Part::Code(c) => {
-                f.cx.safe.borrow_mut().value(value(c));
+                let of = match c {
+                    Code::Fn(g) => f.cx.sigs[*g].clone(),
+                    Code::Closure(k) => f.clos[*k].kind(),
+                };
+                f.cx.safe.borrow_mut().value(value(c), &of);
                 None
             }
             Part::Take(p) | Part::Lend(p, _) if clo(to) => Some((k, to, from(p))),
@@ -46,7 +50,7 @@ pub(crate) fn codes(f: &FnCx, t: &[Trace], me: usize) -> Vec<Vec<BTreeSet<Callee
                 Do::Def(v, parts) => goes.extend(parts.iter().filter_map(|p| part(*v, p))),
                 Do::Open(_, names, _) => goes.extend(names.iter().filter_map(|(v, p)| part(*v, p))),
                 Do::Put(p, v) | Do::Swap(_, p, v) if clo(*v) => if let Some(to) = p.all_of() { goes.push((k, to, From::In(*v))) },
-                Do::Call(r, ..) if clo(*r) => goes.push((k, *r, From::Is(Callee::Value))),
+                Do::Call(r, ..) if clo(*r) => goes.push((k, *r, From::Is(Callee::Value(None)))),
                 Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Put(..) | Do::Swap(..) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(..)
                 | Do::Call(..) | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) | Do::Point(_) => (),
             }

@@ -12,7 +12,7 @@
 //! the walk says which variables are dropped at which point; `fill` writes the calls.
 use crate::ir::V;
 use crate::safe::own::{self, Act, Plan};
-use crate::safe::trace;
+use crate::safe::{trace, trees};
 use crate::sema::{FnCx, TE, TEK, TS, Ty};
 use crate::{Res, err};
 
@@ -25,10 +25,15 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
         points = crate::prepare::prepare(f, body)?
     }
     let mut plan = Plan::default();
+    trees::body(f, me, body, "Z");
     let bodies = trace::all(f, body);
-    bodies.iter().enumerate().try_for_each(|(n, t)| own::check(f, t, n, &mut plan))?;
+    let owners = bodies.iter().enumerate().try_for_each(|(n, t)| own::check(f, t, n, &mut plan));
+    trees::acts(me, &plan.acts);
+    owners?;
     crate::safe::rules::all(f, &bodies, me, &plan);
-    crate::safe::views::all(f, &bodies, me, &plan);
+    if !trees::wanted() {
+        crate::safe::views::all(f, &bodies, me, &plan)
+    }
     let Plan { acts, whole, bodies: _ } = plan;
     // What drops a type would call itself without an end.
     if let Some(v) = acts.values().flatten().find_map(|a| match a { Act::Drop(v) | Act::DropIf(_, v) if f.vars[*v].param && f.vars[*v].level == 0 => Some(*v), _ => None }.filter(|v| matches!(f.res(&f.vars[*v].ty), Ty::Struct(i, _) if f.cx.structs[i].drop == Some(me)))) {

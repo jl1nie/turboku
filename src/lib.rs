@@ -92,6 +92,11 @@ pub fn check(mods: &[modules::Module]) -> Res<ir::Program> {
 pub fn shown(mods: &[modules::Module]) -> (Res<ir::Program>, String) {
     safe::shown::show(|| check(mods))
 }
+/// The typed trees of a program, as text (src/safe/trees.rs), and its first mistake, if that is against the eight rules:
+/// for the tests.
+pub fn trees(mods: &[modules::Module]) -> (Res<ir::Program>, String) {
+    safe::trees::show(|| check(mods))
+}
 pub fn check_with(mods: &[modules::Module], range: codegen::Range) -> Res<ir::Program> {
     let mut prog = modules::join(mods)?;
     let own: Vec<&str> = prog.iter().filter_map(|t| match &t.item {
