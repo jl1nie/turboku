@@ -59,6 +59,9 @@ pub enum Arg {
     ExtInd(Sym, i32),
     Inc(R, u8),
     Dec(R, u8),
+    /// [,r++] and [,--r], only in assembled text.
+    IncInd(R),
+    DecInd(R),
     Regs(u8),
     Pair(R, R),
     To(Sym),
@@ -189,6 +192,8 @@ fn ea(a: &Arg, rs: Resolve) -> Option<Ea> {
         Arg::IxRInd(r, i) => ix((vec![0x90 | r.ix() << 5 | acc(*i).0], acc(*i).1 + 3)),
         Arg::Inc(r, n) => ix((vec![0x80 | r.ix() << 5 | (n - 1)], 1 + *n as u32)),
         Arg::Dec(r, n) => ix((vec![0x82 | r.ix() << 5 | (n - 1)], 1 + *n as u32)),
+        Arg::IncInd(r) => ix((vec![0x91 | r.ix() << 5], 6)),
+        Arg::DecInd(r) => ix((vec![0x93 | r.ix() << 5], 6)),
         _ => None,
     }
 }
@@ -254,6 +259,9 @@ pub fn encode(i: &Ins, rs: Resolve) -> Option<(Vec<u8>, u32)> {
         ("orcc", Arg::Imm(v)) => Some((vec![0x1a, *v as u8], 3)),
         ("swi2", _) => Some((vec![0x10, 0x3f], 20)),
         ("swi3", _) => Some((vec![0x11, 0x3f], 20)),
+        ("andcc", Arg::ImmSym(s, o)) => Some((vec![0x1c, (rs(s) + o) as u8], 3)),
+        ("orcc", Arg::ImmSym(s, o)) => Some((vec![0x1a, (rs(s) + o) as u8], 3)),
+        ("fcb", Arg::ImmSym(s, o)) => Some((vec![(rs(s) + o) as u8], 0)),
         ("fcb", Arg::Imm(v)) => Some((vec![*v as u8], 0)),
         ("fdb", Arg::Imm(v)) => Some((w16(*v).to_vec(), 0)),
         ("fdb", Arg::To(s)) => Some((w16(rs(s)).to_vec(), 0)),
@@ -270,6 +278,26 @@ pub fn encode(i: &Ins, rs: Resolve) -> Option<(Vec<u8>, u32)> {
         }
         _ => None,
     }
+}
+/// Whether there is such an instruction, as it is written in assembly.
+pub fn exists(i: &Ins) -> bool {
+    let index = |r: R| matches!(r, R::X | R::Y | R::U | R::S);
+    if find(INH, |m| m.0 == i.op).is_some() || matches!(i.op, "swi2" | "swi3") || UN.iter().any(|(n, _)| matches!(i.op.strip_prefix(n), Some("a" | "b"))) {
+        return i.arg == Arg::No;
+    }
+    if i.is_branch() || i.op == "bsr" {
+        return matches!(i.arg, Arg::To(_));
+    }
+    match &i.arg {
+        Arg::IxSym(R::Pc | R::Dp, ..) => encode(&Ins::new(i.op, if matches!(i.arg, Arg::IxSym(R::Pc, ..)) { Arg::Ix(R::X, 0) } else { Arg::Dir(0) }), &|_| 0).is_some(),
+        Arg::Ix(r, _) | Arg::IxSym(r, ..) | Arg::IxR(r, _) | Arg::IxInd(r, _) | Arg::IxRInd(r, _) | Arg::IncInd(r) | Arg::DecInd(r) if !index(*r) => false,
+        Arg::Inc(r, n) | Arg::Dec(r, n) if !index(*r) || *n > 2 => false,
+        _ => encode(i, &|_| 0x4000).is_some(),
+    }
+}
+/// Whether the number behind # is a byte.
+pub fn takes_a_byte(op: &str) -> bool {
+    matches!(op, "fcb" | "andcc" | "orcc") || find(MEM, |m| m.0 == op).is_some_and(|m| m.3 == 1)
 }
 /// Estimated cycles and bytes, before addresses are known. Slots count as short offsets.
 pub fn estimate(i: &Ins) -> (f32, u32) {
@@ -330,6 +358,8 @@ pub fn text(i: &Ins) -> String {
         Arg::ExtInd(s, o) => format!("[{}]", sym(s, *o)),
         Arg::Inc(r, n) => format!(",{}{}", r.name(), sz(*n)),
         Arg::Dec(r, n) => format!(",{}{}", if *n == 1 { "-" } else { "--" }, r.name()),
+        Arg::IncInd(r) => format!("[,{}++]", r.name()),
+        Arg::DecInd(r) => format!("[,--{}]", r.name()),
         Arg::Regs(m) => {
             let mut s = String::new();
             for (b, n) in ["cc", "a", "b", "dp", "x", "y", "u", "pc"].iter().enumerate() {
@@ -379,7 +409,7 @@ pub fn fx(i: &Ins) -> Fx {
     match &i.arg {
         Arg::Ix(r, _) | Arg::IxInd(r, _) | Arg::IxSym(r, ..) => f.uses |= bits(*r),
         Arg::IxR(r, x) | Arg::IxRInd(r, x) => f.uses |= bits(*r) | bits(*x),
-        Arg::Inc(r, _) | Arg::Dec(r, _) => {
+        Arg::Inc(r, _) | Arg::Dec(r, _) | Arg::IncInd(r) | Arg::DecInd(r) => {
             f.uses |= bits(*r);
             f.defs |= bits(*r)
         }

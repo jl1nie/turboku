@@ -10,7 +10,7 @@ const USAGE: &str = "ku (working name): a small typed language for the 6809
   ku build [FILE] [-o OUT] write the image (a project's goes to build/)
   ku check [FILE]          only look for mistakes, in all functions
   ku judge FILE [--core]   what the eight rules say of it, for programs to read; --core: and it in the form they see
-  ku run [FILE] [-- ARGS]  compile and run here (or run a finished program for fuzix): for multicomp on rs6809's Multicomp machine,
+  ku run [FILE] [-- ARGS]  compile and run here (or run a finished program): for multicomp on rs6809's Multicomp machine,
                            for fuzix with its system calls imitated; files are those of
                            this folder
   ku test                  run every fn test_...() -> bool of the project
@@ -112,7 +112,11 @@ fn main() {
         }
         ["run", f @ ..] if f.len() < 2 => {
             let (img, t, name) = match f.first() {
-                // A finished program for FUZIX.
+                // A finished program.
+                Some(p) if p.ends_with(".bin") => {
+                    let b = std::fs::read(p).unwrap_or_else(|e| fail(&format!("{p}: {e}")));
+                    (link::Image::board(b), project::target("multicomp").unwrap(), p.to_string())
+                }
                 Some(p) if !p.ends_with(".ku") => {
                     let b = std::fs::read(p).unwrap_or_else(|e| fail(&format!("{p}: {e}")));
                     (link::Image::fuzix(b), project::target("fuzix").unwrap(), p.to_string())

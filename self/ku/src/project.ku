@@ -20,6 +20,7 @@ var wants: [MOST]u16            // which ones each of them needs, as bits
 var now: u8                     // the one that is being read
 pub var count: u8
 pub var name: []u8 = ""
+pub var target: []u8 = "fuzix"   // of all of them
 var file: [1024]u8
 var size: usize
 var at: usize
@@ -100,7 +101,7 @@ fn add(where: []u8, called: []u8) {
 // Reads one of these files and gives its name.
 fn settings() -> []u8 from static {
     var called: []u8 = ""
-    var target: []u8 = "multicomp"
+    var machine: []u8 = "multicomp"
     var deps = false
     loop {
         blanks()
@@ -112,7 +113,7 @@ fn settings() -> []u8 from static {
         } else if letter(peek()) {
             let k = word()
             let v = value()
-            if deps { add(paths.join(here, v), k) } else if str.eq(k, "name") { called = v } else if str.eq(k, "target") { target = v } else { bad("there are name, target and [deps]") }
+            if deps { add(paths.join(here, v), k) } else if str.eq(k, "name") { called = v } else if str.eq(k, "target") { machine = v } else { bad("there are name, target and [deps]") }
         }
         blanks()
         if peek() == '#' { while peek() != '\n' { at += 1 } }
@@ -123,7 +124,7 @@ fn settings() -> []u8 from static {
     }
     line = 0
     if called.len == 0 { bad("the name is missing") }
-    if !str.eq(target, "fuzix") { bad("this is not for the target fuzix") }
+    if now == 0 { target = machine } else if !str.eq(target, machine) { bad(paths.two("this is not for the target ", target)) }
     return called
 }
 // Without a project: one folder.

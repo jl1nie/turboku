@@ -4,7 +4,8 @@
 //     ku-lex OUT MAIN FOLDER...
 //
 // MAIN is the name of the first file, without .ku; files are looked for in the folders.
-// Behind the tokens come the files and the names, and where these start.
+// Behind the tokens come the files and the names, and where these start. When the program has functions in assembly,
+// ku-asm comes before the next one.
 use con
 use os
 use mem
@@ -167,6 +168,17 @@ fn function(outside: bool) {
     }
     if lex.tok == token.NL { put.newline() }
 }
+// The program has functions in assembly of its own.
+var asm: bool
+// Then ku-asm is next, with what this one got.
+fn assembles(args: [][]u8) -> ! {
+    var all: [86][]u8
+    all[0] = args[0]
+    all[1] = "--"
+    all[2] = "*asm"
+    for i in 1..args.len { all[i + 2] = args[i] }
+    next.go(all[..args.len + 2], 1)
+}
 // All declarations of a file.
 fn declarations() {
     loop {
@@ -190,6 +202,7 @@ fn declarations() {
         }
         let outside = lex.tok == token.EXTERN
         if outside {
+            if !lex.comes_along(lex.file) { asm = true }
             if flags & token.IS_UNSAFE == 0 { told(why.NOBODY_CHECKS) }
             flags |= token.IS_EXTERN
             lex.next()
@@ -354,7 +367,10 @@ fn main(args: [][]u8) -> u8 {
     }
     names.write()
     save.close_with(u32(h) << 16 | u32(l))
-    if next.at(args, k) { next.go(args, k) }
+    if next.at(args, k) {
+        if asm { assembles(args) }
+        next.go(args, k)
+    }
     con.putn(u16(mem.least))
     con.write(" bytes were free\n")
     return 0

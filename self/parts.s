@@ -9,7 +9,7 @@ start:  fdb $80a8
         fcb 16,0,0,0
         jsr main
         clrb
-        clra
+halt.:  clra
         tfr d,x
         clrb
         swi

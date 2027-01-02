@@ -1,10 +1,11 @@
-// The last stage: from code whose addresses are open to a program for FUZIX.
+// The last stage: from code whose addresses are open to a program. For which machine is in PARTS.
 //
-//     ku-link OUT PARTS [-] [-m KUR] [CODE]
+//     ku-link OUT PARTS [-] [-m KUR] [CODE] [-a]
 //
 // With - the files of the other stages, OUT.j, OUT.k, OUT.k1 and OUT.k2, go as well. CODE is the
 // library made ahead, for a program that has only its headings. With -m the program is in one
-// file with KUR, which runs it under NitrOS-9, if both fit into memory.
+// file with KUR, which runs it under NitrOS-9, if both fit into memory. With -a, which comes last,
+// OUT.a has the functions of the program in assembly.
 use con
 use os
 use mem
@@ -15,7 +16,6 @@ use parts
 use ahead
 use os9
 
-const ORG: u16 = 0x0100
 fn bad(t: []u8) -> ! { say.bad(t) }
 
 // ---- symbols ----
@@ -56,7 +56,7 @@ var main_: u16 = 0xffff
 var gives: bool                 // it has a result
 var gets: bool                  // arguments
 fn record_all() -> u16 {
-    let start = ORG + parts.length(0)
+    let start = parts.org() + parts.length(0)
     var r: u8 = 0
     loop {
         let k = files.get(&mut files.syms)
@@ -76,7 +76,10 @@ fn record_all() -> u16 {
             }
             'X' => {
                 name(b)
-                if let Some(i) = ahead.find(s[..b]) {
+                if let Some(i) = parts.mine(s[..b]) {
+                    how[a] = PART
+                    is_at(a, u16(i))
+                } else if let Some(i) = ahead.find(s[..b]) {
                     how[a] = AHEAD
                     is_at(a, i)
                 } else {
@@ -146,7 +149,9 @@ fn sizes(name: []u8) -> u16 {
     if main_ == 0xffff { bad("there is no fn main") }
     return end
 }
-// The header, and whether main gives a number.
+// Whether it is for FUZIX: what runs first begins with a header then.
+fn fuzix() -> bool { return parts.data[parts.body(0)] == 0x80 }
+// That, and whether main gives a number.
 fn header(size: u16) {
     let h = parts.body(0)
     parts.data[h + 6] = u8(size >> 8)
@@ -167,31 +172,43 @@ fn done(size: u16, last: u16, one: bool, wanted: bool) {
 }
 fn main(args: [][]u8) -> u8 {
     if args.len < 3 {
-        con.write("ku-link OUT PARTS [-] [-m KUR] [CODE]\n")
+        con.write("ku-link OUT PARTS [-] [-m KUR] [CODE] [-a]\n")
         return 1
     }
     let name = args[1]
+    var many = args.len
+    let asm = str.eq(args[many - 1], "-a")
+    many -= usize(asm)
     if str.eq(args[2], "-") {
         // Nothing was made: it was only checked.
         clean(name)
+        if asm { files.remove(name, 'a', 0) }
         con.write("no mistakes\n")
         return 0
     }
     mem.start(3840, 270)
-    parts.load(args[2])
+    parts.load(args[2], if asm { name } else { "" })
     var tidy = false
     var kur: []u8 = ""
     var i: usize = 3
-    while i < args.len {
+    while i < many {
         let a = args[i]
-        if str.eq(a, "-m") && i + 1 < args.len {
+        if str.eq(a, "-m") && i + 1 < many {
             i += 1
             kur = args[i]
         } else if str.eq(a, "-") { tidy = true } else { ahead.load(args[i]) }
         i += 1
     }
     let end = sizes(name)
-    if gets { parts.find("args") }
+    let m = parts.mistake()
+    if m.len != 0 {
+        clean(name)
+        files.remove(name, 't', 0)
+        files.remove(name, 'r', 0)
+        bad(m)
+    }
+    let args_ = gets && fuzix()
+    if args_ { parts.find("args") }
     // Where everything is: the code of functions, the parts, variables without a value.
     files.open(&mut files.code, name, 't')
     files.open(&mut files.refs, name, 'r')
@@ -204,20 +221,25 @@ fn main(args: [][]u8) -> u8 {
     }
     here = ahead.code(here)
     let full = here
-    here = max(here, ORG + 64)
+    here = max(here, parts.org() + parts.least())
     top = here
     let last = ahead.rest(top + rest)
     rest = last - top
-    if last < top || last > 0xdc00 { too_much() }
-    let size = here - ORG
-    header(size)
+    if last < top || last > parts.top() { too_much() }
+    parts.place[0] = parts.org()
+    parts.made[0] = parts.org()
+    parts.made[1] = parts.org() + parts.halt()
+    parts.made[2] = top
+    parts.made[3] = last
+    let size = here - parts.org()
+    if fuzix() { header(size) }
     let entry = address(main_)
     var one = false
     if kur.len != 0 { one = os9.fits(kur, name, size, last) }
     files.create(name)
     if one { os9.begin(size) }
     // What makes the arguments goes first.
-    parts.write(0, if gets { parts.place[parts.find("args")] } else { entry })
+    parts.write(0, if args_ { parts.place[parts.find("args")] } else { entry })
     functions()
     for j in 1..parts.count { if parts.need[j] { parts.write(j, entry) } }
     ahead.write()

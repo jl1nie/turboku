@@ -7,7 +7,6 @@ use files
 use line
 use table
 
-pub const ORG: u16 = 0x0100
 pub var all: []mut table.Sym
 pub var count: u16
 var routines: [32][]u8

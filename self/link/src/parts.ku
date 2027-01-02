@@ -1,79 +1,129 @@
-// Routines written in assembly, from one file.
+// Routines written in assembly, from one file, and the functions of the program in assembly from
+// another.
 use disk
 use files
 use mem
 use say
 use str
 
-// The file has their number, then for each: the length of its name,
-// the name, the length of the code, how many addresses are in it, where these are and of
-// which part (from 1; 255: main), and the bytes. The first one is the header and what runs
-// before main.
-const PARTS: u8 = 60
-pub var data: []mut u8 = ""      // the file
+// Each file has how many there are; where a program begins and must end; how many bytes it has at
+// least; where in the first part it stops. Then for each: the length of its name, the name, the
+// length of the code, how many addresses are in it, where these are and of what, and the bytes.
+// Of what: a part of this file, from 1; 255 main; 240 and more one of `made`, and 224 and more the
+// same, counted from behind the address. The first one of the first file is what runs before main,
+// for FUZIX with the header. A function that is not right has 0xffff addresses, and the bytes say
+// what is wrong with it.
+const HEAD: usize = 8
+const PARTS: u8 = 200
+const WRONG: u16 = 0xffff
+pub var data: []mut u8 = ""      // the files
 var parts: [PARTS]usize         // where in it, behind the names
 pub var place: [PARTS]u16
 pub var need: [PARTS]bool
 pub var count: u8
+var ours: u8                    // from here on they are of the program
+pub var made: [5]u16            // where it begins, stops, where its variables begin and end, and 0
 fn number(p: usize) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
+pub fn org() -> u16 { return number(1) }
+pub fn top() -> u16 { return number(3) }
+pub fn least() -> u16 { return u16(data[5]) }
+pub fn halt() -> u16 { return number(6) }
 // Where the next one begins.
-fn behind(p: usize) -> usize { return p + usize(number(p)) + usize(data[p + 2]) * 3 + 3 }
+fn behind(p: usize) -> usize { return body_at(p) + usize(number(p)) }
+// Where the bytes of that one are.
+fn body_at(p: usize) -> usize {
+    let n = number(p + 2)
+    return p + 4 + if n == WRONG { 0 } else { usize(n) * 3 }
+}
 pub fn length(i: u8) -> u16 { return number(parts[i]) }
-pub fn load(name: []u8) {
-    files.open(&mut files.code, name, 0)
-    let size: usize = 8000
+// PARTS, and what ku-asm made for the program `out` if there is that.
+pub fn load(name: []u8, out: []u8) {
+    let size = mem.free() - 8000
     data = mem.bytes(size)
-    let n = disk.read(&mut files.code.file, data)
-    if n == 0 || n == size { say.bad("cannot read the file with the parts") }
-    files.close(&mut files.code, name, 0)
-    count = data[0]
-    if count >= PARTS { say.bad("too many parts") }
-    var p: usize = 1
-    for i in 0..count {
+    let first = read(name, 0, 0)
+    var n = first
+    if out.len != 0 { n = read(out, 'a', n) }
+    mem.give(size - n)
+    begin(0)
+    ours = count
+    if out.len != 0 { begin(first) }
+}
+fn read(name: []u8, end: u8, from: usize) -> usize {
+    files.open(&mut files.code, name, end)
+    let n = from + disk.read(&mut files.code.file, &mut data[from..])
+    if n == from || n == data.len { say.bad("cannot read the file with the parts") }
+    files.close(&mut files.code, name, end)
+    return n
+}
+fn begin(from: usize) {
+    var p = from + HEAD
+    for i in 0..data[from] {
+        if count == PARTS { say.bad("too many parts") }
         p += usize(data[p]) + 1
-        parts[i] = p
+        parts[count] = p
+        count += 1
         p = behind(p)
     }
+}
+// The first one of that name from `from` on, where its name is at `at`.
+fn look(name: []u8, from: u8, to: u8) -> Option<u8> {
+    for i in from..to {
+        let p = parts[i] - name.len
+        if data[p - 1] == u8(name.len) && str.eq(data[p..p + name.len], name) {
+            needed(i)
+            return Some(i)
+        }
+    }
+    return None
 }
 var wanted: [40]u8
 // The part of that name; it is needed then.
 pub fn find(name: []u8) -> u8 {
-    var p: usize = 1
-    for i in 0..count {
-        if usize(data[p]) == name.len && str.eq(data[p + 1..p + 1 + name.len], name) {
-            needed(i)
-            return i
-        }
-        p = behind(parts[i])
-    }
+    if let Some(i) = look(name, 0, ours) { return i }
     let n = min(name.len, wanted.len)
     for (i, x) in name[..n].enumerate() { wanted[i] = x }
     say.where = wanted[..n]
     say.bad("there is no such part: it is wanted")
 }
+// The same for a function of the program.
+pub fn mine(name: []u8) -> Option<u8> { return look(name, ours, count) }
+// Which one a number in part i is.
+fn of(i: u8, n: u8) -> u8 { return n - 1 + if i < ours { 0 } else { ours } }
+// What is wrong with one that is needed.
+var wrong: u8 = PARTS
+pub fn mistake() -> []u8 from static {
+    if wrong == PARTS { return "" }
+    return data[parts[wrong] + 4..behind(parts[wrong])]
+}
 fn needed(k: u8) {
     mem.deep()
     if need[k] { return }
     need[k] = true
-    var r = parts[k] + 3
-    for j in 0..data[parts[k] + 2] {
-        if data[r + 2] != 255 { needed(data[r + 2] - 1) }
-        r += 3
+    let p = parts[k]
+    if number(p + 2) == WRONG {
+        wrong = k
+        return
+    }
+    for j in 0..number(p + 2) {
+        let n = data[p + 6 + usize(j) * 3]
+        if n < 224 { needed(of(k, n)) }
     }
 }
 // Where its bytes are.
-pub fn body(i: u8) -> usize { return parts[i] + 3 + usize(data[parts[i] + 2]) * 3 }
+pub fn body(i: u8) -> usize { return body_at(parts[i]) }
 // With the addresses in it; that of main too.
 pub fn write(i: u8, main: u16) {
-    let p = parts[i]
-    let k = data[p + 2]
     let from = body(i)
-    var r = p + 3
-    for j in 0..k {
-        let at = from + usize(number(r))
+    var r = parts[i] + 4
+    while r != from {
+        let k = number(r)
+        let at = from + usize(k)
         var v = number(at)
-        let of = data[r + 2]
-        if of == 255 { v += main } else { v += place[of - 1] }
+        let n = data[r + 2]
+        if n == 255 { v += main } else if n < 224 { v += place[of(i, n)] } else {
+            v += made[n & 7]
+            if n < 240 { v -= place[i] + k + 2 }
+        }
         data[at] = u8(v >> 8)
         data[at + 1] = u8(v)
         r += 3

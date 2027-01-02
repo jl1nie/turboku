@@ -109,20 +109,10 @@ pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
     for (n, f) in p.funcs.iter().enumerate().filter(|f| funcs[f.0]) {
         if let Some(t) = &f.text {
             let bad = |e: String| Err(crate::Error { line: 0, msg: format!("the assembly text of {}: {e}", f.name), file: None, more: vec![], rule: None });
-            let t = match text::parse(t, &f.name) {
+            let t = match text::function(t, &f.name) {
                 Ok(t) => t,
                 Err(e) => return bad(e),
             };
-            // It stands alone, but for the names the linker makes.
-            for i in &t {
-                if let Item::Ins(i) = i
-                    && let Arg::To(Sym::Name(s)) | Arg::ImmSym(Sym::Name(s), _) | Arg::Ext(Sym::Name(s), _) | Arg::ExtInd(Sym::Name(s), _) | Arg::IxSym(_, Sym::Name(s), _) = &i.arg
-                    && !t.iter().any(|x| matches!(x, Item::Label(l) | Item::Equ(l, _) if l == s))
-                    && !["start.", "halt.", "bss.", "end."].contains(&s.as_str())
-                {
-                    return bad(format!("'{s}' is not known there"));
-                }
-            }
             items.push(Item::Label(f.name.clone()));
             names.push(f.name.clone());
             items.extend(t);
@@ -238,6 +228,12 @@ impl Image {
     pub fn fuzix(code: Vec<u8>) -> Image {
         let org = (code.get(4).copied().unwrap_or(1) as u16) << 8;
         Image { org, bss: (org + code.len() as u16, 0), code, syms: HashMap::new(), listing: vec![], sizes: vec![], abis: HashMap::new() }
+    }
+    /// The same for the bare board: it stops where it jumps to itself, behind main.
+    pub fn board(code: Vec<u8>) -> Image {
+        let org = crate::project::target("multicomp").unwrap().org;
+        let halt = code.windows(2).take(64).position(|w| w == [0x20, 0xfe]).unwrap_or(0) as u16;
+        Image { org, bss: (org + code.len() as u16, 0), code, syms: HashMap::from([("halt.".into(), org + halt)]), listing: vec![], sizes: vec![], abis: HashMap::new() }
     }
     /// Bytes of code, without constants and variables.
     pub fn code_bytes(&self) -> usize {

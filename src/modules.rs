@@ -68,9 +68,12 @@ fn read(name: &str, file: &str, src: &str, places: &Places) -> Res<Module> {
     Ok(Module { name: name.into(), file: file.into(), uses, items })
 }
 const COMES: &str = " (comes with ku)";
+/// The name of the function that begins in this line of assembly.
+pub fn label(l: &str) -> Option<String> {
+    l.split_once(':').map(|l| l.0.to_string()).filter(|l| l.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_') && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+}
 /// The lines of one function: from its name to the next one's.
 pub fn part(text: &str, name: &str) -> Option<String> {
-    let label = |l: &str| l.split_once(':').map(|l| l.0.to_string()).filter(|l| l.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_') && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'));
     let mut lines = text.lines().skip_while(|l| label(l).as_deref() != Some(name));
     let first = lines.next()?;
     let mut out = first[name.len() + 1..].to_string();

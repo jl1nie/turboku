@@ -1,0 +1,208 @@
+// Functions that a program has in assembly, in files NAME.s next to NAME.ku. ku-lex starts this one
+// in front of the next stage when there are any, and it gives back to that.
+//
+//     ku-asm TOKENS MAIN FOLDER... [-- the next stage]
+//
+// gets what ku-lex got. TOKENS says which functions they are. What comes out is TOKENS with .a in
+// place of what is behind its last dot: the same form as the parts of the compiler (see
+// src/parts.rs), for ku-link, which gets `-a` more then. What is wrong inside of a function stands there in its
+// place, as only ku-link knows whether anybody uses it.
+use con
+use mem
+use next
+use os
+use say
+use str
+use token
+use load
+use source
+use places
+use ins
+use wrong
+use catch
+
+// The functions that are wanted.
+const MOST: u8 = 200
+struct Want { file: u8, done: bool, name: u16, line: u16, text: []u8 }
+var wants: [MOST]Want
+var many: u8
+struct File { name: u16, start: u32, comes: bool }
+var files: [token.FILES]File
+struct Table { file: u8, at: u16 }
+var tables: [96]Table
+var dirs: [][]u8
+var tokens: []u8 = ""
+
+fn find() -> u32 {
+    let high = load.word()
+    load.go(u32(high) << 16 | u32(load.word()))
+    let n = load.byte() & 127
+    for f in &mut files[..n] {
+        f.name = load.word()
+        let h = load.word()
+        f.start = u32(h) << 16 | u32(load.word())
+        load.word()
+        // See the end of ku-lex.
+        f.comes = load.word() & 2 != 0
+    }
+    let k = load.byte()
+    for t in &mut tables[..k] { t.* = Table(load.byte(), load.word()) }
+    load.word()
+    let names = load.here()
+    for t in &tables[..k] {
+        let f = &files[t.file]
+        if f.comes { continue }
+        load.go(f.start + u32(t.at))
+        for j in 0..load.byte() {
+            let flags = load.byte()
+            let kind = load.byte()
+            let name = load.word()
+            load.word()
+            let line = load.word()
+            if kind == token.A_FN && flags & token.IS_EXTERN != 0 {
+                if many == MOST { say.bad("too many functions in assembly") }
+                wants[many] = Want(t.file, false, name, line, "")
+                many += 1
+            }
+        }
+    }
+    for w in &mut wants[..many] { w.text = spelled(names, w.name) }
+    return names
+}
+// The text of a name. Where each one starts is at `names`, and behind that are the texts.
+var count: u16
+fn spelled(names: u32, n: u16) -> []u8 from static {
+    load.go(names - 2)
+    let all = load.word()
+    load.go(names + u32(n) * 2)
+    let at = load.word()
+    let to = mem.bytes(usize(load.word() - at))
+    load.go(names + (u32(all) + 1) * 2 + u32(at))
+    for c in &mut to { c.* = load.byte() }
+    return to
+}
+fn stop(w: &Want, name: []u8, a: []u8, b: []u8) -> ! {
+    con.write(name)
+    con.write(".ku:")
+    con.putn(w.line)
+    con.write(": ")
+    con.write(a)
+    con.write(w.text)
+    con.write(b)
+    let _ = os.unlink(tokens)
+    places.leave()
+    os.exit(1)
+}
+var path: [84]u8
+fn set(dir: []u8, name: []u8, end: []u8) -> []u8 from static {
+    var n: usize = 0
+    n = put(dir, n)
+    n = put("/", n)
+    n = put(name, n)
+    n = put(end, n)
+    return path[..n]
+}
+fn put(s: []u8, from: usize) -> usize {
+    var n = from
+    for c in s {
+        if n < path.len {
+            path[n] = c
+            n += 1
+        }
+    }
+    return n
+}
+// The functions of one file. `number`: its first one in wants.
+fn file(number: u8, name: []u8, main: bool) {
+    // It is where the other one is; ku-lex has seen to it that there is one.
+    var k: usize = 0
+    while k + 1 < dirs.len && !os.is_there(set(dirs[k], name, ".ku")) { k += 1 }
+    if !source.open(set(dirs[k], name, ".s")) {
+        con.write(name)
+        stop(&wants[number], "", "'", "' is in assembly, so there has to be a .s file of the same name\n")
+    }
+    wrong.file = wants[number].file
+    var more = source.line()
+    while more {
+        let n = source.begins()
+        if n == 0 {
+            more = source.line()
+            continue
+        }
+        let w = wanted(wants[number].file, source.text[..n])
+        let kept = mem.kept()
+        let from = mem.here()
+        if let Some(i) = w {
+            wants[i].done = true
+            source.first = source.number
+            source.keep(n + 1)
+        }
+        loop {
+            more = source.line()
+            if !more || source.begins() != 0 { break }
+            if let Some(_) = w { source.keep(0) }
+        }
+        if let Some(i) = w {
+            source.all = mem.since(from)
+            function(wants[i].text, if main { "" } else { name })
+        }
+    }
+    source.close()
+    for w in &wants[..many] { if w.file == wants[number].file && !w.done { stop(w, name, "there is no '", ":' at the start of a line in the .s file\n") } }
+}
+fn wanted(file: u8, name: []u8) -> Option<u8> {
+    for i in 0..many {
+        let w = &wants[i]
+        if w.file == file && !w.done && str.eq(w.text, name) { return Some(i) }
+    }
+    return None
+}
+fn function(name: []u8, file: []u8) {
+    mem.settle()
+    places.names(name, file)
+    if !catch.keep(&catch.place as *u16) {
+        ins.all()
+        places.finish()
+    } else { places.failed(wrong.said()) }
+    mem.clear()
+}
+fn main(args: [][]u8) -> u8 {
+    if args.len < 4 {
+        con.write("ku-asm TOKENS MAIN FOLDER...\n")
+        return 1
+    }
+    mem.start(1310, 270)
+    var k: usize = 3
+    while k < args.len && !next.at(args, k) { k += 1 }
+    dirs = args[3..k]
+    load.open(args[1])
+    let names = find()
+    for i in 0..many { source.names[wants[i].file] = spelled(names, files[wants[i].file].name) }
+    load.close()
+    tokens = args[1]
+    places.create(tokens, many)
+    for i in 0..many {
+        // A file is done with its first one.
+        if !(0..i).any(|j| wants[j].file == wants[i].file) {
+            let f = wants[i].file
+            file(i, source.names[f], f == 1)
+        }
+    }
+    places.close()
+    if k < args.len {
+        // ku-link is the last one, and has to know.
+        var all: [84][]u8
+        all[0] = args[0]
+        all[1] = args[1]
+        var n: usize = 2
+        for a in args[k..] {
+            all[n] = a
+            n += 1
+        }
+        all[n] = "-a"
+        next.go(all[..n + 1], 2)
+    }
+    con.putn(u16(mem.least))
+    con.write(" bytes were free\n")
+    return 0
+}

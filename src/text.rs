@@ -74,7 +74,7 @@ fn operand(op: &str, a: &str) -> Result<Arg, String> {
         let (x, y) = a.split_once(',').ok_or("two registers")?;
         return Ok(Arg::Pair(reg(x).ok_or("register")?, reg(y).ok_or("register")?));
     }
-    if let Some(v) = a.strip_prefix('#') {
+    if let Some(v) = a.strip_prefix('#').filter(|_| !matches!(op, "fcb" | "fdb")) {
         let (s, v) = value(v)?;
         return Ok(match s { None => Arg::Imm(v), Some(s) => Arg::ImmSym(Sym::Name(s), v) });
     }
@@ -92,13 +92,17 @@ fn operand(op: &str, a: &str) -> Result<Arg, String> {
     }
     if op.starts_with('b') && op != "bita" && op != "bitb" || op == "jsr" && !a.contains([',', '[']) || op == "jmp" && !a.contains([',', '[']) || op == "fdb" && a.contains(|c: char| c.is_ascii_alphabetic() && !a.starts_with('$')) {
         let (s, v) = value(a)?;
+        // A place outside of the program, like a routine in the ROM.
+        if s.is_none() && matches!(op, "jsr" | "jmp") {
+            return Ok(Arg::Ext(Sym::Abs, v));
+        }
         return Ok(match s { Some(s) if v == 0 => Arg::To(Sym::Name(s)), Some(s) => Arg::To(Sym::Name(format!("{s}+{v}"))), None => Arg::Imm(v) });
     }
     if matches!(op, "fcb" | "fdb") {
-        return Ok(Arg::Imm(value(a)?.1));
+        return Ok(match value(a)? { (None, v) => Arg::Imm(v), (Some(s), v) => Arg::ImmSym(Sym::Name(s), v) });
     }
     let (ind, a) = match a.strip_prefix('[') { Some(x) => (true, x.trim_end_matches(']').trim()), None => (false, a) };
-    if let Some(d) = a.strip_prefix('<') {
+    if let Some(d) = a.strip_prefix('<').filter(|_| !ind) {
         let (s, v) = value(d)?;
         return Ok(match s { None => Arg::Dir(v), Some(s) => Arg::IxSym(R::Dp, Sym::Name(s), v) });
     }
@@ -109,15 +113,24 @@ fn operand(op: &str, a: &str) -> Result<Arg, String> {
     };
     let (o, r) = (o.trim(), r.trim());
     let n = |s: &str, c: char| s.chars().filter(|x| *x == c).count() as u8;
-    if r.ends_with('+') {
-        return Ok(Arg::Inc(reg(r.trim_end_matches('+')).ok_or("register")?, n(r, '+')));
-    }
-    if r.starts_with('-') {
-        return Ok(Arg::Dec(reg(r.trim_start_matches('-')).ok_or("register")?, n(r, '-')));
+    if r.ends_with('+') || r.starts_with('-') {
+        let (up, k) = (r.ends_with('+'), n(r, '+') + n(r, '-'));
+        let x = reg(r.trim_matches(['+', '-'])).ok_or(format!("register {r}"))?;
+        return match (up, ind, k) {
+            _ if !o.is_empty() => Err(format!("operand {a}")),
+            (true, false, _) => Ok(Arg::Inc(x, k)),
+            (false, false, _) => Ok(Arg::Dec(x, k)),
+            (true, true, 2) => Ok(Arg::IncInd(x)),
+            (false, true, 2) => Ok(Arg::DecInd(x)),
+            _ => Err(format!("operand {a}")),
+        };
     }
     let r = reg(r).ok_or(format!("register {r}"))?;
     if let Some(x @ (R::A | R::B | R::D)) = reg(o) {
         return Ok(if ind { Arg::IxRInd(r, x) } else { Arg::IxR(r, x) });
+    }
+    if r == R::Dp {
+        return Err(format!("operand {a}"));
     }
     let (s, v) = if o.is_empty() { (None, 0) } else { value(o)? };
     Ok(match (s, ind) {
@@ -170,7 +183,7 @@ pub fn parse(src: &str, scope: &str) -> Result<Vec<Item>, String> {
         // Long branches relax like the rest; so do the other spellings.
         let op = match op.as_str() {
             "lbsr" | "jbsr" => "bsr".into(),
-            "jbra" | "jmp" if !a.contains([',', '[']) => "bra".into(),
+            "jbra" | "jmp" if !a.contains([',', '[']) && value(a.split_whitespace().next().unwrap_or("")).is_ok_and(|v| v.0.is_some()) => "bra".into(),
             "jsr" if !a.contains([',', '[']) => "jsr".to_string(),
             o if o.starts_with("lb") && o != "lbsr" => o[1..].to_string(),
             o if o.starts_with("jb") => o[1..].to_string(),
@@ -179,39 +192,115 @@ pub fn parse(src: &str, scope: &str) -> Result<Vec<Item>, String> {
         // A call of OS-9: swi2 and its number.
         if op == "os9" {
             out.push(Item::Ins(Ins::new("swi2", Arg::No)));
-            out.push(Item::Ins(Ins::new("fcb", operand("fcb", a.trim()).map_err(&fail)?)));
+            let n = operand("fcb", a.split_whitespace().next().unwrap_or("")).map_err(&fail)?;
+            if n == Arg::No {
+                return Err(fail("there is no such instruction".into()));
+            }
+            out.push(Item::Ins(Ins::new("fcb", n)));
             continue;
         }
-        let name = intern(&op).ok_or_else(|| fail("unknown instruction".into()))?;
+        let name = intern(&op).filter(|n| *n != "label").ok_or_else(|| fail("unknown instruction".into()))?;
         // The operand ends at a blank, except in LLVM's "a, b".
         let a = a.trim();
         let mut a = a.replace(", ", ",");
         if let Some(k) = a.find(char::is_whitespace) {
             a.truncate(k)
         }
-        if let Some((d, dir)) = a.split_at_checked(a.len().saturating_sub(1))
-            && !d.is_empty()
-            && d.bytes().all(|b| b.is_ascii_digit())
-            && (dir == "f" || dir == "b")
-        {
+        // 1f and 1b: the next one and the last one.
+        let turn = |a: &str| a.split_at_checked(a.len().saturating_sub(1)).filter(|(d, dir)| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()) && matches!(*dir, "f" | "b")).map(|(d, dir)| {
             let k = seen.get(d).copied().unwrap_or(0) + (dir == "f") as usize;
-            out.push(Item::Ins(Ins::new(name, Arg::To(Sym::Name(format!("{scope}.{d}.{k}"))))));
-            continue;
-        }
+            Sym::Name(format!("{scope}.{d}.{k}"))
+        });
+        let arg = |a: &str| -> Result<Arg, String> {
+            if let Some(s) = turn(a) {
+                return Ok(Arg::To(s));
+            }
+            let mut i = operand(name, a)?;
+            if let Arg::ImmSym(s @ Sym::Name(_), _) | Arg::Ext(s @ Sym::Name(_), _) | Arg::ExtInd(s @ Sym::Name(_), _) | Arg::IxSym(_, s @ Sym::Name(_), _) = &mut i
+                && let Sym::Name(n) = &s
+                && let Some(t) = turn(n)
+            {
+                *s = t
+            }
+            Ok(i)
+        };
+        let one = |a: &str| -> Result<Item, String> {
+            let i = Ins::new(name, arg(a)?);
+            if crate::asm::exists(&i) { Ok(Item::Ins(i)) } else { Err("there is no such instruction".into()) }
+        };
         if op == "rmb" {
-            out.push(Item::Skip(value(&a).map_err(&fail)?.1 as usize));
+            let (None, k @ 0..0x10000) = value(&a).map_err(&fail)? else { return Err(fail("rmb takes a number".into())) };
+            out.push(Item::Skip(k as usize));
             continue;
         }
         if op == "fcb" || op == "fdb" {
             for x in a.split(',') {
-                out.push(Item::Ins(Ins::new(name, operand(name, x).map_err(&fail)?)))
+                out.push(one(x).map_err(&fail)?)
             }
             continue;
         }
-        out.push(Item::Ins(Ins::new(name, operand(name, &a).map_err(&fail)?)))
+        out.push(one(&a).map_err(&fail)?)
     }
     Ok(out)
 }
+/// The same for a function of a program. It stands alone, but for the names the linker makes: other names in
+/// it are its own, so they get its name in front.
+pub fn function(src: &str, name: &str) -> Result<Vec<Item>, String> {
+    let mut t = parse(src, name)?;
+    let mut all: HashMap<String, Option<String>> = HashMap::new();
+    for i in &t {
+        let (l, v) = match i { Item::Label(l) => (l, None), Item::Equ(l, v) => (l, Some(v.clone())), _ => continue };
+        if all.insert(l.clone(), v).is_some() {
+            return Err(format!("'{l}' is there twice"));
+        }
+    }
+    let inside = |s: &str| format!("{name}:{s}");
+    // Whether it is a place, and no number.
+    let place = |s: &str| {
+        let mut s = s.to_string();
+        for _ in 0..all.len() {
+            match all.get(&s) { Some(Some(v)) => match value(v) { Ok((Some(n), _)) => s = n, _ => return false }, _ => break }
+        }
+        true
+    };
+    let known = |s: &str| all.contains_key(s) || MADE.contains(&s);
+    for i in &mut t {
+        match i {
+            Item::Label(l) => *l = inside(l),
+            Item::Equ(l, v) => {
+                if let (Some(s), k) = value(v)? {
+                    if !known(&s) {
+                        return Err(format!("'{s}' is not known there"));
+                    }
+                    if all.contains_key(&s) {
+                        *v = format!("{}{k:+}", inside(&s))
+                    }
+                }
+                *l = inside(l)
+            }
+            Item::Ins(i) => {
+                if let Arg::To(Sym::Name(s)) | Arg::ImmSym(Sym::Name(s), _) | Arg::Ext(Sym::Name(s), _) | Arg::ExtInd(Sym::Name(s), _) | Arg::IxSym(_, Sym::Name(s), _) = &i.arg {
+                    if !known(s) {
+                        return Err(format!("'{s}' is not known there"));
+                    }
+                    let byte = matches!(i.arg, Arg::ImmSym(..)) && crate::asm::takes_a_byte(i.op) || matches!(i.arg, Arg::IxSym(R::Dp, ..));
+                    if byte && place(s) {
+                        return Err(format!("the address of '{s}' is no byte"));
+                    }
+                }
+                if let Arg::To(Sym::Name(s)) | Arg::ImmSym(Sym::Name(s), _) | Arg::Ext(Sym::Name(s), _) | Arg::ExtInd(Sym::Name(s), _) | Arg::IxSym(_, Sym::Name(s), _) = &mut i.arg
+                    && all.contains_key(s)
+                {
+                    *s = inside(s)
+                }
+            }
+            Item::Skip(_) => (),
+        }
+    }
+    Ok(t)
+}
+/// Names that the linker makes.
+pub const MADE: [&str; 4] = ["start.", "halt.", "bss.", "end."];
 #[derive(Debug, Clone, Default)]
 pub struct Obj {
     pub code: Vec<u8>,

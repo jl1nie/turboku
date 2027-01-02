@@ -1,9 +1,9 @@
 // The compiler as one command: puts together what the stages get, and starts the first one.
 //
-//     ku [-O0 | -O1 | -O2] [-R] [-S] [-k] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
-//     ku -c [-L FOLDER] [FILE.ku | PROJECT]
+//     ku [-O0 | -O1 | -O2] [-R] [-S] [-k] [-t TARGET] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]
+//     ku -c [-t TARGET] [-L FOLDER] [FILE.ku | PROJECT]
 //     ku -p [PROJECT]
-//     ku -l [-L FOLDER]
+//     ku -l [-t TARGET] [-L FOLDER]
 //
 // -c makes nothing. It looks for mistakes in all functions, also in those that nobody calls.
 //
@@ -13,6 +13,10 @@
 // -O1 is slower and makes faster programs, -O2 more so. With -R an index outside does not
 // stop the program any more. With -S the instructions are in OUT.lst too. FOLDER has the stages, the routines
 // in assembly and the files that every program can use.
+//
+// A program is for FUZIX, or for the machine that -t or ku.toml names. What only programs for that
+// one use is in FOLDER/TARGET: lib, parts, and what -l makes of these. They begin where the parts
+// say, without a header and without a system, and what comes out is called NAME.bin.
 //
 // Under NitrOS-9 what comes out is one file with kur, the module that runs programs for FUZIX
 // there, so that nothing else is needed. With -k it is only the program, as FUZIX has it. FOLDER
@@ -44,7 +48,7 @@ fn three(stage: []u8, a: []u8, b: []u8) {
     add(b)
 }
 fn help() -> ! {
-    con.write("ku [-O0 | -O1 | -O2] [-R] [-S] [-k] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -c [-L FOLDER] [FILE.ku | PROJECT]\nku -p [PROJECT]\nku -l [-L FOLDER]\n")
+    con.write("ku [-O0 | -O1 | -O2] [-R] [-S] [-k] [-t TARGET] [-L FOLDER] [-o OUT] [FILE.ku | PROJECT]\nku -c [-t TARGET] [-L FOLDER] [FILE.ku | PROJECT]\nku -p [PROJECT]\nku -l [-t TARGET] [-L FOLDER]\n")
     os.exit(1)
 }
 fn tell(s: []u8) {
@@ -66,6 +70,7 @@ fn starts() -> ! {
 // What was asked for.
 var level: u8
 var home: []u8 = "/usr/lib/ku"
+var place: []u8                 // the same, or in there what is for another machine
 var to: []u8
 var file: []u8 = "."
 var only: bool
@@ -76,11 +81,11 @@ var alone: bool
 var listed: bool
 // Whether the library made ahead can be taken.
 fn is_ready(inside: []u8, heads: []u8) -> bool {
-    if level != 0 || check || !os.is_there(paths.two(home, "/code")) || !ready.start(heads) { return false }
+    if level != 0 || check || !os.is_there(paths.two(place, "/code")) || !ready.start(heads) { return false }
     return (0..project.count).all(|j| ready.beside(paths.join(project.folder(j), inside)))
 }
 fn stages(out: []u8, name: []u8, inside: []u8, lib: []u8) {
-    let heads = paths.two(home, "/heads")
+    let heads = paths.two(place, "/heads")
     let made = is_ready(inside, heads)
     // All stages, what they get, and `--` before each. How the short names are meant is in
     // next.ku.
@@ -101,7 +106,7 @@ fn stages(out: []u8, name: []u8, inside: []u8, lib: []u8) {
     add("*.k1")
     if made {
         add("-a")
-        add(paths.two(home, "/facts"))
+        add(paths.two(place, "/facts"))
     }
     three("*lower", "*.k", "*.k1")
     if free { add("-R") }
@@ -122,7 +127,7 @@ fn stages(out: []u8, name: []u8, inside: []u8, lib: []u8) {
         three("*gen2", tree, "*")
         if !listed { three("*cache", tree, "-w") }
     } else { three("*gen", tree, "*") }
-    let parts = paths.two(home, "/parts")
+    let parts = paths.two(place, "/parts")
     if listed {
         three("*list", tree, "*")
         add(parts)
@@ -131,21 +136,36 @@ fn stages(out: []u8, name: []u8, inside: []u8, lib: []u8) {
     three("*link", "*", parts)
     add("-")
     let kur = paths.two(home, "/kur")
-    if !alone && os.is_there(kur) {
+    if !alone && fuzix() && os.is_there(kur) {
         add("-m")
         add(kur)
     }
-    if made { add(paths.two(home, "/code")) }
+    if made { add(paths.two(place, "/code")) }
+}
+fn fuzix() -> bool { return str.eq(project.target, "fuzix") }
+// Where its library is.
+fn settled() -> []u8 from static {
+    place = home
+    if !fuzix() {
+        place = paths.two(paths.two(home, "/"), project.target)
+        if !os.is_there(paths.two(place, "/lib")) {
+            con.write("there is no target ")
+            tell(project.target)
+            os.exit(1)
+        }
+    }
+    return paths.two(place, "/lib")
 }
 // The library: its headings, all stages over all of it, and its code.
-fn library(lib: []u8) -> u8 {
+fn library() -> u8 {
+    let lib = settled()
     add("--")
     add(paths.two(home, "/ku-pack"))
-    add(paths.two(home, "/all.ku"))
+    add(paths.two(place, "/all.ku"))
     add(lib)
-    add(paths.two(home, "/heads"))
+    add(paths.two(place, "/heads"))
     three("*lex", "*.j", "all")
-    add(home)
+    add(place)
     add(lib)
     three("*decl", "*.j", "*.k")
     add("*.k1")
@@ -157,14 +177,14 @@ fn library(lib: []u8) -> u8 {
     add("*.k")
     add("*.k1")
     add("-l")
-    add(paths.two(home, "/facts"))
+    add(paths.two(place, "/facts"))
     three("*lower", "*.k", "*.k1")
     three("*opt", "*.k1", "*.k2")
     add("-l")
     three("*gen2", "*.k2", "*")
     three("*pack", "*", "*.k2")
-    add(paths.two(home, "/code"))
-    add(paths.two(home, "/facts"))
+    add(paths.two(place, "/code"))
+    add(paths.two(place, "/facts"))
     if !fits() {
         con.write("the name of the folder is too long\n")
         return 1
@@ -172,7 +192,7 @@ fn library(lib: []u8) -> u8 {
     starts()
 }
 // A program: from its files to what comes out. With -p it only tells where these are.
-fn program(lib: []u8) -> u8 {
+fn program() -> u8 {
     // The first file without .ku, the folders with sources, and what comes out.
     var name: []u8 = "main"
     var out: []u8 = ""
@@ -192,6 +212,8 @@ fn program(lib: []u8) -> u8 {
         if !only { let _ = os.mkdir(build, 0x1ff) }
         out = paths.two(paths.two(build, "/"), project.name)
     }
+    let lib = settled()
+    if !fuzix() { out = paths.two(out, ".bin") }
     if to.len != 0 { out = to }
     if only {
         tell(out)
@@ -218,9 +240,9 @@ fn main(args: [][]u8) -> u8 {
                     if a.len != 3 || a[2] < '0' || a[2] > '2' { help() }
                     level = a[2] - '0'
                 }
-                'L' | 'o' => {
+                'L' | 'o' | 't' => {
                     if i == args.len { help() }
-                    if a[1] == 'L' { home = args[i] } else { to = args[i] }
+                    if a[1] == 'L' { home = args[i] } else if a[1] == 'o' { to = args[i] } else { project.target = args[i] }
                     i += 1
                 }
                 'p' => only = true
@@ -233,7 +255,6 @@ fn main(args: [][]u8) -> u8 {
             }
         } else { file = args[i - 1] }
     }
-    let lib = paths.two(home, "/lib")
-    if ahead { return library(lib) }
-    return program(lib)
+    if ahead { return library() }
+    return program()
 }

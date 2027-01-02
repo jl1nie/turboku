@@ -1,0 +1,32 @@
+// What is wrong with a function. That ends it, and is kept for ku-link.
+use catch
+use source
+
+pub var file: u8                // which one it is in
+var text: [160]u8
+var n: usize
+fn add(s: []u8) {
+    for c in s {
+        if n < text.len {
+            text[n] = c
+            n += 1
+        }
+    }
+}
+pub fn said() -> []u8 { return text[..n] }
+pub fn bad(t: []u8) -> ! { about("", t) }
+// With a name in it that stands there.
+pub fn about(name: []u8, t: []u8) -> ! {
+    n = 0
+    add(source.names[file])
+    var room: [12]u8
+    add(format(&mut room, ".s:{source.number}: "))
+    if name.len != 0 {
+        add("'")
+        add(name)
+        add("' ")
+    }
+    add(t)
+    catch.back(&catch.place as *u16)
+    loop {}
+}

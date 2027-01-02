@@ -161,24 +161,35 @@ pub fn debug() -> Result<Vec<u8>, String> {
 pub fn kit(to: &std::path::Path) -> Result<(), String> {
     let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let bad = |e: std::io::Error| e.to_string();
-    std::fs::create_dir_all(to.join("lib")).map_err(bad)?;
+    std::fs::create_dir_all(to).map_err(bad)?;
     let o = codegen::Options { inline: codegen::Inline::Small, size: 30.0, ..Default::default() };
-    for (d, n) in [("ku", "ku"), ("lex", "ku-lex"), ("decl", "ku-decl"), ("parse", "ku-parse"), ("tree", "ku-tree"), ("borrow", "ku-borrow"), ("lower", "ku-lower"), ("opt", "ku-opt"), ("gen", "ku-gen"), ("gen2", "ku-gen2"), ("cache", "ku-cache"), ("link", "ku-link"), ("list", "ku-list"), ("pack", "ku-pack")] {
+    for (d, n) in [("ku", "ku"), ("lex", "ku-lex"), ("asm", "ku-asm"), ("decl", "ku-decl"), ("parse", "ku-parse"), ("tree", "ku-tree"), ("borrow", "ku-borrow"), ("lower", "ku-lower"), ("opt", "ku-opt"), ("gen", "ku-gen"), ("gen2", "ku-gen2"), ("cache", "ku-cache"), ("link", "ku-link"), ("list", "ku-list"), ("pack", "ku-pack")] {
         std::fs::write(to.join(n), project::Project::open(&home.join("self").join(d))?.build(&o)?.code).map_err(bad)?
     }
-    for d in ["self/lib", "targets/fuzix", "lib"] {
-        for e in std::fs::read_dir(home.join(d)).map_err(bad)? {
-            let p = e.map_err(bad)?.path();
-            if p.extension().is_some_and(|e| e == "ku") {
-                std::fs::copy(&p, to.join("lib").join(p.file_name().unwrap())).map_err(bad)?;
+    // What a target needs: FUZIX has it right there, the others in a folder of their own.
+    for t in project::TARGETS {
+        let (own, more) = if t.name == "fuzix" { (to.to_path_buf(), parts::ours()) } else { (to.join(t.name), parts::of_target(t)) };
+        std::fs::create_dir_all(own.join("lib")).map_err(bad)?;
+        for d in ["self/lib", &format!("targets/{}", t.name), "lib"] {
+            for e in std::fs::read_dir(home.join(d)).map_err(bad)? {
+                let p = e.map_err(bad)?.path();
+                if p.extension().is_some_and(|e| e == "ku") {
+                    std::fs::copy(&p, own.join("lib").join(p.file_name().unwrap())).map_err(bad)?;
+                }
             }
         }
+        std::fs::write(own.join("parts"), parts::file_for(t, &more)).map_err(bad)?;
     }
-    std::fs::write(to.join("parts"), parts::file(&parts::ours())).map_err(bad)?;
     std::fs::write(to.join("ku-debug"), debug()?).map_err(bad)?;
     // The library made ahead, by the compiler that is there now.
     let ku = link::Image::fuzix(std::fs::read(to.join("ku")).map_err(bad)?);
     let mut w = fuzix::World::new(fuzix::Disk::Folder(to.into()), b"");
-    let e = w.run(&ku, None, &["ku", "-l", "-L", "."], 8_000_000_000)?;
-    if e.b != 0 { Err(format!("the library: {}", String::from_utf8_lossy(&e.said))) } else { Ok(()) }
+    for t in project::TARGETS {
+        let e = w.run(&ku, None, &["ku", "-l", "-t", t.name, "-L", "."], 8_000_000_000)?;
+        if e.b != 0 {
+            return Err(format!("the library for {}: {}", t.name, String::from_utf8_lossy(&e.said)));
+        }
+        w.said.clear()
+    }
+    Ok(())
 }

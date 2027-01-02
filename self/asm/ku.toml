@@ -1,0 +1,5 @@
+name = "ku-asm"
+target = "fuzix"
+
+[deps]
+common = "../common"

@@ -1,0 +1,93 @@
+// The text of a file in assembly, line by line, without remarks. The lines of the function at hand are kept.
+use disk
+use mem
+use os
+use say
+use token
+
+pub var names: [token.FILES][]u8
+var file: Option<os.File>
+var buf: [256]u8
+var at: usize
+var end: usize
+var over: bool
+pub var text: [256]u8           // the line at hand
+pub var size: usize
+pub var number: u16             // which one it is
+pub var first: u16              // where the function begins
+pub var all: []u8 = ""          // its lines
+pub fn open(path: []u8) -> bool {
+    file = disk.open(path)
+    at = 0
+    end = 0
+    over = false
+    number = 0
+    if let Some(_) = file { return true }
+    return false
+}
+pub fn close() { file = None }
+fn byte() -> u8 {
+    if at == end {
+        at = 0
+        end = disk.read(&mut file, &mut buf)
+        if end == 0 {
+            over = true
+            return '\n'
+        }
+    }
+    at += 1
+    return buf[at - 1]
+}
+// The next line; false when there is none.
+pub fn line() -> bool {
+    size = 0
+    var c = byte()
+    if over { return false }
+    number += 1
+    var on = true
+    while c != '\n' {
+        if c == ';' { on = false }
+        if on {
+            // What is too long for it is not right anyway, but for a long list of numbers.
+            if size == text.len { say.bad("a line of a .s file is too long") }
+            text[size] = c
+            size += 1
+        }
+        c = byte()
+    }
+    while size != 0 && blank(text[size - 1]) { size -= 1 }
+    return true
+}
+pub fn blank(c: u8) -> bool { return c == ' ' || c == '\t' || c == '\r' }
+pub fn small(c: u8) -> u8 { return if c >= 'A' && c <= 'Z' { c + 32 } else { c } }
+pub fn letter(c: u8) -> bool { return small(c) >= 'a' && small(c) <= 'z' || c == '_' }
+pub fn digit(c: u8) -> bool { return c >= '0' && c <= '9' }
+// How long the name of the function is that begins in this line; 0 without one.
+pub fn begins() -> usize {
+    if size == 0 || !letter(text[0]) { return 0 }
+    var k: usize = 1
+    while k != size && (letter(text[k]) || digit(text[k])) { k += 1 }
+    if k == size || text[k] != ':' { return 0 }
+    return k
+}
+// Puts the line, from there on, behind those before it.
+pub fn keep(from: usize) {
+    let to = mem.bytes(size - from + 1)
+    for (i, c) in text[from..size].enumerate() { to[i] = c }
+    to[size - from] = '\n'
+}
+// ---- pieces of a line ----
+pub fn trim(s: []u8) -> []u8 {
+    var a: usize = 0
+    var b = s.len
+    while a != b && blank(s[a]) { a += 1 }
+    while a != b && blank(s[b - 1]) { b -= 1 }
+    return s[a..b]
+}
+// Whether s begins with that, in large or small letters.
+pub fn like(s: []u8, with: []u8) -> bool {
+    if s.len < with.len { return false }
+    for (a, b) in s.zip(with) { if small(a) != b { return false } }
+    return true
+}
+pub fn same(s: []u8, to: []u8) -> bool { return s.len == to.len && like(s, to) }

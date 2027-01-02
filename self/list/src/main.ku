@@ -5,7 +5,7 @@
 // comes behind the stage that makes the code and before ku-link, and writes OUT.lst, and
 // OUT.dbg for the debugger (see stops.ku). TREE is what
 // that stage read: it has the names. OUT.t, OUT.r and OUT.s are the code with its addresses
-// open. PARTS says how long the header is, so where the first function comes. NAME is the first
+// open. PARTS says what runs first, so where the first function comes. NAME is the first
 // source, without .ku. Before the code of a statement comes a remark with its file and line.
 //
 // What is in there are the functions, texts and variables of the program. Routines in assembly,
@@ -35,13 +35,16 @@ use said
 use looks
 use oops
 
-fn header(parts: []u8) -> u16 {
+// Where the first function comes: behind what runs first.
+fn first(parts: []u8) -> u16 {
     files.open(&mut files.refs, parts)
     files.byte(&mut files.refs)
+    let org = files.word(&mut files.refs)
+    for i in 0..5 { files.byte(&mut files.refs) }
     for i in 0..files.byte(&mut files.refs) { files.byte(&mut files.refs) }
     let n = files.word(&mut files.refs)
     files.close(&mut files.refs)
-    return n
+    return org + n
 }
 fn main(args: [][]u8) -> u8 {
     if args.len == 3 && str.starts(args[1], "-") {
@@ -64,7 +67,7 @@ fn main(args: [][]u8) -> u8 {
     mem.start(3840, 270)
     let out = args[2]
     syms.names(args[1])
-    syms.first = syms.ORG + header(args[3])
+    syms.first = first(args[3])
     files.open(&mut files.syms, files.named(out, "s"))
     syms.places()
     files.close(&mut files.syms)

@@ -1,0 +1,453 @@
+// From the lines of a function to its code.
+use places
+use source
+use wrong
+
+// For each letter the instructions that begin with it: a name, 128 and the kind, and what is known of the code.
+const PLAIN: u8 = 0             // nothing behind it; 1 with $10 before it, 2 with $11
+const CHANGE: u8 = 3            // of a byte in memory: the low digit
+const BYTE: u8 = 4              // with a byte behind #
+const WORD: u8 = 5              // with two; 6 with $10 before it, 7 with $11
+const STORE: u8 = 16            // not with #
+const LEA: u8 = 8
+const JUMP: u8 = 9
+const STACK: u8 = 10
+const PAIR: u8 = 11
+const FLAGS: u8 = 12
+const CALL: u8 = 13
+const BYTES: u8 = 14
+const WORDS: u8 = 15
+const ROOM: u8 = 16
+const SYSTEM: u8 = 17
+let all_ops: [20][]u8 = [
+    "abx\x80\x3aadca\x84\x89adcb\x84\xc9adda\x84\x8baddb\x84\xcbaddd\x85\xc3anda\x84\x84andb\x84\xc4andcc\x8c\x1casl\x83\x08asla\x80\x48aslb\x80\x58asr\x83\x07asra\x80\x47asrb\x80\x57",
+    "bcc\x89\x24bcs\x89\x25beq\x89\x27bge\x89\x2cbgt\x89\x2ebhi\x89\x22bhs\x89\x24bita\x84\x85bitb\x84\xc5ble\x89\x2fblo\x89\x25bls\x89\x23blt\x89\x2dbmi\x89\x2bbne\x89\x26bpl\x89\x2abra\x89\x20bsr\x89\x8dbvc\x89\x28bvs\x89\x29",
+    "clr\x83\x0fclra\x80\x4fclrb\x80\x5fcmpa\x84\x81cmpb\x84\xc1cmpd\x86\x83cmps\x87\x8ccmpu\x87\x83cmpx\x85\x8ccmpy\x86\x8ccom\x83\x03coma\x80\x43comb\x80\x53",
+    "daa\x80\x19dec\x83\x0adeca\x80\x4adecb\x80\x5a",
+    "eora\x84\x88eorb\x84\xc8exg\x8b\x1e",
+    "fcb\x8e\x00fdb\x8f\x00",
+    "",
+    "",
+    "inc\x83\x0cinca\x80\x4cincb\x80\x5c",
+    "jmp\x8d\x7ejsr\x8d\xbd",
+    "",
+    "lda\x84\x86ldb\x84\xc6ldd\x85\xcclds\x86\xceldu\x85\xceldx\x85\x8eldy\x86\x8eleas\x88\x32leau\x88\x33leax\x88\x30leay\x88\x31lsl\x83\x08lsla\x80\x48lslb\x80\x58lsr\x83\x04lsra\x80\x44lsrb\x80\x54",
+    "mul\x80\x3d",
+    "neg\x83\x00nega\x80\x40negb\x80\x50nop\x80\x12",
+    "ora\x84\x8aorb\x84\xcaorcc\x8c\x1aos9\x91\x00",
+    "pshs\x8a\x34pshu\x8a\x36puls\x8a\x35pulu\x8a\x37",
+    "",
+    "rmb\x90\x00rol\x83\x09rola\x80\x49rolb\x80\x59ror\x83\x06rora\x80\x46rorb\x80\x56rti\x80\x3brts\x80\x39",
+    "sbca\x84\x82sbcb\x84\xc2sex\x80\x1dsta\x94\x87stb\x94\xc7std\x95\xcdsts\x96\xcfstu\x95\xcfstx\x95\x8fsty\x96\x8fsuba\x84\x80subb\x84\xc0subd\x85\x83swi\x80\x3fswi2\x81\x3fswi3\x82\x3fsync\x80\x13",
+    "tfr\x8b\x1ftst\x83\x0dtsta\x80\x4dtstb\x80\x5d",
+]
+fn no() -> ! { wrong.bad("there is no such instruction") }
+var kind: u8
+var code: u8
+// Looks for an instruction; false when there is none.
+fn op(s: []u8) -> bool {
+    let c = source.small(s[0])
+    if c < 'a' || c > 't' { return false }
+    let t = all_ops[c - 'a']
+    var i: usize = 0
+    while i != t.len {
+        var k: usize = 0
+        while k != s.len && t[i + k] == source.small(s[k]) { k += 1 }
+        i += k
+        let found = k == s.len && t[i] >= 128
+        while t[i] < 128 { i += 1 }
+        kind = t[i] - 128
+        code = t[i + 1]
+        if found { return true }
+        i += 2
+    }
+    return false
+}
+// ---- registers, by their numbers in tfr ----
+const PC: u8 = 5
+const NONE: u8 = 255
+fn register(t: []u8) -> u8 {
+    let s = source.trim(t)
+    if s.len == 1 {
+        match source.small(s[0]) {
+            'd' => return 0
+            'x' => return 1
+            'y' => return 2
+            'u' => return 3
+            's' => return 4
+            'a' => return 8
+            'b' => return 9
+            _ => return NONE
+        }
+    }
+    if source.same(s, "pc") || source.same(s, "pcr") { return PC }
+    if source.same(s, "cc") { return 10 }
+    if source.same(s, "dp") { return 11 }
+    return NONE
+}
+fn is_index(r: u8) -> bool { return r >= 1 && r <= 4 }
+// Their bits for pshs.
+let bits: [12]u8 = [6, 16, 32, 64, 64, 128, 0, 0, 2, 4, 1, 8]
+// ---- values ----
+fn bad_value(s: []u8) -> ! { wrong.about(s, "is no value") }
+fn find(s: []u8, c: u8) -> usize {
+    for (i, x) in s.enumerate() { if x == c { return i } }
+    return s.len
+}
+var sum: u16
+// Its name, if it has one.
+var letters: [64]u8
+var long: usize
+fn named() -> []u8 from static { return letters[..long] }
+// A name and numbers that are added: what they are goes there.
+fn terms(t: []u8) {
+    var s = source.trim(t)
+    while s.len != 0 && s[0] == '(' { s = s[1..] }
+    while s.len != 0 && s[s.len - 1] == ')' { s = s[..s.len - 1] }
+    sum = 0
+    long = 0
+    var minus = false
+    var i: usize = 0
+    while i < s.len {
+        let c = s[i]
+        if c == '+' { minus = false } else if c == '-' { minus = !minus } else if c != ' ' {
+            if c == '$' || source.digit(c) && !(s.len - i == 2 && places.is_turn(s[i..])) {
+                var n: u16 = 0
+                let hex = c == '$' || source.like(s[i..], "0x") && s[i + 1] == 'x'
+                if hex { i += if c == '$' { 1 } else { 2 } }
+                let from = i
+                while i != s.len {
+                    var d = source.small(s[i])
+                    if source.digit(d) { d -= '0' } else if hex && d >= 'a' && d <= 'f' { d -= 87 } else { break }
+                    n = n * if hex { 16 } else { 10 } + u16(d)
+                    i += 1
+                }
+                if i == from { bad_value(t) }
+                sum += if minus { 0 - n } else { n }
+                minus = false
+                continue
+            }
+            let from = i
+            while i != s.len && s[i] != '+' && s[i] != '-' && s[i] != ' ' && s[i] != ')' { i += 1 }
+            if long != 0 || minus || i == from || i - from > letters.len { bad_value(t) }
+            long = i - from
+            for (k, c) in s[from..i].enumerate() { letters[k] = c }
+            continue
+        }
+        i += 1
+    }
+}
+fn value(s: []u8) -> places.Value {
+    terms(s)
+    if long == 0 { return places.Value(places.NUMBER, None, sum) }
+    return places.value(named(), sum)
+}
+fn number(s: []u8) -> u16 {
+    let v = value(s)
+    if v.base != places.NUMBER { wrong.about(named(), "is an address, and that is no byte") }
+    return v.n
+}
+// Where a jump, a call or a word of a table leads: a name and no more.
+fn target(s: []u8) -> places.Value {
+    if places.is_turn(s) { return places.value(s, 0) }
+    terms(s)
+    if long != 0 && sum != 0 { wrong.about(s, "is not known there") }
+    if long == 0 { return places.Value(places.NUMBER, None, sum) }
+    return places.value(named(), 0)
+}
+// ---- what is in memory ----
+// mode: 16 direct, 32 with an index, 48 an address. post: the byte behind the code with an index.
+// more: how many bytes come behind that, of `at`.
+var mode: u8
+var post: u8
+var more: u8
+var far: bool
+var at: places.Value
+fn memory(a: []u8) {
+    if a.len == 0 || a[0] == '#' { no() }
+    far = false
+    more = 0
+    mode = 32
+    var s = a
+    let ind = s[0] == '['
+    if ind {
+        s = s[1..]
+        while s.len != 0 && s[s.len - 1] == ']' { s = s[..s.len - 1] }
+        s = source.trim(s)
+    }
+    let i16_ = if ind { 16 } else { 0 }
+    if s.len != 0 && s[0] == '<' {
+        if ind { no() }
+        mode = 16
+        more = 1
+        at = places.Value(places.NUMBER, None, number(s[1..]))
+        return
+    }
+    var k = s.len
+    while k != 0 && s[k - 1] != ',' { k -= 1 }
+    if k == 0 {
+        while s.len != 0 && s[0] == '>' { s = s[1..] }
+        at = value(s)
+        more = 2
+        post = 0x9f
+        if !ind { mode = 48 }
+        return
+    }
+    let o = source.trim(s[..k - 1])
+    var r = source.trim(s[k..])
+    var steps: u8 = 0
+    var way: u8 = 0
+    while r.len != 0 && r[r.len - 1] == '+' {
+        r = r[..r.len - 1]
+        steps += 1
+    }
+    while r.len != 0 && steps < 128 && r[0] == '-' && way | steps == way {
+        r = r[1..]
+        way += 1
+    }
+    let x = register(r)
+    if x == PC && steps | way == 0 {
+        at = value(o)
+        if ind || long == 0 { no() }
+        post = 0x8d
+        more = 2
+        far = true
+        return
+    }
+    if !is_index(x) { no() }
+    let base = 0x80 | (x - 1) << 5 | i16_
+    if steps | way != 0 {
+        if o.len != 0 || steps | way > 2 || ind && steps | way != 2 { no() }
+        post = base | if steps != 0 { steps - 1 } else { way + 1 }
+        return
+    }
+    let y = register(o)
+    if y == 8 || y == 9 || y == 0 {
+        post = base | if y == 8 { 6 } else if y == 9 { 5 } else { 11 }
+        return
+    }
+    at = value(o)
+    if ind && long != 0 { no() }
+    let n = at.n as i16
+    post = base | 9
+    more = 2
+    if at.base != places.NUMBER { return }
+    if n == 0 {
+        post = base | 4
+        more = 0
+    } else if !ind && n >= -16 && n < 16 {
+        post = base & 0x60 | u8(at.n & 31)
+        more = 0
+    } else if n >= -128 && n < 128 {
+        post = base | 8
+        more = 1
+    }
+}
+fn operand() {
+    if mode == 32 { places.byte(post) }
+    if more == 1 { places.byte(u8(at.n & 255)) }
+    if more == 2 { places.address(&at, far) }
+}
+fn prefix(k: u8) { if k != 0 { places.byte(15 + k) } }
+// ---- instructions ----
+// What is in front of the next comma; `rest` is where it goes on behind that, and `on` whether it does.
+var rest: usize
+var on: bool
+fn piece() -> []u8 from static {
+    let from = rest
+    while rest != size && packed[rest] != ',' { rest += 1 }
+    let to = rest
+    on = rest != size
+    rest += usize(on)
+    return packed[from..to]
+}
+fn make(a: []u8) {
+    let store = kind & STORE != 0 && kind < ROOM + BYTE + 4 && kind >= ROOM + BYTE
+    let k = if store { kind - STORE } else { kind }
+    match k {
+        0 | 1 | 2 => {
+            if a.len != 0 { no() }
+            prefix(k)
+            places.byte(code)
+        }
+        CHANGE => {
+            memory(a)
+            places.byte(code | if mode == 16 { 0 } else { mode + 64 })
+            operand()
+        }
+        4 | 5 | 6 | 7 => {
+            if k > WORD { prefix(k - WORD) }
+            if a.len != 0 && a[0] == '#' {
+                if store { no() }
+                if k == BYTE {
+                    let n = number(a[1..])
+                    places.byte(code)
+                    places.byte(u8(n & 255))
+                } else {
+                    let v = value(a[1..])
+                    places.byte(code)
+                    places.address(&v, false)
+                }
+                return
+            }
+            memory(a)
+            places.byte(code + mode)
+            operand()
+        }
+        LEA => {
+            memory(a)
+            if mode != 32 { no() }
+            places.byte(code)
+            operand()
+        }
+        JUMP => jump(a)
+        STACK => {
+            var all: u8 = 0
+            rest = 0
+            on = true
+            while on {
+                let r = register(piece())
+                if r == NONE { no() }
+                all |= bits[r]
+            }
+            places.byte(code)
+            places.byte(all)
+        }
+        PAIR => {
+            rest = 0
+            let x = register(piece())
+            let y = register(packed[rest..size])
+            if x == NONE || y == NONE { no() }
+            places.byte(code)
+            places.byte(x << 4 | y)
+        }
+        FLAGS => {
+            if a.len == 0 || a[0] != '#' { no() }
+            let n = number(a[1..])
+            places.byte(code)
+            places.byte(u8(n & 255))
+        }
+        CALL => {
+            if find(a, ',') == a.len && find(a, '[') == a.len {
+                let v = target(a)
+                if code == 0x7e && (long != 0 || places.is_turn(a)) {
+                    places.jump(0x20, &v)
+                    return
+                }
+                if a.len == 0 { no() }
+                places.byte(code)
+                places.address(&v, false)
+                return
+            }
+            memory(a)
+            places.byte(code - 48 + mode)
+            operand()
+        }
+        BYTES | SYSTEM => {
+            if k == SYSTEM {
+                prefix(1)
+                places.byte(0x3f)
+            }
+            rest = 0
+            on = true
+            while on {
+                let p = piece()
+                if p.len == 0 { no() }
+                places.byte(u8(number(p) & 255))
+                if on && k == SYSTEM { no() }
+            }
+        }
+        WORDS => {
+            rest = 0
+            on = true
+            while on {
+                let p = piece()
+                if p.len == 0 { no() }
+                let v = target(p)
+                places.address(&v, false)
+            }
+        }
+        _ => {
+            terms(a)
+            if long != 0 { wrong.bad("rmb takes a number") }
+            for i in 0..sum { places.byte(0) }
+        }
+    }
+}
+fn jump(a: []u8) {
+    let v = target(a)
+    if v.base == places.NUMBER && long == 0 { no() }
+    places.jump(code, &v)
+}
+// ---- lines ----
+// Goes over the lines: first for the names, then for the rest.
+fn lines(s: []u8, names: bool) {
+    source.number = source.first
+    var left = s
+    while left.len != 0 {
+        let k = find(left, '\n')
+        line(left[..k], names)
+        left = left[k + 1..]
+        source.number += 1
+    }
+}
+fn word(s: []u8) -> usize {
+    var k: usize = 0
+    while k != s.len && !source.blank(s[k]) { k += 1 }
+    return k
+}
+fn line(s: []u8, names: bool) {
+    let t = source.trim(s)
+    if t.len == 0 || t[0] == '*' || s[0] == '#' { return }
+    var r = s
+    if !source.blank(s[0]) {
+        // A name, with or without a :.
+        var k: usize = 0
+        while k != s.len && !source.blank(s[k]) && s[k] != ':' { k += 1 }
+        let name = s[..k]
+        while k != s.len && s[k] == ':' { k += 1 }
+        r = source.trim(s[k..])
+        if source.like(r, "export") || source.like(r, "import") { return }
+        if name.len != 0 {
+            let equ = source.like(r, "equ")
+            let v = if equ { source.trim(r[3..]) } else { "" }
+            let is_value = equ && !(v.len != 0 && v[0] == '*')
+            if names {
+                if is_value {
+                    let x = value(v)
+                    places.equal(name, &x)
+                } else { places.label(name) }
+            } else if !is_value { places.here(name) }
+            if equ { return }
+        }
+    }
+    if names { return }
+    r = source.trim(r)
+    if r.len == 0 { return }
+    let k = word(r)
+    var name = r[..k]
+    if name[0] == '.' || source.same(name, "section") || source.same(name, "endsection") || source.same(name, "export") || source.same(name, "import") { return }
+    // Jumps are as long as they have to be.
+    if name.len > 2 && (source.like(name, "lb") || source.like(name, "jb")) { name = name[1..] }
+    if !op(name) { wrong.about(name, "is no instruction") }
+    make(pressed(source.trim(r[k..])))
+}
+// Up to the first blank that is not behind a comma, and without those that are.
+var packed: [256]u8
+var size: usize
+fn pressed(s: []u8) -> []u8 from static {
+    var n: usize = 0
+    var i: usize = 0
+    while i != s.len && !source.blank(s[i]) {
+        packed[n] = s[i]
+        n += 1
+        i += 1
+        if s[i - 1] == ',' && i != s.len && s[i] == ' ' { i += 1 }
+    }
+    size = n
+    return packed[..n]
+}
+pub fn all() {
+    lines(source.all, true)
+    lines(source.all, false)
+}

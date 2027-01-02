@@ -1,0 +1,259 @@
+// The code of one function: its places, its jumps and the addresses in it, and the file that it goes to.
+use disk
+use mem
+use os
+use source
+use str
+use wrong
+
+// A name in the function. base: what its value is counted from.
+pub const NUMBER: u8 = 0
+pub const HERE: u8 = 1          // this function
+const DONE: u8 = 2              // of a Fix: there is no more to it
+pub const MADE: u8 = 240        // and more: one of the names that the linker makes, as in the file
+pub struct Place { next: Option<Shared<Place>>, name: usize, long: usize, base: u8, of: Option<Shared<Place>>, at: u16, now: u16, passed: bool, turns: bool } new unsafe mem.take
+// A jump that is short as long as it reaches.
+struct Jump { next: Option<Shared<Jump>>, at: u16, now: u16, to: Shared<Place>, more: u16, long: bool } new unsafe mem.take
+// Two bytes that are an address, or how far it is to there from behind them.
+struct Fix { next: Option<Shared<Fix>>, at: u16, base: u8, of: Option<Shared<Place>>, far: bool } new unsafe mem.take
+var places: Option<Shared<Place>>
+var last_place: Option<Shared<Place>>
+var jumps: Option<Shared<Jump>>
+var last_jump: Option<Shared<Jump>>
+var fixes: Option<Shared<Fix>>
+var last_fix: Option<Shared<Fix>>
+
+// ---- values ----
+pub struct Value { base: u8, of: Option<Shared<Place>>, n: u16 }
+let made: [4][]u8 = ["start.", "halt.", "bss.", "end."]
+fn numeric(s: []u8) -> bool { return s.len != 0 && s.all(|c| c >= '0' && c <= '9') }
+// Names are kept as where they stand in the text of the function.
+fn name_of(p: Shared<Place>) -> []u8 { return source.all[p.name..p.name + p.long] }
+fn named(name: []u8) -> Option<Shared<Place>> {
+    for p in places.follow(|p| p.next) { if !p.turns && str.eq(name_of(p), name) { return Some(p) } }
+    return None
+}
+// `1f` and `1b`: the next one of that number, and the last one.
+pub fn is_turn(s: []u8) -> bool { return s.len > 1 && (s[s.len - 1] == 'f' || s[s.len - 1] == 'b') && numeric(s[..s.len - 1]) }
+fn turn(s: []u8) -> Option<Shared<Place>> {
+    let name = s[..s.len - 1]
+    var found: Option<Shared<Place>> = None
+    for p in places.follow(|p| p.next) {
+        if p.turns && str.eq(name_of(p), name) {
+            if p.passed { found = Some(p) } else { return if s[s.len - 1] == 'f' { Some(p) } else { found } }
+        }
+    }
+    return if s[s.len - 1] == 'f' { None } else { found }
+}
+pub fn value(name: []u8, n: u16) -> Value {
+    let p = if is_turn(name) { turn(name) } else { named(name) }
+    if let Some(p) = p {
+        if p.base == HERE && p.of == None { return Value(HERE, Some(p), n) }
+        return Value(p.base, p.of, p.at + n)
+    }
+    for i in 0..4 { if str.eq(made[i], name) { return Value(MADE + u8(i), None, n) } }
+    wrong.about(name, "is not known there")
+}
+// ---- names ----
+fn place(name: []u8, turns: bool) -> Shared<Place> {
+    if !turns && named(name) != None { wrong.about(name, "is there twice") }
+    let p = new Place(None, (&name[0]) as usize - (&source.all[0]) as usize, name.len, HERE, None, 0, 0, false, turns)
+    if let Some(l) = last_place { l.next = Some(p) } else { places = Some(p) }
+    last_place = Some(p)
+    return p
+}
+// Before anything is made of the function, all its names.
+pub fn label(name: []u8) { place(name, numeric(name)) }
+pub fn equal(name: []u8, v: &Value) {
+    let p = place(name, false)
+    p.base = v.base
+    p.of = v.of
+    p.at = v.n
+}
+// Here it is.
+pub fn here(name: []u8) {
+    let turns = numeric(name)
+    for p in places.follow(|p| p.next) {
+        if p.turns == turns && !p.passed && str.eq(name_of(p), name) {
+            p.at = u16(mem.n)
+            p.passed = true
+            return
+        }
+    }
+}
+// ---- what goes into the code ----
+pub fn byte(x: u8) { mem.add(x) }
+pub fn word(x: u16) {
+    byte(u8(x >> 8))
+    byte(u8(x))
+}
+// The value, or with `far` how far it is from behind these two bytes.
+pub fn address(v: &Value, far: bool) {
+    if v.base != NUMBER || far {
+        let f = new Fix(None, u16(mem.n), v.base, v.of, far)
+        if let Some(l) = last_fix { l.next = Some(f) } else { fixes = Some(f) }
+        last_fix = Some(f)
+    }
+    word(v.n)
+}
+// op: that of the short one.
+pub fn jump(op: u8, v: &Value) {
+    if let Some(p) = v.of {
+        let j = new Jump(None, u16(mem.n), 0, p, v.n, false)
+        if let Some(l) = last_jump { l.next = Some(j) } else { jumps = Some(j) }
+        last_jump = Some(j)
+        byte(op)
+        byte(0)
+        return
+    }
+    long(op)
+    address(v, true)
+}
+fn long(op: u8) {
+    if op == 0x20 { byte(0x16) } else if op == 0x8d { byte(0x17) } else {
+        byte(0x10)
+        byte(op)
+    }
+}
+fn grown(op: u8) -> u16 { return if op == 0x20 || op == 0x8d { 1 } else { 2 } }
+// Where all is once the jumps before it have their sizes. Places and jumps are in the order of the code.
+fn settle() {
+    var d: u16 = 0
+    var j = jumps
+    for p in places.follow(|p| p.next) {
+        if p.of != None || p.base != HERE { continue }
+        while let Some(k) = j && k.at < p.at {
+            k.now = k.at + d
+            if k.long { d += grown(mem.made()[k.at]) }
+            j = k.next
+        }
+        p.now = p.at + d
+    }
+    while let Some(k) = j {
+        k.now = k.at + d
+        if k.long { d += grown(mem.made()[k.at]) }
+        j = k.next
+    }
+}
+// ---- the file ----
+var file: Option<os.File>
+var out: [256]u8
+var k: u8
+fn put(x: u8) {
+    out[k] = x
+    k += 1
+    if k == 0 { disk.send(&mut file, &out) }
+}
+fn two(x: u16) {
+    put(u8(x >> 8))
+    put(u8(x))
+}
+var number: u8                  // of the function at hand, from 1
+var path: [84]u8
+var long_: usize
+// There is no use for it.
+pub fn leave() { let _ = os.unlink(path[..long_]) }
+pub fn create(tokens: []u8, n: u8) {
+    var e = min(tokens.len, path.len - 1)
+    for i in 0..e { path[i] = tokens[i] }
+    while e != 0 && path[e - 1] != '.' { e -= 1 }
+    path[e] = 'a'
+    long_ = e + 1
+    file = disk.create(path[..long_])
+    put(n)
+    for i in 0..7 { put(0) }
+}
+pub fn close() {
+    if k != 0 { disk.send(&mut file, out[..k]) }
+    file = None
+}
+pub fn names(name: []u8, of: []u8) {
+    number += 1
+    places = None
+    last_place = None
+    jumps = None
+    last_jump = None
+    fixes = None
+    last_fix = None
+    mem.n = 0
+    let n = name.len + if of.len != 0 { of.len + 1 } else { 0 }
+    put(u8(n))
+    for c in of { put(c) }
+    if of.len != 0 { put('.') }
+    for c in name { put(c) }
+}
+pub fn failed(text: []u8) {
+    mem.n = 0
+    two(u16(text.len))
+    two(0xffff)
+    for c in text { put(c) }
+}
+pub fn finish() {
+    let n = u16(mem.n)
+    var change = true
+    while change {
+        change = false
+        settle()
+        for j in jumps.follow(|j| j.next) {
+            let far = (j.to.now + j.more - j.now - 2) as i16
+            if !j.long && (far < -128 || far > 127) {
+                j.long = true
+                change = true
+            }
+        }
+    }
+    // Where each address comes, what is known of it, and how many are left.
+    var open: u16 = 0
+    var more: u16 = 0
+    var j = jumps
+    for f in fixes.follow(|f| f.next) {
+        while let Some(k) = j && k.at < f.at {
+            if k.long { more += grown(mem.made()[k.at]) }
+            j = k.next
+        }
+        let at = f.at
+        f.at += more
+        var v = u16(mem.made()[at]) << 8 | u16(mem.made()[at + 1])
+        if let Some(p) = f.of { v += p.now }
+        if f.base == HERE && f.far {
+            v -= f.at + 2
+            f.base = DONE
+        } else { open += 1 }
+        mem.made()[at] = u8(v >> 8)
+        mem.made()[at + 1] = u8(v)
+    }
+    while let Some(k) = j {
+        if k.long { more += grown(mem.made()[k.at]) }
+        j = k.next
+    }
+    two(n + more)
+    two(open)
+    for f in fixes.follow(|f| f.next) {
+        if f.base == DONE { continue }
+        two(f.at)
+        put(if f.base == HERE { number } else if f.base == NUMBER { 228 } else if f.far { f.base - 16 } else { f.base })
+    }
+    var i: u16 = 0
+    j = jumps
+    while i != n {
+        let x = mem.made()[i]
+        if let Some(k) = j && k.at == i {
+            let d = k.to.now + k.more - k.now
+            if !k.long {
+                put(x)
+                put(u8(d - 2))
+            } else {
+                if x == 0x20 { put(0x16) } else if x == 0x8d { put(0x17) } else {
+                    put(0x10)
+                    put(x)
+                }
+                two(d - 2 - grown(x))
+            }
+            i += 2
+            j = k.next
+        } else {
+            put(x)
+            i += 1
+        }
+    }
+}
