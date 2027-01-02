@@ -252,10 +252,13 @@ fn more_steps(n: u8, e: Shared<event.Ev>, how_: u8, way: Option<Shared<event.Way
     }
     return k
 }
-// A closure that only looks at what the variable leads to.
+// It only looks at what the variable leads to.
 fn only_looks(e: Shared<event.Ev>, at: u16) -> bool {
     if let Def(_, ref d) = e && let Def(v, _) = ev(at) {
-        for s in &d.srcs { if let Closure(id) = s.of { for u in event.uses(closure(id)) { if u.v == v { return !u.change } } } }
+        for s in &d.srcs { 
+            if let Value(w) = s.of && w == v && s.how & event.CALM != 0 { return true }
+            if let Closure(id) = s.of { for u in event.uses(closure(id)) { if u.v == v { return !u.change } } }
+        }
     }
     return false
 }

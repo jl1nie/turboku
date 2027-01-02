@@ -580,7 +580,9 @@ fn taken(op: u8, t: u8) -> u8 {
     moved(op, t)
     in_it(from)
     if rich { through(&it, event.LOOKS) }
-    return lend(t)
+    lend(t)
+    calm(from, t)
+    return t
 }
 // A place that was VIA a variable is where that leads, if anybody knows.
 fn known() {
@@ -647,6 +649,8 @@ fn drop(op: u8) {
 }
 // A `&mut T`: who gets it changes what is there.
 fn to_change(t: u8) -> u8 { return u8(t & (KIND | HALF | 32) == PTR | HALF | 32) }
+// A `&T` of what somebody has to change.
+fn calm(from: u8, t: u8) { if t & (KIND | HALF | 32) == PTR | HALF { for s in &mut pushed(from) { s.how |= event.CALM } } }
 // An address as a value: who has it looks at what is there.
 var lent_in: Option<Shared<event.Var>> // what was lent last is in this one, or behind it
 fn lend(t: u8) -> u8 {
@@ -716,6 +720,7 @@ fn cast(t: u8, part: u8, from: u8) {
     offset = 0
     if part != 0 { it.part = part | it.part & event.DEEP }
     lend(t)
+    calm(from, t)
     // `&p.*` is made of p alone; all else was written with `as`.
     direct = direct && next == LOCAL
 }
@@ -900,6 +905,7 @@ fn loaded(from: u8, op: u8, part: u8, gone: bool) -> u8 {
     if views(t) && copied(from, &p, if looks { t | VIEWS | TO_READ } else { t }) { return t }
     half(from, t)
     if let Via(_) = p.of { for s in &mut pushed(from) { s.how |= event.OUT } }
+    calm(from, t)
     return lying(from, t, &p, looks || writes && !(gone && p.whole && t & KIND == SLICE && op == LOCAL), own_)
 }
 // Neither a Shared nor a copy of a view.
@@ -1039,7 +1045,7 @@ fn argument() -> Shared<Arg> {
     if is_closure(u) && passed == 0xffff { passed = whom() }
     let a = new Arg(None, None, was, top, how(u), views(u) && u & (KIND | TO_READ) != SLICE | TO_READ, u & TURNS != 0, passed, None)
     if pointer(u) { lent_to_it(a, u) }
-    // Of a large value only the address was taken: it counts from the call on.
+    // What is lent to be changed counts from the call on.
     if a.from != top && !(pointer(u) && u & HALF == 0 && made) {
         let v = named(was, a.how)
         if led(u) { v.ty = u }
@@ -1061,7 +1067,8 @@ fn arguments(n: u16) -> Option<Shared<Arg>> {
 // What is lent gets its name behind all that the others do.
 fn lent_later(first: Option<Shared<Arg>>) {
     for a in first.follow(|a| a.next) {
-        if a.from != a.to {
+        // Nobody looks after a bare pointer.
+        if a.from != a.to && a.how != 0 {
             // They stand in the stack one behind the other.
             let k = top
             for i in a.from..a.to {

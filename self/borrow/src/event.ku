@@ -126,6 +126,8 @@ pub const DEEP: u8 = 128
 pub const LOOKS: u8 = 0
 pub const WRITES: u8 = 1
 pub const AS_IT_WAS: u8 = 2
+// Of a Value: it goes on only to read there.
+pub const CALM: u8 = 4
 // Of a part of a value that is an address: not where it leads, but what a value there has in it. Who
 // may change the value may not change that because of it.
 pub const INNER: u8 = 128

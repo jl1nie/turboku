@@ -235,7 +235,7 @@ pub fn holds(t: u8) -> bool {
 // Where a slice begins.
 fn half(s: Shared<fr.Node>) -> Shared<fr.Node> {
     let t = sy.res(s.ty)
-    return make.part(s, 0, sy.make(sy.PTR, sy.to(t), 0, sy.n(t) + 2))
+    return make.part(s, 0, sy.make(sy.PTR, sy.to(t), 0, sy.n(t) & 1 | 2))
 }
 // The PAIR of a part that was just taken; what is to be done before goes to `l`.
 pub fn taken(a: Shared<fr.Node>, l: &mut make.List) -> Option<Shared<fr.Node>> {
