@@ -19,6 +19,7 @@ pub struct Image {
     /// Bytes of each function and routine.
     pub sizes: Vec<(String, usize)>,
     pub abis: HashMap<String, codegen::Abi>,
+    pub stack: crate::stack::Need,
 }
 /// What runs first, and the functions to start from: only what they reach is put in.
 pub struct Start<'a> {
@@ -167,6 +168,11 @@ pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
         names.push(h.to_string());
         items.extend(text::parse(t, h).unwrap_or_else(|e| panic!("{h}: {e}")))
     }
+    // Functions that variables hold, and how much comes behind the code.
+    let used = || p.globals.iter().enumerate().filter(|g| globals[g.0]).map(|g| g.1);
+    let values: Vec<&str> = used().flat_map(|g| g.init.iter().flatten()).filter_map(|d| if let Datum::Func(f) = d { Some(p.funcs[*f].name.as_str()) } else { None }).collect();
+    let rest = used().map(|g| g.size as u32).sum::<u32>() + p.strs.iter().enumerate().filter(|s| strs[s.0]).map(|s| s.1.len() as u32 + 1).sum::<u32>();
+    let stack = crate::stack::guard(&mut items, &mut names, &values, &Default::default(), start.target, rest);
     // Names with a dot at the end cannot be a program's own.
     names.push("const.".into());
     items.push(Item::Label("const.".into()));
@@ -214,11 +220,14 @@ pub fn build_for(p: &Program, o: &Options, start: &Start) -> Res<Image> {
     if end > start.target.top as u32 {
         return err(0, format!("the program needs memory up to ${end:x}, and there is room up to ${:x}", start.target.top));
     }
+    if end + stack.main as u32 > start.target.high as u32 {
+        return err(0, format!("the program needs memory up to ${end:x} and {} bytes of stack, and there is room up to ${:x}", stack.main, start.target.high));
+    }
     let at = |n: &str| syms[n] as usize;
     let sizes = names.windows(2).map(|w| (w[0].clone(), at(&w[1]) - at(&w[0]))).collect();
     let b = syms["bss."] as u16;
     Ok(Image {
-        org, code, bss: (b, off as u16), listing: lines, sizes,
+        org, code, bss: (b, off as u16), listing: lines, sizes, stack,
         syms: syms.into_iter().map(|(k, v)| (k, v as u16)).collect(),
         abis: p.funcs.iter().map(|f| f.name.clone()).zip(abis).collect(),
     })
@@ -227,13 +236,13 @@ impl Image {
     /// A finished FUZIX program, as its file has it.
     pub fn fuzix(code: Vec<u8>) -> Image {
         let org = (code.get(4).copied().unwrap_or(1) as u16) << 8;
-        Image { org, bss: (org + code.len() as u16, 0), code, syms: HashMap::new(), listing: vec![], sizes: vec![], abis: HashMap::new() }
+        Image { org, bss: (org + code.len() as u16, 0), code, syms: HashMap::new(), listing: vec![], sizes: vec![], abis: HashMap::new(), stack: Default::default() }
     }
     /// The same for the bare board: it stops where it jumps to itself, behind main.
     pub fn board(code: Vec<u8>) -> Image {
         let org = crate::project::target("multicomp").unwrap().org;
         let halt = code.windows(2).take(64).position(|w| w == [0x20, 0xfe]).unwrap_or(0) as u16;
-        Image { org, bss: (org + code.len() as u16, 0), code, syms: HashMap::from([("halt.".into(), org + halt)]), listing: vec![], sizes: vec![], abis: HashMap::new() }
+        Image { org, bss: (org + code.len() as u16, 0), code, syms: HashMap::from([("halt.".into(), org + halt)]), listing: vec![], sizes: vec![], abis: HashMap::new(), stack: Default::default() }
     }
     /// Bytes of code, without constants and variables.
     pub fn code_bytes(&self) -> usize {

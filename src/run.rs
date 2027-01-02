@@ -120,8 +120,12 @@ pub fn machine_at(i: &Image, f: Option<&str>, max: u64) -> Result<End, String> {
         }
     };
     cpu.cc = 0x50;
+    let end = i.bss.0 + i.bss.1;
     while cpu.pc != halt && cpu.pc != stop {
         m.step(&mut cpu).map_err(|e| e.to_string())?;
+        if cpu.s < end {
+            return Err(format!("the stack has run into what is below it, pc ${:04x}, s ${:04x}", cpu.pc, cpu.s));
+        }
         if cpu.cycles > max {
             return Err(format!("no end after {max} cycles, pc ${:04x}", cpu.pc));
         }

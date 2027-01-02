@@ -952,7 +952,7 @@ fn main(args: [][]u8) -> u8 {
         return 1
     }
     proc.stops(false)           // control-C ends the program that runs, not this one
-    text.start(1500)
+    text.start(1700)
     pages.start()
     options.load()
     var kur: [build.PATH]u8

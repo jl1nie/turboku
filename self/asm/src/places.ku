@@ -25,7 +25,7 @@ var last_fix: Option<Shared<Fix>>
 
 // ---- values ----
 pub struct Value { base: u8, of: Option<Shared<Place>>, n: u16 }
-let made: [4][]u8 = ["start.", "halt.", "bss.", "end."]
+let made: [7][]u8 = ["start.", "halt.", "bss.", "end.", "need.", "asks.", "limit."]
 fn numeric(s: []u8) -> bool { return s.len != 0 && s.all(|c| c >= '0' && c <= '9') }
 // Names are kept as where they stand in the text of the function.
 fn name_of(p: Shared<Place>) -> []u8 { return source.all[p.name..p.name + p.long] }
@@ -51,7 +51,7 @@ pub fn value(name: []u8, n: u16) -> Value {
         if p.base == HERE && p.of == None { return Value(HERE, Some(p), n) }
         return Value(p.base, p.of, p.at + n)
     }
-    for i in 0..4 { if str.eq(made[i], name) { return Value(MADE + u8(i), None, n) } }
+    for i in 0..7 { if str.eq(made[i], name) { return Value(MADE + u8(i), None, n) } }
     wrong.about(name, "is not known there")
 }
 // ---- names ----
@@ -231,7 +231,7 @@ pub fn finish() {
     for f in fixes.follow(|f| f.next) {
         if f.base == DONE { continue }
         two(f.at)
-        put(if f.base == HERE { number } else if f.base == NUMBER { 228 } else if f.far { f.base - 16 } else { f.base })
+        put(if f.base == HERE { number } else if f.base == NUMBER { 231 } else if f.far { f.base - 16 } else { f.base })
     }
     var i: u16 = 0
     j = jumps

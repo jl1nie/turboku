@@ -3,6 +3,10 @@ use os
 
 // Where n bytes begin that nobody has. 512 bytes stay for the stack at least.
 pub fn more(n: usize) -> usize {
-    if let Ok(p) = unsafe { os.sys(31, n, 0, 0) } { return p }
+    var here: u8 = 0
+    if let Ok(p) = unsafe { os.sys(31, n, 0, 0) } && p + n <= (&here) as usize - os.need() {
+        unsafe { os.floor(p + n) }
+        return p
+    }
     panic("out of memory")
 }

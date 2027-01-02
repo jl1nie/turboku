@@ -42,8 +42,8 @@ fn header() {
     let i = build("var g: [1000]u8\nfn main(a: [][]u8) -> u8 { g[a.len] = 1\n return g[1] }", &Options::default());
     assert_eq!((i.code[6] as usize) << 8 | i.code[7] as usize, i.code.len());
     assert_eq!(i.code[10..12], [3, 0xe8]);
-    // 1 KB is left for the stack.
-    assert_eq!(run("var g: [56000]u8\nfn main() -> u8 { g[55999] = 1\n return g[55998] }", &["t"], "", &[]).0, 0);
+    // 1 KB is left for the stack, and with so little main looks whether the arguments have left enough.
+    assert_eq!(run("var g: [55900]u8\nfn main() -> u8 { g[55899] = 1\n return g[55898] }", &["t"], "", &[]).0, 0);
     let e = ku::compile_for("var g: [56001]u8\nfn main() { g[1] = 1 }", &Options::default(), fuzix()).unwrap_err();
     assert!(e.msg.contains("there is room up to $dc00"), "{e}");
 }

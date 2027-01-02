@@ -299,8 +299,8 @@ pub fn function(src: &str, name: &str) -> Result<Vec<Item>, String> {
     }
     Ok(t)
 }
-/// Names that the linker makes.
-pub const MADE: [&str; 4] = ["start.", "halt.", "bss.", "end."];
+/// Names that the linker makes. The last three are about the stack: see stack.rs.
+pub const MADE: [&str; 7] = ["start.", "halt.", "bss.", "end.", "need.", "asks.", "limit."];
 #[derive(Debug, Clone, Default)]
 pub struct Obj {
     pub code: Vec<u8>,
