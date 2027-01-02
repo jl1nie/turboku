@@ -10,11 +10,12 @@ fn fence(at: usize, n: usize, on: usize) {
 pub fn take(k: usize) -> *u8 {
     let l = arena.left(&pool)
     if k > l || k + GAP > l { say.bad("out of memory") }
-    pool.high -= k + GAP
+    let p = top() - k - GAP
+    to(here(), p)
     room()
-    fence(pool.high, k, 0)
-    fence(pool.high + k, GAP, 1)
-    return pool.high as *u8
+    fence(p, k, 0)
+    fence(p + k, GAP, 1)
+    return p as *u8
 }
 pub fn spare(k: usize) -> *u8 {
     let p = spare_(k)
@@ -23,12 +24,15 @@ pub fn spare(k: usize) -> *u8 {
 }
 // Here nothing lies over anything else: each piece has its own bytes, all of them.
 pub fn over() -> u32 { return 0 }
+fn place(a: &arena.Arena) -> usize { return (a as *arena.Arena) as usize }
 pub fn start(keep: usize, below: usize) {
     start_(keep, below)
     // Who says that something is nested too deep may need the end of it for that.
-    pool.high -= 64
-    tell(0xfe08, (&pool.low) as usize)
-    tell(0xfe0a, (&pool.high) as usize)
+    to(here(), top() - 64)
+    // Where the arena has its two ends: `low` is the first of its fields, and `high` is behind `most`.
+    let at = place(&pool)
+    tell(0xfe08, at)
+    tell(0xfe0a, at + 4)
     tell(0xfe0c, (&n) as usize)
     tell(0xfe06, first)
 }

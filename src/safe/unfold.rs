@@ -30,6 +30,8 @@ enum Key {
     /// A function that is given where a closure is wanted.
     Plain(usize),
     Unknown(Ty),
+    /// What cleans up all elements of an array of this type.
+    Ends(Ty),
     Global(usize),
     /// A text of this length.
     Text(u32),
@@ -392,13 +394,18 @@ impl<'a> Unfold<'a, '_, '_> {
         if let Some(n) = self.c.recs.iter().position(|r| *r == t) {
             return Ty::Rec(n);
         }
-        let (mut all, mut n) = (self.leads_to(&t), 0);
-        while n < all.len() && n < MOST && all[n] != t {
-            for x in self.leads_to(&all[n]) {
+        let (mut all, mut n) = (vec![], 0);
+        let mut next = self.leads_to(&t);
+        while n < MOST {
+            for x in next {
                 if !all.contains(&x) {
                     all.push(x)
                 }
             }
+            if n == all.len() || all[n] == t {
+                break;
+            }
+            next = self.leads_to(&all[n]);
             n += 1
         }
         if n == all.len() {
@@ -1894,6 +1901,7 @@ impl<'a> Unfold<'a, '_, '_> {
         }
     }
     fn take(&mut self, e: &'a TE, names: &'a [(V, usize)]) {
+        self.line = if e.line > 0 { e.line } else { self.line };
         let T::Struct(i, _) = self.f.res(&e.ty) else { unreachable!() };
         let of = self.f.cx.structs[i].fields.len();
         let moves = names.iter().any(|n| self.f.vars[n.0].lent == Lend::No && !self.vty(n.0).copy());
@@ -1934,6 +1942,19 @@ impl<'a> Unfold<'a, '_, '_> {
         })
     }
     fn turns(&mut self, s: &'a TS, exit: &[&'a [TS]]) {
+        if let TS::Each(v, _, over, _, b) = s && self.f.vars[*v].name == ".d" {
+            // The elements of an array that ends: it goes as a whole, as nobody can take them out one by one.
+            let (from, line) = (self.out.len(), self.line);
+            let t = self.ety(over);
+            let x = self.val(over, None, false);
+            let f = self.id(Key::Ends(t.clone()), |u| u.new_fn(Sig { params: vec![t], ret: Ty::Unit, src: vec![] }));
+            self.tmp(Ty::Unit, Exp::Call(f, vec![x]));
+            if matches!(b.first(), Some(TS::Expr(e)) if e.line == 0) {
+                self.out[from..].iter_mut().for_each(|s| s.0 = 0);
+                self.line = line
+            }
+            return;
+        }
         match s {
             TS::While(c, b) => {
                 self.after.push(None);

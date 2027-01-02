@@ -430,7 +430,7 @@ fn each(f: &fn()) { if let N(ref mut n) = g { f()
 fn main() { g = N(1)
  each(&turn)
  if let S(s) = replace(&mut g, S(&mut b)) { s[0] = 1 } }
-! 4 borrow
+! 4 borrow | 6 inside
 enum E { N(u16), S([]mut u8) }
 var g: [2]E
 var b: [4]u8

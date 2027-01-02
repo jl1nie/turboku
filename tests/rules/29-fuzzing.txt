@@ -378,7 +378,7 @@ fn main() { var r: []u8 = "ab"
  x.* = "cd"
  print("{y}") }
 # 26.7 `own` でない構造体も、分けると全部を取り出した事になる
-! 4 borrow
+! 5 borrow
 struct S { f: &mut u8, g: u8 }
 fn main() { var a: u8 = 1
  let s = S(&mut a, 5)
@@ -548,3 +548,22 @@ fn run(f: &fn(Option<H>)) { f(None) }
 fn main() { f(Some(H(W(1), 2)))
  run(|o| { if let Some(x) = o { let H(m, n) = x
   fw(m) } }) }
+# 26.1 見ている元が変わる物を、ループの次の回でまた分けるのは断る
+! 4 borrow
+struct H { h: &u8, n: u8 }
+fn main() { var x: u8 = 1
+ var y: H = H(&x, 1)
+ for i in 0..2 { let H(_, q) = y
+  let z = q
+  x = 3 } }
+# 26.7 所有者の配列は、終わる所で全体を片付ける
+= ok
+own struct F { n: u8 } drop c
+fn c(f: F) { let F(_) = f }
+fn mk() -> [2]F { return mk() }
+fn take(a: [2]F) { }
+fn go(b: bool) { let x = mk()
+ if b { take(x) } }
+fn main() { var n: u8 = 0
+ if n == 1 { go(true) }
+ print("ok") }

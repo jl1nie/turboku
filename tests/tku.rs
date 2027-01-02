@@ -201,7 +201,7 @@ fn runs_what_is_there() {
 }
 #[test]
 fn a_program_reads_keys_and_arguments() {
-    let echo = "use con\nuse os\nfn main(args: [][]u8) -> u8 {\n    for a in args[1..] { print(\"[{a}]\") }\n    var b: [20]u8\n    let Ok(n) = os.sys(7, 0, (&b) as usize, 20) else { return 1 }\n    print(\"{n} bytes\\n\")\n    return 7\n}\n";
+    let echo = "use con\nuse os\nfn main(args: [][]u8) -> u8 {\n    for a in args[1..] { print(\"[{a}]\") }\n    var b: [20]u8\n    let Ok(n) = (unsafe { os.sys(7, 0, (&mut b) as *[20]u8 as usize, 20) }) else { return 1 }\n    print(\"{n} bytes\\n\")\n    return 7\n}\n";
     // Run, Arguments, the words, then run it; it gets a line.
     let e = play_all(&[("echo.ku", echo)], &["echo.ku"], &["\x1br", DOWN, "\r", "one  two\r", RUN, "abc\r", " "]);
     let ran = &e.shots[e.shots.len() - 2];
@@ -602,14 +602,14 @@ fn types_and_indents() {
     let e = play(&[("a.ku", "\u{e9}t\u{e9}\tx")], &["a.ku"], &["b", F2]);
     assert_eq!(e.file("a.ku"), "b\u{e9}t\u{e9}\tx");
 }
-/// The sources of the IDE and of the compiler are as the IDE would have them.
+/// The sources of the IDE and of the compiler are as the IDE would have them. Not those of which it holds only a part at a time.
 #[test]
 fn indents_like_the_sources() {
     for d in ["tku/src", "self/common/src", "self/ku/src", "self/link/src", "lib", "targets/fuzix"] {
         for f in std::fs::read_dir(home().join(d)).unwrap() {
             let f = f.unwrap().path();
             let t = std::fs::read_to_string(&f).unwrap();
-            if f.extension().unwrap() != "ku" || t.len() > 10_800 {
+            if f.extension().unwrap() != "ku" || t.len() > 9_400 {
                 continue;
             }
             let flat: String = t.lines().map(|l| format!("{}\n", l.trim_start())).collect();

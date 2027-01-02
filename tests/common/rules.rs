@@ -15,6 +15,8 @@ pub struct Case {
     /// Where it stands.
     pub place: String,
     pub want: Want,
+    /// What is right too: of two mistakes another compiler may tell the other one first.
+    pub or: Option<Want>,
     /// The first one is the program.
     pub files: Vec<(String, String)>,
 }
@@ -85,11 +87,15 @@ pub fn all() -> Vec<Case> {
                     Some((t, n)) => (t, n),
                     None => (w, 0),
                 };
-                out.push(Case { rule: rule.clone(), place, want: Want::Says(t.replace("\\n", "\n"), n), files: vec![("main".into(), String::new())] })
+                out.push(Case { rule: rule.clone(), place, want: Want::Says(t.replace("\\n", "\n"), n), or: None, files: vec![("main".into(), String::new())] })
             } else if let Some(w) = l.strip_prefix("! ") {
-                let (at, kind) = w.split_once(' ').unwrap_or_else(|| panic!("{place}: a line and a kind"));
-                let (f, n) = at.split_once(':').unwrap_or(("main", at));
-                out.push(Case { rule: rule.clone(), place, want: Want::Wrong(f.into(), n.parse().unwrap(), kind.into()), files: vec![("main".into(), String::new())] })
+                let mut all = w.split(" | ").map(|w| {
+                    let (at, kind) = w.split_once(' ').unwrap_or_else(|| panic!("{place}: a line and a kind"));
+                    let (f, n) = at.split_once(':').unwrap_or(("main", at));
+                    Want::Wrong(f.into(), n.parse().unwrap(), kind.into())
+                });
+                let (want, or) = (all.next().unwrap(), all.next());
+                out.push(Case { rule: rule.clone(), place, want, or, files: vec![("main".into(), String::new())] })
             } else {
                 let c = out.last_mut().unwrap_or_else(|| panic!("{place}: what is this?"));
                 match l.strip_prefix("@ ") {
@@ -117,7 +123,7 @@ pub fn all() -> Vec<Case> {
 /// Whether that is what should come out; if not, what is wrong.
 #[allow(dead_code)]
 pub fn judge(c: &Case, got: &Result<(u8, String), String>) -> Option<String> {
-    let bad = match (&c.want, got) {
+    let bad = |want: &Want| match (want, got) {
         (Want::Says(t, n), Ok((b, said))) => (b, said.trim_end_matches(' ')) != (n, t.trim_end_matches(' ')) && (*b, said.split_inclusive('$').next().unwrap_or("")) != (*n, &**t),
         (Want::Wrong(f, n, kind), Err(e)) => {
             let words = KINDS.iter().find(|k| k.0 == kind).map_or(&[][..], |k| k.1);
@@ -125,5 +131,5 @@ pub fn judge(c: &Case, got: &Result<(u8, String), String>) -> Option<String> {
         }
         _ => true,
     };
-    bad.then(|| format!("{}: {}\n  wanted {:?}\n  got    {:?}", c.place, c.rule, c.want, got))
+    (bad(&c.want) && c.or.as_ref().is_none_or(bad)).then(|| format!("{}: {}\n  wanted {:?}\n  got    {:?}", c.place, c.rule, c.want, got))
 }
