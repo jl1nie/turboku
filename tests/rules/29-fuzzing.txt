@@ -236,3 +236,34 @@ fn f(p: &mut []u8) { var q = p
 fn main() { var t: []u8 = "abc"
  f(&mut t)
  print("{t[0]}") }
+# 26.1 クロージャの中で、関数の入った変数を替えるのも、変更に数える
+! 7 borrow
+fn run(f: &fn()) { f() }
+fn f1(x: u8) -> u8 { return x }
+fn f2(x: u8) -> u8 { return x }
+fn sh(p: fn(u8) -> u8) { print("{p(1)} ") }
+fn main() { var x: fn(u8) -> u8 = f1
+ let w = &x
+ run(|| { x = f2 })
+ sh(w.*) }
+# 26.2 `&` の先の、持ち主のある変種からも、数は写せる
+= 2truew1
+own struct W { n: u8 } drop fw
+fn fw(w: W) { let W(n) = w
+ print("w{n}") }
+enum E { H(W, u8), N }
+fn a(e: &E) -> u8 { if let H(_, n) = e.* { return n }
+ return 0 }
+fn b(e: &E) -> bool { if let H(_, _) = e.* { return true }
+ return false }
+fn main() { let e = H(W(1), 2)
+ print("{a(&e)}{b(&e)}") }
+# 26.15 ポインタには、どの幅の整数も足せる
+= 23
+let t: [4]u8 = [1, 2, 3, 4]
+fn main() { var at = &t[2] as *u8
+ let n: u8 = 1
+ unsafe { print("{(at - n).*}")
+  at -= 1 + n
+  at += n + t[0]
+  print("{at.*}") } }
