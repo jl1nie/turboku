@@ -292,7 +292,7 @@ pub fn deref(e: Shared<fr.Node>) -> Shared<fr.Node> {
     if p.op == fr.ADD || p.op == fr.ELEM { p.a = leads_to(p.a) }
     let t = sy.to(p.ty)
     if p.op == fr.ADDR { return part(p.a, 0, t) }
-    if p.op == fr.ADD && fr.as_two(p).b.op == fr.CONST {
+    if p.op == fr.ADD && fr.as_two(p).b.op == fr.CONST && (mem.WORD == 2 || fr.high(fr.as_two(p).b) == 0 && fr.as_two(p).b.val < 0x8000) {
         let r = fr.one(fr.DEREF, t, p.a)
         r.val = fr.as_two(p).b.val
         return r

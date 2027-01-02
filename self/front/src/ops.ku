@@ -343,10 +343,12 @@ fn later(a: Shared<fr.Node>, end: Shared<fr.Node>, i: Shared<fr.Node>, l: &mut m
     var p = a
     var n = end
     let from = make.once(i, l)
-    if from.op == fr.CONST && from.val == 0 { return make.after(l, pair(p, n)) }
+    if from.op == fr.CONST && whole(from) == 0 { return make.after(l, pair(p, n)) }
     if n.op == fr.CONST && from.op == fr.CONST {
-        if from.val > n.val { spot.bad(why.THIS_PART_RUNS) }
-        n = make.word(n.val - from.val)
+        if whole(from) > whole(n) { spot.bad(why.THIS_PART_RUNS) }
+        let k = whole(n) - whole(from)
+        n = make.word(0)
+        becomes(fr.as_num(n), k)
         p = ahead(p, kinds.again(from))
     } else {
         if !make.simple(n) { n = make.kept(n, l) }
