@@ -313,6 +313,7 @@ pub(crate) struct Clo {
 pub(crate) struct Cx {
     range: crate::codegen::Range,
     pub machine: &'static Machine,
+    as_if: std::cell::Cell<Option<&'static Machine>>,
     pub structs: Vec<StructDef>,
     struct_ids: HashMap<String, usize>,
     pub enums: Vec<EnumDef>,
@@ -924,11 +925,23 @@ impl Cx {
             Ty::Var(_) => "an unknown type".into(),
         }
     }
+    /// What the sizes are of: the machine, or what `places` asks for.
+    fn measure(&self) -> &'static Machine {
+        self.as_if.get().unwrap_or(self.machine)
+    }
+    /// Where the values of a variant would lie one behind the other, as on the 6809. What LANGUAGE.md
+    /// calls the same place in two variants is that, whatever the machine makes of it.
+    pub(crate) fn places(&self, t: &Ty, variant: usize, line: u32) -> Res<Vec<u32>> {
+        self.as_if.set(Some(&crate::machine::PACKED));
+        let r = self.layout(t, Some(variant), line);
+        self.as_if.set(None);
+        Ok(r?.0)
+    }
     pub(crate) fn size(&self, t: &Ty, line: u32) -> Res<u32> {
         Ok(match t {
             Ty::Arr(n, t) => {
                 let s = *n as u64 * self.size(t, line)? as u64;
-                if s > self.machine.most as u64 {
+                if s > self.measure().most as u64 {
                     return err(line, "array is larger than the address space");
                 }
                 s as u32
@@ -938,8 +951,8 @@ impl Cx {
             Ty::Void => 0,
             Ty::U8 | Ty::I8 | Ty::Bool => 1,
             Ty::U16 | Ty::I16 => 2,
-            Ty::Usize | Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_) | Ty::Fn(_) => self.machine.word,
-            Ty::Clo(_) | Ty::Slice(..) => 2 * self.machine.word,
+            Ty::Usize | Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_) | Ty::Fn(_) => self.measure().word,
+            Ty::Clo(_) | Ty::Slice(..) => 2 * self.measure().word,
             Ty::U32 | Ty::I32 => 4,
         })
     }
@@ -947,13 +960,13 @@ impl Cx {
     fn even(&self, t: &Ty) -> u32 {
         let any = |f: &mut dyn Iterator<Item = Ty>| f.map(|t| self.even(&t)).max().unwrap_or(1);
         match t {
-            _ if self.machine.even == 1 => 1,
+            _ if self.measure().even == 1 => 1,
             Ty::U8 | Ty::I8 | Ty::Bool | Ty::Void => 1,
             Ty::Arr(_, t) => self.even(t),
-            Ty::List(n, t) => if *n < 256 { self.even(t) } else { self.machine.even },
+            Ty::List(n, t) => if *n < 256 { self.even(t) } else { self.measure().even },
             Ty::Struct(i, a) => any(&mut self.structs[*i].fields.iter().map(|f| subst(&f.1, a))),
             Ty::Enum(i, a) => any(&mut self.enums[*i].variants.iter().flat_map(|v| &v.1).map(|t| subst(t, a))),
-            _ => self.machine.even,
+            _ => self.measure().even,
         }
     }
     /// Where values lie that follow each other from `start` on, and where they end.
@@ -965,7 +978,7 @@ impl Cx {
             at = at.next_multiple_of(self.even(&t));
             o.push(at);
             at = at.saturating_add(size);
-            if at > self.machine.most {
+            if at > self.measure().most {
                 return err(line, "this type is larger than the address space");
             }
         }
@@ -1035,7 +1048,7 @@ impl Cx {
             let all = self.size(&Ty::Arr(*n, e.clone()), line)?;
             let head = self.size(&self.counter(*n), line)?.next_multiple_of(self.even(e));
             let size = (head as u64 + all as u64).next_multiple_of(self.even(t) as u64);
-            return if size > self.machine.most as u64 { err(line, "this list is larger than the address space") } else { Ok((vec![0, head], size as u32)) };
+            return if size > self.measure().most as u64 { err(line, "this list is larger than the address space") } else { Ok((vec![0, head], size as u32)) };
         }
         let d = self.depth.get();
         if d > 40 {
@@ -1056,7 +1069,7 @@ impl Cx {
                 let f: Vec<Ty> = self.structs[*i].fields.iter().map(|f| f.1.clone()).collect();
                 self.laid(&f, 0, a, line).and_then(|r| if r.1 == 0 { err(line, format!("struct {} is empty", self.structs[*i].name)) } else { Ok(r) })
             }
-            Ty::Enum(..) if let Some(n) = self.niche(t) => Ok((if Some(n) == variant { vec![0] } else { vec![] }, self.machine.word)),
+            Ty::Enum(..) if let Some(n) = self.niche(t) => Ok((if Some(n) == variant { vec![0] } else { vec![] }, self.measure().word)),
             Ty::Enum(i, a) => {
                 let (mut size, mut off) = (1, vec![]);
                 let mut bad = None;
@@ -1771,9 +1784,7 @@ impl<'a> FnCx<'a> {
         }
         let me = c.cx.fn_ids[&f.name];
         crate::safe::trees::body(c, me, &body, "Y");
-        if c.cx.machine.word == 2 {
-            c.plain_words(&mut body)
-        }
+        c.plain_words(&mut body);
         let whole = crate::moves::check(c, &mut body, me)?;
         for v in 0..f.params.len() {
             let t = c.res(&c.vars[v].ty);
@@ -1789,7 +1800,8 @@ impl<'a> FnCx<'a> {
         }
         Ok(body)
     }
-    /// From here on a `usize` is the word that it is, and turning one into the other is nothing.
+    /// From here on all types are known. On the 6809 a `usize` is the word that it is, and turning one
+    /// into the other is nothing.
     fn plain_words(&mut self, body: &mut [TS]) {
         fn ty(t: &Ty) -> Ty {
             match t {
@@ -1829,12 +1841,15 @@ impl<'a> FnCx<'a> {
                 b.into_iter().for_each(|b| block(c, b))
             }
         }
+        fn now(c: &FnCx, t: &Ty) -> Ty {
+            if c.cx.machine.word == 2 { ty(&c.res(t)) } else { c.res(t) }
+        }
         fn all(c: &FnCx, b: &mut [TS]) {
             fn ex(c: &FnCx, e: &mut TE) {
                 if let TEK::Do(b, _) = &mut e.k {
                     all(c, b)
                 }
-                e.ty = ty(&c.res(&e.ty));
+                e.ty = now(c, &e.ty);
                 crate::moves::parts_of(e).into_iter().for_each(|e| ex(c, e))
             }
             for s in b {
@@ -1845,12 +1860,12 @@ impl<'a> FnCx<'a> {
         }
         let mut clos = std::mem::take(&mut self.clos);
         for b in clos.iter_mut().map(|k| &mut k.body[..]).chain([body]) {
-            block(self, b);
+            if self.cx.machine.word == 2 { block(self, b) }
             all(self, b)
         }
         self.clos = clos;
         for v in 0..self.vars.len() {
-            self.vars[v].ty = ty(&self.res(&self.vars[v].ty))
+            self.vars[v].ty = now(self, &self.vars[v].ty)
         }
     }
     /// What `ir` has of it. `reach`: what is known of all calls.
@@ -3087,7 +3102,7 @@ impl<'a> FnCx<'a> {
                     continue;
                 }
                 // Alternatives give the same names to values that lie in the same place.
-                let off = |n: usize| self.cx.layout(&self.res(&e.ty), Some(n), k.line).map(|l| l.0);
+                let off = |n: usize| self.cx.places(&self.res(&e.ty), n, k.line);
                 let (x, y) = (off(first)?, off(t)?);
                 let same = binds.len() == found.len() && found.iter().all(|(v, n)| binds.iter().any(|(w, m)| {
                     let (a, b) = (&self.vars[*v], &self.vars[*w]);
@@ -3396,9 +3411,9 @@ impl<'a> FnCx<'a> {
             EK::Index(a, i) => {
                 let (a, mut i) = (self.expr(a)?, self.expr(i)?);
                 self.need_int(&i)?;
-                // A number may be more than a word there.
+                // A large number is a place there.
                 if self.cx.machine.word == 4
-                    && let (&TEK::Int(v @ 0..), Ty::Var(_)) = (&i.k, self.res(&i.ty))
+                    && let (&TEK::Int(v @ 65536..), Ty::Var(_)) = (&i.k, self.res(&i.ty))
                 {
                     self.unlit(v, &i.ty);
                     self.unify(&i.ty, &Ty::Usize);

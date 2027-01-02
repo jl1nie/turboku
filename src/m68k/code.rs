@@ -1090,8 +1090,12 @@ impl Gen<'_, '_> {
                 self.load(&m, if some.is_some() { Shape::Address } else { Shape::Number(1, false) }, 0);
                 let mut to = vec![];
                 for (keys, binds, b) in arms {
-                    let l = self.label();
-                    for k in keys {
+                    // A way in for each key, as what has a name may lie somewhere else in each.
+                    let same = self.same(&ty, keys, binds, e.line)?;
+                    let body = self.label();
+                    let mut ways: Vec<(String, Vec<(V, usize)>)> = vec![];
+                    for (k, binds) in keys.iter().zip(same) {
+                        let l = self.label();
                         match some {
                             Some(n) => {
                                 self.put("tst", Some(Size::L), vec![D(0)]);
@@ -1102,14 +1106,18 @@ impl Gen<'_, '_> {
                                 self.go("beq", &l)
                             }
                         }
+                        ways.push((l, binds))
                     }
-                    to.push((l, keys[0] as usize, binds, b))
+                    to.push((keys, ways, body, b))
                 }
                 self.block(other)?;
-                for (l, k, binds, b) in to {
-                    self.go("bra", &end);
-                    self.here(&l);
-                    self.parts(&m, &ty, Some(k), binds, e.line)?;
+                for (keys, ways, body, b) in to {
+                    for (k, (l, binds)) in keys.iter().zip(ways) {
+                        self.go("bra", if *k == keys[0] { &end } else { &body });
+                        self.here(&l);
+                        self.parts(&m, &ty, Some(*k as usize), &binds, e.line)?
+                    }
+                    self.here(&body);
                     self.block(b)?
                 }
                 self.here(&end);
@@ -1157,6 +1165,15 @@ impl Gen<'_, '_> {
                 Ok(())
             }
         }
+    }
+    /// Of each of these variants the names and the numbers of their values, which are written for the
+    /// first one: in the others they lie in the same place (`Cx::places`).
+    fn same(&self, ty: &Ty, keys: &[i64], binds: &[(V, usize)], line: u32) -> Res<Vec<Vec<(V, usize)>>> {
+        let first = self.f.cx.places(ty, keys[0] as usize, line)?;
+        keys.iter().map(|k| {
+            let at = self.f.cx.places(ty, *k as usize, line)?;
+            Ok(binds.iter().map(|(v, n)| (*v, if *k == keys[0] { *n } else { at.iter().position(|x| *x == first[*n]).unwrap() })).collect())
+        }).collect()
     }
     /// The names of a pattern get what is there, or the address of it.
     fn parts(&mut self, m: &Mem, ty: &Ty, variant: Option<usize>, binds: &[(V, usize)], line: u32) -> Res<()> {

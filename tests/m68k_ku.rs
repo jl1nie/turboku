@@ -35,6 +35,35 @@ fn what_the_spec_says() {
     let bad: Vec<String> = m68k::each(&all, |c| rules::judge(c, &m68k::says(&c.files, &["x"]))).into_iter().flatten().collect();
     assert!(bad.is_empty(), "{} of {}\n{}", bad.len(), all.len(), bad.join("\n"))
 }
+/// The eight rules say the same of a program, whatever the processor.
+#[test]
+fn the_same_judgement() {
+    // For both the files of FUZIX, with a name for what prints a `usize` of 4 bytes.
+    let files: Vec<(&str, &str)> = project::target("fuzix").unwrap().files.iter().map(|(n, t)| (*n, if *n == "con" { &*format!("{t}pub fn putsize(n: usize) {{ putn(u16(n)) }}\n").leak() } else { t })).collect();
+    let target: &'static [(&str, &str)] = files.leak();
+    let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut all: Vec<(String, Vec<(String, String)>, Vec<std::path::PathBuf>)> = rules::all().into_iter().map(|c| (c.place, c.files, vec![])).collect();
+    // The compiler written in ku.
+    for d in std::fs::read_dir(home.join("self")).unwrap() {
+        let d = d.unwrap().path();
+        let Ok(src) = std::fs::read_to_string(d.join("src/main.ku")) else { continue };
+        let set = ku::project::settings(&std::fs::read_to_string(d.join("ku.toml")).unwrap()).unwrap();
+        let deps = set.deps.iter().map(|x| d.join(&x.1).join("src"));
+        all.push((set.name, vec![("main".into(), src)], [d.join("src")].into_iter().chain(deps).collect()))
+    }
+    let bad: Vec<String> = m68k::each(&all, |(name, files, dirs)| {
+        let dir = m68k::folder(files);
+        let places = Places { dirs: dir.iter().chain(dirs).cloned().collect(), target, ..Default::default() };
+        let said = modules::load("main.ku", &files[0].1, &places).ok().map(|m| [&ku::machine::M6809, &ku::machine::M68K].map(|k| ku::judged_for(&m, k).to_string().split("; convert one, like").next().unwrap().to_string()));
+        if let Some(d) = dir { std::fs::remove_dir_all(d).unwrap() }
+        let [a, b] = said?;
+        // A number or a size that is too large there only.
+        let size = ["does not fit", "larger than the address space", "is outside the slice"].iter().any(|w| a.contains(w));
+        (a != b && !size).then(|| format!("{name}\n  6809 {}\n  m68k {}", a, b))
+    }).into_iter().flatten().collect();
+    println!("{} programs", all.len());
+    assert!(bad.is_empty(), "{} of {}\n{}", bad.len(), all.len(), bad.join("\n"))
+}
 #[test]
 fn the_examples() {
     if !ready() { return }

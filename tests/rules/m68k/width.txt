@@ -158,3 +158,19 @@ fn main() {
 = 2147483648
 fn f(a: usize) -> usize { return a * 2 }
 fn main() { print("{f(0x40000000)}") }
+# 6 `|` の両側の名前が同じ場所かどうかは、詰めて並べた時の場所で決まり、機種で変わらない
+= 7 9 300 8 70000
+enum E { A(u8, u16), B(u8, u8, u8), C(u16, u8, u32), D(u8, u8, u8, u32), F }
+fn one(e: E) -> u16 { match e { A(x, _) | B(x, _, _) => return u16(x)
+ _ => return 0 } }
+fn two(e: &mut E) { match e.* { C(_, _, ref mut n) | D(_, _, _, ref mut n) => n.* += 1
+ _ => { } } }
+fn three(e: E) -> u32 { match e { C(_, _, n) | D(_, _, _, n) => return n
+ _ => return 300 } }
+fn main() {
+    var c = C(1, 2, 7)
+    var d = D(1, 2, 3, 69999)
+    two(&mut c)
+    two(&mut d)
+    print("{one(A(7, 1))} {one(B(9, 1, 1))} {three(F)} {three(c)} {three(d)}")
+}

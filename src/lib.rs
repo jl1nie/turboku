@@ -103,7 +103,11 @@ pub fn trees(mods: &[modules::Module]) -> (Res<ir::Program>, String) {
 }
 /// What the eight rules say of a program (src/safe/asked.rs).
 pub fn judged(mods: &[modules::Module]) -> safe::asked::Judged {
-    safe::asked::judged(|| check(mods))
+    judged_for(mods, &machine::M6809)
+}
+/// They say the same for every processor, but for what is wrong with a size.
+pub fn judged_for(mods: &[modules::Module], machine: &'static machine::Machine) -> safe::asked::Judged {
+    safe::asked::judged(|| check_for(mods, codegen::Range::Open, machine))
 }
 pub fn check_with(mods: &[modules::Module], range: codegen::Range) -> Res<ir::Program> {
     Ok(check_for(mods, range, &machine::M6809)?.0)

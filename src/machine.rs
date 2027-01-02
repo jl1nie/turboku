@@ -14,6 +14,8 @@ pub struct Machine {
 }
 pub static M6809: Machine = Machine { name: "6809", word: 2, even: 1, most: 0xffff };
 pub static M68K: Machine = Machine { name: "m68k", word: 4, even: 2, most: 0x7fff_ffff };
+/// Sizes of the 6809, of types of any size.
+pub static PACKED: Machine = Machine { most: 0x7fff_ffff, ..M6809 };
 
 impl Default for &'static Machine {
     fn default() -> Self {

@@ -1806,7 +1806,7 @@ impl<'a> Unfold<'a, '_, '_> {
         }
         let T::Enum(id, _) = &t else { unreachable!("the variants of {t:?}") };
         // Where each variant has each of its values: a way of more than one has its names by that.
-        let at: Vec<Vec<u32>> = (0..self.f.cx.enums[*id].variants.len()).map(|j| self.f.cx.layout(&t, Some(j), e.line).map_or(vec![], |l| l.0)).collect();
+        let at: Vec<Vec<u32>> = (0..self.f.cx.enums[*id].variants.len()).map(|j| self.f.cx.places(&t, j, e.line).unwrap_or_default()).collect();
         // Who takes what one variant holds has all of it: then there is nothing in the others, and that is the end of them
         // too. In a variable of the source that is said where it ends on each way, in a `match` of its own for that.
         let takes = arms.iter().flat_map(|a| &a.1).any(|n| self.f.vars[n.0].lent == Lend::No && self.vty(n.0).owns());

@@ -239,7 +239,7 @@ fn idle(all: &mut [Top], said: &[Vec<String>]) {
 /// Whether the program has marks: what an arena does for them costs room and time.
 pub(crate) const MARKS: &str = "arena.MARKS";
 /// What `print` and `format` call: see `sema::shown`.
-const WRITES: [&str; 11] = ["con.write", "con.putc", "con.putn", "fmt.add", "fmt.digits", "fmt.end", "fmt.fill", "fmt.long", "fmt.one", "fmt.yes", "str.from"];
+const WRITES: [&str; 12] = ["con.write", "con.putc", "con.putn", "con.putsize", "fmt.add", "fmt.digits", "fmt.end", "fmt.fill", "fmt.long", "fmt.one", "fmt.yes", "str.from"];
 struct Names2<'a> {
     me: &'a str,
     own: &'a Names,

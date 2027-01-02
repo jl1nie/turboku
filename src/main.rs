@@ -88,8 +88,9 @@ fn main() {
         }
         ["judge", f] => {
             let src = std::fs::read_to_string(f).unwrap_or_else(|e| fail(&format!("{f}: {e}")));
-            let places = modules::Places { dirs: vec![modules::folder(f)], target: target.unwrap_or(&project::TARGETS[0]).files, ..Default::default() };
-            match modules::load(f, &src, &places).map(|m| ku::judged(&m)) {
+            let t = target.unwrap_or(&project::TARGETS[0]);
+            let places = modules::Places { dirs: vec![modules::folder(f)], target: t.files, ..Default::default() };
+            match modules::load(f, &src, &places).map(|m| ku::judged_for(&m, t.machine())) {
                 Ok(j) => {
                     print!("{j}");
                     if core {
