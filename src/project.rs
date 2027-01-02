@@ -168,16 +168,21 @@ fn text(p: &Path) -> R<String> {
 }
 impl Project {
     /// The project that `dir` is in: the nearest folder upwards with a settings file.
-    pub fn find(dir: &Path) -> R<Project> {
+    pub fn find(dir: &Path, other: Option<&'static Target>) -> R<Project> {
         let full = fs::canonicalize(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         match full.ancestors().find(|d| d.join(FILE).is_file()) {
-            Some(d) => Project::open(d),
+            Some(d) => Project::open_for(d, other),
             None => Err(format!("there is no {FILE} here; 'ku new NAME' makes a project")),
         }
     }
     pub fn open(dir: &Path) -> R<Project> {
+        Project::open_for(dir, None)
+    }
+    /// For another target than the one that the project says: its files have the same names, so a
+    /// program that wants no more than these can be for either.
+    pub fn open_for(dir: &Path, other: Option<&'static Target>) -> R<Project> {
         let set = settings(&text(&dir.join(FILE))?).map_err(|e| format!("{}: {e}", dir.join(FILE).display()))?;
-        let target = target(&set.target)?;
+        let target = match other { Some(t) => t, None => target(&set.target)? };
         let mut dirs = vec![];
         add(dir, &set, &mut dirs, &mut vec![])?;
         Ok(Project { dir: dir.into(), set, target, places: Places { dirs, target: target.files, root: dir.into(), asm: target.asm() } })
