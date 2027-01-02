@@ -1,0 +1,10 @@
+[package]
+name = "ku-fuzz"
+version = "0.1.0"
+edition = "2024"
+[dependencies]
+ku = { path = "../../.." }
+rs6809 = { git = "https://github.com/jl1nie/rs6809", rev = "74b1c25b8801e1f64dc2ce7b9bbe6fa8d69d376f" }
+[profile.release]
+opt-level = 3
+[workspace]

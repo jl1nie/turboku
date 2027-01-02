@@ -1,0 +1,103 @@
+# ファジングが見つけた違い、その2(eight-rules の 98b67181 と、verify/core の 4c87fa7d)
+# その1の A2、A5、B1 は、手元で直ったと聞いたので省く。「## 」は説明。
+
+## A. Rust版が通すが、規則が断る(Leanが合っている)
+
+## A6 規則5: 配列やリストを2段の添字でたどった先への参照 `&x[0][1]` が、自分の変数の中を見ていると数えられていない。
+## 関数の外へ、無くなった変数への参照が出る。Leanの機械では壊れる。
+## 実物では、場所がまだ上書きされていないので、たまたま正しい7が出る
+### A6a no 5
+fn test() -> &mut u8 from static {
+ var x: [..3][..3]u8
+ var i: [..3]u8
+ let _ = i.push(7)
+ let _ = x.push(i)
+ return &mut x[0][0]
+}
+fn main() { let r = test()
+ print("{r.*}") }
+### A6b no 5
+fn id(a: &u8) -> &u8 { return a }
+fn test(k: &mut Option<&u8>) {
+ var b: [2][..3]u8
+ let _ = b[0].push(7)
+ var x: []mut [..3]u8 = &mut b[..]
+ k.* = Some(id(&x[0][0]))
+}
+fn main() { var k: Option<&u8> = None
+ test(&mut k)
+ if let Some(r) = k { print("{r.*}") } }
+## A7 規則1: 所有者の欄のスライスの一部を貸したまま返すと、その所有者の片付けが、貸した先をもう一度使う。A1と同じ所に見える。
+## 動かすと、r[0] は1のはずが9になる
+### A7 no 1
+own struct O { f: []mut u8 } drop c
+fn c(o: O) { o.f[0] = 9
+ let O(_) = o }
+fn test(x: O) -> []mut u8 from x { return &mut x.f[..1] }
+fn main() { var b: [2]u8
+ b[0] = 1
+ let r = test(O(&mut b))
+ print("{r[0]}") }
+## A3の続き 規則3: 欄の中のリストは、ノードだけでなく、グローバルの構造体の欄でも抜ける。グローバルのリストそのものなら断る(A3c)。
+## この形で壊れる例はまだ無い(後の変更は規則1が断る)
+### A3b no 3
+struct S { f: [..3][]u8 }
+var g: S
+fn main() { let _ = g.f.push("a")
+ var y: &mut []u8 = &mut g.f[0]
+ y.* = "b" }
+### A3c no 3
+var g: [..3][]u8
+fn main() { let _ = g.push("a")
+ var y: &mut []u8 = &mut g[0]
+ y.* = "b" }
+
+## B. Rust版が断るが、規則は通す(断りすぎ)
+
+## B4 `&mut x[0][0][..]`。読むだけと間違える。x は [..3][]mut []mut u8
+### B4 takes
+fn test(x: [..3][]mut []mut u8) { var y: []mut u8 = &mut x[0][0][..]
+ y[0] = 1 }
+fn main() { }
+## B5 クロージャの中のクロージャから、外の引数を通して書く。文字列をしまうだけでも断る
+### B5 takes
+fn run(f: &fn()) { f() }
+fn test(x: []mut []u8) { run(|| { run(|| { x[0] = "ii" }) }) }
+fn main() { }
+
+## D. コンパイラが落ちる(規則とは別。2757de0 にもある)
+
+## D1 `src/inline.rs` 210行の unreachable。引数の参照を Option に入れ、その関数が埋め込まれる時。--no-inline なら通る
+### D1 takes
+fn test(x: u8) { var y: Option<&u8> = { Some(&x) } }
+fn main() { var b: u8 = 1
+ test(b) }
+
+## E. 決めるとよい小さい所
+
+## E1 見ている元が変わった後の own struct を `let O(_, g) = o` と分解する。Leanは断り、Rust版は通す(中の見方を使わないので壊れない)。
+## own でない構造体なら、Leanも分解を通し、数だけは使える。仕様の文からは、どちらとも決まらない
+### E1 takes
+own struct O { f: &[]u8, g: u8 } drop c
+fn c(o: O) { let O(_, _) = o }
+fn main() { var e: []u8 = "abc"
+ var o = O(&e, 5)
+ e = "z"
+ let O(_, g) = o
+ print("{g}") }
+## 同じ訳で、中の先を見ている人がいる時の分解も分かれる。Leanは、全部を取り出す事(先まで変える事)と数える。own でない構造体でも同じ
+## (決まり: 分解の決まりは own struct だけで、own でない物は今のLeanのまま。だから断るのが正しい)
+### E1b no 1
+struct S { f: &mut u8, g: u8 }
+fn main() { var a: u8 = 1
+ let s = S(&mut a, 5)
+ let k = &s.f.*
+ let S(_, g) = s
+ print("{k.*} {g}") }
+## E2 `for v in xs` で、要素が構造体、配列、enum の時、Rust版は「the elements are not copied」と断る。仕様の18章は、断るのは
+## 所有型と `[]mut` を持つ要素だけと書いてある。前からある違い
+### E2 takes
+struct S { f: u8, g: u8 }
+fn main() { var x: [3]S
+ x[0] = S(1, 2)
+ for y in x[..1] { print("{y.f}") } }

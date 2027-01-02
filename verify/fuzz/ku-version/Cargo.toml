@@ -1,0 +1,9 @@
+[package]
+name = "ku-fuzz-stages"
+version = "0.1.0"
+edition = "2024"
+[dependencies]
+ku = { path = "../../.." }
+[profile.release]
+opt-level = 3
+[workspace]
