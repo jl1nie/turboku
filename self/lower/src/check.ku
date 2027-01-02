@@ -229,7 +229,7 @@ fn again() {
 }
 // Turns of a loop, or calls of a closure while it is lent; `zero` when there may be none.
 fn turns(zero: bool, closure: bool) {
-    let nodes = mem.mark()
+    let nodes = room.there()
     let before = point
     let start = saved()
     let ends = saved()
@@ -334,7 +334,7 @@ fn variable(k: u8, v: u16) {
 }
 // The arms of an IF or a MATCH, each from what holds before it.
 fn arms(k: u8) {
-    let nodes = mem.mark()
+    let nodes = room.there()
     let start = saved()
     // Of a condition that takes something: what holds when it fails.
     let other = failed
@@ -457,7 +457,7 @@ fn list() {
 }
 // What is behind && or ||.
 fn maybe() {
-    let nodes = mem.mark()
+    let nodes = room.there()
     let there = lives
     let before = saved()
     list()

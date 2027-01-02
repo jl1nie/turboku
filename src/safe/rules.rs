@@ -244,7 +244,7 @@ impl Judge<'_, '_> {
     fn stat(&self, t: &Ty) -> Pi {
         Pi { ty: t.clone(), rs: self.of_place(t, vec![Root { at: At::Stat, deep: true }]), w: true, x: None, way: vec![], ls: vec![], free: true, shut: false }
     }
-    fn place(&self, s: &Ctx, p: &Place) -> Pi {
+    fn place(&self, s: &mut Ctx, p: &Place) -> Pi {
         let first = p.way.first().map_or(&p.ty, |w| &w.1);
         let first = if let At0::Var(v) = p.root { self.refs.get(&v).unwrap_or(first) } else { first };
         let mut i = match p.root {
@@ -266,7 +266,9 @@ impl Judge<'_, '_> {
             let to = p.way.get(n + 1).map_or(&p.ty, |w| &w.1);
             match (step, of) {
                 (Step::To, Ty::Ptr(_) | Ty::Ref(_)) => {
+                    // Where it leads is read.
                     self.conts(s, &i.rs);
+                    self.touch(s, i.x, &i.way, false, true);
                     i = self.stat(to)
                 }
                 (Step::To, Ty::Lent(_, m) | Ty::Slice(_, m)) => {
@@ -289,7 +291,10 @@ impl Judge<'_, '_> {
                         i.shut |= !loose(self.f.cx, of)
                     }
                     i.rs = self.of_place(to, i.rs);
-                    i.way.push(*step)
+                    // How many there are goes with all of them.
+                    if !matches!((step, of), (Step::Part(..), Ty::List(..))) {
+                        i.way.push(*step)
+                    }
                 }
             }
             cut = *step == Step::To && matches!(of, Ty::Slice(..) | Ty::Ptr(_));
@@ -350,7 +355,7 @@ impl Judge<'_, '_> {
         l
     }
     /// `&place`, `&mut place`, `place[..]`, and a name with `ref`. `t`: what comes out.
-    fn lend(&self, s: &Ctx, p: &Place, t: &Ty, change: bool) -> (Pi, Has) {
+    fn lend(&self, s: &mut Ctx, p: &Place, t: &Ty, change: bool) -> (Pi, Has) {
         let mut i = self.place(s, p);
         if let (Ty::Slice(..), Ty::List(_, e)) = (t, &p.ty) {
             i.shut |= !numbers(self.f.cx, e)
@@ -660,21 +665,21 @@ impl Judge<'_, '_> {
             }
             Do::Open(p, names, _) => {
                 // All of them at once: they are of different parts.
-                let was = s.clone();
-                let whole = self.place(&was, p);
+                let whole = self.place(s, p);
+                let mut was = s.clone();
                 self.touch(s, whole.x, &whole.way, false, true);
                 let mut all = vec![];
                 for (v, part) in names {
                     all.push((*v, match part {
                         Part::Take(q) => {
-                            let i = self.place(&was, q);
+                            let i = self.place(&mut was, q);
                             if self.f.cx.moves(&q.ty) && let Some(x) = i.x.filter(|_| i.own()) {
                                 self.given(s, x)
                             }
                             self.value_of(&was, &i, &q.ty)
                         }
                         Part::Lend(q, change) => {
-                            let (i, h) = self.lend(&was, q, self.ty(*v), *change);
+                            let (i, h) = self.lend(&mut was, q, self.ty(*v), *change);
                             self.touch(s, i.x, &i.way, *change, true);
                             h
                         }

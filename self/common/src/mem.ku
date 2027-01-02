@@ -11,7 +11,7 @@ var first: usize                  // where it begins
 pub var least: usize
 // Bytes that grow behind what stays: the code of the function at hand.
 pub var n: usize
-fn code() -> *u8 { return pool.low as *u8 }
+fn code() -> *u8 { return here() as *u8 }
 pub fn made() -> []mut u8 { return unsafe { &mut code()[0..n] } }
 pub fn add(x: u8) {
     unsafe { code()[n] = x }
@@ -34,7 +34,7 @@ pub fn room() { fits(0) }
 fn fits(k: usize) {
     var here: [1]u8
     if ((&here[0]) as usize) < stack { say.bad("something is nested too deep") }
-    let free = pool.high - pool.low
+    let free = arena.left(&pool)
     if k > free { less(0) }
     let r = free - k - n
     // Only when there is less than ever before is there anything to look at. Less than nothing is
@@ -48,28 +48,32 @@ fn less(r: usize) {
 }
 pub fn keep(k: usize) -> *u8 {
     fits(k)
-    let p = pool.low as *u8
-    pool.low += k
+    let p = lower(k)
     if n != 0 {
         for i in (0..n).rev() { unsafe { p[i + k] = p[i] } }
     }
     return p
 }
+// k bytes at the lower end.
+fn lower(k: usize) -> *u8 {
+    let p = here() as *u8
+    to(here() + k, top())
+    return p
+}
 // The same as a slice.
 pub fn bytes(k: usize) -> []mut u8 from static { return unsafe { &mut keep(k)[0..k] } }
 // What was kept since `here` was that, and the same as numbers.
-pub fn since(from: usize) -> []u8 from static { return unsafe { (from as *u8)[0..pool.low - from] } }
-pub fn words(from: usize) -> []mut u16 from static { return unsafe { &mut (from as *u16)[0..(pool.low - from) >> 1] } }
+pub fn since(from: usize) -> []u8 from static { return unsafe { (from as *u8)[0..here() - from] } }
+pub fn words(from: usize) -> []mut u16 from static { return unsafe { &mut (from as *u16)[0..(here() - from) >> 1] } }
 // A word for a row that grows behind what stays, while nothing else does. This is done very often.
 pub fn next() -> *u8 {
-    let p = pool.low as *u8
-    pool.low += 2
+    let p = lower(2)
     if arena.left(&pool) < 64 { room() }
     return p
 }
 // Gives the last of what was kept back.
 pub fn give(k: usize) {
-    pool.low -= k
+    to(here() - k, top())
     down(k)
 }
 // The code at hand was k bytes higher.
@@ -77,46 +81,49 @@ fn down(k: usize) {
     let p = code()
     for i in 0..n { unsafe { p[i] = p[i + k] } }
 }
-pub fn take(k: usize) -> *u8 {
-    fits(k)
-    pool.high -= k
-    return pool.high as *u8
-}
 // What is taken next has its last four bytes where the first ones of the last were: these.
 pub fn over() -> u32 {
-    let p = pool.high as *u32
-    pool.high += 4
-    return unsafe { p.* }
+    let x = unsafe { (top() as *u32).* }
+    to(here(), top() + 4)
+    return x
 }
 // The two ends, for `at`, and what is between them.
-pub fn here() -> usize { return pool.low }
-pub fn top() -> usize { return pool.high }
+pub fn here() -> usize { return arena.low(&pool) }
+pub fn top() -> usize { return arena.high(&pool) }
 pub fn free() -> usize { return arena.left(&pool) }
 pub fn at(k: usize) -> *u8 { return k as *u8 }
 pub fn begin() -> usize { return first }
 
 // ---- giving back ----
 // All that is taken from here on, until the mark goes, unless it is let stay.
-pub fn mark() -> arena.Mark { return unsafe { arena.mark(&mut pool) } }
+pub own struct Mark { high: usize } drop back from unsafe take
+pub fn mark() -> Mark { return Mark(top()) }
+pub fn back(m: Mark) {
+    let Mark(h) = m
+    to(here(), h)
+}
+pub fn stay(m: Mark) { let Mark(_) = m }
+// What is in use ends here from now on, on both sides.
+fn to(low: usize, high: usize) { unsafe { arena.anew(&mut pool, low, high) } }
 // The code at hand comes down with it.
-pub own struct Kept { of: arena.Kept } drop forget from unsafe keep
-pub fn kept() -> Kept { return unsafe { Kept(arena.kept(&mut pool)) } }
+pub own struct Kept { low: usize } drop forget from unsafe keep
+pub fn kept() -> Kept { return Kept(here()) }
 pub fn forget(k: Kept) {
-    let Kept(a) = k
-    let was = pool.low
-    arena.forget(a)
-    down(was - pool.low)
+    let Kept(l) = k
+    let was = here()
+    to(l, top())
+    down(was - l)
 }
 // Where the memory for one function begins, on both sides. A mistake leads back into main without
 // anything being dropped, so this is not up to a value.
 var base: usize
 var floor: usize
-pub fn settle() { base = pool.high }
-pub fn clear() { pool.high = base }
-pub fn settle_kept() { floor = pool.low }
-pub fn clear_kept() { pool.low = floor }
+pub fn settle() { base = top() }
+pub fn clear() { to(here(), base) }
+pub fn settle_kept() { floor = here() }
+pub fn clear_kept() { to(floor, top()) }
 // How much was taken since then.
-pub fn taken() -> usize { return base - pool.high }
+pub fn taken() -> usize { return base - top() }
 
 // Bytes and numbers there, of which nothing is set.
 pub fn some(k: usize) -> []mut u8 from static { return unsafe { &mut take(k)[0..k] } }
@@ -125,17 +132,17 @@ pub fn numbers(k: usize) -> []mut u16 from static { return unsafe { &mut (take(k
 pub fn spare(k: usize) -> *u8 {
     let m = mark()
     take(k)
-    arena.back(m)
-    return (pool.low + n) as *u8
+    back(m)
+    return (here() + n) as *u8
 }
 // Takes all from behind the variables of the stage, but for a stack of `keep` bytes. A function
 // that asks for `deep` needs `below` of these at most until the next one does.
 pub fn start(keep: usize, below: usize) {
     let got = os.memory(keep)
     if got.len == 0 { say.bad("out of memory") }
-    unsafe { pool = arena.new(got) }
-    first = pool.low
-    stack = pool.high + below
+    unsafe { arena.give(&mut pool, got) }
+    first = here()
+    stack = top() + below
     under = below
     least = got.len
     all = got.len
@@ -152,6 +159,13 @@ pub fn anew(k: usize) {
     stack -= k
     if least > all { least = all }
     n = 0
-    pool.low = first
-    pool.high = first + all
+    to(first, first + all)
+}
+
+pub fn take(k: usize) -> *u8 {
+    fits(k)
+    let p = top() - k
+    let low = here()
+    unsafe { arena.anew(&mut pool, low, p) }
+    return p as *u8
 }

@@ -1547,7 +1547,6 @@ fn began(v: Shared<event.Var>) {
 // What is behind a function with owners is of no interest, but for the types of large parameters.
 pub fn rest() {
     let k = event.count
-    let row = mem.kept()
     loop {
         if load.byte() == 0 { break }
         load.byte()

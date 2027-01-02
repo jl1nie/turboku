@@ -4,35 +4,26 @@ use names
 use lex
 
 let keywords: [3][]u8 = ["let", "if", "while"]
-var heads: [16]Option<*names.Name>
-var room: [400]u8
+var heads: [16]Option<Shared<names.Name>>
 
 fn show(s: []u8) { for c in s { con.putc(c) } }
 
 fn main() {
-    var table = unsafe { names.new(&mut heads, arena.new(&mut room)) }
-    for k in keywords {
-        match unsafe { names.put(&mut table, k) } {
-            Some(p) => unsafe { p.value = 1000 }
-            None => panic("no room for the keywords")
-        }
-    }
-    var order: [..8]*names.Name
+    arena.start(&mut names.all, 400)
+    var table = names.new(&mut heads)
+    for k in keywords { names.put(&mut table, k).value = 1000 }
+    var order: [..8]Shared<names.Name>
     for t in lex.new("let sum = a + b let b = sum + 10") {
         if t.kind != lex.Kind.Word { continue }
-        match unsafe { names.put(&mut table, t.text) } {
-            Some(p) => {
-                if unsafe { p.value == 0 } { assert(order.push(p)) }
-                unsafe { p.value += 1 }
-            }
-            None => panic("no room for a name")
-        }
+        let n = names.put(&mut table, t.text)
+        if n.value == 0 { assert(order.push(n)) }
+        n.value += 1
     }
     // Keywords started at 1000, so what is below was new.
     for p in order {
-        unsafe { show(p.text) }
+        show(p.text)
         con.putc(' ')
-        unsafe { con.putn(p.value) }
+        con.putn(p.value)
         con.putc('\n')
     }
 }

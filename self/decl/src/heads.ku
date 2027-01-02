@@ -261,7 +261,6 @@ fn types_of(s: Shared<sy.Sym>) {
             if s.ty == sy.VOID {
                 if s.flags & sy.INIT == 0 { sy.wrong(why.NEEDS_A_TYPE, s) }
                 // The type is that of the value.
-                let nodes = mem.mark()
                 let was = lex.here()
                 let first = lex.name
                 if let Some(x) = decl.made() && x.val == 0 { s.ty = x.ty }
@@ -283,7 +282,6 @@ fn types_of(s: Shared<sy.Sym>) {
             var t = sy.VOID
             if lex.eat(':') { t = decl.ty() }
             lex.want('=')
-            let nodes = mem.mark()
             let n = make.exact(t)
             lex.over()
             if t == sy.VOID && n.ty != fr.LIT { t = n.ty }

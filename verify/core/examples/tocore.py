@@ -214,6 +214,7 @@ class Fn:
             if x[0] in ('Init', 'Set') and name(K(x[1][0])) == 'Local' and name(K(x[1][1])) == 'Addr':
                 s.ptr[int(args(K(x[1][0]))[0])] = int(args(K(x[1][1]))[1] == 'true')
             if x[0] in ('Set', 'Update') or x[0] == 'Addr' and x[1][1] == 'true': s.through(x[1][0])
+            if x[0] == 'TE' and name(x[1]['k']) == 'Slice' and name(x[1]['ty']) == 'Slice' and args(x[1]['ty'])[1] == 'true': s.through(args(x[1]['k'])[0])
             if x[0] == 'Each': s.ptr.setdefault(int(x[1][0]), 0)
             s.look(x[1])
     def through(s, e):

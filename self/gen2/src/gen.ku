@@ -2,7 +2,6 @@
 // registers already is used again.
 use fun
 use mem
-use arena
 use say
 use tree
 use piece
@@ -399,7 +398,7 @@ fn cost_since(i: Shared<ins.Ins>) -> u16 {
 }
 // Runs `n` ways to do something and keeps the cheapest that works.
 fn best(site: u8, n: u8, o: u8, a: Shared<tree.Ex>, b: Shared<tree.Ex>) -> bool {
-    let snaps = mem.kept()
+    let snaps = known.kept()
     let nodes = mem.mark()
     let s = hold()
     let e = known.room()
@@ -420,7 +419,7 @@ fn best(site: u8, n: u8, o: u8, a: Shared<tree.Ex>, b: Shared<tree.Ex>) -> bool 
                 cost = c
                 first = s.last.next
                 snap(e)
-                arena.stay(m)
+                mem.stay(m)
             }
         }
         back(s)
@@ -430,14 +429,14 @@ fn best(site: u8, n: u8, o: u8, a: Shared<tree.Ex>, b: Shared<tree.Ex>) -> bool 
         back(e)
         s.last.next = first
     }
-    mem.forget(snaps)
+    known.forget(snaps)
     if wins == 0 { return !live }
     if wins == 1 {
-        arena.stay(nodes)
+        mem.stay(nodes)
         return true
     }
     // Once more, without what the others left in the memory.
-    arena.back(nodes)
+    mem.back(nodes)
     depth += 1
     let r = try_(site, which, o, a, b)
     depth -= 1
@@ -698,7 +697,7 @@ fn clra() {
 }
 // To X, if that leaves the index in D alone; otherwise all is as it was.
 fn only_x(e: Shared<tree.Ex>) -> bool {
-    let snaps = mem.kept()
+    let snaps = known.kept()
     let s = hold()
     to_x(e)
     if !wrote(s.last, ins.D) { return true }
@@ -2240,7 +2239,7 @@ fn turns(s: &tree.Loop, over: Option<Shared<ins.Ins>>, first: bool) {
     mem.deep()
     // Starts from what holds before it; when a turn does not keep that, again with less.
     // Each turn reads the memory again: an interrupt may be what the loop waits for.
-    let snaps = mem.kept()
+    let snaps = known.kept()
     let at = hold()
     forget(None, 0, 0, 0, true, 0)
     var t = Turns(first, over, hold(), false, None, None, 0, 0)
@@ -2259,7 +2258,7 @@ fn turns(s: &tree.Loop, over: Option<Shared<ins.Ins>>, first: bool) {
         }
         let nodes = mem.mark()
         if turn(s, &mut t, u16(mem.top())) {
-            arena.stay(nodes)
+            mem.stay(nodes)
             return
         }
         t.pass += 1
@@ -2337,7 +2336,7 @@ fn turn(s: &tree.Loop, t: &mut Turns, from: u16) -> bool {
 }
 // What was taken for granted must hold on every way in. If not, `f` is what does.
 fn agrees(start: Shared<known.Snap>, top: Shared<ins.Ins>) -> bool {
-    let snaps = mem.kept()
+    let snaps = known.kept()
     let end = hold()
     f = start.f
     let n = total()

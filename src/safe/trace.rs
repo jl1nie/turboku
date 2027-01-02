@@ -175,6 +175,8 @@ struct Tracer<'a, 'b> {
     tests: Vec<(usize, Vec<usize>)>,
     group: usize,
     groups: usize,
+    /// What is read only says how far a loop goes that has begun.
+    counts: bool,
     point: usize,
 }
 /// The events of a function and of the closures in it. What a closure changes is only known with those of its own.
@@ -204,7 +206,7 @@ pub(crate) fn all(f: &FnCx, body: &[TS]) -> Vec<Trace> {
 /// The events of a function or of a closure in it.
 pub(crate) fn trace(f: &FnCx, body: &[TS]) -> Trace {
     let types = f.vars.iter().map(|v| f.res(&v.ty)).collect();
-    let mut t = Tracer { f, t: Trace { evs: vec![], types }, cur: vec![], turns: vec![], begun: vec![], tests: vec![], group: 0, groups: 0, point: 0 };
+    let mut t = Tracer { f, t: Trace { evs: vec![], types }, cur: vec![], turns: vec![], begun: vec![], tests: vec![], group: 0, groups: 0, counts: false, point: 0 };
     t.ev(Do::Join, 0);
     t.block(body);
     t.ev(Do::Return(None), 0);
@@ -253,7 +255,7 @@ impl Tracer<'_, '_> {
                 continue;
             }
             if let Part::Take(p) | Part::Lend(p, _) = p {
-                self.ev(Do::Look(p, true), e.line);
+                self.ev(if self.counts { Do::Aim(p) } else { Do::Look(p, true) }, e.line);
             }
         }
     }
@@ -409,7 +411,12 @@ impl Tracer<'_, '_> {
                     return vec![];
                 }
                 let v = self.val(a);
+                // How far a loop of the compiler goes was known when it began.
+                let own = matches!(a.k, TEK::Local(v) if matches!(self.f.vars[v].kind, crate::sema::Kind::Made | crate::sema::Kind::Walks));
+                let was = self.counts;
+                self.counts |= own;
                 self.seen(b);
+                self.counts = was;
                 v
             }
             TEK::Make(_, a) => {

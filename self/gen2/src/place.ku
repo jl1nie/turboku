@@ -1,6 +1,7 @@
 // Which variables live in U and Y: some choices are tried, the best one is written.
 use fun
 use mem
+use known
 use tree
 use ins
 use gen
@@ -83,7 +84,10 @@ fn choose(u: Option<Shared<tree.Var>>, y: Option<Shared<tree.Var>>) -> bool {
 // The code at hand goes, and that for the present choice comes.
 fn build() {
     mem.clear()
+    let snaps = mem.kept()
+    known.begins()
     gen.build(body)
+    mem.forget(snaps)
     peep.tidy()
 }
 fn attempt(u: Option<Shared<tree.Var>>, y: Option<Shared<tree.Var>>) {

@@ -47,12 +47,38 @@ pub fn acts(n: u16) -> []mut Act from static { return unsafe { &mut (mem.at(mem.
 pub struct Fact { a: Option<Shared<fr.Var>>, b: Option<Shared<fr.Var>>, d: i16 }
 pub fn facts(n: u16) -> []mut Fact from static { return unsafe { &mut (lend.take(usize(n) * sizeof(Fact)) as *Fact)[0..n] } }
 // The same at another place: how many there are, and whether nothing gets there.
-pub struct State { n: u8, dead: bool, facts: []mut Fact } new unsafe lend.take
-pub fn state() -> Shared<State> { return new State(0, true, facts(MOST)) }
+pub struct State { n: u8, dead: bool, facts: []mut Fact, more: Option<Shared<State>> } new unsafe lend.take
+// All of them are one list. Those behind `at_` are free, and are used again.
+var states: Option<Shared<State>>
+var at_: Option<Shared<State>>
+pub fn no_states() {
+    states = None
+    at_ = None
+}
+pub fn state() -> Shared<State> {
+    let free = if let Some(a) = at_ { a.more } else { states }
+    if let Some(s) = free {
+        at_ = free
+        s.n = 0
+        s.dead = true
+        return s
+    }
+    let s = new State(0, true, facts(MOST), None)
+    if let Some(a) = at_ { a.more = Some(s) } else { states = Some(s) }
+    at_ = Some(s)
+    return s
+}
+// What was taken since is free again when this goes.
+pub own struct States { was: Option<Shared<State>> } drop go_back
+pub fn here() -> States { return States(at_) }
+pub fn go_back(s: States) {
+    let States(w) = s
+    at_ = w
+}
 pub const MOST: u16 = 16
 // One of the ways that meet, with the point at its end. What holds there is behind it: two bits for
 // each of the variables that `check` looks after, of which there are `many`.
-pub struct Way { next: Option<Shared<Way>>, point: u16 } new unsafe some
+pub struct Way { next: Option<Shared<Way>>, point: u16, more: Option<Shared<Way>> } new unsafe some
 pub var many: u16
 var stays: bool
 // Bytes of that.
@@ -65,9 +91,28 @@ fn some(k: usize) -> *u8 {
 // What a loop is left with is kept, as its turns give back what they take.
 pub fn way(next: Option<Shared<Way>>, point: u16, keep: bool) -> Shared<Way> {
     stays = keep
-    return new Way(next, point)
+    if keep { return new Way(next, point, None) }
+    let free = if let Some(a) = way_ { a.more } else { ways }
+    if let Some(w) = free {
+        way_ = free
+        w.next = next
+        w.point = point
+        return w
+    }
+    let w = new Way(next, point, None)
+    if let Some(a) = way_ { a.more = Some(w) } else { ways = Some(w) }
+    way_ = Some(w)
+    return w
 }
-fn all(w: Shared<Way>) -> *u8 { return (&w.next) as *u8 + 4 }
+var ways: Option<Shared<Way>>
+var way_: Option<Shared<Way>>
+pub own struct Ways { was: Option<Shared<Way>> } drop go
+pub fn there() -> Ways { return Ways(way_) }
+pub fn go(s: Ways) {
+    let Ways(w) = s
+    way_ = w
+}
+fn all(w: Shared<Way>) -> *u8 { return (&w.next) as *u8 + 6 }
 pub fn of(w: Shared<Way>, v: u16) -> u8 { return unsafe { (all(w)[v >> 2] >> ((u8(v) & 3) * 2)) & 3 } }
 pub fn set(w: Shared<Way>, v: u16, x: u8) {
     let p = all(w) + (v >> 2)
@@ -95,4 +140,8 @@ pub fn join(a: Shared<Way>, b: Shared<Way>) {
 // What holds now.
 var now_: usize
 pub fn now() -> Shared<Way> { return unsafe { ((&now_) as *Shared<Way>).* } }
-pub fn begins() { now_ = (&way(None, 0, false).next) as usize }
+pub fn begins() {
+    ways = None
+    way_ = None
+    now_ = (&way(None, 0, false).next) as usize
+}

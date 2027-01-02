@@ -2,7 +2,6 @@
 // into its own file. A list says whose they are: the number of the variable, how many bytes there are,
 // and which functions they lead to, how many of them first.
 use mem
-use arena
 use lex
 use spot
 use token
@@ -54,7 +53,7 @@ fn elements(t: u8, most: u16) -> u16 {
         // Nothing of it is needed once it is written.
         let nodes = mem.mark()
         data(sy.to(t))
-        arena.back(nodes)
+        mem.back(nodes)
         i += 1
         if !lex.eat(',') { break }
     }

@@ -1,15 +1,16 @@
 // Works out derivatives: an expression becomes a tree, and that another tree. The nodes lie in an
-// arena, and those of one line go before the next one begins. The arena is in `trees.ku`; this file
-// does without `unsafe`.
+// arena, and those of one line go before the next one begins.
 use con
-use trees
+use arena
+
+var trees: arena.Arena
 
 enum Ex {
     Num(u16)
     X
     Sum(Shared<Ex>, Shared<Ex>)
     Mul(Shared<Ex>, Shared<Ex>)
-} new unsafe trees.take
+} new trees
 
 // ---- from a text ----
 struct Text { rest: []u8 }
@@ -93,16 +94,14 @@ fn show(e: Shared<Ex>, inside: bool) {
 
 let lines: [4][]u8 = ["3*x+4", "x*x+5*x+6", "(x+1)*(x+2)", "x*x*x*(2*x+7)"]
 fn main() {
-    trees.start()
+    arena.start(&mut trees, 400)
     for line in lines {
-        let nodes = trees.mark()
+        let nodes = arena.mark(&mut trees)
         var t = Text(line)
         let e = sum(&mut t)
         show(e, false)
         con.write(" -> ")
         show(slope(e), false)
-        con.write(", ")
-        print("{trees.used()}")
-        con.write(" bytes\n")
+        con.putc('\n')
     }
 }

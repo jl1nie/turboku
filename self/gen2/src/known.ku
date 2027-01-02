@@ -114,9 +114,31 @@ pub fn unpack(l: Shared<ins.Ins>) {
 }
 // Everything that a try changes. Not on the stack, which is small: at the other end of the
 // memory, until what is kept there goes.
-pub struct Snap { last: Shared<ins.Ins>, used: u16, f: Facts, live: bool, nz: u8, nv: bool, push: u8, lr: u8, ls: u16 } new unsafe mem.keep
-fn each() -> usize { return sizeof(Facts) + 11 }
+pub struct Snap { last: Shared<ins.Ins>, used: u16, f: Facts, live: bool, nz: u8, nv: bool, push: u8, lr: u8, ls: u16, more: Option<Shared<Snap>> } new unsafe mem.keep
+fn each() -> usize { return sizeof(Facts) + 13 }
+// All of them are one list. Those behind `at` are free, and are used again.
+var snaps: Option<Shared<Snap>>
+var at: Option<Shared<Snap>>
+pub fn begins() {
+    snaps = None
+    at = None
+}
 pub fn room() -> Shared<Snap> {
+    let free = if let Some(a) = at { a.more } else { snaps }
+    if let Some(s) = free {
+        at = free
+        return s
+    }
     let p = mem.keep(each()) as usize
-    return unsafe { ((&p) as *Shared<Snap>).* }
+    let s = unsafe { ((&p) as *Shared<Snap>).* }
+    s.more = None
+    if let Some(a) = at { a.more = Some(s) } else { snaps = Some(s) }
+    at = Some(s)
+    return s
+}
+pub own struct Kept { was: Option<Shared<Snap>> } drop forget
+pub fn kept() -> Kept { return Kept(at) }
+pub fn forget(s: Kept) {
+    let Kept(w) = s
+    at = w
 }

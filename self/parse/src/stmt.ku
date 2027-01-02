@@ -406,7 +406,6 @@ fn cases(m: Shared<Left>, r: Shared<fr.Match>, keys: &mut make.Items, binds: &mu
                 let t = make.typed(e)
                 let before = fr.fun
                 let first = binds.*
-                let nodes = mem.mark()
                 let v = take.found(s, e, m.from, 0, binds)
                 if more {
                     if !alike(first.head, first.last, binds.head) { spot.bad(why.ALTERNATIVES) }
@@ -415,8 +414,7 @@ fn cases(m: Shared<Left>, r: Shared<fr.Match>, keys: &mut make.Items, binds: &mu
                     if let Some(n) = before.newest { n.more = None }
                     binds.* = first
                     if let Some(l) = first.last { l.next = None }
-                    arena.back(nodes)
-                } else { arena.stay(nodes) }
+                }
                 if sy.niche(t) == 0 { to = Some(fr.constant(sy.U8, u16(v.ty))) } else if sy.values(v) == None {
                     // Only 0 has a number.
                     to = Some(make.word(0))

@@ -158,7 +158,7 @@ fn join(s: Shared<room.State>) {
 fn join_to(o: Option<Shared<room.State>>) {
     let Some(s) = o else { return }
     if nowhere { return }
-    let nodes = mem.mark()
+    let nodes = room.here()
     let was = saved()
     join(s)
     to(s)
@@ -474,7 +474,7 @@ fn visit(e: Shared<fr.Node>) {
                 visit(b)
                 return
             }
-            let nodes = mem.mark()
+            let nodes = room.here()
             let s = saved()
             assume(a, o == fr.LAND)
             visit(b)
@@ -595,7 +595,7 @@ fn loop_(s: Shared<fr.St>) {
     let Loop(ref l) = s else { return }
     changes(l.body)
     changes(l.step)
-    let nodes = mem.mark()
+    let nodes = room.here()
     let head = saved()
     let before = leave
     let other = again
@@ -633,7 +633,7 @@ fn loop_(s: Shared<fr.St>) {
 fn test(c: Option<Shared<fr.Node>>, no: Option<Shared<room.State>>) {
     let Some(e) = c else { return }
     visit(e)
-    let nodes = mem.mark()
+    let nodes = room.here()
     let s = saved()
     assume(e, false)
     join_to(no)
@@ -659,7 +659,7 @@ fn match_(e: Shared<fr.Node>, arms: Option<Shared<fr.Arm>>) {
 }
 fn stmt(s: Shared<fr.St>) {
     mem.deep()
-    let nodes = mem.mark()
+    let nodes = room.here()
     match s {
         Set(ref i) => {
             visit(i.b)
@@ -711,6 +711,7 @@ pub fn look(body: Option<Shared<fr.St>>, given: Option<Shared<fr.Known>>, early:
     unsure = false
     if !found { return }
     let nodes = mem.mark()
+    room.no_states()
     facts = room.facts(room.MOST)
     many = 0
     nowhere = false

@@ -3,6 +3,7 @@ use con
 use fun
 use os
 use mem
+use known
 use next
 use say
 use str
@@ -55,6 +56,7 @@ fn main(args: []mut []u8) -> u8 {
         let sym = load.num()
         let nodes = mem.mark()
         let texts = mem.kept()
+        known.begins()
         let name = load.text()
         if k == 'S' {
             obj.begin(sym)
