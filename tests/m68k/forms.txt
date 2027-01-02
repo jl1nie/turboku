@@ -1,0 +1,4904 @@
+7080	move.l #-128,%d0
+7e80	move.l #4294967168,%d7
+707f	move.l #127,%d0
+7000	move.l #0,%d0
+70ff	move.l #-1,%d0
+70ff	move.l #4294967295,%d0
+7080	move.l #4294967168,%d0
+7e80	move.l #-128,%d7
+3040	move.w %d0,%a0
+3e7c0000 R_68K_16@2:ext+2	move.w #ext+2,%sp
+3047	move.w %d7,%a0
+3048	move.w %a0,%a0
+304f	move.w %sp,%a0
+3050	move.w (%a0),%a0
+3057	move.w (%sp),%a0
+3058	move.w (%a0)+,%a0
+305f	move.w (%sp)+,%a0
+3060	move.w -(%a0),%a0
+3067	move.w -(%sp),%a0
+30688000	move.w (-32768,%a0),%a0
+306f7fff	move.w (32767,%sp),%a0
+3051	move.w (0,%a1),%a0
+3072017000008000	move.w (32768,%a2),%a0
+30730170ffff7fff	move.w (-32769,%a3),%a0
+3074017080000000	move.w (-2147483648,%a4),%a0
+307501707fffffff	move.w (2147483647,%a5),%a0
+30700000	move.w (0,%a0,%d0.w*1),%a0
+3077fe7f	move.w (127,%sp,%sp.l*8),%a0
+30717280	move.w (-128,%a1,%d7.w*2),%a0
+307201200080	move.w (128,%a2,%d0.w*1),%a0
+3073ff20ff7f	move.w (-129,%a3,%sp.l*8),%a0
+307473207fff	move.w (32767,%a4,%d7.w*2),%a0
+307501208000	move.w (-32768,%a5,%d0.w*1),%a0
+30769d3000008000	move.w (32768,%a6,%a1.l*4),%a0
+30700130ffff7fff	move.w (-32769,%a0,%d0.w*1),%a0
+307001307fffffff	move.w (2147483647,%a0,%d0.w*1),%a0
+30700190	move.w (0,%za0,%d0.w*1),%a0
+3070ff90	move.w (0,%za0,%sp.l*8),%a0
+307081a08000	move.w (-32768,%za0,%a0.w*1),%a0
+307073a07fff	move.w (32767,%za0,%d7.w*2),%a0
+307001b000008000	move.w (32768,%za0,%d0.w*1),%a0
+30780000	move.w (0).w,%a0
+30787fff	move.w (32767).w,%a0
+30788000	move.w (-32768).w,%a0
+307900008000	move.w (32768).l,%a0
+3079ffff7fff	move.w (-32769).l,%a0
+30797fffffff	move.w (2147483647).l,%a0
+307900000000 R_68K_32@2:ext+0	move.w (ext).l,%a0
+307900000000 R_68K_32@2:ext-4	move.w (ext-4).l,%a0
+307a0000	move.w (0,%pc),%a0
+307a7fff	move.w (32767,%pc),%a0
+307a8000	move.w (-32768,%pc),%a0
+307b017000008000	move.w (32768,%pc),%a0
+307b0170ffff7fff	move.w (-32769,%pc),%a0
+307b017000000000 R_68K_PC32@4:ext+2	move.w (ext,%pc),%a0
+307b017000000000 R_68K_PC32@4:ext+10	move.w (ext+8,%pc),%a0
+307b0000	move.w (0,%pc,%d0.w*1),%a0
+307bfe7f	move.w (127,%pc,%sp.l*8),%a0
+307b7280	move.w (-128,%pc,%d7.w*2),%a0
+307b01200080	move.w (128,%pc,%d0.w*1),%a0
+307bff20ff7f	move.w (-129,%pc,%sp.l*8),%a0
+307b73207fff	move.w (32767,%pc,%d7.w*2),%a0
+307b0130ffff7fff	move.w (-32769,%pc,%d0.w*1),%a0
+307b013000000000 R_68K_PC32@4:ext+6	move.w (ext+4,%pc,%d0.w*1),%a0
+307c8000	move.w #-32768,%a0
+307cffff	move.w #65535,%a0
+307c0000	move.w #0,%a0
+307c0001	move.w #1,%a0
+307c0008	move.w #8,%a0
+307c0009	move.w #9,%a0
+307c00ff	move.w #255,%a0
+307c0000 R_68K_16@2:ext+2	move.w #ext+2,%a0
+3e40	move.w %d0,%sp
+2040	move.l %d0,%a0
+2e7c00000000 R_68K_32@2:ext+2	move.l #ext+2,%sp
+2047	move.l %d7,%a0
+2048	move.l %a0,%a0
+204f	move.l %sp,%a0
+2050	move.l (%a0),%a0
+2057	move.l (%sp),%a0
+2058	move.l (%a0)+,%a0
+205f	move.l (%sp)+,%a0
+2060	move.l -(%a0),%a0
+2067	move.l -(%sp),%a0
+20688000	move.l (-32768,%a0),%a0
+206f7fff	move.l (32767,%sp),%a0
+2051	move.l (0,%a1),%a0
+2072017000008000	move.l (32768,%a2),%a0
+20730170ffff7fff	move.l (-32769,%a3),%a0
+2074017080000000	move.l (-2147483648,%a4),%a0
+207501707fffffff	move.l (2147483647,%a5),%a0
+20700000	move.l (0,%a0,%d0.w*1),%a0
+2077fe7f	move.l (127,%sp,%sp.l*8),%a0
+20717280	move.l (-128,%a1,%d7.w*2),%a0
+207201200080	move.l (128,%a2,%d0.w*1),%a0
+2073ff20ff7f	move.l (-129,%a3,%sp.l*8),%a0
+207473207fff	move.l (32767,%a4,%d7.w*2),%a0
+207501208000	move.l (-32768,%a5,%d0.w*1),%a0
+20769d3000008000	move.l (32768,%a6,%a1.l*4),%a0
+20700130ffff7fff	move.l (-32769,%a0,%d0.w*1),%a0
+207001307fffffff	move.l (2147483647,%a0,%d0.w*1),%a0
+20700190	move.l (0,%za0,%d0.w*1),%a0
+2070ff90	move.l (0,%za0,%sp.l*8),%a0
+207081a08000	move.l (-32768,%za0,%a0.w*1),%a0
+207073a07fff	move.l (32767,%za0,%d7.w*2),%a0
+207001b000008000	move.l (32768,%za0,%d0.w*1),%a0
+20780000	move.l (0).w,%a0
+20787fff	move.l (32767).w,%a0
+20788000	move.l (-32768).w,%a0
+207900008000	move.l (32768).l,%a0
+2079ffff7fff	move.l (-32769).l,%a0
+20797fffffff	move.l (2147483647).l,%a0
+207900000000 R_68K_32@2:ext+0	move.l (ext).l,%a0
+207900000000 R_68K_32@2:ext-4	move.l (ext-4).l,%a0
+207a0000	move.l (0,%pc),%a0
+207a7fff	move.l (32767,%pc),%a0
+207a8000	move.l (-32768,%pc),%a0
+207b017000008000	move.l (32768,%pc),%a0
+207b0170ffff7fff	move.l (-32769,%pc),%a0
+207b017000000000 R_68K_PC32@4:ext+2	move.l (ext,%pc),%a0
+207b017000000000 R_68K_PC32@4:ext+10	move.l (ext+8,%pc),%a0
+207b0000	move.l (0,%pc,%d0.w*1),%a0
+207bfe7f	move.l (127,%pc,%sp.l*8),%a0
+207b7280	move.l (-128,%pc,%d7.w*2),%a0
+207b01200080	move.l (128,%pc,%d0.w*1),%a0
+207bff20ff7f	move.l (-129,%pc,%sp.l*8),%a0
+207b73207fff	move.l (32767,%pc,%d7.w*2),%a0
+207b0130ffff7fff	move.l (-32769,%pc,%d0.w*1),%a0
+207b013000000000 R_68K_PC32@4:ext+6	move.l (ext+4,%pc,%d0.w*1),%a0
+207c80000000	move.l #-2147483648,%a0
+207cffffffff	move.l #4294967295,%a0
+207c00000000	move.l #0,%a0
+207c00000001	move.l #1,%a0
+207c00000008	move.l #8,%a0
+207c00000009	move.l #9,%a0
+207c0000007f	move.l #127,%a0
+207c00000080	move.l #128,%a0
+207cffffff80	move.l #-128,%a0
+207cffffff7f	move.l #-129,%a0
+207c00008000	move.l #32768,%a0
+207c00000000 R_68K_32@2:ext+2	move.l #ext+2,%a0
+2e40	move.l %d0,%sp
+1000	move.b %d0,%d0
+13fc000000000000 R_68K_8@3:ext+2 R_68K_32@4:ext-4	move.b #ext+2,(ext-4).l
+1007	move.b %d7,%d0
+1010	move.b (%a0),%d0
+1017	move.b (%sp),%d0
+1018	move.b (%a0)+,%d0
+101f	move.b (%sp)+,%d0
+1020	move.b -(%a0),%d0
+1027	move.b -(%sp),%d0
+10288000	move.b (-32768,%a0),%d0
+102f7fff	move.b (32767,%sp),%d0
+1011	move.b (0,%a1),%d0
+1032017000008000	move.b (32768,%a2),%d0
+10330170ffff7fff	move.b (-32769,%a3),%d0
+1034017080000000	move.b (-2147483648,%a4),%d0
+103501707fffffff	move.b (2147483647,%a5),%d0
+10300000	move.b (0,%a0,%d0.w*1),%d0
+1037fe7f	move.b (127,%sp,%sp.l*8),%d0
+10317280	move.b (-128,%a1,%d7.w*2),%d0
+103201200080	move.b (128,%a2,%d0.w*1),%d0
+1033ff20ff7f	move.b (-129,%a3,%sp.l*8),%d0
+103473207fff	move.b (32767,%a4,%d7.w*2),%d0
+103501208000	move.b (-32768,%a5,%d0.w*1),%d0
+10369d3000008000	move.b (32768,%a6,%a1.l*4),%d0
+10300130ffff7fff	move.b (-32769,%a0,%d0.w*1),%d0
+103001307fffffff	move.b (2147483647,%a0,%d0.w*1),%d0
+10300190	move.b (0,%za0,%d0.w*1),%d0
+1030ff90	move.b (0,%za0,%sp.l*8),%d0
+103081a08000	move.b (-32768,%za0,%a0.w*1),%d0
+103073a07fff	move.b (32767,%za0,%d7.w*2),%d0
+103001b000008000	move.b (32768,%za0,%d0.w*1),%d0
+10380000	move.b (0).w,%d0
+10387fff	move.b (32767).w,%d0
+10388000	move.b (-32768).w,%d0
+103900008000	move.b (32768).l,%d0
+1039ffff7fff	move.b (-32769).l,%d0
+10397fffffff	move.b (2147483647).l,%d0
+103900000000 R_68K_32@2:ext+0	move.b (ext).l,%d0
+103900000000 R_68K_32@2:ext-4	move.b (ext-4).l,%d0
+103a0000	move.b (0,%pc),%d0
+103a7fff	move.b (32767,%pc),%d0
+103a8000	move.b (-32768,%pc),%d0
+103b017000008000	move.b (32768,%pc),%d0
+103b0170ffff7fff	move.b (-32769,%pc),%d0
+103b017000000000 R_68K_PC32@4:ext+2	move.b (ext,%pc),%d0
+103b017000000000 R_68K_PC32@4:ext+10	move.b (ext+8,%pc),%d0
+103b0000	move.b (0,%pc,%d0.w*1),%d0
+103bfe7f	move.b (127,%pc,%sp.l*8),%d0
+103b7280	move.b (-128,%pc,%d7.w*2),%d0
+103b01200080	move.b (128,%pc,%d0.w*1),%d0
+103bff20ff7f	move.b (-129,%pc,%sp.l*8),%d0
+103b73207fff	move.b (32767,%pc,%d7.w*2),%d0
+103b0130ffff7fff	move.b (-32769,%pc,%d0.w*1),%d0
+103b013000000000 R_68K_PC32@4:ext+6	move.b (ext+4,%pc,%d0.w*1),%d0
+103cff80	move.b #-128,%d0
+103c00ff	move.b #255,%d0
+103c0000	move.b #0,%d0
+103c0001	move.b #1,%d0
+103c0008	move.b #8,%d0
+103c0000 R_68K_8@3:ext+2	move.b #ext+2,%d0
+1e00	move.b %d0,%d7
+1080	move.b %d0,(%a0)
+1e80	move.b %d0,(%sp)
+10c0	move.b %d0,(%a0)+
+1ec0	move.b %d0,(%sp)+
+1100	move.b %d0,-(%a0)
+1f00	move.b %d0,-(%sp)
+11408000	move.b %d0,(-32768,%a0)
+1f407fff	move.b %d0,(32767,%sp)
+1280	move.b %d0,(0,%a1)
+1580017000008000	move.b %d0,(32768,%a2)
+17800170ffff7fff	move.b %d0,(-32769,%a3)
+1980017080000000	move.b %d0,(-2147483648,%a4)
+1b8001707fffffff	move.b %d0,(2147483647,%a5)
+11800000	move.b %d0,(0,%a0,%d0.w*1)
+1f80fe7f	move.b %d0,(127,%sp,%sp.l*8)
+13807280	move.b %d0,(-128,%a1,%d7.w*2)
+158001200080	move.b %d0,(128,%a2,%d0.w*1)
+1780ff20ff7f	move.b %d0,(-129,%a3,%sp.l*8)
+198073207fff	move.b %d0,(32767,%a4,%d7.w*2)
+1b8001208000	move.b %d0,(-32768,%a5,%d0.w*1)
+1d809d3000008000	move.b %d0,(32768,%a6,%a1.l*4)
+11800130ffff7fff	move.b %d0,(-32769,%a0,%d0.w*1)
+118001307fffffff	move.b %d0,(2147483647,%a0,%d0.w*1)
+11800190	move.b %d0,(0,%za0,%d0.w*1)
+1180ff90	move.b %d0,(0,%za0,%sp.l*8)
+118081a08000	move.b %d0,(-32768,%za0,%a0.w*1)
+118073a07fff	move.b %d0,(32767,%za0,%d7.w*2)
+118001b000008000	move.b %d0,(32768,%za0,%d0.w*1)
+11c00000	move.b %d0,(0).w
+11c07fff	move.b %d0,(32767).w
+11c08000	move.b %d0,(-32768).w
+13c000008000	move.b %d0,(32768).l
+13c0ffff7fff	move.b %d0,(-32769).l
+13c07fffffff	move.b %d0,(2147483647).l
+13c000000000 R_68K_32@2:ext+0	move.b %d0,(ext).l
+13c000000000 R_68K_32@2:ext-4	move.b %d0,(ext-4).l
+3000	move.w %d0,%d0
+33fc000000000000 R_68K_16@2:ext+2 R_68K_32@4:ext-4	move.w #ext+2,(ext-4).l
+3007	move.w %d7,%d0
+3008	move.w %a0,%d0
+300f	move.w %sp,%d0
+3010	move.w (%a0),%d0
+3017	move.w (%sp),%d0
+3018	move.w (%a0)+,%d0
+301f	move.w (%sp)+,%d0
+3020	move.w -(%a0),%d0
+3027	move.w -(%sp),%d0
+30288000	move.w (-32768,%a0),%d0
+302f7fff	move.w (32767,%sp),%d0
+3011	move.w (0,%a1),%d0
+3032017000008000	move.w (32768,%a2),%d0
+30330170ffff7fff	move.w (-32769,%a3),%d0
+3034017080000000	move.w (-2147483648,%a4),%d0
+303501707fffffff	move.w (2147483647,%a5),%d0
+30300000	move.w (0,%a0,%d0.w*1),%d0
+3037fe7f	move.w (127,%sp,%sp.l*8),%d0
+30317280	move.w (-128,%a1,%d7.w*2),%d0
+303201200080	move.w (128,%a2,%d0.w*1),%d0
+3033ff20ff7f	move.w (-129,%a3,%sp.l*8),%d0
+303473207fff	move.w (32767,%a4,%d7.w*2),%d0
+303501208000	move.w (-32768,%a5,%d0.w*1),%d0
+30369d3000008000	move.w (32768,%a6,%a1.l*4),%d0
+30300130ffff7fff	move.w (-32769,%a0,%d0.w*1),%d0
+303001307fffffff	move.w (2147483647,%a0,%d0.w*1),%d0
+30300190	move.w (0,%za0,%d0.w*1),%d0
+3030ff90	move.w (0,%za0,%sp.l*8),%d0
+303081a08000	move.w (-32768,%za0,%a0.w*1),%d0
+303073a07fff	move.w (32767,%za0,%d7.w*2),%d0
+303001b000008000	move.w (32768,%za0,%d0.w*1),%d0
+30380000	move.w (0).w,%d0
+30387fff	move.w (32767).w,%d0
+30388000	move.w (-32768).w,%d0
+303900008000	move.w (32768).l,%d0
+3039ffff7fff	move.w (-32769).l,%d0
+30397fffffff	move.w (2147483647).l,%d0
+303900000000 R_68K_32@2:ext+0	move.w (ext).l,%d0
+303900000000 R_68K_32@2:ext-4	move.w (ext-4).l,%d0
+303a0000	move.w (0,%pc),%d0
+303a7fff	move.w (32767,%pc),%d0
+303a8000	move.w (-32768,%pc),%d0
+303b017000008000	move.w (32768,%pc),%d0
+303b0170ffff7fff	move.w (-32769,%pc),%d0
+303b017000000000 R_68K_PC32@4:ext+2	move.w (ext,%pc),%d0
+303b017000000000 R_68K_PC32@4:ext+10	move.w (ext+8,%pc),%d0
+303b0000	move.w (0,%pc,%d0.w*1),%d0
+303bfe7f	move.w (127,%pc,%sp.l*8),%d0
+303b7280	move.w (-128,%pc,%d7.w*2),%d0
+303b01200080	move.w (128,%pc,%d0.w*1),%d0
+303bff20ff7f	move.w (-129,%pc,%sp.l*8),%d0
+303b73207fff	move.w (32767,%pc,%d7.w*2),%d0
+303b0130ffff7fff	move.w (-32769,%pc,%d0.w*1),%d0
+303b013000000000 R_68K_PC32@4:ext+6	move.w (ext+4,%pc,%d0.w*1),%d0
+303c8000	move.w #-32768,%d0
+303cffff	move.w #65535,%d0
+303c0000	move.w #0,%d0
+303c0001	move.w #1,%d0
+303c0008	move.w #8,%d0
+303c0009	move.w #9,%d0
+303c00ff	move.w #255,%d0
+303c0000 R_68K_16@2:ext+2	move.w #ext+2,%d0
+3e00	move.w %d0,%d7
+3080	move.w %d0,(%a0)
+3e80	move.w %d0,(%sp)
+30c0	move.w %d0,(%a0)+
+3ec0	move.w %d0,(%sp)+
+3100	move.w %d0,-(%a0)
+3f00	move.w %d0,-(%sp)
+31408000	move.w %d0,(-32768,%a0)
+3f407fff	move.w %d0,(32767,%sp)
+3280	move.w %d0,(0,%a1)
+3580017000008000	move.w %d0,(32768,%a2)
+37800170ffff7fff	move.w %d0,(-32769,%a3)
+3980017080000000	move.w %d0,(-2147483648,%a4)
+3b8001707fffffff	move.w %d0,(2147483647,%a5)
+31800000	move.w %d0,(0,%a0,%d0.w*1)
+3f80fe7f	move.w %d0,(127,%sp,%sp.l*8)
+33807280	move.w %d0,(-128,%a1,%d7.w*2)
+358001200080	move.w %d0,(128,%a2,%d0.w*1)
+3780ff20ff7f	move.w %d0,(-129,%a3,%sp.l*8)
+398073207fff	move.w %d0,(32767,%a4,%d7.w*2)
+3b8001208000	move.w %d0,(-32768,%a5,%d0.w*1)
+3d809d3000008000	move.w %d0,(32768,%a6,%a1.l*4)
+31800130ffff7fff	move.w %d0,(-32769,%a0,%d0.w*1)
+318001307fffffff	move.w %d0,(2147483647,%a0,%d0.w*1)
+31800190	move.w %d0,(0,%za0,%d0.w*1)
+3180ff90	move.w %d0,(0,%za0,%sp.l*8)
+318081a08000	move.w %d0,(-32768,%za0,%a0.w*1)
+318073a07fff	move.w %d0,(32767,%za0,%d7.w*2)
+318001b000008000	move.w %d0,(32768,%za0,%d0.w*1)
+31c00000	move.w %d0,(0).w
+31c07fff	move.w %d0,(32767).w
+31c08000	move.w %d0,(-32768).w
+33c000008000	move.w %d0,(32768).l
+33c0ffff7fff	move.w %d0,(-32769).l
+33c07fffffff	move.w %d0,(2147483647).l
+33c000000000 R_68K_32@2:ext+0	move.w %d0,(ext).l
+33c000000000 R_68K_32@2:ext-4	move.w %d0,(ext-4).l
+2000	move.l %d0,%d0
+23fc0000000000000000 R_68K_32@2:ext+2 R_68K_32@6:ext-4	move.l #ext+2,(ext-4).l
+2007	move.l %d7,%d0
+2008	move.l %a0,%d0
+200f	move.l %sp,%d0
+2010	move.l (%a0),%d0
+2017	move.l (%sp),%d0
+2018	move.l (%a0)+,%d0
+201f	move.l (%sp)+,%d0
+2020	move.l -(%a0),%d0
+2027	move.l -(%sp),%d0
+20288000	move.l (-32768,%a0),%d0
+202f7fff	move.l (32767,%sp),%d0
+2011	move.l (0,%a1),%d0
+2032017000008000	move.l (32768,%a2),%d0
+20330170ffff7fff	move.l (-32769,%a3),%d0
+2034017080000000	move.l (-2147483648,%a4),%d0
+203501707fffffff	move.l (2147483647,%a5),%d0
+20300000	move.l (0,%a0,%d0.w*1),%d0
+2037fe7f	move.l (127,%sp,%sp.l*8),%d0
+20317280	move.l (-128,%a1,%d7.w*2),%d0
+203201200080	move.l (128,%a2,%d0.w*1),%d0
+2033ff20ff7f	move.l (-129,%a3,%sp.l*8),%d0
+203473207fff	move.l (32767,%a4,%d7.w*2),%d0
+203501208000	move.l (-32768,%a5,%d0.w*1),%d0
+20369d3000008000	move.l (32768,%a6,%a1.l*4),%d0
+20300130ffff7fff	move.l (-32769,%a0,%d0.w*1),%d0
+203001307fffffff	move.l (2147483647,%a0,%d0.w*1),%d0
+20300190	move.l (0,%za0,%d0.w*1),%d0
+2030ff90	move.l (0,%za0,%sp.l*8),%d0
+203081a08000	move.l (-32768,%za0,%a0.w*1),%d0
+203073a07fff	move.l (32767,%za0,%d7.w*2),%d0
+203001b000008000	move.l (32768,%za0,%d0.w*1),%d0
+20380000	move.l (0).w,%d0
+20387fff	move.l (32767).w,%d0
+20388000	move.l (-32768).w,%d0
+203900008000	move.l (32768).l,%d0
+2039ffff7fff	move.l (-32769).l,%d0
+20397fffffff	move.l (2147483647).l,%d0
+203900000000 R_68K_32@2:ext+0	move.l (ext).l,%d0
+203900000000 R_68K_32@2:ext-4	move.l (ext-4).l,%d0
+203a0000	move.l (0,%pc),%d0
+203a7fff	move.l (32767,%pc),%d0
+203a8000	move.l (-32768,%pc),%d0
+203b017000008000	move.l (32768,%pc),%d0
+203b0170ffff7fff	move.l (-32769,%pc),%d0
+203b017000000000 R_68K_PC32@4:ext+2	move.l (ext,%pc),%d0
+203b017000000000 R_68K_PC32@4:ext+10	move.l (ext+8,%pc),%d0
+203b0000	move.l (0,%pc,%d0.w*1),%d0
+203bfe7f	move.l (127,%pc,%sp.l*8),%d0
+203b7280	move.l (-128,%pc,%d7.w*2),%d0
+203b01200080	move.l (128,%pc,%d0.w*1),%d0
+203bff20ff7f	move.l (-129,%pc,%sp.l*8),%d0
+203b73207fff	move.l (32767,%pc,%d7.w*2),%d0
+203b0130ffff7fff	move.l (-32769,%pc,%d0.w*1),%d0
+203b013000000000 R_68K_PC32@4:ext+6	move.l (ext+4,%pc,%d0.w*1),%d0
+203c80000000	move.l #-2147483648,%d0
+7001	move.l #1,%d0
+7008	move.l #8,%d0
+7009	move.l #9,%d0
+203c00000080	move.l #128,%d0
+203cffffff7f	move.l #-129,%d0
+203c00008000	move.l #32768,%d0
+203c00000000 R_68K_32@2:ext+2	move.l #ext+2,%d0
+2e00	move.l %d0,%d7
+2080	move.l %d0,(%a0)
+2e80	move.l %d0,(%sp)
+20c0	move.l %d0,(%a0)+
+2ec0	move.l %d0,(%sp)+
+2100	move.l %d0,-(%a0)
+2f00	move.l %d0,-(%sp)
+21408000	move.l %d0,(-32768,%a0)
+2f407fff	move.l %d0,(32767,%sp)
+2280	move.l %d0,(0,%a1)
+2580017000008000	move.l %d0,(32768,%a2)
+27800170ffff7fff	move.l %d0,(-32769,%a3)
+2980017080000000	move.l %d0,(-2147483648,%a4)
+2b8001707fffffff	move.l %d0,(2147483647,%a5)
+21800000	move.l %d0,(0,%a0,%d0.w*1)
+2f80fe7f	move.l %d0,(127,%sp,%sp.l*8)
+23807280	move.l %d0,(-128,%a1,%d7.w*2)
+258001200080	move.l %d0,(128,%a2,%d0.w*1)
+2780ff20ff7f	move.l %d0,(-129,%a3,%sp.l*8)
+298073207fff	move.l %d0,(32767,%a4,%d7.w*2)
+2b8001208000	move.l %d0,(-32768,%a5,%d0.w*1)
+2d809d3000008000	move.l %d0,(32768,%a6,%a1.l*4)
+21800130ffff7fff	move.l %d0,(-32769,%a0,%d0.w*1)
+218001307fffffff	move.l %d0,(2147483647,%a0,%d0.w*1)
+21800190	move.l %d0,(0,%za0,%d0.w*1)
+2180ff90	move.l %d0,(0,%za0,%sp.l*8)
+218081a08000	move.l %d0,(-32768,%za0,%a0.w*1)
+218073a07fff	move.l %d0,(32767,%za0,%d7.w*2)
+218001b000008000	move.l %d0,(32768,%za0,%d0.w*1)
+21c00000	move.l %d0,(0).w
+21c07fff	move.l %d0,(32767).w
+21c08000	move.l %d0,(-32768).w
+23c000008000	move.l %d0,(32768).l
+23c0ffff7fff	move.l %d0,(-32769).l
+23c07fffffff	move.l %d0,(2147483647).l
+23c000000000 R_68K_32@2:ext+0	move.l %d0,(ext).l
+23c000000000 R_68K_32@2:ext-4	move.l %d0,(ext-4).l
+42c0	move.w %ccr,%d0
+42f900000000 R_68K_32@2:ext-4	move.w %ccr,(ext-4).l
+42c7	move.w %ccr,%d7
+42d0	move.w %ccr,(%a0)
+42d7	move.w %ccr,(%sp)
+42d8	move.w %ccr,(%a0)+
+42df	move.w %ccr,(%sp)+
+42e0	move.w %ccr,-(%a0)
+42e7	move.w %ccr,-(%sp)
+42e88000	move.w %ccr,(-32768,%a0)
+42ef7fff	move.w %ccr,(32767,%sp)
+42d1	move.w %ccr,(0,%a1)
+42f2017000008000	move.w %ccr,(32768,%a2)
+42f30170ffff7fff	move.w %ccr,(-32769,%a3)
+42f4017080000000	move.w %ccr,(-2147483648,%a4)
+42f501707fffffff	move.w %ccr,(2147483647,%a5)
+42f00000	move.w %ccr,(0,%a0,%d0.w*1)
+42f7fe7f	move.w %ccr,(127,%sp,%sp.l*8)
+42f17280	move.w %ccr,(-128,%a1,%d7.w*2)
+42f201200080	move.w %ccr,(128,%a2,%d0.w*1)
+42f3ff20ff7f	move.w %ccr,(-129,%a3,%sp.l*8)
+42f473207fff	move.w %ccr,(32767,%a4,%d7.w*2)
+42f501208000	move.w %ccr,(-32768,%a5,%d0.w*1)
+42f69d3000008000	move.w %ccr,(32768,%a6,%a1.l*4)
+42f00130ffff7fff	move.w %ccr,(-32769,%a0,%d0.w*1)
+42f001307fffffff	move.w %ccr,(2147483647,%a0,%d0.w*1)
+42f00190	move.w %ccr,(0,%za0,%d0.w*1)
+42f0ff90	move.w %ccr,(0,%za0,%sp.l*8)
+42f081a08000	move.w %ccr,(-32768,%za0,%a0.w*1)
+42f073a07fff	move.w %ccr,(32767,%za0,%d7.w*2)
+42f001b000008000	move.w %ccr,(32768,%za0,%d0.w*1)
+42f80000	move.w %ccr,(0).w
+42f87fff	move.w %ccr,(32767).w
+42f88000	move.w %ccr,(-32768).w
+42f900008000	move.w %ccr,(32768).l
+42f9ffff7fff	move.w %ccr,(-32769).l
+42f97fffffff	move.w %ccr,(2147483647).l
+42f900000000 R_68K_32@2:ext+0	move.w %ccr,(ext).l
+44c0	move.w %d0,%ccr
+44fc0000 R_68K_16@2:ext+2	move.w #ext+2,%ccr
+44c7	move.w %d7,%ccr
+44d0	move.w (%a0),%ccr
+44d7	move.w (%sp),%ccr
+44d8	move.w (%a0)+,%ccr
+44df	move.w (%sp)+,%ccr
+44e0	move.w -(%a0),%ccr
+44e7	move.w -(%sp),%ccr
+44e88000	move.w (-32768,%a0),%ccr
+44ef7fff	move.w (32767,%sp),%ccr
+44d1	move.w (0,%a1),%ccr
+44f2017000008000	move.w (32768,%a2),%ccr
+44f30170ffff7fff	move.w (-32769,%a3),%ccr
+44f4017080000000	move.w (-2147483648,%a4),%ccr
+44f501707fffffff	move.w (2147483647,%a5),%ccr
+44f00000	move.w (0,%a0,%d0.w*1),%ccr
+44f7fe7f	move.w (127,%sp,%sp.l*8),%ccr
+44f17280	move.w (-128,%a1,%d7.w*2),%ccr
+44f201200080	move.w (128,%a2,%d0.w*1),%ccr
+44f3ff20ff7f	move.w (-129,%a3,%sp.l*8),%ccr
+44f473207fff	move.w (32767,%a4,%d7.w*2),%ccr
+44f501208000	move.w (-32768,%a5,%d0.w*1),%ccr
+44f69d3000008000	move.w (32768,%a6,%a1.l*4),%ccr
+44f00130ffff7fff	move.w (-32769,%a0,%d0.w*1),%ccr
+44f001307fffffff	move.w (2147483647,%a0,%d0.w*1),%ccr
+44f00190	move.w (0,%za0,%d0.w*1),%ccr
+44f0ff90	move.w (0,%za0,%sp.l*8),%ccr
+44f081a08000	move.w (-32768,%za0,%a0.w*1),%ccr
+44f073a07fff	move.w (32767,%za0,%d7.w*2),%ccr
+44f001b000008000	move.w (32768,%za0,%d0.w*1),%ccr
+44f80000	move.w (0).w,%ccr
+44f87fff	move.w (32767).w,%ccr
+44f88000	move.w (-32768).w,%ccr
+44f900008000	move.w (32768).l,%ccr
+44f9ffff7fff	move.w (-32769).l,%ccr
+44f97fffffff	move.w (2147483647).l,%ccr
+44f900000000 R_68K_32@2:ext+0	move.w (ext).l,%ccr
+44f900000000 R_68K_32@2:ext-4	move.w (ext-4).l,%ccr
+44fa0000	move.w (0,%pc),%ccr
+44fa7fff	move.w (32767,%pc),%ccr
+44fa8000	move.w (-32768,%pc),%ccr
+44fb017000008000	move.w (32768,%pc),%ccr
+44fb0170ffff7fff	move.w (-32769,%pc),%ccr
+44fb017000000000 R_68K_PC32@4:ext+2	move.w (ext,%pc),%ccr
+44fb017000000000 R_68K_PC32@4:ext+10	move.w (ext+8,%pc),%ccr
+44fb0000	move.w (0,%pc,%d0.w*1),%ccr
+44fbfe7f	move.w (127,%pc,%sp.l*8),%ccr
+44fb7280	move.w (-128,%pc,%d7.w*2),%ccr
+44fb01200080	move.w (128,%pc,%d0.w*1),%ccr
+44fbff20ff7f	move.w (-129,%pc,%sp.l*8),%ccr
+44fb73207fff	move.w (32767,%pc,%d7.w*2),%ccr
+44fb0130ffff7fff	move.w (-32769,%pc,%d0.w*1),%ccr
+44fb013000000000 R_68K_PC32@4:ext+6	move.w (ext+4,%pc,%d0.w*1),%ccr
+44fc8000	move.w #-32768,%ccr
+44fcffff	move.w #65535,%ccr
+44fc0000	move.w #0,%ccr
+44fc0001	move.w #1,%ccr
+44fc0008	move.w #8,%ccr
+44fc0009	move.w #9,%ccr
+44fc00ff	move.w #255,%ccr
+3047	movea.w %d7,%a0
+3e7c0001	movea.w #1,%sp
+3048	movea.w %a0,%a0
+3057	movea.w (%sp),%a0
+3058	movea.w (%a0)+,%a0
+3067	movea.w -(%sp),%a0
+307501707fffffff	movea.w (2147483647,%a5),%a0
+30769d3000008000	movea.w (32768,%a6,%a1.l*4),%a0
+30780000	movea.w (0).w,%a0
+307a8000	movea.w (-32768,%pc),%a0
+307b7280	movea.w (-128,%pc,%d7.w*2),%a0
+307c0001	movea.w #1,%a0
+3e47	movea.w %d7,%sp
+2040	movea.l %d0,%a0
+2e7c00008000	movea.l #32768,%sp
+204f	movea.l %sp,%a0
+2050	movea.l (%a0),%a0
+205f	movea.l (%sp)+,%a0
+2060	movea.l -(%a0),%a0
+2072017000008000	movea.l (32768,%a2),%a0
+207201200080	movea.l (128,%a2,%d0.w*1),%a0
+207900008000	movea.l (32768).l,%a0
+207b017000000000 R_68K_PC32@4:ext+10	movea.l (ext+8,%pc),%a0
+207b73207fff	movea.l (32767,%pc,%d7.w*2),%a0
+207c00008000	movea.l #32768,%a0
+2e40	movea.l %d0,%sp
+7080	moveq.l #-128,%d0
+7e00	moveq.l #0,%d7
+707f	moveq.l #127,%d0
+7000	moveq.l #0,%d0
+7e80	moveq.l #-128,%d7
+48970001	movem.w %d0,(%sp)
+48b9010000008000	movem.w %a0,(32768).l
+48978000	movem.w %sp,(%sp)
+4897ffff	movem.w %d0/%d1/%d2/%d3/%d4/%d5/%d6/%d7/%a0/%a1/%a2/%a3/%a4/%a5/%a6/%sp,(%sp)
+48970f0f	movem.w %d0/%d1/%d2/%d3/%a0/%a1/%a2/%a3,(%sp)
+48970100	movem.w %a0,(%sp)
+48a08000	movem.w %d0,-(%a0)
+48b300010170ffff7fff	movem.w %d0,(-32769,%a3)
+48b00001ff90	movem.w %d0,(0,%za0,%sp.l*8)
+48b9000100008000	movem.w %d0,(32768).l
+48d00001	movem.l %d0,(%a0)
+48f801000000	movem.l %a0,(0).w
+48d08000	movem.l %sp,(%a0)
+48d0ffff	movem.l %d0/%d1/%d2/%d3/%d4/%d5/%d6/%d7/%a0/%a1/%a2/%a3/%a4/%a5/%a6/%sp,(%a0)
+48d00f0f	movem.l %d0/%d1/%d2/%d3/%a0/%a1/%a2/%a3,(%a0)
+48d00100	movem.l %a0,(%a0)
+48e78000	movem.l %d0,-(%sp)
+48d10001	movem.l %d0,(0,%a1)
+48f70001fe7f	movem.l %d0,(127,%sp,%sp.l*8)
+48f800010000	movem.l %d0,(0).w
+4c970001	movem.w (%sp),%d0
+4cbb0100013000000000 R_68K_PC32@6:ext+6	movem.w (ext+4,%pc,%d0.w*1),%a0
+4c980001	movem.w (%a0)+,%d0
+4ca800018000	movem.w (-32768,%a0),%d0
+4cb5000101208000	movem.w (-32768,%a5,%d0.w*1),%d0
+4cb900017fffffff	movem.w (2147483647).l,%d0
+4cbb0001017000008000	movem.w (32768,%pc),%d0
+4cbb0001013000000000 R_68K_PC32@6:ext+6	movem.w (ext+4,%pc,%d0.w*1),%d0
+4c978000	movem.w (%sp),%sp
+4c97ffff	movem.w (%sp),%d0/%d1/%d2/%d3/%d4/%d5/%d6/%d7/%a0/%a1/%a2/%a3/%a4/%a5/%a6/%sp
+4c970f0f	movem.w (%sp),%d0/%d1/%d2/%d3/%a0/%a1/%a2/%a3
+4c970100	movem.w (%sp),%a0
+4cd00001	movem.l (%a0),%d0
+4cfb01000130ffff7fff	movem.l (-32769,%pc,%d0.w*1),%a0
+4cdf0001	movem.l (%sp)+,%d0
+4ce800018000	movem.l (-32768,%a0),%d0
+4cf0000173a07fff	movem.l (32767,%za0,%d7.w*2),%d0
+4cf90001ffff7fff	movem.l (-32769).l,%d0
+4cfb0001017000008000	movem.l (32768,%pc),%d0
+4cfb00010130ffff7fff	movem.l (-32769,%pc,%d0.w*1),%d0
+4cd08000	movem.l (%a0),%sp
+4cd0ffff	movem.l (%a0),%d0/%d1/%d2/%d3/%d4/%d5/%d6/%d7/%a0/%a1/%a2/%a3/%a4/%a5/%a6/%sp
+4cd00f0f	movem.l (%a0),%d0/%d1/%d2/%d3/%a0/%a1/%a2/%a3
+4cd00100	movem.l (%a0),%a0
+41d0	lea.l (%a0),%a0
+4ffb013000000000 R_68K_PC32@4:ext+6	lea.l (ext+4,%pc,%d0.w*1),%sp
+41d7	lea.l (%sp),%a0
+41e88000	lea.l (-32768,%a0),%a0
+41ef7fff	lea.l (32767,%sp),%a0
+41d1	lea.l (0,%a1),%a0
+41f2017000008000	lea.l (32768,%a2),%a0
+41f30170ffff7fff	lea.l (-32769,%a3),%a0
+41f4017080000000	lea.l (-2147483648,%a4),%a0
+41f501707fffffff	lea.l (2147483647,%a5),%a0
+41f00000	lea.l (0,%a0,%d0.w*1),%a0
+41f7fe7f	lea.l (127,%sp,%sp.l*8),%a0
+41f17280	lea.l (-128,%a1,%d7.w*2),%a0
+41f201200080	lea.l (128,%a2,%d0.w*1),%a0
+41f3ff20ff7f	lea.l (-129,%a3,%sp.l*8),%a0
+41f473207fff	lea.l (32767,%a4,%d7.w*2),%a0
+41f501208000	lea.l (-32768,%a5,%d0.w*1),%a0
+41f69d3000008000	lea.l (32768,%a6,%a1.l*4),%a0
+41f00130ffff7fff	lea.l (-32769,%a0,%d0.w*1),%a0
+41f001307fffffff	lea.l (2147483647,%a0,%d0.w*1),%a0
+41f00190	lea.l (0,%za0,%d0.w*1),%a0
+41f0ff90	lea.l (0,%za0,%sp.l*8),%a0
+41f081a08000	lea.l (-32768,%za0,%a0.w*1),%a0
+41f073a07fff	lea.l (32767,%za0,%d7.w*2),%a0
+41f001b000008000	lea.l (32768,%za0,%d0.w*1),%a0
+41f80000	lea.l (0).w,%a0
+41f87fff	lea.l (32767).w,%a0
+41f88000	lea.l (-32768).w,%a0
+41f900008000	lea.l (32768).l,%a0
+41f9ffff7fff	lea.l (-32769).l,%a0
+41f97fffffff	lea.l (2147483647).l,%a0
+41f900000000 R_68K_32@2:ext+0	lea.l (ext).l,%a0
+41f900000000 R_68K_32@2:ext-4	lea.l (ext-4).l,%a0
+41fa0000	lea.l (0,%pc),%a0
+41fa7fff	lea.l (32767,%pc),%a0
+41fa8000	lea.l (-32768,%pc),%a0
+41fb017000008000	lea.l (32768,%pc),%a0
+41fb0170ffff7fff	lea.l (-32769,%pc),%a0
+41fb017000000000 R_68K_PC32@4:ext+2	lea.l (ext,%pc),%a0
+41fb017000000000 R_68K_PC32@4:ext+10	lea.l (ext+8,%pc),%a0
+41fb0000	lea.l (0,%pc,%d0.w*1),%a0
+41fbfe7f	lea.l (127,%pc,%sp.l*8),%a0
+41fb7280	lea.l (-128,%pc,%d7.w*2),%a0
+41fb01200080	lea.l (128,%pc,%d0.w*1),%a0
+41fbff20ff7f	lea.l (-129,%pc,%sp.l*8),%a0
+41fb73207fff	lea.l (32767,%pc,%d7.w*2),%a0
+41fb0130ffff7fff	lea.l (-32769,%pc,%d0.w*1),%a0
+41fb013000000000 R_68K_PC32@4:ext+6	lea.l (ext+4,%pc,%d0.w*1),%a0
+4fd0	lea.l (%a0),%sp
+4857	pea.l (%sp)
+487bff20ff7f	pea.l (-129,%pc,%sp.l*8)
+487501707fffffff	pea.l (2147483647,%a5)
+4873ff20ff7f	pea.l (-129,%a3,%sp.l*8)
+48788000	pea.l (-32768).w
+487a8000	pea.l (-32768,%pc)
+b108	cmp.b (%a0)+,(%a0)+
+bf0f	cmp.b (%sp)+,(%sp)+
+b10f	cmp.b (%sp)+,(%a0)+
+bf08	cmp.b (%a0)+,(%sp)+
+b148	cmp.w (%a0)+,(%a0)+
+bf4f	cmp.w (%sp)+,(%sp)+
+b14f	cmp.w (%sp)+,(%a0)+
+bf48	cmp.w (%a0)+,(%sp)+
+b188	cmp.l (%a0)+,(%a0)+
+bf8f	cmp.l (%sp)+,(%sp)+
+b18f	cmp.l (%sp)+,(%a0)+
+bf88	cmp.l (%a0)+,(%sp)+
+b0c7	cmp.w %d7,%a0
+befc0000 R_68K_16@2:ext+2	cmp.w #ext+2,%sp
+b0c8	cmp.w %a0,%a0
+b0d7	cmp.w (%sp),%a0
+b0d8	cmp.w (%a0)+,%a0
+b0e7	cmp.w -(%sp),%a0
+b0d1	cmp.w (0,%a1),%a0
+b0f001b000008000	cmp.w (32768,%za0,%d0.w*1),%a0
+b0f9ffff7fff	cmp.w (-32769).l,%a0
+b0fb017000000000 R_68K_PC32@4:ext+2	cmp.w (ext,%pc),%a0
+b0fb0130ffff7fff	cmp.w (-32769,%pc,%d0.w*1),%a0
+b0fc0000 R_68K_16@2:ext+2	cmp.w #ext+2,%a0
+bec7	cmp.w %d7,%sp
+b1c0	cmp.l %d0,%a0
+bffc00000000	cmp.l #0,%sp
+b1cf	cmp.l %sp,%a0
+b1d0	cmp.l (%a0),%a0
+b1df	cmp.l (%sp)+,%a0
+b1e0	cmp.l -(%a0),%a0
+b1f501707fffffff	cmp.l (2147483647,%a5),%a0
+b1f00190	cmp.l (0,%za0,%d0.w*1),%a0
+b1f900000000 R_68K_32@2:ext-4	cmp.l (ext-4).l,%a0
+b1fa8000	cmp.l (-32768,%pc),%a0
+b1fbfe7f	cmp.l (127,%pc,%sp.l*8),%a0
+b1fc00000000	cmp.l #0,%a0
+bfc0	cmp.l %d0,%sp
+0c07ff80	cmp.b #-128,%d7
+0c3b000001200080 R_68K_8@3:ext+2	cmp.b #ext+2,(128,%pc,%d0.w*1)
+0c0700ff	cmp.b #255,%d7
+0c070000	cmp.b #0,%d7
+0c070001	cmp.b #1,%d7
+0c070008	cmp.b #8,%d7
+0c070000 R_68K_8@3:ext+2	cmp.b #ext+2,%d7
+0c10ff80	cmp.b #-128,(%a0)
+0c1fff80	cmp.b #-128,(%sp)+
+0c20ff80	cmp.b #-128,-(%a0)
+0c11ff80	cmp.b #-128,(0,%a1)
+0c34ff8073207fff	cmp.b #-128,(32767,%a4,%d7.w*2)
+0c38ff807fff	cmp.b #-128,(32767).w
+0c3bff80017000000000 R_68K_PC32@6:ext+2	cmp.b #-128,(ext,%pc)
+0c3bff8001200080	cmp.b #-128,(128,%pc,%d0.w*1)
+0c408000	cmp.w #-32768,%d0
+0c7b0000ff20ff7f R_68K_16@2:ext+2	cmp.w #ext+2,(-129,%pc,%sp.l*8)
+0c40ffff	cmp.w #65535,%d0
+0c400000	cmp.w #0,%d0
+0c400001	cmp.w #1,%d0
+0c400008	cmp.w #8,%d0
+0c400009	cmp.w #9,%d0
+0c4000ff	cmp.w #255,%d0
+0c400000 R_68K_16@2:ext+2	cmp.w #ext+2,%d0
+0c578000	cmp.w #-32768,(%sp)
+0c588000	cmp.w #-32768,(%a0)+
+0c678000	cmp.w #-32768,-(%sp)
+0c7380000170ffff7fff	cmp.w #-32768,(-32769,%a3)
+0c70800001b000008000	cmp.w #-32768,(32768,%za0,%d0.w*1)
+0c7880008000	cmp.w #-32768,(-32768).w
+0c7a80000000	cmp.w #-32768,(0,%pc)
+0c7b8000ff20ff7f	cmp.w #-32768,(-129,%pc,%sp.l*8)
+0c8780000000	cmp.l #-2147483648,%d7
+0cbb0000000073207fff R_68K_32@2:ext+2	cmp.l #ext+2,(32767,%pc,%d7.w*2)
+0c87ffffffff	cmp.l #4294967295,%d7
+0c8700000000	cmp.l #0,%d7
+0c8700000001	cmp.l #1,%d7
+0c8700000008	cmp.l #8,%d7
+0c8700000009	cmp.l #9,%d7
+0c870000007f	cmp.l #127,%d7
+0c8700000080	cmp.l #128,%d7
+0c87ffffff80	cmp.l #-128,%d7
+0c87ffffff7f	cmp.l #-129,%d7
+0c8700008000	cmp.l #32768,%d7
+0c8700000000 R_68K_32@2:ext+2	cmp.l #ext+2,%d7
+0c9080000000	cmp.l #-2147483648,(%a0)
+0c9f80000000	cmp.l #-2147483648,(%sp)+
+0ca080000000	cmp.l #-2147483648,-(%a0)
+0cb58000000001707fffffff	cmp.l #-2147483648,(2147483647,%a5)
+0cb0800000000130ffff7fff	cmp.l #-2147483648,(-32769,%a0,%d0.w*1)
+0cb98000000000008000	cmp.l #-2147483648,(32768).l
+0cba800000008000	cmp.l #-2147483648,(-32768,%pc)
+0cbb8000000073207fff	cmp.l #-2147483648,(32767,%pc,%d7.w*2)
+b000	cmp.b %d0,%d0
+b010	cmp.b (%a0),%d0
+b01f	cmp.b (%sp)+,%d0
+b020	cmp.b -(%a0),%d0
+b011	cmp.b (0,%a1),%d0
+b03201200080	cmp.b (128,%a2,%d0.w*1),%d0
+b0397fffffff	cmp.b (2147483647).l,%d0
+b03b017000000000 R_68K_PC32@4:ext+2	cmp.b (ext,%pc),%d0
+b03b013000000000 R_68K_PC32@4:ext+6	cmp.b (ext+4,%pc,%d0.w*1),%d0
+0c000008	cmp.b #8,%d0
+be00	cmp.b %d0,%d7
+b047	cmp.w %d7,%d0
+0c470001	cmp.w #1,%d7
+b048	cmp.w %a0,%d0
+b057	cmp.w (%sp),%d0
+b058	cmp.w (%a0)+,%d0
+b067	cmp.w -(%sp),%d0
+b07501707fffffff	cmp.w (2147483647,%a5),%d0
+b07001b000008000	cmp.w (32768,%za0,%d0.w*1),%d0
+b0780000	cmp.w (0).w,%d0
+b07a8000	cmp.w (-32768,%pc),%d0
+b07b7280	cmp.w (-128,%pc,%d7.w*2),%d0
+be47	cmp.w %d7,%d7
+b080	cmp.l %d0,%d0
+b08f	cmp.l %sp,%d0
+b090	cmp.l (%a0),%d0
+b09f	cmp.l (%sp)+,%d0
+b0a0	cmp.l -(%a0),%d0
+b0b2017000008000	cmp.l (32768,%a2),%d0
+b0b00190	cmp.l (0,%za0,%d0.w*1),%d0
+b0b900008000	cmp.l (32768).l,%d0
+b0bb017000000000 R_68K_PC32@4:ext+10	cmp.l (ext+8,%pc),%d0
+b0bb73207fff	cmp.l (32767,%pc,%d7.w*2),%d0
+0c8000000000	cmp.l #0,%d0
+be80	cmp.l %d0,%d7
+b0c7	cmpa.w %d7,%a0
+befcffff	cmpa.w #65535,%sp
+b0c8	cmpa.w %a0,%a0
+b0d7	cmpa.w (%sp),%a0
+b0d8	cmpa.w (%a0)+,%a0
+b0e7	cmpa.w -(%sp),%a0
+b0e88000	cmpa.w (-32768,%a0),%a0
+b0f501208000	cmpa.w (-32768,%a5,%d0.w*1),%a0
+b0f900000000 R_68K_32@2:ext+0	cmpa.w (ext).l,%a0
+b0fb017000008000	cmpa.w (32768,%pc),%a0
+b0fb0000	cmpa.w (0,%pc,%d0.w*1),%a0
+b0fcffff	cmpa.w #65535,%a0
+bec7	cmpa.w %d7,%sp
+b1c0	cmpa.l %d0,%a0
+bffc80000000	cmpa.l #-2147483648,%sp
+b1cf	cmpa.l %sp,%a0
+b1d0	cmpa.l (%a0),%a0
+b1df	cmpa.l (%sp)+,%a0
+b1e0	cmpa.l -(%a0),%a0
+b1f30170ffff7fff	cmpa.l (-32769,%a3),%a0
+b1f17280	cmpa.l (-128,%a1,%d7.w*2),%a0
+b1f87fff	cmpa.l (32767).w,%a0
+b1fa0000	cmpa.l (0,%pc),%a0
+b1fb01200080	cmpa.l (128,%pc,%d0.w*1),%a0
+b1fc80000000	cmpa.l #-2147483648,%a0
+bfc0	cmpa.l %d0,%sp
+0c07ff80	cmpi.b #-128,%d7
+0c3b000073207fff R_68K_8@3:ext+2	cmpi.b #ext+2,(32767,%pc,%d7.w*2)
+0c0700ff	cmpi.b #255,%d7
+0c070000	cmpi.b #0,%d7
+0c070001	cmpi.b #1,%d7
+0c070008	cmpi.b #8,%d7
+0c070000 R_68K_8@3:ext+2	cmpi.b #ext+2,%d7
+0c10ff80	cmpi.b #-128,(%a0)
+0c1fff80	cmpi.b #-128,(%sp)+
+0c20ff80	cmpi.b #-128,-(%a0)
+0c28ff808000	cmpi.b #-128,(-32768,%a0)
+0c30ff8081a08000	cmpi.b #-128,(-32768,%za0,%a0.w*1)
+0c39ff8000008000	cmpi.b #-128,(32768).l
+0c3bff80017000008000	cmpi.b #-128,(32768,%pc)
+0c3bff8073207fff	cmpi.b #-128,(32767,%pc,%d7.w*2)
+0c408000	cmpi.w #-32768,%d0
+0c7b00000130ffff7fff R_68K_16@2:ext+2	cmpi.w #ext+2,(-32769,%pc,%d0.w*1)
+0c40ffff	cmpi.w #65535,%d0
+0c400000	cmpi.w #0,%d0
+0c400001	cmpi.w #1,%d0
+0c400008	cmpi.w #8,%d0
+0c400009	cmpi.w #9,%d0
+0c4000ff	cmpi.w #255,%d0
+0c400000 R_68K_16@2:ext+2	cmpi.w #ext+2,%d0
+0c578000	cmpi.w #-32768,(%sp)
+0c588000	cmpi.w #-32768,(%a0)+
+0c678000	cmpi.w #-32768,-(%sp)
+0c518000	cmpi.w #-32768,(0,%a1)
+0c75800001208000	cmpi.w #-32768,(-32768,%a5,%d0.w*1)
+0c798000ffff7fff	cmpi.w #-32768,(-32769).l
+0c7b8000017000000000 R_68K_PC32@6:ext+2	cmpi.w #-32768,(ext,%pc)
+0c7b80000130ffff7fff	cmpi.w #-32768,(-32769,%pc,%d0.w*1)
+0c8780000000	cmpi.l #-2147483648,%d7
+0cbb00000000013000000000 R_68K_32@2:ext+2 R_68K_PC32@8:ext+6	cmpi.l #ext+2,(ext+4,%pc,%d0.w*1)
+0c87ffffffff	cmpi.l #4294967295,%d7
+0c8700000000	cmpi.l #0,%d7
+0c8700000001	cmpi.l #1,%d7
+0c8700000008	cmpi.l #8,%d7
+0c8700000009	cmpi.l #9,%d7
+0c870000007f	cmpi.l #127,%d7
+0c8700000080	cmpi.l #128,%d7
+0c87ffffff80	cmpi.l #-128,%d7
+0c87ffffff7f	cmpi.l #-129,%d7
+0c8700008000	cmpi.l #32768,%d7
+0c8700000000 R_68K_32@2:ext+2	cmpi.l #ext+2,%d7
+0c9080000000	cmpi.l #-2147483648,(%a0)
+0c9f80000000	cmpi.l #-2147483648,(%sp)+
+0ca080000000	cmpi.l #-2147483648,-(%a0)
+0cb3800000000170ffff7fff	cmpi.l #-2147483648,(-32769,%a3)
+0cb0800000000000	cmpi.l #-2147483648,(0,%a0,%d0.w*1)
+0cb9800000007fffffff	cmpi.l #-2147483648,(2147483647).l
+0cba800000000000	cmpi.l #-2147483648,(0,%pc)
+0cbb80000000013000000000 R_68K_PC32@8:ext+6	cmpi.l #-2147483648,(ext+4,%pc,%d0.w*1)
+b108	cmpm.b (%a0)+,(%a0)+
+bf0f	cmpm.b (%sp)+,(%sp)+
+b10f	cmpm.b (%sp)+,(%a0)+
+bf08	cmpm.b (%a0)+,(%sp)+
+b148	cmpm.w (%a0)+,(%a0)+
+bf4f	cmpm.w (%sp)+,(%sp)+
+b14f	cmpm.w (%sp)+,(%a0)+
+bf48	cmpm.w (%a0)+,(%sp)+
+b188	cmpm.l (%a0)+,(%a0)+
+bf8f	cmpm.l (%sp)+,(%sp)+
+b18f	cmpm.l (%sp)+,(%a0)+
+bf88	cmpm.l (%a0)+,(%sp)+
+4a00	tst.b %d0
+4a3c0000	tst.b #0
+4a10	tst.b (%a0)
+4a1f	tst.b (%sp)+
+4a20	tst.b -(%a0)
+4a288000	tst.b (-32768,%a0)
+4a300190	tst.b (0,%za0,%d0.w*1)
+4a3900000000 R_68K_32@2:ext-4	tst.b (ext-4).l
+4a3b017000008000	tst.b (32768,%pc)
+4a3bfe7f	tst.b (127,%pc,%sp.l*8)
+4a47	tst.w %d7
+4a7c0009	tst.w #9
+4a48	tst.w %a0
+4a57	tst.w (%sp)
+4a58	tst.w (%a0)+
+4a67	tst.w -(%sp)
+4a730170ffff7fff	tst.w (-32769,%a3)
+4a7501208000	tst.w (-32768,%a5,%d0.w*1)
+4a788000	tst.w (-32768).w
+4a7a0000	tst.w (0,%pc)
+4a7bff20ff7f	tst.w (-129,%pc,%sp.l*8)
+4a80	tst.l %d0
+4abc80000000	tst.l #-2147483648
+4a8f	tst.l %sp
+4a90	tst.l (%a0)
+4a9f	tst.l (%sp)+
+4aa0	tst.l -(%a0)
+4aaf7fff	tst.l (32767,%sp)
+4ab17280	tst.l (-128,%a1,%d7.w*2)
+4ab97fffffff	tst.l (2147483647).l
+4abb0170ffff7fff	tst.l (-32769,%pc)
+4abb013000000000 R_68K_PC32@4:ext+6	tst.l (ext+4,%pc,%d0.w*1)
+4207	clr.b %d7
+423900000000 R_68K_32@2:ext-4	clr.b (ext-4).l
+4210	clr.b (%a0)
+421f	clr.b (%sp)+
+4220	clr.b -(%a0)
+42330170ffff7fff	clr.b (-32769,%a3)
+423081a08000	clr.b (-32768,%za0,%a0.w*1)
+4240	clr.w %d0
+427900000000 R_68K_32@2:ext+0	clr.w (ext).l
+4257	clr.w (%sp)
+4258	clr.w (%a0)+
+4267	clr.w -(%sp)
+42730170ffff7fff	clr.w (-32769,%a3)
+4273ff20ff7f	clr.w (-129,%a3,%sp.l*8)
+4287	clr.l %d7
+42b97fffffff	clr.l (2147483647).l
+4290	clr.l (%a0)
+429f	clr.l (%sp)+
+42a0	clr.l -(%a0)
+42b30170ffff7fff	clr.l (-32769,%a3)
+42b0ff90	clr.l (0,%za0,%sp.l*8)
+4400	neg.b %d0
+4439ffff7fff	neg.b (-32769).l
+4417	neg.b (%sp)
+4418	neg.b (%a0)+
+4427	neg.b -(%sp)
+44330170ffff7fff	neg.b (-32769,%a3)
+443201200080	neg.b (128,%a2,%d0.w*1)
+4447	neg.w %d7
+447900008000	neg.w (32768).l
+4450	neg.w (%a0)
+445f	neg.w (%sp)+
+4460	neg.w -(%a0)
+44730170ffff7fff	neg.w (-32769,%a3)
+44700190	neg.w (0,%za0,%d0.w*1)
+4480	neg.l %d0
+44b88000	neg.l (-32768).w
+4497	neg.l (%sp)
+4498	neg.l (%a0)+
+44a7	neg.l -(%sp)
+44b30170ffff7fff	neg.l (-32769,%a3)
+44b17280	neg.l (-128,%a1,%d7.w*2)
+4007	negx.b %d7
+40387fff	negx.b (32767).w
+4010	negx.b (%a0)
+401f	negx.b (%sp)+
+4020	negx.b -(%a0)
+40330170ffff7fff	negx.b (-32769,%a3)
+403001307fffffff	negx.b (2147483647,%a0,%d0.w*1)
+4040	negx.w %d0
+40780000	negx.w (0).w
+4057	negx.w (%sp)
+4058	negx.w (%a0)+
+4067	negx.w -(%sp)
+40730170ffff7fff	negx.w (-32769,%a3)
+4077fe7f	negx.w (127,%sp,%sp.l*8)
+4087	negx.l %d7
+40b900000000 R_68K_32@2:ext-4	negx.l (ext-4).l
+4090	negx.l (%a0)
+409f	negx.l (%sp)+
+40a0	negx.l -(%a0)
+40b30170ffff7fff	negx.l (-32769,%a3)
+40b00130ffff7fff	negx.l (-32769,%a0,%d0.w*1)
+4600	not.b %d0
+463900000000 R_68K_32@2:ext+0	not.b (ext).l
+4617	not.b (%sp)
+4618	not.b (%a0)+
+4627	not.b -(%sp)
+46330170ffff7fff	not.b (-32769,%a3)
+46300000	not.b (0,%a0,%d0.w*1)
+4647	not.w %d7
+46797fffffff	not.w (2147483647).l
+4650	not.w (%a0)
+465f	not.w (%sp)+
+4660	not.w -(%a0)
+46730170ffff7fff	not.w (-32769,%a3)
+46769d3000008000	not.w (32768,%a6,%a1.l*4)
+4680	not.l %d0
+46b9ffff7fff	not.l (-32769).l
+4697	not.l (%sp)
+4698	not.l (%a0)+
+46a7	not.l -(%sp)
+46b30170ffff7fff	not.l (-32769,%a3)
+46b001b000008000	not.l (32768,%za0,%d0.w*1)
+4ac7	tas.b %d7
+4af900008000	tas.b (32768).l
+4ad0	tas.b (%a0)
+4adf	tas.b (%sp)+
+4ae0	tas.b -(%a0)
+4af30170ffff7fff	tas.b (-32769,%a3)
+4af501208000	tas.b (-32768,%a5,%d0.w*1)
+4840	swap.w %d0
+4847	swap.w %d7
+4880	ext.w %d0
+4887	ext.w %d7
+48c0	ext.l %d0
+48c7	ext.l %d7
+49c0	extb.l %d0
+49c7	extb.l %d7
+c140	exg %d0,%d0
+cf47	exg %d7,%d7
+cf40	exg %d7,%d0
+c147	exg %d0,%d7
+c148	exg %a0,%a0
+cf4f	exg %sp,%sp
+cf48	exg %sp,%a0
+c14f	exg %a0,%sp
+c188	exg %d0,%a0
+cf8f	exg %d7,%sp
+cf88	exg %d7,%a0
+c18f	exg %d0,%sp
+c188	exg %a0,%d0
+cf8f	exg %sp,%d7
+c18f	exg %sp,%d0
+cf88	exg %a0,%d7
+c1c0	muls.w %d0,%d0
+cffc0009	muls.w #9,%d7
+c1d7	muls.w (%sp),%d0
+c1d8	muls.w (%a0)+,%d0
+c1e7	muls.w -(%sp),%d0
+c1f30170ffff7fff	muls.w (-32769,%a3),%d0
+c1f073a07fff	muls.w (32767,%za0,%d7.w*2),%d0
+c1f88000	muls.w (-32768).w,%d0
+c1fa0000	muls.w (0,%pc),%d0
+c1fbff20ff7f	muls.w (-129,%pc,%sp.l*8),%d0
+c1fc0009	muls.w #9,%d0
+cfc0	muls.w %d0,%d7
+c0c0	mulu.w %d0,%d0
+cefc0000 R_68K_16@2:ext+2	mulu.w #ext+2,%d7
+c0d7	mulu.w (%sp),%d0
+c0d8	mulu.w (%a0)+,%d0
+c0e7	mulu.w -(%sp),%d0
+c0e88000	mulu.w (-32768,%a0),%d0
+c0f00130ffff7fff	mulu.w (-32769,%a0,%d0.w*1),%d0
+c0f9ffff7fff	mulu.w (-32769).l,%d0
+c0fb017000008000	mulu.w (32768,%pc),%d0
+c0fb0130ffff7fff	mulu.w (-32769,%pc,%d0.w*1),%d0
+c0fc0000 R_68K_16@2:ext+2	mulu.w #ext+2,%d0
+cec0	mulu.w %d0,%d7
+81c0	divs.w %d0,%d0
+8ffcffff	divs.w #65535,%d7
+81d7	divs.w (%sp),%d0
+81d8	divs.w (%a0)+,%d0
+81e7	divs.w -(%sp),%d0
+81f2017000008000	divs.w (32768,%a2),%d0
+81f201200080	divs.w (128,%a2,%d0.w*1),%d0
+81f900000000 R_68K_32@2:ext+0	divs.w (ext).l,%d0
+81fb017000000000 R_68K_PC32@4:ext+10	divs.w (ext+8,%pc),%d0
+81fb0000	divs.w (0,%pc,%d0.w*1),%d0
+81fcffff	divs.w #65535,%d0
+8fc0	divs.w %d0,%d7
+80c0	divu.w %d0,%d0
+8efc0001	divu.w #1,%d7
+80d7	divu.w (%sp),%d0
+80d8	divu.w (%a0)+,%d0
+80e7	divu.w -(%sp),%d0
+80f501707fffffff	divu.w (2147483647,%a5),%d0
+80f073a07fff	divu.w (32767,%za0,%d7.w*2),%d0
+80f80000	divu.w (0).w,%d0
+80fa8000	divu.w (-32768,%pc),%d0
+80fb7280	divu.w (-128,%pc,%d7.w*2),%d0
+80fc0001	divu.w #1,%d0
+8ec0	divu.w %d0,%d7
+4c000800	muls.l %d0,%d0
+4c3c7800ffffff7f	muls.l #-129,%d7
+4c170800	muls.l (%sp),%d0
+4c180800	muls.l (%a0)+,%d0
+4c270800	muls.l -(%sp),%d0
+4c110800	muls.l (0,%a1),%d0
+4c3008000130ffff7fff	muls.l (-32769,%a0,%d0.w*1),%d0
+4c3808008000	muls.l (-32768).w,%d0
+4c3b0800017000000000 R_68K_PC32@6:ext+2	muls.l (ext,%pc),%d0
+4c3b0800ff20ff7f	muls.l (-129,%pc,%sp.l*8),%d0
+4c3c0800ffffff7f	muls.l #-129,%d0
+4c007800	muls.l %d0,%d7
+4c001c00	muls.l %d0,%d0:%d1
+4c3c3c0300000080	muls.l #128,%d3:%d3
+4c171c00	muls.l (%sp),%d0:%d1
+4c181c00	muls.l (%a0)+,%d0:%d1
+4c271c00	muls.l -(%sp),%d0:%d1
+4c341c00017080000000	muls.l (-2147483648,%a4),%d0:%d1
+4c321c0001200080	muls.l (128,%a2,%d0.w*1),%d0:%d1
+4c391c00ffff7fff	muls.l (-32769).l,%d0:%d1
+4c3a1c007fff	muls.l (32767,%pc),%d0:%d1
+4c3b1c000130ffff7fff	muls.l (-32769,%pc,%d0.w*1),%d0:%d1
+4c3c1c0000000080	muls.l #128,%d0:%d1
+4c000c07	muls.l %d0,%d7:%d0
+4c007c01	muls.l %d0,%d1:%d7
+4c003c03	muls.l %d0,%d3:%d3
+4c000000	mulu.l %d0,%d0
+4c3c700000000009	mulu.l #9,%d7
+4c170000	mulu.l (%sp),%d0
+4c180000	mulu.l (%a0)+,%d0
+4c270000	mulu.l -(%sp),%d0
+4c2f00007fff	mulu.l (32767,%sp),%d0
+4c30000073a07fff	mulu.l (32767,%za0,%d7.w*2),%d0
+4c39000000000000 R_68K_32@4:ext+0	mulu.l (ext).l,%d0
+4c3b00000170ffff7fff	mulu.l (-32769,%pc),%d0
+4c3b00000000	mulu.l (0,%pc,%d0.w*1),%d0
+4c3c000000000009	mulu.l #9,%d0
+4c007000	mulu.l %d0,%d7
+4c001400	mulu.l %d0,%d0:%d1
+4c3c340300000001	mulu.l #1,%d3:%d3
+4c171400	mulu.l (%sp),%d0:%d1
+4c181400	mulu.l (%a0)+,%d0:%d1
+4c271400	mulu.l -(%sp),%d0:%d1
+4c3314000170ffff7fff	mulu.l (-32769,%a3),%d0:%d1
+4c3014000130ffff7fff	mulu.l (-32769,%a0,%d0.w*1),%d0:%d1
+4c3814000000	mulu.l (0).w,%d0:%d1
+4c3a14000000	mulu.l (0,%pc),%d0:%d1
+4c3b14007280	mulu.l (-128,%pc,%d7.w*2),%d0:%d1
+4c3c140000000001	mulu.l #1,%d0:%d1
+4c000407	mulu.l %d0,%d7:%d0
+4c007401	mulu.l %d0,%d1:%d7
+4c003403	mulu.l %d0,%d3:%d3
+4c400800	divs.l %d0,%d0
+4c7c7807ffffffff	divs.l #4294967295,%d7
+4c570800	divs.l (%sp),%d0
+4c580800	divs.l (%a0)+,%d0
+4c670800	divs.l -(%sp),%d0
+4c6808008000	divs.l (-32768,%a0),%d0
+4c72080001200080	divs.l (128,%a2,%d0.w*1),%d0
+4c7808008000	divs.l (-32768).w,%d0
+4c7b0800017000008000	divs.l (32768,%pc),%d0
+4c7b0800ff20ff7f	divs.l (-129,%pc,%sp.l*8),%d0
+4c7c0800ffffffff	divs.l #4294967295,%d0
+4c407807	divs.l %d0,%d7
+4c401c00	divs.l %d0,%d0:%d1
+4c7c3c0300000000 R_68K_32@4:ext+2	divs.l #ext+2,%d3:%d3
+4c571c00	divs.l (%sp),%d0:%d1
+4c581c00	divs.l (%a0)+,%d0:%d1
+4c671c00	divs.l -(%sp),%d0:%d1
+4c721c00017000008000	divs.l (32768,%a2),%d0:%d1
+4c701c0073a07fff	divs.l (32767,%za0,%d7.w*2),%d0:%d1
+4c791c00ffff7fff	divs.l (-32769).l,%d0:%d1
+4c7b1c00017000000000 R_68K_PC32@6:ext+10	divs.l (ext+8,%pc),%d0:%d1
+4c7b1c000130ffff7fff	divs.l (-32769,%pc,%d0.w*1),%d0:%d1
+4c7c1c0000000000 R_68K_32@4:ext+2	divs.l #ext+2,%d0:%d1
+4c400c07	divs.l %d0,%d7:%d0
+4c407c01	divs.l %d0,%d1:%d7
+4c403c03	divs.l %d0,%d3:%d3
+4c400000	divu.l %d0,%d0
+4c7c7007ffffff7f	divu.l #-129,%d7
+4c570000	divu.l (%sp),%d0
+4c580000	divu.l (%a0)+,%d0
+4c670000	divu.l -(%sp),%d0
+4c75000001707fffffff	divu.l (2147483647,%a5),%d0
+4c7000000130ffff7fff	divu.l (-32769,%a0,%d0.w*1),%d0
+4c79000000000000 R_68K_32@4:ext+0	divu.l (ext).l,%d0
+4c7a00008000	divu.l (-32768,%pc),%d0
+4c7b00000000	divu.l (0,%pc,%d0.w*1),%d0
+4c7c0000ffffff7f	divu.l #-129,%d0
+4c407007	divu.l %d0,%d7
+4c401400	divu.l %d0,%d0:%d1
+4c7c340300000080	divu.l #128,%d3:%d3
+4c571400	divu.l (%sp),%d0:%d1
+4c581400	divu.l (%a0)+,%d0:%d1
+4c671400	divu.l -(%sp),%d0:%d1
+4c511400	divu.l (0,%a1),%d0:%d1
+4c72140001200080	divu.l (128,%a2,%d0.w*1),%d0:%d1
+4c7814000000	divu.l (0).w,%d0:%d1
+4c7b1400017000000000 R_68K_PC32@6:ext+2	divu.l (ext,%pc),%d0:%d1
+4c7b14007280	divu.l (-128,%pc,%d7.w*2),%d0:%d1
+4c7c140000000080	divu.l #128,%d0:%d1
+4c400407	divu.l %d0,%d7:%d0
+4c407401	divu.l %d0,%d1:%d7
+4c403403	divu.l %d0,%d3:%d3
+4c401800	divsl.l %d0,%d0:%d1
+4c7c380300000009	divsl.l #9,%d3:%d3
+4c571800	divsl.l (%sp),%d0:%d1
+4c581800	divsl.l (%a0)+,%d0:%d1
+4c671800	divsl.l -(%sp),%d0:%d1
+4c741800017080000000	divsl.l (-2147483648,%a4),%d0:%d1
+4c70180073a07fff	divsl.l (32767,%za0,%d7.w*2),%d0:%d1
+4c7818008000	divsl.l (-32768).w,%d0:%d1
+4c7a18007fff	divsl.l (32767,%pc),%d0:%d1
+4c7b1800ff20ff7f	divsl.l (-129,%pc,%sp.l*8),%d0:%d1
+4c7c180000000009	divsl.l #9,%d0:%d1
+4c400807	divsl.l %d0,%d7:%d0
+4c407801	divsl.l %d0,%d1:%d7
+4c403803	divsl.l %d0,%d3:%d3
+4c401000	divul.l %d0,%d0:%d1
+4c7c300300000001	divul.l #1,%d3:%d3
+4c571000	divul.l (%sp),%d0:%d1
+4c581000	divul.l (%a0)+,%d0:%d1
+4c671000	divul.l -(%sp),%d0:%d1
+4c6f10007fff	divul.l (32767,%sp),%d0:%d1
+4c7010000130ffff7fff	divul.l (-32769,%a0,%d0.w*1),%d0:%d1
+4c791000ffff7fff	divul.l (-32769).l,%d0:%d1
+4c7b10000170ffff7fff	divul.l (-32769,%pc),%d0:%d1
+4c7b10000130ffff7fff	divul.l (-32769,%pc,%d0.w*1),%d0:%d1
+4c7c100000000001	divul.l #1,%d0:%d1
+4c400007	divul.l %d0,%d7:%d0
+4c407001	divul.l %d0,%d1:%d7
+4c403003	divul.l %d0,%d3:%d3
+e8c00001	bftst %d0{#0:#1}
+e8fb00e20130ffff7fff	bftst (-32769,%pc,%d0.w*1){#3:%d2}
+e8d70001	bftst (%sp){#0:#1}
+e8d10001	bftst (0,%a1){#0:#1}
+e8f70001fe7f	bftst (127,%sp,%sp.l*8){#0:#1}
+e8f90001ffff7fff	bftst (-32769).l{#0:#1}
+e8fb0001017000000000 R_68K_PC32@6:ext+2	bftst (ext,%pc){#0:#1}
+e8fb00010130ffff7fff	bftst (-32769,%pc,%d0.w*1){#0:#1}
+e8c007c0	bftst %d0{#31:#32}
+e8c00827	bftst %d0{%d0:%d7}
+e8c009c5	bftst %d0{%d7:#5}
+e8c000e2	bftst %d0{#3:%d2}
+e9c70001	bfextu %d7{#0:#1},%d0
+e9fb70e273207fff	bfextu (32767,%pc,%d7.w*2){#3:%d2},%d7
+e9d00001	bfextu (%a0){#0:#1},%d0
+e9d10001	bfextu (0,%a1){#0:#1},%d0
+e9f000010130ffff7fff	bfextu (-32769,%a0,%d0.w*1){#0:#1},%d0
+e9f9000100008000	bfextu (32768).l{#0:#1},%d0
+e9fb0001017000000000 R_68K_PC32@6:ext+2	bfextu (ext,%pc){#0:#1},%d0
+e9fb000173207fff	bfextu (32767,%pc,%d7.w*2){#0:#1},%d0
+e9c707c0	bfextu %d7{#31:#32},%d0
+e9c70827	bfextu %d7{%d0:%d7},%d0
+e9c709c5	bfextu %d7{%d7:#5},%d0
+e9c700e2	bfextu %d7{#3:%d2},%d0
+e9c77001	bfextu %d7{#0:#1},%d7
+ebc00001	bfexts %d0{#0:#1},%d0
+ebfb70e2ff20ff7f	bfexts (-129,%pc,%sp.l*8){#3:%d2},%d7
+ebd70001	bfexts (%sp){#0:#1},%d0
+ebd10001	bfexts (0,%a1){#0:#1},%d0
+ebf000010000	bfexts (0,%a0,%d0.w*1){#0:#1},%d0
+ebf800018000	bfexts (-32768).w{#0:#1},%d0
+ebfb0001017000000000 R_68K_PC32@6:ext+2	bfexts (ext,%pc){#0:#1},%d0
+ebfb0001ff20ff7f	bfexts (-129,%pc,%sp.l*8){#0:#1},%d0
+ebc007c0	bfexts %d0{#31:#32},%d0
+ebc00827	bfexts %d0{%d0:%d7},%d0
+ebc009c5	bfexts %d0{%d7:#5},%d0
+ebc000e2	bfexts %d0{#3:%d2},%d0
+ebc07001	bfexts %d0{#0:#1},%d7
+edc70001	bfffo %d7{#0:#1},%d0
+edfb70e201200080	bfffo (128,%pc,%d0.w*1){#3:%d2},%d7
+edd00001	bfffo (%a0){#0:#1},%d0
+edd10001	bfffo (0,%a1){#0:#1},%d0
+edf600019d3000008000	bfffo (32768,%a6,%a1.l*4){#0:#1},%d0
+edf800017fff	bfffo (32767).w{#0:#1},%d0
+edfb0001017000000000 R_68K_PC32@6:ext+2	bfffo (ext,%pc){#0:#1},%d0
+edfb000101200080	bfffo (128,%pc,%d0.w*1){#0:#1},%d0
+edc707c0	bfffo %d7{#31:#32},%d0
+edc70827	bfffo %d7{%d0:%d7},%d0
+edc709c5	bfffo %d7{%d7:#5},%d0
+edc700e2	bfffo %d7{#3:%d2},%d0
+edc77001	bfffo %d7{#0:#1},%d7
+eac00001	bfchg %d0{#0:#1}
+eaf800e20000	bfchg (0).w{#3:%d2}
+ead70001	bfchg (%sp){#0:#1}
+ead10001	bfchg (0,%a1){#0:#1}
+eaf0000101b000008000	bfchg (32768,%za0,%d0.w*1){#0:#1}
+eaf800010000	bfchg (0).w{#0:#1}
+eac007c0	bfchg %d0{#31:#32}
+eac00827	bfchg %d0{%d0:%d7}
+eac009c5	bfchg %d0{%d7:#5}
+eac000e2	bfchg %d0{#3:%d2}
+ecc70001	bfclr %d7{#0:#1}
+ecf900e27fffffff	bfclr (2147483647).l{#3:%d2}
+ecd00001	bfclr (%a0){#0:#1}
+ece800018000	bfclr (-32768,%a0){#0:#1}
+ecf30001ff20ff7f	bfclr (-129,%a3,%sp.l*8){#0:#1}
+ecf900017fffffff	bfclr (2147483647).l{#0:#1}
+ecc707c0	bfclr %d7{#31:#32}
+ecc70827	bfclr %d7{%d0:%d7}
+ecc709c5	bfclr %d7{%d7:#5}
+ecc700e2	bfclr %d7{#3:%d2}
+eec00001	bfset %d0{#0:#1}
+eef800e28000	bfset (-32768).w{#3:%d2}
+eed70001	bfset (%sp){#0:#1}
+eef40001017080000000	bfset (-2147483648,%a4){#0:#1}
+eef0000101307fffffff	bfset (2147483647,%a0,%d0.w*1){#0:#1}
+eef800018000	bfset (-32768).w{#0:#1}
+eec007c0	bfset %d0{#31:#32}
+eec00827	bfset %d0{%d0:%d7}
+eec009c5	bfset %d0{%d7:#5}
+eec000e2	bfset %d0{#3:%d2}
+efc70001	bfins %d0,%d7{#0:#1}
+eff970e200000000 R_68K_32@4:ext-4	bfins %d7,(ext-4).l{#3:%d2}
+efc77001	bfins %d7,%d7{#0:#1}
+efd00001	bfins %d0,(%a0){#0:#1}
+eff20001017000008000	bfins %d0,(32768,%a2){#0:#1}
+eff0000101b000008000	bfins %d0,(32768,%za0,%d0.w*1){#0:#1}
+eff9000100000000 R_68K_32@4:ext-4	bfins %d0,(ext-4).l{#0:#1}
+efc707c0	bfins %d0,%d7{#31:#32}
+efc70827	bfins %d0,%d7{%d0:%d7}
+efc709c5	bfins %d0,%d7{%d7:#5}
+efc700e2	bfins %d0,%d7{#3:%d2}
+0ad00000	cas.b %d0,%d0,(%a0)
+0af901c77fffffff	cas.b %d7,%d7,(2147483647).l
+0ad00007	cas.b %d7,%d0,(%a0)
+0ad001c0	cas.b %d0,%d7,(%a0)
+0adf0000	cas.b %d0,%d0,(%sp)+
+0ae00000	cas.b %d0,%d0,-(%a0)
+0ad10000	cas.b %d0,%d0,(0,%a1)
+0af4000073207fff	cas.b %d0,%d0,(32767,%a4,%d7.w*2)
+0af900007fffffff	cas.b %d0,%d0,(2147483647).l
+0cd00000	cas.w %d0,%d0,(%a0)
+0cf901c700008000	cas.w %d7,%d7,(32768).l
+0cd00007	cas.w %d7,%d0,(%a0)
+0cd001c0	cas.w %d0,%d7,(%a0)
+0cdf0000	cas.w %d0,%d0,(%sp)+
+0ce00000	cas.w %d0,%d0,-(%a0)
+0cef00007fff	cas.w %d0,%d0,(32767,%sp)
+0cf00000ff90	cas.w %d0,%d0,(0,%za0,%sp.l*8)
+0cf9000000008000	cas.w %d0,%d0,(32768).l
+0ed00000	cas.l %d0,%d0,(%a0)
+0ef801c77fff	cas.l %d7,%d7,(32767).w
+0ed00007	cas.l %d7,%d0,(%a0)
+0ed001c0	cas.l %d0,%d7,(%a0)
+0edf0000	cas.l %d0,%d0,(%sp)+
+0ee00000	cas.l %d0,%d0,-(%a0)
+0ee800008000	cas.l %d0,%d0,(-32768,%a0)
+0ef100007280	cas.l %d0,%d0,(-128,%a1,%d7.w*2)
+0ef800007fff	cas.l %d0,%d0,(32767).w
+4180	chk.w %d0,%d0
+4fbc0001	chk.w #1,%d7
+4197	chk.w (%sp),%d0
+4198	chk.w (%a0)+,%d0
+41a7	chk.w -(%sp),%d0
+41a88000	chk.w (-32768,%a0),%d0
+41b001307fffffff	chk.w (2147483647,%a0,%d0.w*1),%d0
+41b80000	chk.w (0).w,%d0
+41bb017000008000	chk.w (32768,%pc),%d0
+41bb7280	chk.w (-128,%pc,%d7.w*2),%d0
+41bc0001	chk.w #1,%d0
+4f80	chk.w %d0,%d7
+4100	chk.l %d0,%d0
+4f3c00000009	chk.l #9,%d7
+4117	chk.l (%sp),%d0
+4118	chk.l (%a0)+,%d0
+4127	chk.l -(%sp),%d0
+4132017000008000	chk.l (32768,%a2),%d0
+4133ff20ff7f	chk.l (-129,%a3,%sp.l*8),%d0
+41388000	chk.l (-32768).w,%d0
+413b017000000000 R_68K_PC32@4:ext+10	chk.l (ext+8,%pc),%d0
+413bff20ff7f	chk.l (-129,%pc,%sp.l*8),%d0
+413c00000009	chk.l #9,%d0
+4f00	chk.l %d0,%d7
+4e40	trap #0
+4e4f	trap #15
+4e76	trapv
+4afc	illegal
+4e71	nop
+4e75	rts
+4e77	rtr
+4e748000	rtd #-32768
+4e740000	rtd #0
+4e747fff	rtd #32767
+4e508000	link.w %a0,#-32768
+4e570000	link.w %sp,#0
+4e578000	link.w %sp,#-32768
+4e507fff	link.w %a0,#32767
+4e500000	link.w %a0,#0
+480880000000	link.l %a0,#-2147483648
+480f00008000	link.l %sp,#32768
+480f80000000	link.l %sp,#-2147483648
+48087fffffff	link.l %a0,#2147483647
+4808ffff7fff	link.l %a0,#-32769
+480800008000	link.l %a0,#32768
+4e58	unlk %a0
+4e5f	unlk %sp
+4ed0	jmp (%a0)
+4efb01200080	jmp (128,%pc,%d0.w*1)
+4ef2017000008000	jmp (32768,%a2)
+4ef0ff90	jmp (0,%za0,%sp.l*8)
+4ef87fff	jmp (32767).w
+4efb017000000000 R_68K_PC32@4:ext+10	jmp (ext+8,%pc)
+4e90	jsr (%a0)
+4ebbfe7f	jsr (127,%pc,%sp.l*8)
+4e91	jsr (0,%a1)
+4eb17280	jsr (-128,%a1,%d7.w*2)
+4eb900000000 R_68K_32@2:ext-4	jsr (ext-4).l
+4ebb017000000000 R_68K_PC32@4:ext+2	jsr (ext,%pc)
+6080	bra.s .-126
+6000 R_68K_PC8@1:ext-1	bra.s ext
+60fe	bra.s .+0
+6002	bra.s .+4
+607e	bra.s .+128
+60008000	bra.w .-32766
+60000000 R_68K_PC16@2:ext+0	bra.w ext
+60007ffe	bra.w .+32768
+60000000	bra.w .+2
+6000fffe	bra.w .+0
+60000080	bra.w .+130
+60ffffeffffe	bra.l .-1048576
+60ff00000000 R_68K_PC32@2:ext+0	bra.l ext
+60ff000ffffe	bra.l .+1048576
+60ff00000000	bra.l .+2
+60fffffffffe	bra.l .+0
+6180	bsr.s .-126
+6100 R_68K_PC8@1:ext-1	bsr.s ext
+61fe	bsr.s .+0
+6102	bsr.s .+4
+617e	bsr.s .+128
+61008000	bsr.w .-32766
+61000000 R_68K_PC16@2:ext+0	bsr.w ext
+61007ffe	bsr.w .+32768
+61000000	bsr.w .+2
+6100fffe	bsr.w .+0
+61000080	bsr.w .+130
+61ffffeffffe	bsr.l .-1048576
+61ff00000000 R_68K_PC32@2:ext+0	bsr.l ext
+61ff000ffffe	bsr.l .+1048576
+61ff00000000	bsr.l .+2
+61fffffffffe	bsr.l .+0
+6280	bhi.s .-126
+6200 R_68K_PC8@1:ext-1	bhi.s ext
+62fe	bhi.s .+0
+6202	bhi.s .+4
+627e	bhi.s .+128
+62008000	bhi.w .-32766
+62000000 R_68K_PC16@2:ext+0	bhi.w ext
+62007ffe	bhi.w .+32768
+62000000	bhi.w .+2
+6200fffe	bhi.w .+0
+62000080	bhi.w .+130
+62ffffeffffe	bhi.l .-1048576
+62ff00000000 R_68K_PC32@2:ext+0	bhi.l ext
+62ff000ffffe	bhi.l .+1048576
+62ff00000000	bhi.l .+2
+62fffffffffe	bhi.l .+0
+6380	bls.s .-126
+6300 R_68K_PC8@1:ext-1	bls.s ext
+63008000	bls.w .-32766
+63000000 R_68K_PC16@2:ext+0	bls.w ext
+63ffffeffffe	bls.l .-1048576
+63ff00000000 R_68K_PC32@2:ext+0	bls.l ext
+6480	bcc.s .-126
+6400 R_68K_PC8@1:ext-1	bcc.s ext
+64008000	bcc.w .-32766
+64000000 R_68K_PC16@2:ext+0	bcc.w ext
+64ffffeffffe	bcc.l .-1048576
+64ff00000000 R_68K_PC32@2:ext+0	bcc.l ext
+6580	bcs.s .-126
+6500 R_68K_PC8@1:ext-1	bcs.s ext
+65008000	bcs.w .-32766
+65000000 R_68K_PC16@2:ext+0	bcs.w ext
+65ffffeffffe	bcs.l .-1048576
+65ff00000000 R_68K_PC32@2:ext+0	bcs.l ext
+6680	bne.s .-126
+6600 R_68K_PC8@1:ext-1	bne.s ext
+66008000	bne.w .-32766
+66000000 R_68K_PC16@2:ext+0	bne.w ext
+66ffffeffffe	bne.l .-1048576
+66ff00000000 R_68K_PC32@2:ext+0	bne.l ext
+6780	beq.s .-126
+6700 R_68K_PC8@1:ext-1	beq.s ext
+67008000	beq.w .-32766
+67000000 R_68K_PC16@2:ext+0	beq.w ext
+67ffffeffffe	beq.l .-1048576
+67ff00000000 R_68K_PC32@2:ext+0	beq.l ext
+6880	bvc.s .-126
+6800 R_68K_PC8@1:ext-1	bvc.s ext
+68008000	bvc.w .-32766
+68000000 R_68K_PC16@2:ext+0	bvc.w ext
+68ffffeffffe	bvc.l .-1048576
+68ff00000000 R_68K_PC32@2:ext+0	bvc.l ext
+6980	bvs.s .-126
+6900 R_68K_PC8@1:ext-1	bvs.s ext
+69008000	bvs.w .-32766
+69000000 R_68K_PC16@2:ext+0	bvs.w ext
+69ffffeffffe	bvs.l .-1048576
+69ff00000000 R_68K_PC32@2:ext+0	bvs.l ext
+6a80	bpl.s .-126
+6a00 R_68K_PC8@1:ext-1	bpl.s ext
+6a008000	bpl.w .-32766
+6a000000 R_68K_PC16@2:ext+0	bpl.w ext
+6affffeffffe	bpl.l .-1048576
+6aff00000000 R_68K_PC32@2:ext+0	bpl.l ext
+6b80	bmi.s .-126
+6b00 R_68K_PC8@1:ext-1	bmi.s ext
+6b008000	bmi.w .-32766
+6b000000 R_68K_PC16@2:ext+0	bmi.w ext
+6bffffeffffe	bmi.l .-1048576
+6bff00000000 R_68K_PC32@2:ext+0	bmi.l ext
+6c80	bge.s .-126
+6c00 R_68K_PC8@1:ext-1	bge.s ext
+6c008000	bge.w .-32766
+6c000000 R_68K_PC16@2:ext+0	bge.w ext
+6cffffeffffe	bge.l .-1048576
+6cff00000000 R_68K_PC32@2:ext+0	bge.l ext
+6d80	blt.s .-126
+6d00 R_68K_PC8@1:ext-1	blt.s ext
+6d008000	blt.w .-32766
+6d000000 R_68K_PC16@2:ext+0	blt.w ext
+6dffffeffffe	blt.l .-1048576
+6dff00000000 R_68K_PC32@2:ext+0	blt.l ext
+6e80	bgt.s .-126
+6e00 R_68K_PC8@1:ext-1	bgt.s ext
+6e008000	bgt.w .-32766
+6e000000 R_68K_PC16@2:ext+0	bgt.w ext
+6effffeffffe	bgt.l .-1048576
+6eff00000000 R_68K_PC32@2:ext+0	bgt.l ext
+6f80	ble.s .-126
+6f00 R_68K_PC8@1:ext-1	ble.s ext
+6f008000	ble.w .-32766
+6f000000 R_68K_PC16@2:ext+0	ble.w ext
+6fffffeffffe	ble.l .-1048576
+6fff00000000 R_68K_PC32@2:ext+0	ble.l ext
+51c8fffe	dbra.w %d0,.+0
+51cf0002	dbra.w %d7,.+4
+51cffffe	dbra.w %d7,.+0
+51c88000	dbra.w %d0,.-32766
+51c87ffe	dbra.w %d0,.+32768
+51c80002	dbra.w %d0,.+4
+50c8fffe	dbt.w %d0,.+0
+50cf0002	dbt.w %d7,.+4
+50cffffe	dbt.w %d7,.+0
+50c88000	dbt.w %d0,.-32766
+50c87ffe	dbt.w %d0,.+32768
+50c80002	dbt.w %d0,.+4
+51c8fffe	dbf.w %d0,.+0
+51cf0002	dbf.w %d7,.+4
+52c8fffe	dbhi.w %d0,.+0
+52cf0002	dbhi.w %d7,.+4
+53c8fffe	dbls.w %d0,.+0
+53cf0002	dbls.w %d7,.+4
+54c8fffe	dbcc.w %d0,.+0
+54cf0002	dbcc.w %d7,.+4
+55c8fffe	dbcs.w %d0,.+0
+55cf0002	dbcs.w %d7,.+4
+56c8fffe	dbne.w %d0,.+0
+56cf0002	dbne.w %d7,.+4
+57c8fffe	dbeq.w %d0,.+0
+57cf0002	dbeq.w %d7,.+4
+58c8fffe	dbvc.w %d0,.+0
+58cf0002	dbvc.w %d7,.+4
+59c8fffe	dbvs.w %d0,.+0
+59cf0002	dbvs.w %d7,.+4
+5ac8fffe	dbpl.w %d0,.+0
+5acf0002	dbpl.w %d7,.+4
+5bc8fffe	dbmi.w %d0,.+0
+5bcf0002	dbmi.w %d7,.+4
+5cc8fffe	dbge.w %d0,.+0
+5ccf0002	dbge.w %d7,.+4
+5dc8fffe	dblt.w %d0,.+0
+5dcf0002	dblt.w %d7,.+4
+5ec8fffe	dbgt.w %d0,.+0
+5ecf0002	dbgt.w %d7,.+4
+5fc8fffe	dble.w %d0,.+0
+5fcf0002	dble.w %d7,.+4
+50c0	st.b %d0
+50f80000	st.b (0).w
+50d7	st.b (%sp)
+50d8	st.b (%a0)+
+50e7	st.b -(%sp)
+50f30170ffff7fff	st.b (-32769,%a3)
+50f0ff90	st.b (0,%za0,%sp.l*8)
+51c7	sf.b %d7
+51f900000000 R_68K_32@2:ext-4	sf.b (ext-4).l
+52c0	shi.b %d0
+52f900000000 R_68K_32@2:ext+0	shi.b (ext).l
+53c7	sls.b %d7
+53f97fffffff	sls.b (2147483647).l
+54c0	scc.b %d0
+54f9ffff7fff	scc.b (-32769).l
+55c7	scs.b %d7
+55f900008000	scs.b (32768).l
+56c0	sne.b %d0
+56f88000	sne.b (-32768).w
+57c7	seq.b %d7
+57f87fff	seq.b (32767).w
+58c0	svc.b %d0
+58f80000	svc.b (0).w
+59c7	svs.b %d7
+59f900000000 R_68K_32@2:ext-4	svs.b (ext-4).l
+5ac0	spl.b %d0
+5af900000000 R_68K_32@2:ext+0	spl.b (ext).l
+5bc7	smi.b %d7
+5bf97fffffff	smi.b (2147483647).l
+5cc0	sge.b %d0
+5cf9ffff7fff	sge.b (-32769).l
+5dc7	slt.b %d7
+5df900008000	slt.b (32768).l
+5ec0	sgt.b %d0
+5ef88000	sgt.b (-32768).w
+5fc7	sle.b %d7
+5ff87fff	sle.b (32767).w
+50fc	trapt
+51fc	trapf
+52fc	traphi
+53fc	trapls
+54fc	trapcc
+55fc	trapcs
+56fc	trapne
+57fc	trapeq
+58fc	trapvc
+59fc	trapvs
+5afc	trappl
+5bfc	trapmi
+5cfc	trapge
+5dfc	traplt
+5efc	trapgt
+5ffc	traple
+50fa8000	trapt.w #-32768
+50fa0000 R_68K_16@2:ext+2	trapt.w #ext+2
+50faffff	trapt.w #65535
+50fa0000	trapt.w #0
+50fa0001	trapt.w #1
+50fa0008	trapt.w #8
+50fa0009	trapt.w #9
+50fa00ff	trapt.w #255
+51fa8000	trapf.w #-32768
+51fa0000 R_68K_16@2:ext+2	trapf.w #ext+2
+52fa8000	traphi.w #-32768
+52fa0000 R_68K_16@2:ext+2	traphi.w #ext+2
+53fa8000	trapls.w #-32768
+53fa0000 R_68K_16@2:ext+2	trapls.w #ext+2
+54fa8000	trapcc.w #-32768
+54fa0000 R_68K_16@2:ext+2	trapcc.w #ext+2
+55fa8000	trapcs.w #-32768
+55fa0000 R_68K_16@2:ext+2	trapcs.w #ext+2
+56fa8000	trapne.w #-32768
+56fa0000 R_68K_16@2:ext+2	trapne.w #ext+2
+57fa8000	trapeq.w #-32768
+57fa0000 R_68K_16@2:ext+2	trapeq.w #ext+2
+58fa8000	trapvc.w #-32768
+58fa0000 R_68K_16@2:ext+2	trapvc.w #ext+2
+59fa8000	trapvs.w #-32768
+59fa0000 R_68K_16@2:ext+2	trapvs.w #ext+2
+5afa8000	trappl.w #-32768
+5afa0000 R_68K_16@2:ext+2	trappl.w #ext+2
+5bfa8000	trapmi.w #-32768
+5bfa0000 R_68K_16@2:ext+2	trapmi.w #ext+2
+5cfa8000	trapge.w #-32768
+5cfa0000 R_68K_16@2:ext+2	trapge.w #ext+2
+5dfa8000	traplt.w #-32768
+5dfa0000 R_68K_16@2:ext+2	traplt.w #ext+2
+5efa8000	trapgt.w #-32768
+5efa0000 R_68K_16@2:ext+2	trapgt.w #ext+2
+5ffa8000	traple.w #-32768
+5ffa0000 R_68K_16@2:ext+2	traple.w #ext+2
+50fb80000000	trapt.l #-2147483648
+50fb00000000 R_68K_32@2:ext+2	trapt.l #ext+2
+50fbffffffff	trapt.l #4294967295
+50fb00000000	trapt.l #0
+50fb00000001	trapt.l #1
+50fb00000008	trapt.l #8
+50fb00000009	trapt.l #9
+50fb0000007f	trapt.l #127
+50fb00000080	trapt.l #128
+50fbffffff80	trapt.l #-128
+50fbffffff7f	trapt.l #-129
+50fb00008000	trapt.l #32768
+51fb80000000	trapf.l #-2147483648
+51fb00000000 R_68K_32@2:ext+2	trapf.l #ext+2
+52fb80000000	traphi.l #-2147483648
+52fb00000000 R_68K_32@2:ext+2	traphi.l #ext+2
+53fb80000000	trapls.l #-2147483648
+53fb00000000 R_68K_32@2:ext+2	trapls.l #ext+2
+54fb80000000	trapcc.l #-2147483648
+54fb00000000 R_68K_32@2:ext+2	trapcc.l #ext+2
+55fb80000000	trapcs.l #-2147483648
+55fb00000000 R_68K_32@2:ext+2	trapcs.l #ext+2
+56fb80000000	trapne.l #-2147483648
+56fb00000000 R_68K_32@2:ext+2	trapne.l #ext+2
+57fb80000000	trapeq.l #-2147483648
+57fb00000000 R_68K_32@2:ext+2	trapeq.l #ext+2
+58fb80000000	trapvc.l #-2147483648
+58fb00000000 R_68K_32@2:ext+2	trapvc.l #ext+2
+59fb80000000	trapvs.l #-2147483648
+59fb00000000 R_68K_32@2:ext+2	trapvs.l #ext+2
+5afb80000000	trappl.l #-2147483648
+5afb00000000 R_68K_32@2:ext+2	trappl.l #ext+2
+5bfb80000000	trapmi.l #-2147483648
+5bfb00000000 R_68K_32@2:ext+2	trapmi.l #ext+2
+5cfb80000000	trapge.l #-2147483648
+5cfb00000000 R_68K_32@2:ext+2	trapge.l #ext+2
+5dfb80000000	traplt.l #-2147483648
+5dfb00000000 R_68K_32@2:ext+2	traplt.l #ext+2
+5efb80000000	trapgt.l #-2147483648
+5efb00000000 R_68K_32@2:ext+2	trapgt.l #ext+2
+5ffb80000000	traple.l #-2147483648
+5ffb00000000 R_68K_32@2:ext+2	traple.l #ext+2
+f2000000	fmove.x %fp0,%fp0
+f2001f80	fmove.x %fp7,%fp7
+f2001c00	fmove.x %fp7,%fp0
+f2000380	fmove.x %fp0,%fp7
+f2005800	fmove.b %d0,%fp0
+f23c5b800000 R_68K_8@5:ext+2	fmove.b #ext+2,%fp7
+f2075800	fmove.b %d7,%fp0
+f2105800	fmove.b (%a0),%fp0
+f2175800	fmove.b (%sp),%fp0
+f2185800	fmove.b (%a0)+,%fp0
+f21f5800	fmove.b (%sp)+,%fp0
+f2205800	fmove.b -(%a0),%fp0
+f2275800	fmove.b -(%sp),%fp0
+f22858008000	fmove.b (-32768,%a0),%fp0
+f22f58007fff	fmove.b (32767,%sp),%fp0
+f2115800	fmove.b (0,%a1),%fp0
+f2325800017000008000	fmove.b (32768,%a2),%fp0
+f23358000170ffff7fff	fmove.b (-32769,%a3),%fp0
+f2345800017080000000	fmove.b (-2147483648,%a4),%fp0
+f235580001707fffffff	fmove.b (2147483647,%a5),%fp0
+f23058000000	fmove.b (0,%a0,%d0.w*1),%fp0
+f2375800fe7f	fmove.b (127,%sp,%sp.l*8),%fp0
+f23158007280	fmove.b (-128,%a1,%d7.w*2),%fp0
+f232580001200080	fmove.b (128,%a2,%d0.w*1),%fp0
+f2335800ff20ff7f	fmove.b (-129,%a3,%sp.l*8),%fp0
+f234580073207fff	fmove.b (32767,%a4,%d7.w*2),%fp0
+f235580001208000	fmove.b (-32768,%a5,%d0.w*1),%fp0
+f23658009d3000008000	fmove.b (32768,%a6,%a1.l*4),%fp0
+f23058000130ffff7fff	fmove.b (-32769,%a0,%d0.w*1),%fp0
+f230580001307fffffff	fmove.b (2147483647,%a0,%d0.w*1),%fp0
+f23058000190	fmove.b (0,%za0,%d0.w*1),%fp0
+f2305800ff90	fmove.b (0,%za0,%sp.l*8),%fp0
+f230580081a08000	fmove.b (-32768,%za0,%a0.w*1),%fp0
+f230580073a07fff	fmove.b (32767,%za0,%d7.w*2),%fp0
+f230580001b000008000	fmove.b (32768,%za0,%d0.w*1),%fp0
+f23858000000	fmove.b (0).w,%fp0
+f23858007fff	fmove.b (32767).w,%fp0
+f23858008000	fmove.b (-32768).w,%fp0
+f239580000008000	fmove.b (32768).l,%fp0
+f2395800ffff7fff	fmove.b (-32769).l,%fp0
+f23958007fffffff	fmove.b (2147483647).l,%fp0
+f239580000000000 R_68K_32@4:ext+0	fmove.b (ext).l,%fp0
+f239580000000000 R_68K_32@4:ext-4	fmove.b (ext-4).l,%fp0
+f23a58000000	fmove.b (0,%pc),%fp0
+f23a58007fff	fmove.b (32767,%pc),%fp0
+f23a58008000	fmove.b (-32768,%pc),%fp0
+f23b5800017000008000	fmove.b (32768,%pc),%fp0
+f23b58000170ffff7fff	fmove.b (-32769,%pc),%fp0
+f23b5800017000000000 R_68K_PC32@6:ext+2	fmove.b (ext,%pc),%fp0
+f23b5800017000000000 R_68K_PC32@6:ext+10	fmove.b (ext+8,%pc),%fp0
+f23b58000000	fmove.b (0,%pc,%d0.w*1),%fp0
+f23b5800fe7f	fmove.b (127,%pc,%sp.l*8),%fp0
+f23b58007280	fmove.b (-128,%pc,%d7.w*2),%fp0
+f23b580001200080	fmove.b (128,%pc,%d0.w*1),%fp0
+f23b5800ff20ff7f	fmove.b (-129,%pc,%sp.l*8),%fp0
+f23b580073207fff	fmove.b (32767,%pc,%d7.w*2),%fp0
+f23b58000130ffff7fff	fmove.b (-32769,%pc,%d0.w*1),%fp0
+f23b5800013000000000 R_68K_PC32@6:ext+6	fmove.b (ext+4,%pc,%d0.w*1),%fp0
+f23c5800ff80	fmove.b #-128,%fp0
+f23c580000ff	fmove.b #255,%fp0
+f23c58000000	fmove.b #0,%fp0
+f23c58000001	fmove.b #1,%fp0
+f23c58000008	fmove.b #8,%fp0
+f23c58000000 R_68K_8@5:ext+2	fmove.b #ext+2,%fp0
+f2005b80	fmove.b %d0,%fp7
+f2005000	fmove.w %d0,%fp0
+f23c53800000 R_68K_16@4:ext+2	fmove.w #ext+2,%fp7
+f2075000	fmove.w %d7,%fp0
+f2105000	fmove.w (%a0),%fp0
+f2175000	fmove.w (%sp),%fp0
+f2185000	fmove.w (%a0)+,%fp0
+f21f5000	fmove.w (%sp)+,%fp0
+f2205000	fmove.w -(%a0),%fp0
+f2275000	fmove.w -(%sp),%fp0
+f22850008000	fmove.w (-32768,%a0),%fp0
+f22f50007fff	fmove.w (32767,%sp),%fp0
+f2115000	fmove.w (0,%a1),%fp0
+f2325000017000008000	fmove.w (32768,%a2),%fp0
+f23350000170ffff7fff	fmove.w (-32769,%a3),%fp0
+f2345000017080000000	fmove.w (-2147483648,%a4),%fp0
+f235500001707fffffff	fmove.w (2147483647,%a5),%fp0
+f23050000000	fmove.w (0,%a0,%d0.w*1),%fp0
+f2375000fe7f	fmove.w (127,%sp,%sp.l*8),%fp0
+f23150007280	fmove.w (-128,%a1,%d7.w*2),%fp0
+f232500001200080	fmove.w (128,%a2,%d0.w*1),%fp0
+f2335000ff20ff7f	fmove.w (-129,%a3,%sp.l*8),%fp0
+f234500073207fff	fmove.w (32767,%a4,%d7.w*2),%fp0
+f235500001208000	fmove.w (-32768,%a5,%d0.w*1),%fp0
+f23650009d3000008000	fmove.w (32768,%a6,%a1.l*4),%fp0
+f23050000130ffff7fff	fmove.w (-32769,%a0,%d0.w*1),%fp0
+f230500001307fffffff	fmove.w (2147483647,%a0,%d0.w*1),%fp0
+f23050000190	fmove.w (0,%za0,%d0.w*1),%fp0
+f2305000ff90	fmove.w (0,%za0,%sp.l*8),%fp0
+f230500081a08000	fmove.w (-32768,%za0,%a0.w*1),%fp0
+f230500073a07fff	fmove.w (32767,%za0,%d7.w*2),%fp0
+f230500001b000008000	fmove.w (32768,%za0,%d0.w*1),%fp0
+f23850000000	fmove.w (0).w,%fp0
+f23850007fff	fmove.w (32767).w,%fp0
+f23850008000	fmove.w (-32768).w,%fp0
+f239500000008000	fmove.w (32768).l,%fp0
+f2395000ffff7fff	fmove.w (-32769).l,%fp0
+f23950007fffffff	fmove.w (2147483647).l,%fp0
+f239500000000000 R_68K_32@4:ext+0	fmove.w (ext).l,%fp0
+f239500000000000 R_68K_32@4:ext-4	fmove.w (ext-4).l,%fp0
+f23a50000000	fmove.w (0,%pc),%fp0
+f23a50007fff	fmove.w (32767,%pc),%fp0
+f23a50008000	fmove.w (-32768,%pc),%fp0
+f23b5000017000008000	fmove.w (32768,%pc),%fp0
+f23b50000170ffff7fff	fmove.w (-32769,%pc),%fp0
+f23b5000017000000000 R_68K_PC32@6:ext+2	fmove.w (ext,%pc),%fp0
+f23b5000017000000000 R_68K_PC32@6:ext+10	fmove.w (ext+8,%pc),%fp0
+f23b50000000	fmove.w (0,%pc,%d0.w*1),%fp0
+f23b5000fe7f	fmove.w (127,%pc,%sp.l*8),%fp0
+f23b50007280	fmove.w (-128,%pc,%d7.w*2),%fp0
+f23b500001200080	fmove.w (128,%pc,%d0.w*1),%fp0
+f23b5000ff20ff7f	fmove.w (-129,%pc,%sp.l*8),%fp0
+f23b500073207fff	fmove.w (32767,%pc,%d7.w*2),%fp0
+f23b50000130ffff7fff	fmove.w (-32769,%pc,%d0.w*1),%fp0
+f23b5000013000000000 R_68K_PC32@6:ext+6	fmove.w (ext+4,%pc,%d0.w*1),%fp0
+f23c50008000	fmove.w #-32768,%fp0
+f23c5000ffff	fmove.w #65535,%fp0
+f23c50000000	fmove.w #0,%fp0
+f23c50000001	fmove.w #1,%fp0
+f23c50000008	fmove.w #8,%fp0
+f23c50000009	fmove.w #9,%fp0
+f23c500000ff	fmove.w #255,%fp0
+f23c50000000 R_68K_16@4:ext+2	fmove.w #ext+2,%fp0
+f2005380	fmove.w %d0,%fp7
+f2004000	fmove.l %d0,%fp0
+f23c438000000000 R_68K_32@4:ext+2	fmove.l #ext+2,%fp7
+f2074000	fmove.l %d7,%fp0
+f2104000	fmove.l (%a0),%fp0
+f2174000	fmove.l (%sp),%fp0
+f2184000	fmove.l (%a0)+,%fp0
+f21f4000	fmove.l (%sp)+,%fp0
+f2204000	fmove.l -(%a0),%fp0
+f2274000	fmove.l -(%sp),%fp0
+f22840008000	fmove.l (-32768,%a0),%fp0
+f22f40007fff	fmove.l (32767,%sp),%fp0
+f2114000	fmove.l (0,%a1),%fp0
+f2324000017000008000	fmove.l (32768,%a2),%fp0
+f23340000170ffff7fff	fmove.l (-32769,%a3),%fp0
+f2344000017080000000	fmove.l (-2147483648,%a4),%fp0
+f235400001707fffffff	fmove.l (2147483647,%a5),%fp0
+f23040000000	fmove.l (0,%a0,%d0.w*1),%fp0
+f2374000fe7f	fmove.l (127,%sp,%sp.l*8),%fp0
+f23140007280	fmove.l (-128,%a1,%d7.w*2),%fp0
+f232400001200080	fmove.l (128,%a2,%d0.w*1),%fp0
+f2334000ff20ff7f	fmove.l (-129,%a3,%sp.l*8),%fp0
+f234400073207fff	fmove.l (32767,%a4,%d7.w*2),%fp0
+f235400001208000	fmove.l (-32768,%a5,%d0.w*1),%fp0
+f23640009d3000008000	fmove.l (32768,%a6,%a1.l*4),%fp0
+f23040000130ffff7fff	fmove.l (-32769,%a0,%d0.w*1),%fp0
+f230400001307fffffff	fmove.l (2147483647,%a0,%d0.w*1),%fp0
+f23040000190	fmove.l (0,%za0,%d0.w*1),%fp0
+f2304000ff90	fmove.l (0,%za0,%sp.l*8),%fp0
+f230400081a08000	fmove.l (-32768,%za0,%a0.w*1),%fp0
+f230400073a07fff	fmove.l (32767,%za0,%d7.w*2),%fp0
+f230400001b000008000	fmove.l (32768,%za0,%d0.w*1),%fp0
+f23840000000	fmove.l (0).w,%fp0
+f23840007fff	fmove.l (32767).w,%fp0
+f23840008000	fmove.l (-32768).w,%fp0
+f239400000008000	fmove.l (32768).l,%fp0
+f2394000ffff7fff	fmove.l (-32769).l,%fp0
+f23940007fffffff	fmove.l (2147483647).l,%fp0
+f239400000000000 R_68K_32@4:ext+0	fmove.l (ext).l,%fp0
+f239400000000000 R_68K_32@4:ext-4	fmove.l (ext-4).l,%fp0
+f23a40000000	fmove.l (0,%pc),%fp0
+f23a40007fff	fmove.l (32767,%pc),%fp0
+f23a40008000	fmove.l (-32768,%pc),%fp0
+f23b4000017000008000	fmove.l (32768,%pc),%fp0
+f23b40000170ffff7fff	fmove.l (-32769,%pc),%fp0
+f23b4000017000000000 R_68K_PC32@6:ext+2	fmove.l (ext,%pc),%fp0
+f23b4000017000000000 R_68K_PC32@6:ext+10	fmove.l (ext+8,%pc),%fp0
+f23b40000000	fmove.l (0,%pc,%d0.w*1),%fp0
+f23b4000fe7f	fmove.l (127,%pc,%sp.l*8),%fp0
+f23b40007280	fmove.l (-128,%pc,%d7.w*2),%fp0
+f23b400001200080	fmove.l (128,%pc,%d0.w*1),%fp0
+f23b4000ff20ff7f	fmove.l (-129,%pc,%sp.l*8),%fp0
+f23b400073207fff	fmove.l (32767,%pc,%d7.w*2),%fp0
+f23b40000130ffff7fff	fmove.l (-32769,%pc,%d0.w*1),%fp0
+f23b4000013000000000 R_68K_PC32@6:ext+6	fmove.l (ext+4,%pc,%d0.w*1),%fp0
+f23c400080000000	fmove.l #-2147483648,%fp0
+f23c4000ffffffff	fmove.l #4294967295,%fp0
+f23c400000000000	fmove.l #0,%fp0
+f23c400000000001	fmove.l #1,%fp0
+f23c400000000008	fmove.l #8,%fp0
+f23c400000000009	fmove.l #9,%fp0
+f23c40000000007f	fmove.l #127,%fp0
+f23c400000000080	fmove.l #128,%fp0
+f23c4000ffffff80	fmove.l #-128,%fp0
+f23c4000ffffff7f	fmove.l #-129,%fp0
+f23c400000008000	fmove.l #32768,%fp0
+f23c400000000000 R_68K_32@4:ext+2	fmove.l #ext+2,%fp0
+f2004380	fmove.l %d0,%fp7
+f2004400	fmove.s %d0,%fp0
+f23c4780ffffffff	fmove.s #0xffffffff,%fp7
+f2074400	fmove.s %d7,%fp0
+f2104400	fmove.s (%a0),%fp0
+f2174400	fmove.s (%sp),%fp0
+f2184400	fmove.s (%a0)+,%fp0
+f21f4400	fmove.s (%sp)+,%fp0
+f2204400	fmove.s -(%a0),%fp0
+f2274400	fmove.s -(%sp),%fp0
+f22844008000	fmove.s (-32768,%a0),%fp0
+f22f44007fff	fmove.s (32767,%sp),%fp0
+f2114400	fmove.s (0,%a1),%fp0
+f2324400017000008000	fmove.s (32768,%a2),%fp0
+f23344000170ffff7fff	fmove.s (-32769,%a3),%fp0
+f2344400017080000000	fmove.s (-2147483648,%a4),%fp0
+f235440001707fffffff	fmove.s (2147483647,%a5),%fp0
+f23044000000	fmove.s (0,%a0,%d0.w*1),%fp0
+f2374400fe7f	fmove.s (127,%sp,%sp.l*8),%fp0
+f23144007280	fmove.s (-128,%a1,%d7.w*2),%fp0
+f232440001200080	fmove.s (128,%a2,%d0.w*1),%fp0
+f2334400ff20ff7f	fmove.s (-129,%a3,%sp.l*8),%fp0
+f234440073207fff	fmove.s (32767,%a4,%d7.w*2),%fp0
+f235440001208000	fmove.s (-32768,%a5,%d0.w*1),%fp0
+f23644009d3000008000	fmove.s (32768,%a6,%a1.l*4),%fp0
+f23044000130ffff7fff	fmove.s (-32769,%a0,%d0.w*1),%fp0
+f230440001307fffffff	fmove.s (2147483647,%a0,%d0.w*1),%fp0
+f23044000190	fmove.s (0,%za0,%d0.w*1),%fp0
+f2304400ff90	fmove.s (0,%za0,%sp.l*8),%fp0
+f230440081a08000	fmove.s (-32768,%za0,%a0.w*1),%fp0
+f230440073a07fff	fmove.s (32767,%za0,%d7.w*2),%fp0
+f230440001b000008000	fmove.s (32768,%za0,%d0.w*1),%fp0
+f23844000000	fmove.s (0).w,%fp0
+f23844007fff	fmove.s (32767).w,%fp0
+f23844008000	fmove.s (-32768).w,%fp0
+f239440000008000	fmove.s (32768).l,%fp0
+f2394400ffff7fff	fmove.s (-32769).l,%fp0
+f23944007fffffff	fmove.s (2147483647).l,%fp0
+f239440000000000 R_68K_32@4:ext+0	fmove.s (ext).l,%fp0
+f239440000000000 R_68K_32@4:ext-4	fmove.s (ext-4).l,%fp0
+f23a44000000	fmove.s (0,%pc),%fp0
+f23a44007fff	fmove.s (32767,%pc),%fp0
+f23a44008000	fmove.s (-32768,%pc),%fp0
+f23b4400017000008000	fmove.s (32768,%pc),%fp0
+f23b44000170ffff7fff	fmove.s (-32769,%pc),%fp0
+f23b4400017000000000 R_68K_PC32@6:ext+2	fmove.s (ext,%pc),%fp0
+f23b4400017000000000 R_68K_PC32@6:ext+10	fmove.s (ext+8,%pc),%fp0
+f23b44000000	fmove.s (0,%pc,%d0.w*1),%fp0
+f23b4400fe7f	fmove.s (127,%pc,%sp.l*8),%fp0
+f23b44007280	fmove.s (-128,%pc,%d7.w*2),%fp0
+f23b440001200080	fmove.s (128,%pc,%d0.w*1),%fp0
+f23b4400ff20ff7f	fmove.s (-129,%pc,%sp.l*8),%fp0
+f23b440073207fff	fmove.s (32767,%pc,%d7.w*2),%fp0
+f23b44000130ffff7fff	fmove.s (-32769,%pc,%d0.w*1),%fp0
+f23b4400013000000000 R_68K_PC32@6:ext+6	fmove.s (ext+4,%pc,%d0.w*1),%fp0
+f23c440000000000	fmove.s #0x0,%fp0
+f23c440000000001	fmove.s #0x1,%fp0
+f23c44003fc00000	fmove.s #0x3fc00000,%fp0
+f23c4400ffffffff	fmove.s #0xffffffff,%fp0
+f2004780	fmove.s %d0,%fp7
+f23c5780ffffffffffffffff	fmove.d #0xffffffffffffffff,%fp7
+f2105400	fmove.d (%a0),%fp0
+f2175400	fmove.d (%sp),%fp0
+f2185400	fmove.d (%a0)+,%fp0
+f21f5400	fmove.d (%sp)+,%fp0
+f2205400	fmove.d -(%a0),%fp0
+f2275400	fmove.d -(%sp),%fp0
+f22854008000	fmove.d (-32768,%a0),%fp0
+f22f54007fff	fmove.d (32767,%sp),%fp0
+f2115400	fmove.d (0,%a1),%fp0
+f2325400017000008000	fmove.d (32768,%a2),%fp0
+f23354000170ffff7fff	fmove.d (-32769,%a3),%fp0
+f2345400017080000000	fmove.d (-2147483648,%a4),%fp0
+f235540001707fffffff	fmove.d (2147483647,%a5),%fp0
+f23054000000	fmove.d (0,%a0,%d0.w*1),%fp0
+f2375400fe7f	fmove.d (127,%sp,%sp.l*8),%fp0
+f23154007280	fmove.d (-128,%a1,%d7.w*2),%fp0
+f232540001200080	fmove.d (128,%a2,%d0.w*1),%fp0
+f2335400ff20ff7f	fmove.d (-129,%a3,%sp.l*8),%fp0
+f234540073207fff	fmove.d (32767,%a4,%d7.w*2),%fp0
+f235540001208000	fmove.d (-32768,%a5,%d0.w*1),%fp0
+f23654009d3000008000	fmove.d (32768,%a6,%a1.l*4),%fp0
+f23054000130ffff7fff	fmove.d (-32769,%a0,%d0.w*1),%fp0
+f230540001307fffffff	fmove.d (2147483647,%a0,%d0.w*1),%fp0
+f23054000190	fmove.d (0,%za0,%d0.w*1),%fp0
+f2305400ff90	fmove.d (0,%za0,%sp.l*8),%fp0
+f230540081a08000	fmove.d (-32768,%za0,%a0.w*1),%fp0
+f230540073a07fff	fmove.d (32767,%za0,%d7.w*2),%fp0
+f230540001b000008000	fmove.d (32768,%za0,%d0.w*1),%fp0
+f23854000000	fmove.d (0).w,%fp0
+f23854007fff	fmove.d (32767).w,%fp0
+f23854008000	fmove.d (-32768).w,%fp0
+f239540000008000	fmove.d (32768).l,%fp0
+f2395400ffff7fff	fmove.d (-32769).l,%fp0
+f23954007fffffff	fmove.d (2147483647).l,%fp0
+f239540000000000 R_68K_32@4:ext+0	fmove.d (ext).l,%fp0
+f239540000000000 R_68K_32@4:ext-4	fmove.d (ext-4).l,%fp0
+f23a54000000	fmove.d (0,%pc),%fp0
+f23a54007fff	fmove.d (32767,%pc),%fp0
+f23a54008000	fmove.d (-32768,%pc),%fp0
+f23b5400017000008000	fmove.d (32768,%pc),%fp0
+f23b54000170ffff7fff	fmove.d (-32769,%pc),%fp0
+f23b5400017000000000 R_68K_PC32@6:ext+2	fmove.d (ext,%pc),%fp0
+f23b5400017000000000 R_68K_PC32@6:ext+10	fmove.d (ext+8,%pc),%fp0
+f23b54000000	fmove.d (0,%pc,%d0.w*1),%fp0
+f23b5400fe7f	fmove.d (127,%pc,%sp.l*8),%fp0
+f23b54007280	fmove.d (-128,%pc,%d7.w*2),%fp0
+f23b540001200080	fmove.d (128,%pc,%d0.w*1),%fp0
+f23b5400ff20ff7f	fmove.d (-129,%pc,%sp.l*8),%fp0
+f23b540073207fff	fmove.d (32767,%pc,%d7.w*2),%fp0
+f23b54000130ffff7fff	fmove.d (-32769,%pc,%d0.w*1),%fp0
+f23b5400013000000000 R_68K_PC32@6:ext+6	fmove.d (ext+4,%pc,%d0.w*1),%fp0
+f23c54000000000000000000	fmove.d #0x0,%fp0
+f23c54000000000000000001	fmove.d #0x1,%fp0
+f23c54003ff8000000000000	fmove.d #0x3ff8000000000000,%fp0
+f23c5400ffffffffffffffff	fmove.d #0xffffffffffffffff,%fp0
+f23c4b80ffff0000ffffffffffffffff	fmove.x #0xffff0000ffffffffffffffff,%fp7
+f2104800	fmove.x (%a0),%fp0
+f2174800	fmove.x (%sp),%fp0
+f2184800	fmove.x (%a0)+,%fp0
+f21f4800	fmove.x (%sp)+,%fp0
+f2204800	fmove.x -(%a0),%fp0
+f2274800	fmove.x -(%sp),%fp0
+f22848008000	fmove.x (-32768,%a0),%fp0
+f22f48007fff	fmove.x (32767,%sp),%fp0
+f2114800	fmove.x (0,%a1),%fp0
+f2324800017000008000	fmove.x (32768,%a2),%fp0
+f23348000170ffff7fff	fmove.x (-32769,%a3),%fp0
+f2344800017080000000	fmove.x (-2147483648,%a4),%fp0
+f235480001707fffffff	fmove.x (2147483647,%a5),%fp0
+f23048000000	fmove.x (0,%a0,%d0.w*1),%fp0
+f2374800fe7f	fmove.x (127,%sp,%sp.l*8),%fp0
+f23148007280	fmove.x (-128,%a1,%d7.w*2),%fp0
+f232480001200080	fmove.x (128,%a2,%d0.w*1),%fp0
+f2334800ff20ff7f	fmove.x (-129,%a3,%sp.l*8),%fp0
+f234480073207fff	fmove.x (32767,%a4,%d7.w*2),%fp0
+f235480001208000	fmove.x (-32768,%a5,%d0.w*1),%fp0
+f23648009d3000008000	fmove.x (32768,%a6,%a1.l*4),%fp0
+f23048000130ffff7fff	fmove.x (-32769,%a0,%d0.w*1),%fp0
+f230480001307fffffff	fmove.x (2147483647,%a0,%d0.w*1),%fp0
+f23048000190	fmove.x (0,%za0,%d0.w*1),%fp0
+f2304800ff90	fmove.x (0,%za0,%sp.l*8),%fp0
+f230480081a08000	fmove.x (-32768,%za0,%a0.w*1),%fp0
+f230480073a07fff	fmove.x (32767,%za0,%d7.w*2),%fp0
+f230480001b000008000	fmove.x (32768,%za0,%d0.w*1),%fp0
+f23848000000	fmove.x (0).w,%fp0
+f23848007fff	fmove.x (32767).w,%fp0
+f23848008000	fmove.x (-32768).w,%fp0
+f239480000008000	fmove.x (32768).l,%fp0
+f2394800ffff7fff	fmove.x (-32769).l,%fp0
+f23948007fffffff	fmove.x (2147483647).l,%fp0
+f239480000000000 R_68K_32@4:ext+0	fmove.x (ext).l,%fp0
+f239480000000000 R_68K_32@4:ext-4	fmove.x (ext-4).l,%fp0
+f23a48000000	fmove.x (0,%pc),%fp0
+f23a48007fff	fmove.x (32767,%pc),%fp0
+f23a48008000	fmove.x (-32768,%pc),%fp0
+f23b4800017000008000	fmove.x (32768,%pc),%fp0
+f23b48000170ffff7fff	fmove.x (-32769,%pc),%fp0
+f23b4800017000000000 R_68K_PC32@6:ext+2	fmove.x (ext,%pc),%fp0
+f23b4800017000000000 R_68K_PC32@6:ext+10	fmove.x (ext+8,%pc),%fp0
+f23b48000000	fmove.x (0,%pc,%d0.w*1),%fp0
+f23b4800fe7f	fmove.x (127,%pc,%sp.l*8),%fp0
+f23b48007280	fmove.x (-128,%pc,%d7.w*2),%fp0
+f23b480001200080	fmove.x (128,%pc,%d0.w*1),%fp0
+f23b4800ff20ff7f	fmove.x (-129,%pc,%sp.l*8),%fp0
+f23b480073207fff	fmove.x (32767,%pc,%d7.w*2),%fp0
+f23b48000130ffff7fff	fmove.x (-32769,%pc,%d0.w*1),%fp0
+f23b4800013000000000 R_68K_PC32@6:ext+6	fmove.x (ext+4,%pc,%d0.w*1),%fp0
+f23c4800000000000000000000000000	fmove.x #0x0,%fp0
+f23c4800000000000000000000000001	fmove.x #0x1,%fp0
+f23c48003fff00008000000000000000	fmove.x #0x3fff00008000000000000000,%fp0
+f23c4800ffff0000ffffffffffffffff	fmove.x #0xffff0000ffffffffffffffff,%fp0
+f2007800	fmove.b %fp0,%d0
+f2397b8000000000 R_68K_32@4:ext-4	fmove.b %fp7,(ext-4).l
+f2007b80	fmove.b %fp7,%d0
+f2077800	fmove.b %fp0,%d7
+f2107800	fmove.b %fp0,(%a0)
+f2177800	fmove.b %fp0,(%sp)
+f2187800	fmove.b %fp0,(%a0)+
+f21f7800	fmove.b %fp0,(%sp)+
+f2207800	fmove.b %fp0,-(%a0)
+f2277800	fmove.b %fp0,-(%sp)
+f22878008000	fmove.b %fp0,(-32768,%a0)
+f22f78007fff	fmove.b %fp0,(32767,%sp)
+f2117800	fmove.b %fp0,(0,%a1)
+f2327800017000008000	fmove.b %fp0,(32768,%a2)
+f23378000170ffff7fff	fmove.b %fp0,(-32769,%a3)
+f2347800017080000000	fmove.b %fp0,(-2147483648,%a4)
+f235780001707fffffff	fmove.b %fp0,(2147483647,%a5)
+f23078000000	fmove.b %fp0,(0,%a0,%d0.w*1)
+f2377800fe7f	fmove.b %fp0,(127,%sp,%sp.l*8)
+f23178007280	fmove.b %fp0,(-128,%a1,%d7.w*2)
+f232780001200080	fmove.b %fp0,(128,%a2,%d0.w*1)
+f2337800ff20ff7f	fmove.b %fp0,(-129,%a3,%sp.l*8)
+f234780073207fff	fmove.b %fp0,(32767,%a4,%d7.w*2)
+f235780001208000	fmove.b %fp0,(-32768,%a5,%d0.w*1)
+f23678009d3000008000	fmove.b %fp0,(32768,%a6,%a1.l*4)
+f23078000130ffff7fff	fmove.b %fp0,(-32769,%a0,%d0.w*1)
+f230780001307fffffff	fmove.b %fp0,(2147483647,%a0,%d0.w*1)
+f23078000190	fmove.b %fp0,(0,%za0,%d0.w*1)
+f2307800ff90	fmove.b %fp0,(0,%za0,%sp.l*8)
+f230780081a08000	fmove.b %fp0,(-32768,%za0,%a0.w*1)
+f230780073a07fff	fmove.b %fp0,(32767,%za0,%d7.w*2)
+f230780001b000008000	fmove.b %fp0,(32768,%za0,%d0.w*1)
+f23878000000	fmove.b %fp0,(0).w
+f23878007fff	fmove.b %fp0,(32767).w
+f23878008000	fmove.b %fp0,(-32768).w
+f239780000008000	fmove.b %fp0,(32768).l
+f2397800ffff7fff	fmove.b %fp0,(-32769).l
+f23978007fffffff	fmove.b %fp0,(2147483647).l
+f239780000000000 R_68K_32@4:ext+0	fmove.b %fp0,(ext).l
+f239780000000000 R_68K_32@4:ext-4	fmove.b %fp0,(ext-4).l
+f2007000	fmove.w %fp0,%d0
+f239738000000000 R_68K_32@4:ext-4	fmove.w %fp7,(ext-4).l
+f2007380	fmove.w %fp7,%d0
+f2077000	fmove.w %fp0,%d7
+f2107000	fmove.w %fp0,(%a0)
+f2177000	fmove.w %fp0,(%sp)
+f2187000	fmove.w %fp0,(%a0)+
+f21f7000	fmove.w %fp0,(%sp)+
+f2207000	fmove.w %fp0,-(%a0)
+f2277000	fmove.w %fp0,-(%sp)
+f22870008000	fmove.w %fp0,(-32768,%a0)
+f22f70007fff	fmove.w %fp0,(32767,%sp)
+f2117000	fmove.w %fp0,(0,%a1)
+f2327000017000008000	fmove.w %fp0,(32768,%a2)
+f23370000170ffff7fff	fmove.w %fp0,(-32769,%a3)
+f2347000017080000000	fmove.w %fp0,(-2147483648,%a4)
+f235700001707fffffff	fmove.w %fp0,(2147483647,%a5)
+f23070000000	fmove.w %fp0,(0,%a0,%d0.w*1)
+f2377000fe7f	fmove.w %fp0,(127,%sp,%sp.l*8)
+f23170007280	fmove.w %fp0,(-128,%a1,%d7.w*2)
+f232700001200080	fmove.w %fp0,(128,%a2,%d0.w*1)
+f2337000ff20ff7f	fmove.w %fp0,(-129,%a3,%sp.l*8)
+f234700073207fff	fmove.w %fp0,(32767,%a4,%d7.w*2)
+f235700001208000	fmove.w %fp0,(-32768,%a5,%d0.w*1)
+f23670009d3000008000	fmove.w %fp0,(32768,%a6,%a1.l*4)
+f23070000130ffff7fff	fmove.w %fp0,(-32769,%a0,%d0.w*1)
+f230700001307fffffff	fmove.w %fp0,(2147483647,%a0,%d0.w*1)
+f23070000190	fmove.w %fp0,(0,%za0,%d0.w*1)
+f2307000ff90	fmove.w %fp0,(0,%za0,%sp.l*8)
+f230700081a08000	fmove.w %fp0,(-32768,%za0,%a0.w*1)
+f230700073a07fff	fmove.w %fp0,(32767,%za0,%d7.w*2)
+f230700001b000008000	fmove.w %fp0,(32768,%za0,%d0.w*1)
+f23870000000	fmove.w %fp0,(0).w
+f23870007fff	fmove.w %fp0,(32767).w
+f23870008000	fmove.w %fp0,(-32768).w
+f239700000008000	fmove.w %fp0,(32768).l
+f2397000ffff7fff	fmove.w %fp0,(-32769).l
+f23970007fffffff	fmove.w %fp0,(2147483647).l
+f239700000000000 R_68K_32@4:ext+0	fmove.w %fp0,(ext).l
+f239700000000000 R_68K_32@4:ext-4	fmove.w %fp0,(ext-4).l
+f2006000	fmove.l %fp0,%d0
+f239638000000000 R_68K_32@4:ext-4	fmove.l %fp7,(ext-4).l
+f2006380	fmove.l %fp7,%d0
+f2076000	fmove.l %fp0,%d7
+f2106000	fmove.l %fp0,(%a0)
+f2176000	fmove.l %fp0,(%sp)
+f2186000	fmove.l %fp0,(%a0)+
+f21f6000	fmove.l %fp0,(%sp)+
+f2206000	fmove.l %fp0,-(%a0)
+f2276000	fmove.l %fp0,-(%sp)
+f22860008000	fmove.l %fp0,(-32768,%a0)
+f22f60007fff	fmove.l %fp0,(32767,%sp)
+f2116000	fmove.l %fp0,(0,%a1)
+f2326000017000008000	fmove.l %fp0,(32768,%a2)
+f23360000170ffff7fff	fmove.l %fp0,(-32769,%a3)
+f2346000017080000000	fmove.l %fp0,(-2147483648,%a4)
+f235600001707fffffff	fmove.l %fp0,(2147483647,%a5)
+f23060000000	fmove.l %fp0,(0,%a0,%d0.w*1)
+f2376000fe7f	fmove.l %fp0,(127,%sp,%sp.l*8)
+f23160007280	fmove.l %fp0,(-128,%a1,%d7.w*2)
+f232600001200080	fmove.l %fp0,(128,%a2,%d0.w*1)
+f2336000ff20ff7f	fmove.l %fp0,(-129,%a3,%sp.l*8)
+f234600073207fff	fmove.l %fp0,(32767,%a4,%d7.w*2)
+f235600001208000	fmove.l %fp0,(-32768,%a5,%d0.w*1)
+f23660009d3000008000	fmove.l %fp0,(32768,%a6,%a1.l*4)
+f23060000130ffff7fff	fmove.l %fp0,(-32769,%a0,%d0.w*1)
+f230600001307fffffff	fmove.l %fp0,(2147483647,%a0,%d0.w*1)
+f23060000190	fmove.l %fp0,(0,%za0,%d0.w*1)
+f2306000ff90	fmove.l %fp0,(0,%za0,%sp.l*8)
+f230600081a08000	fmove.l %fp0,(-32768,%za0,%a0.w*1)
+f230600073a07fff	fmove.l %fp0,(32767,%za0,%d7.w*2)
+f230600001b000008000	fmove.l %fp0,(32768,%za0,%d0.w*1)
+f23860000000	fmove.l %fp0,(0).w
+f23860007fff	fmove.l %fp0,(32767).w
+f23860008000	fmove.l %fp0,(-32768).w
+f239600000008000	fmove.l %fp0,(32768).l
+f2396000ffff7fff	fmove.l %fp0,(-32769).l
+f23960007fffffff	fmove.l %fp0,(2147483647).l
+f239600000000000 R_68K_32@4:ext+0	fmove.l %fp0,(ext).l
+f239600000000000 R_68K_32@4:ext-4	fmove.l %fp0,(ext-4).l
+f2006400	fmove.s %fp0,%d0
+f239678000000000 R_68K_32@4:ext-4	fmove.s %fp7,(ext-4).l
+f2006780	fmove.s %fp7,%d0
+f2076400	fmove.s %fp0,%d7
+f2106400	fmove.s %fp0,(%a0)
+f2176400	fmove.s %fp0,(%sp)
+f2186400	fmove.s %fp0,(%a0)+
+f21f6400	fmove.s %fp0,(%sp)+
+f2206400	fmove.s %fp0,-(%a0)
+f2276400	fmove.s %fp0,-(%sp)
+f22864008000	fmove.s %fp0,(-32768,%a0)
+f22f64007fff	fmove.s %fp0,(32767,%sp)
+f2116400	fmove.s %fp0,(0,%a1)
+f2326400017000008000	fmove.s %fp0,(32768,%a2)
+f23364000170ffff7fff	fmove.s %fp0,(-32769,%a3)
+f2346400017080000000	fmove.s %fp0,(-2147483648,%a4)
+f235640001707fffffff	fmove.s %fp0,(2147483647,%a5)
+f23064000000	fmove.s %fp0,(0,%a0,%d0.w*1)
+f2376400fe7f	fmove.s %fp0,(127,%sp,%sp.l*8)
+f23164007280	fmove.s %fp0,(-128,%a1,%d7.w*2)
+f232640001200080	fmove.s %fp0,(128,%a2,%d0.w*1)
+f2336400ff20ff7f	fmove.s %fp0,(-129,%a3,%sp.l*8)
+f234640073207fff	fmove.s %fp0,(32767,%a4,%d7.w*2)
+f235640001208000	fmove.s %fp0,(-32768,%a5,%d0.w*1)
+f23664009d3000008000	fmove.s %fp0,(32768,%a6,%a1.l*4)
+f23064000130ffff7fff	fmove.s %fp0,(-32769,%a0,%d0.w*1)
+f230640001307fffffff	fmove.s %fp0,(2147483647,%a0,%d0.w*1)
+f23064000190	fmove.s %fp0,(0,%za0,%d0.w*1)
+f2306400ff90	fmove.s %fp0,(0,%za0,%sp.l*8)
+f230640081a08000	fmove.s %fp0,(-32768,%za0,%a0.w*1)
+f230640073a07fff	fmove.s %fp0,(32767,%za0,%d7.w*2)
+f230640001b000008000	fmove.s %fp0,(32768,%za0,%d0.w*1)
+f23864000000	fmove.s %fp0,(0).w
+f23864007fff	fmove.s %fp0,(32767).w
+f23864008000	fmove.s %fp0,(-32768).w
+f239640000008000	fmove.s %fp0,(32768).l
+f2396400ffff7fff	fmove.s %fp0,(-32769).l
+f23964007fffffff	fmove.s %fp0,(2147483647).l
+f239640000000000 R_68K_32@4:ext+0	fmove.s %fp0,(ext).l
+f239640000000000 R_68K_32@4:ext-4	fmove.s %fp0,(ext-4).l
+f239778000000000 R_68K_32@4:ext-4	fmove.d %fp7,(ext-4).l
+f2107400	fmove.d %fp0,(%a0)
+f2177400	fmove.d %fp0,(%sp)
+f2187400	fmove.d %fp0,(%a0)+
+f21f7400	fmove.d %fp0,(%sp)+
+f2207400	fmove.d %fp0,-(%a0)
+f2277400	fmove.d %fp0,-(%sp)
+f22874008000	fmove.d %fp0,(-32768,%a0)
+f22f74007fff	fmove.d %fp0,(32767,%sp)
+f2117400	fmove.d %fp0,(0,%a1)
+f2327400017000008000	fmove.d %fp0,(32768,%a2)
+f23374000170ffff7fff	fmove.d %fp0,(-32769,%a3)
+f2347400017080000000	fmove.d %fp0,(-2147483648,%a4)
+f235740001707fffffff	fmove.d %fp0,(2147483647,%a5)
+f23074000000	fmove.d %fp0,(0,%a0,%d0.w*1)
+f2377400fe7f	fmove.d %fp0,(127,%sp,%sp.l*8)
+f23174007280	fmove.d %fp0,(-128,%a1,%d7.w*2)
+f232740001200080	fmove.d %fp0,(128,%a2,%d0.w*1)
+f2337400ff20ff7f	fmove.d %fp0,(-129,%a3,%sp.l*8)
+f234740073207fff	fmove.d %fp0,(32767,%a4,%d7.w*2)
+f235740001208000	fmove.d %fp0,(-32768,%a5,%d0.w*1)
+f23674009d3000008000	fmove.d %fp0,(32768,%a6,%a1.l*4)
+f23074000130ffff7fff	fmove.d %fp0,(-32769,%a0,%d0.w*1)
+f230740001307fffffff	fmove.d %fp0,(2147483647,%a0,%d0.w*1)
+f23074000190	fmove.d %fp0,(0,%za0,%d0.w*1)
+f2307400ff90	fmove.d %fp0,(0,%za0,%sp.l*8)
+f230740081a08000	fmove.d %fp0,(-32768,%za0,%a0.w*1)
+f230740073a07fff	fmove.d %fp0,(32767,%za0,%d7.w*2)
+f230740001b000008000	fmove.d %fp0,(32768,%za0,%d0.w*1)
+f23874000000	fmove.d %fp0,(0).w
+f23874007fff	fmove.d %fp0,(32767).w
+f23874008000	fmove.d %fp0,(-32768).w
+f239740000008000	fmove.d %fp0,(32768).l
+f2397400ffff7fff	fmove.d %fp0,(-32769).l
+f23974007fffffff	fmove.d %fp0,(2147483647).l
+f239740000000000 R_68K_32@4:ext+0	fmove.d %fp0,(ext).l
+f239740000000000 R_68K_32@4:ext-4	fmove.d %fp0,(ext-4).l
+f2396b8000000000 R_68K_32@4:ext-4	fmove.x %fp7,(ext-4).l
+f2106800	fmove.x %fp0,(%a0)
+f2176800	fmove.x %fp0,(%sp)
+f2186800	fmove.x %fp0,(%a0)+
+f21f6800	fmove.x %fp0,(%sp)+
+f2206800	fmove.x %fp0,-(%a0)
+f2276800	fmove.x %fp0,-(%sp)
+f22868008000	fmove.x %fp0,(-32768,%a0)
+f22f68007fff	fmove.x %fp0,(32767,%sp)
+f2116800	fmove.x %fp0,(0,%a1)
+f2326800017000008000	fmove.x %fp0,(32768,%a2)
+f23368000170ffff7fff	fmove.x %fp0,(-32769,%a3)
+f2346800017080000000	fmove.x %fp0,(-2147483648,%a4)
+f235680001707fffffff	fmove.x %fp0,(2147483647,%a5)
+f23068000000	fmove.x %fp0,(0,%a0,%d0.w*1)
+f2376800fe7f	fmove.x %fp0,(127,%sp,%sp.l*8)
+f23168007280	fmove.x %fp0,(-128,%a1,%d7.w*2)
+f232680001200080	fmove.x %fp0,(128,%a2,%d0.w*1)
+f2336800ff20ff7f	fmove.x %fp0,(-129,%a3,%sp.l*8)
+f234680073207fff	fmove.x %fp0,(32767,%a4,%d7.w*2)
+f235680001208000	fmove.x %fp0,(-32768,%a5,%d0.w*1)
+f23668009d3000008000	fmove.x %fp0,(32768,%a6,%a1.l*4)
+f23068000130ffff7fff	fmove.x %fp0,(-32769,%a0,%d0.w*1)
+f230680001307fffffff	fmove.x %fp0,(2147483647,%a0,%d0.w*1)
+f23068000190	fmove.x %fp0,(0,%za0,%d0.w*1)
+f2306800ff90	fmove.x %fp0,(0,%za0,%sp.l*8)
+f230680081a08000	fmove.x %fp0,(-32768,%za0,%a0.w*1)
+f230680073a07fff	fmove.x %fp0,(32767,%za0,%d7.w*2)
+f230680001b000008000	fmove.x %fp0,(32768,%za0,%d0.w*1)
+f23868000000	fmove.x %fp0,(0).w
+f23868007fff	fmove.x %fp0,(32767).w
+f23868008000	fmove.x %fp0,(-32768).w
+f239680000008000	fmove.x %fp0,(32768).l
+f2396800ffff7fff	fmove.x %fp0,(-32769).l
+f23968007fffffff	fmove.x %fp0,(2147483647).l
+f239680000000000 R_68K_32@4:ext+0	fmove.x %fp0,(ext).l
+f239680000000000 R_68K_32@4:ext-4	fmove.x %fp0,(ext-4).l
+f200b000	fmove.l %fpcr,%d0
+f238a4007fff	fmove.l %fpiar,(32767).w
+f200a800	fmove.l %fpsr,%d0
+f200a400	fmove.l %fpiar,%d0
+f210b000	fmove.l %fpcr,(%a0)
+f21fb000	fmove.l %fpcr,(%sp)+
+f220b000	fmove.l %fpcr,-(%a0)
+f234b000017080000000	fmove.l %fpcr,(-2147483648,%a4)
+f233b000ff20ff7f	fmove.l %fpcr,(-129,%a3,%sp.l*8)
+f238b0007fff	fmove.l %fpcr,(32767).w
+f2009000	fmove.l %d0,%fpcr
+f23c840000000008	fmove.l #8,%fpiar
+f2109000	fmove.l (%a0),%fpcr
+f21f9000	fmove.l (%sp)+,%fpcr
+f2209000	fmove.l -(%a0),%fpcr
+f235900001707fffffff	fmove.l (2147483647,%a5),%fpcr
+f230900081a08000	fmove.l (-32768,%za0,%a0.w*1),%fpcr
+f23890007fff	fmove.l (32767).w,%fpcr
+f23a90008000	fmove.l (-32768,%pc),%fpcr
+f23b900001200080	fmove.l (128,%pc,%d0.w*1),%fpcr
+f23c900000000008	fmove.l #8,%fpcr
+f2008800	fmove.l %d0,%fpsr
+f2008400	fmove.l %d0,%fpiar
+f239bc00ffff7fff	fmovem.l %fpcr/%fpsr/%fpiar,(-32769).l
+f217b800	fmovem.l %fpcr/%fpsr,(%sp)
+f218b800	fmovem.l %fpcr/%fpsr,(%a0)+
+f227b800	fmovem.l %fpcr/%fpsr,-(%sp)
+f232b800017000008000	fmovem.l %fpcr/%fpsr,(32768,%a2)
+f230b8000130ffff7fff	fmovem.l %fpcr/%fpsr,(-32769,%a0,%d0.w*1)
+f239b800ffff7fff	fmovem.l %fpcr/%fpsr,(-32769).l
+f2179800	fmovem.l (%sp),%fpcr/%fpsr
+f2189800	fmovem.l (%a0)+,%fpcr/%fpsr
+f2279800	fmovem.l -(%sp),%fpcr/%fpsr
+f23398000170ffff7fff	fmovem.l (-32769,%a3),%fpcr/%fpsr
+f2379800fe7f	fmovem.l (127,%sp,%sp.l*8),%fpcr/%fpsr
+f2399800ffff7fff	fmovem.l (-32769).l,%fpcr/%fpsr
+f23a98000000	fmovem.l (0,%pc),%fpcr/%fpsr
+f23b98000130ffff7fff	fmovem.l (-32769,%pc,%d0.w*1),%fpcr/%fpsr
+f210f080	fmovem.x %fp0,(%a0)
+f239f03cffff7fff	fmovem.x %fp2/%fp3/%fp4/%fp5,(-32769).l
+f210f001	fmovem.x %fp7,(%a0)
+f210f0ff	fmovem.x %fp0/%fp1/%fp2/%fp3/%fp4/%fp5/%fp6/%fp7,(%a0)
+f210f03c	fmovem.x %fp2/%fp3/%fp4/%fp5,(%a0)
+f227e001	fmovem.x %fp0,-(%sp)
+f234f080017080000000	fmovem.x %fp0,(-2147483648,%a4)
+f230f08001307fffffff	fmovem.x %fp0,(2147483647,%a0,%d0.w*1)
+f239f080ffff7fff	fmovem.x %fp0,(-32769).l
+f217d080	fmovem.x (%sp),%fp0
+f238d03c7fff	fmovem.x (32767).w,%fp2/%fp3/%fp4/%fp5
+f218d080	fmovem.x (%a0)+,%fp0
+f232d080017000008000	fmovem.x (32768,%a2),%fp0
+f230d08001b000008000	fmovem.x (32768,%za0,%d0.w*1),%fp0
+f238d0807fff	fmovem.x (32767).w,%fp0
+f217d001	fmovem.x (%sp),%fp7
+f217d0ff	fmovem.x (%sp),%fp0/%fp1/%fp2/%fp3/%fp4/%fp5/%fp6/%fp7
+f217d03c	fmovem.x (%sp),%fp2/%fp3/%fp4/%fp5
+f200003a	ftst.x %fp0
+f2001c3a	ftst.x %fp7
+f200583a	ftst.b %d0
+f23c583a00ff	ftst.b #255
+f217583a	ftst.b (%sp)
+f218583a	ftst.b (%a0)+
+f227583a	ftst.b -(%sp)
+f232583a017000008000	ftst.b (32768,%a2)
+f235583a01208000	ftst.b (-32768,%a5,%d0.w*1)
+f238583a0000	ftst.b (0).w
+f23b583a017000000000 R_68K_PC32@6:ext+10	ftst.b (ext+8,%pc)
+f23b583a7280	ftst.b (-128,%pc,%d7.w*2)
+f200503a	ftst.w %d0
+f23c503a0009	ftst.w #9
+f217503a	ftst.w (%sp)
+f218503a	ftst.w (%a0)+
+f227503a	ftst.w -(%sp)
+f235503a01707fffffff	ftst.w (2147483647,%a5)
+f237503afe7f	ftst.w (127,%sp,%sp.l*8)
+f238503a8000	ftst.w (-32768).w
+f23a503a8000	ftst.w (-32768,%pc)
+f23b503aff20ff7f	ftst.w (-129,%pc,%sp.l*8)
+f200403a	ftst.l %d0
+f23c403a00000001	ftst.l #1
+f217403a	ftst.l (%sp)
+f218403a	ftst.l (%a0)+
+f227403a	ftst.l -(%sp)
+f211403a	ftst.l (0,%a1)
+f230403aff90	ftst.l (0,%za0,%sp.l*8)
+f239403affff7fff	ftst.l (-32769).l
+f23b403a017000000000 R_68K_PC32@6:ext+2	ftst.l (ext,%pc)
+f23b403a0130ffff7fff	ftst.l (-32769,%pc,%d0.w*1)
+f200443a	ftst.s %d0
+f23c443a00000001	ftst.s #0x1
+f217443a	ftst.s (%sp)
+f218443a	ftst.s (%a0)+
+f227443a	ftst.s -(%sp)
+f234443a017080000000	ftst.s (-2147483648,%a4)
+f235443a01208000	ftst.s (-32768,%a5,%d0.w*1)
+f239443a00000000 R_68K_32@4:ext+0	ftst.s (ext).l
+f23a443a7fff	ftst.s (32767,%pc)
+f23b443a0000	ftst.s (0,%pc,%d0.w*1)
+f23c543affffffffffffffff	ftst.d #0xffffffffffffffff
+f217543a	ftst.d (%sp)
+f218543a	ftst.d (%a0)+
+f227543a	ftst.d -(%sp)
+f22f543a7fff	ftst.d (32767,%sp)
+f237543afe7f	ftst.d (127,%sp,%sp.l*8)
+f238543a0000	ftst.d (0).w
+f23b543a0170ffff7fff	ftst.d (-32769,%pc)
+f23b543a7280	ftst.d (-128,%pc,%d7.w*2)
+f23c483a000000000000000000000001	ftst.x #0x1
+f217483a	ftst.x (%sp)
+f218483a	ftst.x (%a0)+
+f227483a	ftst.x -(%sp)
+f233483a0170ffff7fff	ftst.x (-32769,%a3)
+f230483aff90	ftst.x (0,%za0,%sp.l*8)
+f238483a8000	ftst.x (-32768).w
+f23a483a0000	ftst.x (0,%pc)
+f23b483aff20ff7f	ftst.x (-129,%pc,%sp.l*8)
+f2800000	fnop
+f2808000	fbf .-32766
+f2800000 R_68K_PC16@2:ext+0	fbf ext
+f2807ffe	fbf .+32768
+f2800000	fbf .+2
+f280fffe	fbf .+0
+f2800080	fbf .+130
+f2c0ffeffffe	fbf.l .-1048576
+f2c000000000 R_68K_PC32@2:ext+0	fbf.l ext
+f2c0000ffffe	fbf.l .+1048576
+f2c000000000	fbf.l .+2
+f2c0fffffffe	fbf.l .+0
+f2818000	fbeq .-32766
+f2810000 R_68K_PC16@2:ext+0	fbeq ext
+f2c1ffeffffe	fbeq.l .-1048576
+f2c100000000 R_68K_PC32@2:ext+0	fbeq.l ext
+f2828000	fbogt .-32766
+f2820000 R_68K_PC16@2:ext+0	fbogt ext
+f2c2ffeffffe	fbogt.l .-1048576
+f2c200000000 R_68K_PC32@2:ext+0	fbogt.l ext
+f2838000	fboge .-32766
+f2830000 R_68K_PC16@2:ext+0	fboge ext
+f2c3ffeffffe	fboge.l .-1048576
+f2c300000000 R_68K_PC32@2:ext+0	fboge.l ext
+f2848000	fbolt .-32766
+f2840000 R_68K_PC16@2:ext+0	fbolt ext
+f2c4ffeffffe	fbolt.l .-1048576
+f2c400000000 R_68K_PC32@2:ext+0	fbolt.l ext
+f2858000	fbole .-32766
+f2850000 R_68K_PC16@2:ext+0	fbole ext
+f2c5ffeffffe	fbole.l .-1048576
+f2c500000000 R_68K_PC32@2:ext+0	fbole.l ext
+f2868000	fbogl .-32766
+f2860000 R_68K_PC16@2:ext+0	fbogl ext
+f2c6ffeffffe	fbogl.l .-1048576
+f2c600000000 R_68K_PC32@2:ext+0	fbogl.l ext
+f2878000	fbor .-32766
+f2870000 R_68K_PC16@2:ext+0	fbor ext
+f2c7ffeffffe	fbor.l .-1048576
+f2c700000000 R_68K_PC32@2:ext+0	fbor.l ext
+f2888000	fbun .-32766
+f2880000 R_68K_PC16@2:ext+0	fbun ext
+f2c8ffeffffe	fbun.l .-1048576
+f2c800000000 R_68K_PC32@2:ext+0	fbun.l ext
+f2898000	fbueq .-32766
+f2890000 R_68K_PC16@2:ext+0	fbueq ext
+f2c9ffeffffe	fbueq.l .-1048576
+f2c900000000 R_68K_PC32@2:ext+0	fbueq.l ext
+f28a8000	fbugt .-32766
+f28a0000 R_68K_PC16@2:ext+0	fbugt ext
+f2caffeffffe	fbugt.l .-1048576
+f2ca00000000 R_68K_PC32@2:ext+0	fbugt.l ext
+f28b8000	fbuge .-32766
+f28b0000 R_68K_PC16@2:ext+0	fbuge ext
+f2cbffeffffe	fbuge.l .-1048576
+f2cb00000000 R_68K_PC32@2:ext+0	fbuge.l ext
+f28c8000	fbult .-32766
+f28c0000 R_68K_PC16@2:ext+0	fbult ext
+f2ccffeffffe	fbult.l .-1048576
+f2cc00000000 R_68K_PC32@2:ext+0	fbult.l ext
+f28d8000	fbule .-32766
+f28d0000 R_68K_PC16@2:ext+0	fbule ext
+f2cdffeffffe	fbule.l .-1048576
+f2cd00000000 R_68K_PC32@2:ext+0	fbule.l ext
+f28e8000	fbne .-32766
+f28e0000 R_68K_PC16@2:ext+0	fbne ext
+f2ceffeffffe	fbne.l .-1048576
+f2ce00000000 R_68K_PC32@2:ext+0	fbne.l ext
+f28f8000	fbt .-32766
+f28f0000 R_68K_PC16@2:ext+0	fbt ext
+f2cfffeffffe	fbt.l .-1048576
+f2cf00000000 R_68K_PC32@2:ext+0	fbt.l ext
+f2908000	fbsf .-32766
+f2900000 R_68K_PC16@2:ext+0	fbsf ext
+f2d0ffeffffe	fbsf.l .-1048576
+f2d000000000 R_68K_PC32@2:ext+0	fbsf.l ext
+f2918000	fbseq .-32766
+f2910000 R_68K_PC16@2:ext+0	fbseq ext
+f2d1ffeffffe	fbseq.l .-1048576
+f2d100000000 R_68K_PC32@2:ext+0	fbseq.l ext
+f2928000	fbgt .-32766
+f2920000 R_68K_PC16@2:ext+0	fbgt ext
+f2d2ffeffffe	fbgt.l .-1048576
+f2d200000000 R_68K_PC32@2:ext+0	fbgt.l ext
+f2938000	fbge .-32766
+f2930000 R_68K_PC16@2:ext+0	fbge ext
+f2d3ffeffffe	fbge.l .-1048576
+f2d300000000 R_68K_PC32@2:ext+0	fbge.l ext
+f2948000	fblt .-32766
+f2940000 R_68K_PC16@2:ext+0	fblt ext
+f2d4ffeffffe	fblt.l .-1048576
+f2d400000000 R_68K_PC32@2:ext+0	fblt.l ext
+f2958000	fble .-32766
+f2950000 R_68K_PC16@2:ext+0	fble ext
+f2d5ffeffffe	fble.l .-1048576
+f2d500000000 R_68K_PC32@2:ext+0	fble.l ext
+f2968000	fbgl .-32766
+f2960000 R_68K_PC16@2:ext+0	fbgl ext
+f2d6ffeffffe	fbgl.l .-1048576
+f2d600000000 R_68K_PC32@2:ext+0	fbgl.l ext
+f2978000	fbgle .-32766
+f2970000 R_68K_PC16@2:ext+0	fbgle ext
+f2d7ffeffffe	fbgle.l .-1048576
+f2d700000000 R_68K_PC32@2:ext+0	fbgle.l ext
+f2988000	fbngle .-32766
+f2980000 R_68K_PC16@2:ext+0	fbngle ext
+f2d8ffeffffe	fbngle.l .-1048576
+f2d800000000 R_68K_PC32@2:ext+0	fbngle.l ext
+f2998000	fbngl .-32766
+f2990000 R_68K_PC16@2:ext+0	fbngl ext
+f2d9ffeffffe	fbngl.l .-1048576
+f2d900000000 R_68K_PC32@2:ext+0	fbngl.l ext
+f29a8000	fbnle .-32766
+f29a0000 R_68K_PC16@2:ext+0	fbnle ext
+f2daffeffffe	fbnle.l .-1048576
+f2da00000000 R_68K_PC32@2:ext+0	fbnle.l ext
+f29b8000	fbnlt .-32766
+f29b0000 R_68K_PC16@2:ext+0	fbnlt ext
+f2dbffeffffe	fbnlt.l .-1048576
+f2db00000000 R_68K_PC32@2:ext+0	fbnlt.l ext
+f29c8000	fbnge .-32766
+f29c0000 R_68K_PC16@2:ext+0	fbnge ext
+f2dcffeffffe	fbnge.l .-1048576
+f2dc00000000 R_68K_PC32@2:ext+0	fbnge.l ext
+f29d8000	fbngt .-32766
+f29d0000 R_68K_PC16@2:ext+0	fbngt ext
+f2ddffeffffe	fbngt.l .-1048576
+f2dd00000000 R_68K_PC32@2:ext+0	fbngt.l ext
+f29e8000	fbsne .-32766
+f29e0000 R_68K_PC16@2:ext+0	fbsne ext
+f2deffeffffe	fbsne.l .-1048576
+f2de00000000 R_68K_PC32@2:ext+0	fbsne.l ext
+f29f8000	fbst .-32766
+f29f0000 R_68K_PC16@2:ext+0	fbst ext
+f2dfffeffffe	fbst.l .-1048576
+f2df00000000 R_68K_PC32@2:ext+0	fbst.l ext
+f2480000fffc	fdbf %d0,.+0
+f24f00000000	fdbf %d7,.+4
+f24f0000fffc	fdbf %d7,.+0
+f24800007ffc	fdbf %d0,.+32768
+f24800000000	fdbf %d0,.+4
+f2480001fffc	fdbeq %d0,.+0
+f24f00010000	fdbeq %d7,.+4
+f2480002fffc	fdbogt %d0,.+0
+f24f00020000	fdbogt %d7,.+4
+f2480003fffc	fdboge %d0,.+0
+f24f00030000	fdboge %d7,.+4
+f2480004fffc	fdbolt %d0,.+0
+f24f00040000	fdbolt %d7,.+4
+f2480005fffc	fdbole %d0,.+0
+f24f00050000	fdbole %d7,.+4
+f2480006fffc	fdbogl %d0,.+0
+f24f00060000	fdbogl %d7,.+4
+f2480007fffc	fdbor %d0,.+0
+f24f00070000	fdbor %d7,.+4
+f2480008fffc	fdbun %d0,.+0
+f24f00080000	fdbun %d7,.+4
+f2480009fffc	fdbueq %d0,.+0
+f24f00090000	fdbueq %d7,.+4
+f248000afffc	fdbugt %d0,.+0
+f24f000a0000	fdbugt %d7,.+4
+f248000bfffc	fdbuge %d0,.+0
+f24f000b0000	fdbuge %d7,.+4
+f248000cfffc	fdbult %d0,.+0
+f24f000c0000	fdbult %d7,.+4
+f248000dfffc	fdbule %d0,.+0
+f24f000d0000	fdbule %d7,.+4
+f248000efffc	fdbne %d0,.+0
+f24f000e0000	fdbne %d7,.+4
+f248000ffffc	fdbt %d0,.+0
+f24f000f0000	fdbt %d7,.+4
+f2480010fffc	fdbsf %d0,.+0
+f24f00100000	fdbsf %d7,.+4
+f2480011fffc	fdbseq %d0,.+0
+f24f00110000	fdbseq %d7,.+4
+f2480012fffc	fdbgt %d0,.+0
+f24f00120000	fdbgt %d7,.+4
+f2480013fffc	fdbge %d0,.+0
+f24f00130000	fdbge %d7,.+4
+f2480014fffc	fdblt %d0,.+0
+f24f00140000	fdblt %d7,.+4
+f2480015fffc	fdble %d0,.+0
+f24f00150000	fdble %d7,.+4
+f2480016fffc	fdbgl %d0,.+0
+f24f00160000	fdbgl %d7,.+4
+f2480017fffc	fdbgle %d0,.+0
+f24f00170000	fdbgle %d7,.+4
+f2480018fffc	fdbngle %d0,.+0
+f24f00180000	fdbngle %d7,.+4
+f2480019fffc	fdbngl %d0,.+0
+f24f00190000	fdbngl %d7,.+4
+f248001afffc	fdbnle %d0,.+0
+f24f001a0000	fdbnle %d7,.+4
+f248001bfffc	fdbnlt %d0,.+0
+f24f001b0000	fdbnlt %d7,.+4
+f248001cfffc	fdbnge %d0,.+0
+f24f001c0000	fdbnge %d7,.+4
+f248001dfffc	fdbngt %d0,.+0
+f24f001d0000	fdbngt %d7,.+4
+f248001efffc	fdbsne %d0,.+0
+f24f001e0000	fdbsne %d7,.+4
+f248001ffffc	fdbst %d0,.+0
+f24f001f0000	fdbst %d7,.+4
+f2400000	fsf %d0
+f2790000ffff7fff	fsf (-32769).l
+f2570000	fsf (%sp)
+f2580000	fsf (%a0)+
+f2670000	fsf -(%sp)
+f26800008000	fsf (-32768,%a0)
+f275000001208000	fsf (-32768,%a5,%d0.w*1)
+f2470001	fseq %d7
+f279000100008000	fseq (32768).l
+f2400002	fsogt %d0
+f27800028000	fsogt (-32768).w
+f2470003	fsoge %d7
+f27800037fff	fsoge (32767).w
+f2400004	fsolt %d0
+f27800040000	fsolt (0).w
+f2470005	fsole %d7
+f279000500000000 R_68K_32@4:ext-4	fsole (ext-4).l
+f2400006	fsogl %d0
+f279000600000000 R_68K_32@4:ext+0	fsogl (ext).l
+f2470007	fsor %d7
+f27900077fffffff	fsor (2147483647).l
+f2400008	fsun %d0
+f2790008ffff7fff	fsun (-32769).l
+f2470009	fsueq %d7
+f279000900008000	fsueq (32768).l
+f240000a	fsugt %d0
+f278000a8000	fsugt (-32768).w
+f247000b	fsuge %d7
+f278000b7fff	fsuge (32767).w
+f240000c	fsult %d0
+f278000c0000	fsult (0).w
+f247000d	fsule %d7
+f279000d00000000 R_68K_32@4:ext-4	fsule (ext-4).l
+f240000e	fsne %d0
+f279000e00000000 R_68K_32@4:ext+0	fsne (ext).l
+f247000f	fst %d7
+f279000f7fffffff	fst (2147483647).l
+f2400010	fssf %d0
+f2790010ffff7fff	fssf (-32769).l
+f2470011	fsseq %d7
+f279001100008000	fsseq (32768).l
+f2400012	fsgt %d0
+f27800128000	fsgt (-32768).w
+f2470013	fsge %d7
+f27800137fff	fsge (32767).w
+f2400014	fslt %d0
+f27800140000	fslt (0).w
+f2470015	fsle %d7
+f279001500000000 R_68K_32@4:ext-4	fsle (ext-4).l
+f2400016	fsgl %d0
+f279001600000000 R_68K_32@4:ext+0	fsgl (ext).l
+f2470017	fsgle %d7
+f27900177fffffff	fsgle (2147483647).l
+f2400018	fsngle %d0
+f2790018ffff7fff	fsngle (-32769).l
+f2470019	fsngl %d7
+f279001900008000	fsngl (32768).l
+f240001a	fsnle %d0
+f278001a8000	fsnle (-32768).w
+f247001b	fsnlt %d7
+f278001b7fff	fsnlt (32767).w
+f240001c	fsnge %d0
+f278001c0000	fsnge (0).w
+f247001d	fsngt %d7
+f279001d00000000 R_68K_32@4:ext-4	fsngt (ext-4).l
+f240001e	fssne %d0
+f279001e00000000 R_68K_32@4:ext+0	fssne (ext).l
+f247001f	fsst %d7
+f279001f7fffffff	fsst (2147483647).l
+f27c0000	ftrapf
+f27c0001	ftrapeq
+f27c0002	ftrapogt
+f27c0003	ftrapoge
+f27c0004	ftrapolt
+f27c0005	ftrapole
+f27c0006	ftrapogl
+f27c0007	ftrapor
+f27c0008	ftrapun
+f27c0009	ftrapueq
+f27c000a	ftrapugt
+f27c000b	ftrapuge
+f27c000c	ftrapult
+f27c000d	ftrapule
+f27c000e	ftrapne
+f27c000f	ftrapt
+f27c0010	ftrapsf
+f27c0011	ftrapseq
+f27c0012	ftrapgt
+f27c0013	ftrapge
+f27c0014	ftraplt
+f27c0015	ftraple
+f27c0016	ftrapgl
+f27c0017	ftrapgle
+f27c0018	ftrapngle
+f27c0019	ftrapngl
+f27c001a	ftrapnle
+f27c001b	ftrapnlt
+f27c001c	ftrapnge
+f27c001d	ftrapngt
+f27c001e	ftrapsne
+f27c001f	ftrapst
+f27a00008000	ftrapf.w #-32768
+f27a00000000 R_68K_16@4:ext+2	ftrapf.w #ext+2
+f27a0000ffff	ftrapf.w #65535
+f27a00000000	ftrapf.w #0
+f27a00000001	ftrapf.w #1
+f27a00000008	ftrapf.w #8
+f27a00000009	ftrapf.w #9
+f27a000000ff	ftrapf.w #255
+f27a00018000	ftrapeq.w #-32768
+f27a00010000 R_68K_16@4:ext+2	ftrapeq.w #ext+2
+f27a00028000	ftrapogt.w #-32768
+f27a00020000 R_68K_16@4:ext+2	ftrapogt.w #ext+2
+f27a00038000	ftrapoge.w #-32768
+f27a00030000 R_68K_16@4:ext+2	ftrapoge.w #ext+2
+f27a00048000	ftrapolt.w #-32768
+f27a00040000 R_68K_16@4:ext+2	ftrapolt.w #ext+2
+f27a00058000	ftrapole.w #-32768
+f27a00050000 R_68K_16@4:ext+2	ftrapole.w #ext+2
+f27a00068000	ftrapogl.w #-32768
+f27a00060000 R_68K_16@4:ext+2	ftrapogl.w #ext+2
+f27a00078000	ftrapor.w #-32768
+f27a00070000 R_68K_16@4:ext+2	ftrapor.w #ext+2
+f27a00088000	ftrapun.w #-32768
+f27a00080000 R_68K_16@4:ext+2	ftrapun.w #ext+2
+f27a00098000	ftrapueq.w #-32768
+f27a00090000 R_68K_16@4:ext+2	ftrapueq.w #ext+2
+f27a000a8000	ftrapugt.w #-32768
+f27a000a0000 R_68K_16@4:ext+2	ftrapugt.w #ext+2
+f27a000b8000	ftrapuge.w #-32768
+f27a000b0000 R_68K_16@4:ext+2	ftrapuge.w #ext+2
+f27a000c8000	ftrapult.w #-32768
+f27a000c0000 R_68K_16@4:ext+2	ftrapult.w #ext+2
+f27a000d8000	ftrapule.w #-32768
+f27a000d0000 R_68K_16@4:ext+2	ftrapule.w #ext+2
+f27a000e8000	ftrapne.w #-32768
+f27a000e0000 R_68K_16@4:ext+2	ftrapne.w #ext+2
+f27a000f8000	ftrapt.w #-32768
+f27a000f0000 R_68K_16@4:ext+2	ftrapt.w #ext+2
+f27a00108000	ftrapsf.w #-32768
+f27a00100000 R_68K_16@4:ext+2	ftrapsf.w #ext+2
+f27a00118000	ftrapseq.w #-32768
+f27a00110000 R_68K_16@4:ext+2	ftrapseq.w #ext+2
+f27a00128000	ftrapgt.w #-32768
+f27a00120000 R_68K_16@4:ext+2	ftrapgt.w #ext+2
+f27a00138000	ftrapge.w #-32768
+f27a00130000 R_68K_16@4:ext+2	ftrapge.w #ext+2
+f27a00148000	ftraplt.w #-32768
+f27a00140000 R_68K_16@4:ext+2	ftraplt.w #ext+2
+f27a00158000	ftraple.w #-32768
+f27a00150000 R_68K_16@4:ext+2	ftraple.w #ext+2
+f27a00168000	ftrapgl.w #-32768
+f27a00160000 R_68K_16@4:ext+2	ftrapgl.w #ext+2
+f27a00178000	ftrapgle.w #-32768
+f27a00170000 R_68K_16@4:ext+2	ftrapgle.w #ext+2
+f27a00188000	ftrapngle.w #-32768
+f27a00180000 R_68K_16@4:ext+2	ftrapngle.w #ext+2
+f27a00198000	ftrapngl.w #-32768
+f27a00190000 R_68K_16@4:ext+2	ftrapngl.w #ext+2
+f27a001a8000	ftrapnle.w #-32768
+f27a001a0000 R_68K_16@4:ext+2	ftrapnle.w #ext+2
+f27a001b8000	ftrapnlt.w #-32768
+f27a001b0000 R_68K_16@4:ext+2	ftrapnlt.w #ext+2
+f27a001c8000	ftrapnge.w #-32768
+f27a001c0000 R_68K_16@4:ext+2	ftrapnge.w #ext+2
+f27a001d8000	ftrapngt.w #-32768
+f27a001d0000 R_68K_16@4:ext+2	ftrapngt.w #ext+2
+f27a001e8000	ftrapsne.w #-32768
+f27a001e0000 R_68K_16@4:ext+2	ftrapsne.w #ext+2
+f27a001f8000	ftrapst.w #-32768
+f27a001f0000 R_68K_16@4:ext+2	ftrapst.w #ext+2
+f27b000080000000	ftrapf.l #-2147483648
+f27b000000000000 R_68K_32@4:ext+2	ftrapf.l #ext+2
+f27b0000ffffffff	ftrapf.l #4294967295
+f27b000000000000	ftrapf.l #0
+f27b000000000001	ftrapf.l #1
+f27b000000000008	ftrapf.l #8
+f27b000000000009	ftrapf.l #9
+f27b00000000007f	ftrapf.l #127
+f27b000000000080	ftrapf.l #128
+f27b0000ffffff80	ftrapf.l #-128
+f27b0000ffffff7f	ftrapf.l #-129
+f27b000000008000	ftrapf.l #32768
+f27b000180000000	ftrapeq.l #-2147483648
+f27b000100000000 R_68K_32@4:ext+2	ftrapeq.l #ext+2
+f27b000280000000	ftrapogt.l #-2147483648
+f27b000200000000 R_68K_32@4:ext+2	ftrapogt.l #ext+2
+f27b000380000000	ftrapoge.l #-2147483648
+f27b000300000000 R_68K_32@4:ext+2	ftrapoge.l #ext+2
+f27b000480000000	ftrapolt.l #-2147483648
+f27b000400000000 R_68K_32@4:ext+2	ftrapolt.l #ext+2
+f27b000580000000	ftrapole.l #-2147483648
+f27b000500000000 R_68K_32@4:ext+2	ftrapole.l #ext+2
+f27b000680000000	ftrapogl.l #-2147483648
+f27b000600000000 R_68K_32@4:ext+2	ftrapogl.l #ext+2
+f27b000780000000	ftrapor.l #-2147483648
+f27b000700000000 R_68K_32@4:ext+2	ftrapor.l #ext+2
+f27b000880000000	ftrapun.l #-2147483648
+f27b000800000000 R_68K_32@4:ext+2	ftrapun.l #ext+2
+f27b000980000000	ftrapueq.l #-2147483648
+f27b000900000000 R_68K_32@4:ext+2	ftrapueq.l #ext+2
+f27b000a80000000	ftrapugt.l #-2147483648
+f27b000a00000000 R_68K_32@4:ext+2	ftrapugt.l #ext+2
+f27b000b80000000	ftrapuge.l #-2147483648
+f27b000b00000000 R_68K_32@4:ext+2	ftrapuge.l #ext+2
+f27b000c80000000	ftrapult.l #-2147483648
+f27b000c00000000 R_68K_32@4:ext+2	ftrapult.l #ext+2
+f27b000d80000000	ftrapule.l #-2147483648
+f27b000d00000000 R_68K_32@4:ext+2	ftrapule.l #ext+2
+f27b000e80000000	ftrapne.l #-2147483648
+f27b000e00000000 R_68K_32@4:ext+2	ftrapne.l #ext+2
+f27b000f80000000	ftrapt.l #-2147483648
+f27b000f00000000 R_68K_32@4:ext+2	ftrapt.l #ext+2
+f27b001080000000	ftrapsf.l #-2147483648
+f27b001000000000 R_68K_32@4:ext+2	ftrapsf.l #ext+2
+f27b001180000000	ftrapseq.l #-2147483648
+f27b001100000000 R_68K_32@4:ext+2	ftrapseq.l #ext+2
+f27b001280000000	ftrapgt.l #-2147483648
+f27b001200000000 R_68K_32@4:ext+2	ftrapgt.l #ext+2
+f27b001380000000	ftrapge.l #-2147483648
+f27b001300000000 R_68K_32@4:ext+2	ftrapge.l #ext+2
+f27b001480000000	ftraplt.l #-2147483648
+f27b001400000000 R_68K_32@4:ext+2	ftraplt.l #ext+2
+f27b001580000000	ftraple.l #-2147483648
+f27b001500000000 R_68K_32@4:ext+2	ftraple.l #ext+2
+f27b001680000000	ftrapgl.l #-2147483648
+f27b001600000000 R_68K_32@4:ext+2	ftrapgl.l #ext+2
+f27b001780000000	ftrapgle.l #-2147483648
+f27b001700000000 R_68K_32@4:ext+2	ftrapgle.l #ext+2
+f27b001880000000	ftrapngle.l #-2147483648
+f27b001800000000 R_68K_32@4:ext+2	ftrapngle.l #ext+2
+f27b001980000000	ftrapngl.l #-2147483648
+f27b001900000000 R_68K_32@4:ext+2	ftrapngl.l #ext+2
+f27b001a80000000	ftrapnle.l #-2147483648
+f27b001a00000000 R_68K_32@4:ext+2	ftrapnle.l #ext+2
+f27b001b80000000	ftrapnlt.l #-2147483648
+f27b001b00000000 R_68K_32@4:ext+2	ftrapnlt.l #ext+2
+f27b001c80000000	ftrapnge.l #-2147483648
+f27b001c00000000 R_68K_32@4:ext+2	ftrapnge.l #ext+2
+f27b001d80000000	ftrapngt.l #-2147483648
+f27b001d00000000 R_68K_32@4:ext+2	ftrapngt.l #ext+2
+f27b001e80000000	ftrapsne.l #-2147483648
+f27b001e00000000 R_68K_32@4:ext+2	ftrapsne.l #ext+2
+f27b001f80000000	ftrapst.l #-2147483648
+f27b001f00000000 R_68K_32@4:ext+2	ftrapst.l #ext+2
+5200	add.b #1,%d0
+50397fffffff	add.b #8,(2147483647).l
+5000	add.b #8,%d0
+5210	add.b #1,(%a0)
+521f	add.b #1,(%sp)+
+5220	add.b #1,-(%a0)
+522f7fff	add.b #1,(32767,%sp)
+523501208000	add.b #1,(-32768,%a5,%d0.w*1)
+52397fffffff	add.b #1,(2147483647).l
+5240	add.w #1,%d0
+50797fffffff	add.w #8,(2147483647).l
+5040	add.w #8,%d0
+524f	add.w #1,%sp
+5250	add.w #1,(%a0)
+525f	add.w #1,(%sp)+
+5260	add.w #1,-(%a0)
+5251	add.w #1,(0,%a1)
+527001b000008000	add.w #1,(32768,%za0,%d0.w*1)
+52797fffffff	add.w #1,(2147483647).l
+5280	add.l #1,%d0
+50b97fffffff	add.l #8,(2147483647).l
+5080	add.l #8,%d0
+528f	add.l #1,%sp
+5290	add.l #1,(%a0)
+529f	add.l #1,(%sp)+
+52a0	add.l #1,-(%a0)
+52b2017000008000	add.l #1,(32768,%a2)
+52b69d3000008000	add.l #1,(32768,%a6,%a1.l*4)
+52b97fffffff	add.l #1,(2147483647).l
+d0c0	add.w %d0,%a0
+defc8000	add.w #-32768,%sp
+d0cf	add.w %sp,%a0
+d0d0	add.w (%a0),%a0
+d0df	add.w (%sp)+,%a0
+d0e0	add.w -(%a0),%a0
+d0f30170ffff7fff	add.w (-32769,%a3),%a0
+d0f00000	add.w (0,%a0,%d0.w*1),%a0
+d0f97fffffff	add.w (2147483647).l,%a0
+d0fa0000	add.w (0,%pc),%a0
+d0fb013000000000 R_68K_PC32@4:ext+6	add.w (ext+4,%pc,%d0.w*1),%a0
+d0fc8000	add.w #-32768,%a0
+dec0	add.w %d0,%sp
+d1c7	add.l %d7,%a0
+d1c8	add.l %a0,%a0
+d1d7	add.l (%sp),%a0
+d1d8	add.l (%a0)+,%a0
+d1e7	add.l -(%sp),%a0
+d1ef7fff	add.l (32767,%sp),%a0
+d1f0ff90	add.l (0,%za0,%sp.l*8),%a0
+d1f80000	add.l (0).w,%a0
+d1fb0170ffff7fff	add.l (-32769,%pc),%a0
+d1fb7280	add.l (-128,%pc,%d7.w*2),%a0
+5288	add.l #1,%a0
+dfc7	add.l %d7,%sp
+0600ff80	add.b #-128,%d0
+063800008000 R_68K_8@3:ext+2	add.b #ext+2,(-32768).w
+060000ff	add.b #255,%d0
+06000000	add.b #0,%d0
+06000000 R_68K_8@3:ext+2	add.b #ext+2,%d0
+0617ff80	add.b #-128,(%sp)
+0618ff80	add.b #-128,(%a0)+
+0627ff80	add.b #-128,-(%sp)
+0633ff800170ffff7fff	add.b #-128,(-32769,%a3)
+0635ff8001208000	add.b #-128,(-32768,%a5,%d0.w*1)
+0638ff808000	add.b #-128,(-32768).w
+06478000	add.w #-32768,%d7
+067800007fff R_68K_16@2:ext+2	add.w #ext+2,(32767).w
+0647ffff	add.w #65535,%d7
+06470000	add.w #0,%d7
+5247	add.w #1,%d7
+5047	add.w #8,%d7
+06470009	add.w #9,%d7
+064700ff	add.w #255,%d7
+06470000 R_68K_16@2:ext+2	add.w #ext+2,%d7
+06508000	add.w #-32768,(%a0)
+065f8000	add.w #-32768,(%sp)+
+06608000	add.w #-32768,-(%a0)
+067380000170ffff7fff	add.w #-32768,(-32769,%a3)
+0670800073a07fff	add.w #-32768,(32767,%za0,%d7.w*2)
+067880007fff	add.w #-32768,(32767).w
+068080000000	add.l #-2147483648,%d0
+06b8000000000000 R_68K_32@2:ext+2	add.l #ext+2,(0).w
+0680ffffffff	add.l #4294967295,%d0
+068000000000	add.l #0,%d0
+068000000009	add.l #9,%d0
+06800000007f	add.l #127,%d0
+068000000080	add.l #128,%d0
+0680ffffff80	add.l #-128,%d0
+0680ffffff7f	add.l #-129,%d0
+068000008000	add.l #32768,%d0
+068000000000 R_68K_32@2:ext+2	add.l #ext+2,%d0
+069780000000	add.l #-2147483648,(%sp)
+069880000000	add.l #-2147483648,(%a0)+
+06a780000000	add.l #-2147483648,-(%sp)
+06b3800000000170ffff7fff	add.l #-2147483648,(-32769,%a3)
+06b48000000073207fff	add.l #-2147483648,(32767,%a4,%d7.w*2)
+06b8800000000000	add.l #-2147483648,(0).w
+d007	add.b %d7,%d0
+06070000 R_68K_8@3:ext+2	add.b #ext+2,%d7
+d017	add.b (%sp),%d0
+d018	add.b (%a0)+,%d0
+d027	add.b -(%sp),%d0
+d034017080000000	add.b (-2147483648,%a4),%d0
+d03073a07fff	add.b (32767,%za0,%d7.w*2),%d0
+d0380000	add.b (0).w,%d0
+d03a7fff	add.b (32767,%pc),%d0
+d03b7280	add.b (-128,%pc,%d7.w*2),%d0
+de07	add.b %d7,%d7
+d040	add.w %d0,%d0
+d04f	add.w %sp,%d0
+d050	add.w (%a0),%d0
+d05f	add.w (%sp)+,%d0
+d060	add.w -(%a0),%d0
+d051	add.w (0,%a1),%d0
+d07001307fffffff	add.w (2147483647,%a0,%d0.w*1),%d0
+d07900008000	add.w (32768).l,%d0
+d07b017000000000 R_68K_PC32@4:ext+2	add.w (ext,%pc),%d0
+d07b73207fff	add.w (32767,%pc,%d7.w*2),%d0
+064000ff	add.w #255,%d0
+de40	add.w %d0,%d7
+d087	add.l %d7,%d0
+0687ffffff7f	add.l #-129,%d7
+d088	add.l %a0,%d0
+d097	add.l (%sp),%d0
+d098	add.l (%a0)+,%d0
+d0a7	add.l -(%sp),%d0
+d0b501707fffffff	add.l (2147483647,%a5),%d0
+d0b473207fff	add.l (32767,%a4,%d7.w*2),%d0
+d0b900000000 R_68K_32@2:ext+0	add.l (ext).l,%d0
+d0ba8000	add.l (-32768,%pc),%d0
+d0bb0000	add.l (0,%pc,%d0.w*1),%d0
+de87	add.l %d7,%d7
+d110	add.b %d0,(%a0)
+df3900000000 R_68K_32@2:ext-4	add.b %d7,(ext-4).l
+df10	add.b %d7,(%a0)
+d11f	add.b %d0,(%sp)+
+d120	add.b %d0,-(%a0)
+d12f7fff	add.b %d0,(32767,%sp)
+d13001b000008000	add.b %d0,(32768,%za0,%d0.w*1)
+d13900000000 R_68K_32@2:ext-4	add.b %d0,(ext-4).l
+d150	add.w %d0,(%a0)
+df797fffffff	add.w %d7,(2147483647).l
+df50	add.w %d7,(%a0)
+d15f	add.w %d0,(%sp)+
+d160	add.w %d0,-(%a0)
+d1688000	add.w %d0,(-32768,%a0)
+d17473207fff	add.w %d0,(32767,%a4,%d7.w*2)
+d1797fffffff	add.w %d0,(2147483647).l
+d190	add.l %d0,(%a0)
+dfb900008000	add.l %d7,(32768).l
+df90	add.l %d7,(%a0)
+d19f	add.l %d0,(%sp)+
+d1a0	add.l %d0,-(%a0)
+d1b501707fffffff	add.l %d0,(2147483647,%a5)
+d1b0ff90	add.l %d0,(0,%za0,%sp.l*8)
+d1b900008000	add.l %d0,(32768).l
+d0c0	adda.w %d0,%a0
+defc00ff	adda.w #255,%sp
+d0cf	adda.w %sp,%a0
+d0d0	adda.w (%a0),%a0
+d0df	adda.w (%sp)+,%a0
+d0e0	adda.w -(%a0),%a0
+d0e88000	adda.w (-32768,%a0),%a0
+d0f3ff20ff7f	adda.w (-129,%a3,%sp.l*8),%a0
+d0f900008000	adda.w (32768).l,%a0
+d0fb017000008000	adda.w (32768,%pc),%a0
+d0fb73207fff	adda.w (32767,%pc,%d7.w*2),%a0
+d0fc00ff	adda.w #255,%a0
+dec0	adda.w %d0,%sp
+d1c7	adda.l %d7,%a0
+dffcffffffff	adda.l #4294967295,%sp
+d1c8	adda.l %a0,%a0
+d1d7	adda.l (%sp),%a0
+d1d8	adda.l (%a0)+,%a0
+d1e7	adda.l -(%sp),%a0
+d1f30170ffff7fff	adda.l (-32769,%a3),%a0
+d1f00000	adda.l (0,%a0,%d0.w*1),%a0
+d1f900000000 R_68K_32@2:ext+0	adda.l (ext).l,%a0
+d1fa0000	adda.l (0,%pc),%a0
+d1fb0000	adda.l (0,%pc,%d0.w*1),%a0
+d1fcffffffff	adda.l #4294967295,%a0
+dfc7	adda.l %d7,%sp
+0600ff80	addi.b #-128,%d0
+063800000000 R_68K_8@3:ext+2	addi.b #ext+2,(0).w
+060000ff	addi.b #255,%d0
+06000000	addi.b #0,%d0
+06000001	addi.b #1,%d0
+06000008	addi.b #8,%d0
+06000000 R_68K_8@3:ext+2	addi.b #ext+2,%d0
+0617ff80	addi.b #-128,(%sp)
+0618ff80	addi.b #-128,(%a0)+
+0627ff80	addi.b #-128,-(%sp)
+0628ff808000	addi.b #-128,(-32768,%a0)
+0630ff800190	addi.b #-128,(0,%za0,%d0.w*1)
+0638ff800000	addi.b #-128,(0).w
+06478000	addi.w #-32768,%d7
+0679000000000000 R_68K_16@2:ext+2 R_68K_32@4:ext-4	addi.w #ext+2,(ext-4).l
+0647ffff	addi.w #65535,%d7
+06470000	addi.w #0,%d7
+06470001	addi.w #1,%d7
+06470008	addi.w #8,%d7
+06470009	addi.w #9,%d7
+064700ff	addi.w #255,%d7
+06470000 R_68K_16@2:ext+2	addi.w #ext+2,%d7
+06508000	addi.w #-32768,(%a0)
+065f8000	addi.w #-32768,(%sp)+
+06608000	addi.w #-32768,-(%a0)
+066880008000	addi.w #-32768,(-32768,%a0)
+067180007280	addi.w #-32768,(-128,%a1,%d7.w*2)
+0679800000000000 R_68K_32@4:ext-4	addi.w #-32768,(ext-4).l
+068080000000	addi.l #-2147483648,%d0
+06b90000000000000000 R_68K_32@2:ext+2 R_68K_32@6:ext+0	addi.l #ext+2,(ext).l
+0680ffffffff	addi.l #4294967295,%d0
+068000000000	addi.l #0,%d0
+068000000001	addi.l #1,%d0
+068000000008	addi.l #8,%d0
+068000000009	addi.l #9,%d0
+06800000007f	addi.l #127,%d0
+068000000080	addi.l #128,%d0
+0680ffffff80	addi.l #-128,%d0
+0680ffffff7f	addi.l #-129,%d0
+068000008000	addi.l #32768,%d0
+068000000000 R_68K_32@2:ext+2	addi.l #ext+2,%d0
+069780000000	addi.l #-2147483648,(%sp)
+069880000000	addi.l #-2147483648,(%a0)+
+06a780000000	addi.l #-2147483648,-(%sp)
+06a8800000008000	addi.l #-2147483648,(-32768,%a0)
+06b08000000001307fffffff	addi.l #-2147483648,(2147483647,%a0,%d0.w*1)
+06b98000000000000000 R_68K_32@6:ext+0	addi.l #-2147483648,(ext).l
+5207	addq.b #1,%d7
+503900000000 R_68K_32@2:ext+0	addq.b #8,(ext).l
+5007	addq.b #8,%d7
+5217	addq.b #1,(%sp)
+5218	addq.b #1,(%a0)+
+5227	addq.b #1,-(%sp)
+522f7fff	addq.b #1,(32767,%sp)
+52317280	addq.b #1,(-128,%a1,%d7.w*2)
+523900000000 R_68K_32@2:ext+0	addq.b #1,(ext).l
+5247	addq.w #1,%d7
+507900000000 R_68K_32@2:ext+0	addq.w #8,(ext).l
+5047	addq.w #8,%d7
+5248	addq.w #1,%a0
+5257	addq.w #1,(%sp)
+5258	addq.w #1,(%a0)+
+5267	addq.w #1,-(%sp)
+5251	addq.w #1,(0,%a1)
+52700190	addq.w #1,(0,%za0,%d0.w*1)
+527900000000 R_68K_32@2:ext+0	addq.w #1,(ext).l
+5287	addq.l #1,%d7
+50b900000000 R_68K_32@2:ext+0	addq.l #8,(ext).l
+5087	addq.l #8,%d7
+5288	addq.l #1,%a0
+5297	addq.l #1,(%sp)
+5298	addq.l #1,(%a0)+
+52a7	addq.l #1,-(%sp)
+52b2017000008000	addq.l #1,(32768,%a2)
+52b201200080	addq.l #1,(128,%a2,%d0.w*1)
+52b900000000 R_68K_32@2:ext+0	addq.l #1,(ext).l
+d100	addx.b %d0,%d0
+df07	addx.b %d7,%d7
+d107	addx.b %d7,%d0
+df00	addx.b %d0,%d7
+d140	addx.w %d0,%d0
+df47	addx.w %d7,%d7
+d147	addx.w %d7,%d0
+df40	addx.w %d0,%d7
+d180	addx.l %d0,%d0
+df87	addx.l %d7,%d7
+d187	addx.l %d7,%d0
+df80	addx.l %d0,%d7
+d108	addx.b -(%a0),-(%a0)
+df0f	addx.b -(%sp),-(%sp)
+d10f	addx.b -(%sp),-(%a0)
+df08	addx.b -(%a0),-(%sp)
+d148	addx.w -(%a0),-(%a0)
+df4f	addx.w -(%sp),-(%sp)
+d14f	addx.w -(%sp),-(%a0)
+df48	addx.w -(%a0),-(%sp)
+d188	addx.l -(%a0),-(%a0)
+df8f	addx.l -(%sp),-(%sp)
+d18f	addx.l -(%sp),-(%a0)
+df88	addx.l -(%a0),-(%sp)
+5307	sub.b #1,%d7
+513900000000 R_68K_32@2:ext+0	sub.b #8,(ext).l
+5107	sub.b #8,%d7
+5317	sub.b #1,(%sp)
+5318	sub.b #1,(%a0)+
+5327	sub.b #1,-(%sp)
+53330170ffff7fff	sub.b #1,(-32769,%a3)
+5330ff90	sub.b #1,(0,%za0,%sp.l*8)
+533900000000 R_68K_32@2:ext+0	sub.b #1,(ext).l
+5347	sub.w #1,%d7
+517900000000 R_68K_32@2:ext+0	sub.w #8,(ext).l
+5147	sub.w #8,%d7
+5348	sub.w #1,%a0
+5357	sub.w #1,(%sp)
+5358	sub.w #1,(%a0)+
+5367	sub.w #1,-(%sp)
+5374017080000000	sub.w #1,(-2147483648,%a4)
+5373ff20ff7f	sub.w #1,(-129,%a3,%sp.l*8)
+537900000000 R_68K_32@2:ext+0	sub.w #1,(ext).l
+5387	sub.l #1,%d7
+51b900000000 R_68K_32@2:ext+0	sub.l #8,(ext).l
+5187	sub.l #8,%d7
+5388	sub.l #1,%a0
+5397	sub.l #1,(%sp)
+5398	sub.l #1,(%a0)+
+53a7	sub.l #1,-(%sp)
+53b501707fffffff	sub.l #1,(2147483647,%a5)
+53b081a08000	sub.l #1,(-32768,%za0,%a0.w*1)
+53b900000000 R_68K_32@2:ext+0	sub.l #1,(ext).l
+90c7	sub.w %d7,%a0
+9efcffff	sub.w #65535,%sp
+90c8	sub.w %a0,%a0
+90d7	sub.w (%sp),%a0
+90d8	sub.w (%a0)+,%a0
+90e7	sub.w -(%sp),%a0
+90e88000	sub.w (-32768,%a0),%a0
+90f473207fff	sub.w (32767,%a4,%d7.w*2),%a0
+90f900000000 R_68K_32@2:ext+0	sub.w (ext).l,%a0
+90fb017000008000	sub.w (32768,%pc),%a0
+90fb0000	sub.w (0,%pc,%d0.w*1),%a0
+90fcffff	sub.w #65535,%a0
+9ec7	sub.w %d7,%sp
+91c0	sub.l %d0,%a0
+9ffcffffff80	sub.l #-128,%sp
+91cf	sub.l %sp,%a0
+91d0	sub.l (%a0),%a0
+91df	sub.l (%sp)+,%a0
+91e0	sub.l -(%a0),%a0
+91f30170ffff7fff	sub.l (-32769,%a3),%a0
+91f7fe7f	sub.l (127,%sp,%sp.l*8),%a0
+91f87fff	sub.l (32767).w,%a0
+91fa0000	sub.l (0,%pc),%a0
+91fb01200080	sub.l (128,%pc,%d0.w*1),%a0
+91fcffffff80	sub.l #-128,%a0
+9fc0	sub.l %d0,%sp
+0407ff80	sub.b #-128,%d7
+0439000000008000 R_68K_8@3:ext+2	sub.b #ext+2,(32768).l
+040700ff	sub.b #255,%d7
+04070000	sub.b #0,%d7
+04070000 R_68K_8@3:ext+2	sub.b #ext+2,%d7
+0410ff80	sub.b #-128,(%a0)
+041fff80	sub.b #-128,(%sp)+
+0420ff80	sub.b #-128,-(%a0)
+0428ff808000	sub.b #-128,(-32768,%a0)
+0430ff80ff90	sub.b #-128,(0,%za0,%sp.l*8)
+0439ff8000008000	sub.b #-128,(32768).l
+04408000	sub.w #-32768,%d0
+047800008000 R_68K_16@2:ext+2	sub.w #ext+2,(-32768).w
+0440ffff	sub.w #65535,%d0
+04400000	sub.w #0,%d0
+5340	sub.w #1,%d0
+5140	sub.w #8,%d0
+04400009	sub.w #9,%d0
+044000ff	sub.w #255,%d0
+04400000 R_68K_16@2:ext+2	sub.w #ext+2,%d0
+04578000	sub.w #-32768,(%sp)
+04588000	sub.w #-32768,(%a0)+
+04678000	sub.w #-32768,-(%sp)
+046880008000	sub.w #-32768,(-32768,%a0)
+0472800001200080	sub.w #-32768,(128,%a2,%d0.w*1)
+047880008000	sub.w #-32768,(-32768).w
+048780000000	sub.l #-2147483648,%d7
+04b8000000007fff R_68K_32@2:ext+2	sub.l #ext+2,(32767).w
+0487ffffffff	sub.l #4294967295,%d7
+048700000000	sub.l #0,%d7
+048700000009	sub.l #9,%d7
+04870000007f	sub.l #127,%d7
+048700000080	sub.l #128,%d7
+0487ffffff80	sub.l #-128,%d7
+0487ffffff7f	sub.l #-129,%d7
+048700008000	sub.l #32768,%d7
+048700000000 R_68K_32@2:ext+2	sub.l #ext+2,%d7
+049080000000	sub.l #-2147483648,(%a0)
+049f80000000	sub.l #-2147483648,(%sp)+
+04a080000000	sub.l #-2147483648,-(%a0)
+04a8800000008000	sub.l #-2147483648,(-32768,%a0)
+04b0800000000190	sub.l #-2147483648,(0,%za0,%d0.w*1)
+04b8800000007fff	sub.l #-2147483648,(32767).w
+9000	sub.b %d0,%d0
+9010	sub.b (%a0),%d0
+901f	sub.b (%sp)+,%d0
+9020	sub.b -(%a0),%d0
+902f7fff	sub.b (32767,%sp),%d0
+903201200080	sub.b (128,%a2,%d0.w*1),%d0
+90387fff	sub.b (32767).w,%d0
+903b0170ffff7fff	sub.b (-32769,%pc),%d0
+903b01200080	sub.b (128,%pc,%d0.w*1),%d0
+5100	sub.b #8,%d0
+9e00	sub.b %d0,%d7
+9047	sub.w %d7,%d0
+04470000 R_68K_16@2:ext+2	sub.w #ext+2,%d7
+9048	sub.w %a0,%d0
+9057	sub.w (%sp),%d0
+9058	sub.w (%a0)+,%d0
+9067	sub.w -(%sp),%d0
+9074017080000000	sub.w (-2147483648,%a4),%d0
+907001b000008000	sub.w (32768,%za0,%d0.w*1),%d0
+9079ffff7fff	sub.w (-32769).l,%d0
+907a7fff	sub.w (32767,%pc),%d0
+907b0130ffff7fff	sub.w (-32769,%pc,%d0.w*1),%d0
+9e47	sub.w %d7,%d7
+9080	sub.l %d0,%d0
+908f	sub.l %sp,%d0
+9090	sub.l (%a0),%d0
+909f	sub.l (%sp)+,%d0
+90a0	sub.l -(%a0),%d0
+9091	sub.l (0,%a1),%d0
+90b00190	sub.l (0,%za0,%d0.w*1),%d0
+90b900000000 R_68K_32@2:ext-4	sub.l (ext-4).l,%d0
+90bb017000000000 R_68K_PC32@4:ext+2	sub.l (ext,%pc),%d0
+90bbfe7f	sub.l (127,%pc,%sp.l*8),%d0
+048000000000	sub.l #0,%d0
+9e80	sub.l %d0,%d7
+9117	sub.b %d0,(%sp)
+9f380000	sub.b %d7,(0).w
+9f17	sub.b %d7,(%sp)
+9118	sub.b %d0,(%a0)+
+9127	sub.b %d0,-(%sp)
+91330170ffff7fff	sub.b %d0,(-32769,%a3)
+9133ff20ff7f	sub.b %d0,(-129,%a3,%sp.l*8)
+91380000	sub.b %d0,(0).w
+9157	sub.w %d0,(%sp)
+9f7900000000 R_68K_32@2:ext+0	sub.w %d7,(ext).l
+9f57	sub.w %d7,(%sp)
+9158	sub.w %d0,(%a0)+
+9167	sub.w %d0,-(%sp)
+9172017000008000	sub.w %d0,(32768,%a2)
+91700190	sub.w %d0,(0,%za0,%d0.w*1)
+917900000000 R_68K_32@2:ext+0	sub.w %d0,(ext).l
+9197	sub.l %d0,(%sp)
+9fb9ffff7fff	sub.l %d7,(-32769).l
+9f97	sub.l %d7,(%sp)
+9198	sub.l %d0,(%a0)+
+91a7	sub.l %d0,-(%sp)
+9191	sub.l %d0,(0,%a1)
+91b7fe7f	sub.l %d0,(127,%sp,%sp.l*8)
+91b9ffff7fff	sub.l %d0,(-32769).l
+90c7	suba.w %d7,%a0
+9efc0000 R_68K_16@2:ext+2	suba.w #ext+2,%sp
+90c8	suba.w %a0,%a0
+90d7	suba.w (%sp),%a0
+90d8	suba.w (%a0)+,%a0
+90e7	suba.w -(%sp),%a0
+90f2017000008000	suba.w (32768,%a2),%a0
+90f001307fffffff	suba.w (2147483647,%a0,%d0.w*1),%a0
+90f9ffff7fff	suba.w (-32769).l,%a0
+90fb017000000000 R_68K_PC32@4:ext+10	suba.w (ext+8,%pc),%a0
+90fb0130ffff7fff	suba.w (-32769,%pc,%d0.w*1),%a0
+90fc0000 R_68K_16@2:ext+2	suba.w #ext+2,%a0
+9ec7	suba.w %d7,%sp
+91c0	suba.l %d0,%a0
+9ffc0000007f	suba.l #127,%sp
+91cf	suba.l %sp,%a0
+91d0	suba.l (%a0),%a0
+91df	suba.l (%sp)+,%a0
+91e0	suba.l -(%a0),%a0
+91e88000	suba.l (-32768,%a0),%a0
+91f473207fff	suba.l (32767,%a4,%d7.w*2),%a0
+91f900000000 R_68K_32@2:ext-4	suba.l (ext-4).l,%a0
+91fb017000008000	suba.l (32768,%pc),%a0
+91fbfe7f	suba.l (127,%pc,%sp.l*8),%a0
+91fc0000007f	suba.l #127,%a0
+9fc0	suba.l %d0,%sp
+0407ff80	subi.b #-128,%d7
+043800007fff R_68K_8@3:ext+2	subi.b #ext+2,(32767).w
+040700ff	subi.b #255,%d7
+04070000	subi.b #0,%d7
+04070001	subi.b #1,%d7
+04070008	subi.b #8,%d7
+04070000 R_68K_8@3:ext+2	subi.b #ext+2,%d7
+0410ff80	subi.b #-128,(%a0)
+041fff80	subi.b #-128,(%sp)+
+0420ff80	subi.b #-128,-(%a0)
+0432ff80017000008000	subi.b #-128,(32768,%a2)
+0430ff800000	subi.b #-128,(0,%a0,%d0.w*1)
+0438ff807fff	subi.b #-128,(32767).w
+04408000	subi.w #-32768,%d0
+047800000000 R_68K_16@2:ext+2	subi.w #ext+2,(0).w
+0440ffff	subi.w #65535,%d0
+04400000	subi.w #0,%d0
+04400001	subi.w #1,%d0
+04400008	subi.w #8,%d0
+04400009	subi.w #9,%d0
+044000ff	subi.w #255,%d0
+04400000 R_68K_16@2:ext+2	subi.w #ext+2,%d0
+04578000	subi.w #-32768,(%sp)
+04588000	subi.w #-32768,(%a0)+
+04678000	subi.w #-32768,-(%sp)
+04728000017000008000	subi.w #-32768,(32768,%a2)
+047680009d3000008000	subi.w #-32768,(32768,%a6,%a1.l*4)
+047880000000	subi.w #-32768,(0).w
+048780000000	subi.l #-2147483648,%d7
+04b90000000000000000 R_68K_32@2:ext+2 R_68K_32@6:ext-4	subi.l #ext+2,(ext-4).l
+0487ffffffff	subi.l #4294967295,%d7
+048700000000	subi.l #0,%d7
+048700000001	subi.l #1,%d7
+048700000008	subi.l #8,%d7
+048700000009	subi.l #9,%d7
+04870000007f	subi.l #127,%d7
+048700000080	subi.l #128,%d7
+0487ffffff80	subi.l #-128,%d7
+0487ffffff7f	subi.l #-129,%d7
+048700008000	subi.l #32768,%d7
+048700000000 R_68K_32@2:ext+2	subi.l #ext+2,%d7
+049080000000	subi.l #-2147483648,(%a0)
+049f80000000	subi.l #-2147483648,(%sp)+
+04a080000000	subi.l #-2147483648,-(%a0)
+04b280000000017000008000	subi.l #-2147483648,(32768,%a2)
+04b08000000001b000008000	subi.l #-2147483648,(32768,%za0,%d0.w*1)
+04b98000000000000000 R_68K_32@6:ext-4	subi.l #-2147483648,(ext-4).l
+5300	subq.b #1,%d0
+513900000000 R_68K_32@2:ext-4	subq.b #8,(ext-4).l
+5100	subq.b #8,%d0
+5310	subq.b #1,(%a0)
+531f	subq.b #1,(%sp)+
+5320	subq.b #1,-(%a0)
+53330170ffff7fff	subq.b #1,(-32769,%a3)
+53369d3000008000	subq.b #1,(32768,%a6,%a1.l*4)
+533900000000 R_68K_32@2:ext-4	subq.b #1,(ext-4).l
+5340	subq.w #1,%d0
+517900000000 R_68K_32@2:ext-4	subq.w #8,(ext-4).l
+5140	subq.w #8,%d0
+534f	subq.w #1,%sp
+5350	subq.w #1,(%a0)
+535f	subq.w #1,(%sp)+
+5360	subq.w #1,-(%a0)
+5374017080000000	subq.w #1,(-2147483648,%a4)
+53700000	subq.w #1,(0,%a0,%d0.w*1)
+537900000000 R_68K_32@2:ext-4	subq.w #1,(ext-4).l
+5380	subq.l #1,%d0
+51b900000000 R_68K_32@2:ext-4	subq.l #8,(ext-4).l
+5180	subq.l #8,%d0
+538f	subq.l #1,%sp
+5390	subq.l #1,(%a0)
+539f	subq.l #1,(%sp)+
+53a0	subq.l #1,-(%a0)
+53b501707fffffff	subq.l #1,(2147483647,%a5)
+53b00130ffff7fff	subq.l #1,(-32769,%a0,%d0.w*1)
+53b900000000 R_68K_32@2:ext-4	subq.l #1,(ext-4).l
+9100	subx.b %d0,%d0
+9f07	subx.b %d7,%d7
+9107	subx.b %d7,%d0
+9f00	subx.b %d0,%d7
+9140	subx.w %d0,%d0
+9f47	subx.w %d7,%d7
+9147	subx.w %d7,%d0
+9f40	subx.w %d0,%d7
+9180	subx.l %d0,%d0
+9f87	subx.l %d7,%d7
+9187	subx.l %d7,%d0
+9f80	subx.l %d0,%d7
+9108	subx.b -(%a0),-(%a0)
+9f0f	subx.b -(%sp),-(%sp)
+910f	subx.b -(%sp),-(%a0)
+9f08	subx.b -(%a0),-(%sp)
+9148	subx.w -(%a0),-(%a0)
+9f4f	subx.w -(%sp),-(%sp)
+914f	subx.w -(%sp),-(%a0)
+9f48	subx.w -(%a0),-(%sp)
+9188	subx.l -(%a0),-(%a0)
+9f8f	subx.l -(%sp),-(%sp)
+918f	subx.l -(%sp),-(%a0)
+9f88	subx.l -(%a0),-(%sp)
+0200ff80	and.b #-128,%d0
+0239000000000000 R_68K_8@3:ext+2 R_68K_32@4:ext+0	and.b #ext+2,(ext).l
+020000ff	and.b #255,%d0
+02000000	and.b #0,%d0
+02000001	and.b #1,%d0
+02000008	and.b #8,%d0
+02000000 R_68K_8@3:ext+2	and.b #ext+2,%d0
+0217ff80	and.b #-128,(%sp)
+0218ff80	and.b #-128,(%a0)+
+0227ff80	and.b #-128,-(%sp)
+0235ff8001707fffffff	and.b #-128,(2147483647,%a5)
+0230ff800000	and.b #-128,(0,%a0,%d0.w*1)
+0239ff8000000000 R_68K_32@4:ext+0	and.b #-128,(ext).l
+02478000	and.w #-32768,%d7
+027900007fffffff R_68K_16@2:ext+2	and.w #ext+2,(2147483647).l
+0247ffff	and.w #65535,%d7
+02470000	and.w #0,%d7
+02470001	and.w #1,%d7
+02470008	and.w #8,%d7
+02470009	and.w #9,%d7
+024700ff	and.w #255,%d7
+02470000 R_68K_16@2:ext+2	and.w #ext+2,%d7
+02508000	and.w #-32768,(%a0)
+025f8000	and.w #-32768,(%sp)+
+02608000	and.w #-32768,-(%a0)
+0275800001707fffffff	and.w #-32768,(2147483647,%a5)
+027680009d3000008000	and.w #-32768,(32768,%a6,%a1.l*4)
+027980007fffffff	and.w #-32768,(2147483647).l
+028080000000	and.l #-2147483648,%d0
+02b900000000ffff7fff R_68K_32@2:ext+2	and.l #ext+2,(-32769).l
+0280ffffffff	and.l #4294967295,%d0
+028000000000	and.l #0,%d0
+028000000001	and.l #1,%d0
+028000000008	and.l #8,%d0
+028000000009	and.l #9,%d0
+02800000007f	and.l #127,%d0
+028000000080	and.l #128,%d0
+0280ffffff80	and.l #-128,%d0
+0280ffffff7f	and.l #-129,%d0
+028000008000	and.l #32768,%d0
+028000000000 R_68K_32@2:ext+2	and.l #ext+2,%d0
+029780000000	and.l #-2147483648,(%sp)
+029880000000	and.l #-2147483648,(%a0)+
+02a780000000	and.l #-2147483648,-(%sp)
+02b58000000001707fffffff	and.l #-2147483648,(2147483647,%a5)
+02b08000000001b000008000	and.l #-2147483648,(32768,%za0,%d0.w*1)
+02b980000000ffff7fff	and.l #-2147483648,(-32769).l
+c007	and.b %d7,%d0
+02070008	and.b #8,%d7
+c010	and.b (%a0),%d0
+c01f	and.b (%sp)+,%d0
+c020	and.b -(%a0),%d0
+c03501707fffffff	and.b (2147483647,%a5),%d0
+c03501208000	and.b (-32768,%a5,%d0.w*1),%d0
+c03900008000	and.b (32768).l,%d0
+c03a8000	and.b (-32768,%pc),%d0
+c03b73207fff	and.b (32767,%pc,%d7.w*2),%d0
+ce07	and.b %d7,%d7
+c047	and.w %d7,%d0
+c050	and.w (%a0),%d0
+c05f	and.w (%sp)+,%d0
+c060	and.w -(%a0),%d0
+c051	and.w (0,%a1),%d0
+c077fe7f	and.w (127,%sp,%sp.l*8),%d0
+c0797fffffff	and.w (2147483647).l,%d0
+c07b017000000000 R_68K_PC32@4:ext+2	and.w (ext,%pc),%d0
+c07b013000000000 R_68K_PC32@4:ext+6	and.w (ext+4,%pc,%d0.w*1),%d0
+02408000	and.w #-32768,%d0
+ce47	and.w %d7,%d7
+c087	and.l %d7,%d0
+02870000007f	and.l #127,%d7
+c090	and.l (%a0),%d0
+c09f	and.l (%sp)+,%d0
+c0a0	and.l -(%a0),%d0
+c0b4017080000000	and.l (-2147483648,%a4),%d0
+c0b0ff90	and.l (0,%za0,%sp.l*8),%d0
+c0b900000000 R_68K_32@2:ext-4	and.l (ext-4).l,%d0
+c0ba7fff	and.l (32767,%pc),%d0
+c0bbfe7f	and.l (127,%pc,%sp.l*8),%d0
+ce87	and.l %d7,%d7
+c117	and.b %d0,(%sp)
+cf380000	and.b %d7,(0).w
+cf17	and.b %d7,(%sp)
+c118	and.b %d0,(%a0)+
+c127	and.b %d0,-(%sp)
+c1288000	and.b %d0,(-32768,%a0)
+c13473207fff	and.b %d0,(32767,%a4,%d7.w*2)
+c1380000	and.b %d0,(0).w
+c157	and.w %d0,(%sp)
+cf7900000000 R_68K_32@2:ext+0	and.w %d7,(ext).l
+cf57	and.w %d7,(%sp)
+c158	and.w %d0,(%a0)+
+c167	and.w %d0,-(%sp)
+c17501707fffffff	and.w %d0,(2147483647,%a5)
+c170ff90	and.w %d0,(0,%za0,%sp.l*8)
+c17900000000 R_68K_32@2:ext+0	and.w %d0,(ext).l
+c197	and.l %d0,(%sp)
+cfb9ffff7fff	and.l %d7,(-32769).l
+cf97	and.l %d7,(%sp)
+c198	and.l %d0,(%a0)+
+c1a7	and.l %d0,-(%sp)
+c1b4017080000000	and.l %d0,(-2147483648,%a4)
+c1b17280	and.l %d0,(-128,%a1,%d7.w*2)
+c1b9ffff7fff	and.l %d0,(-32769).l
+0207ff80	andi.b #-128,%d7
+0239000000008000 R_68K_8@3:ext+2	andi.b #ext+2,(32768).l
+020700ff	andi.b #255,%d7
+02070000	andi.b #0,%d7
+02070001	andi.b #1,%d7
+02070008	andi.b #8,%d7
+02070000 R_68K_8@3:ext+2	andi.b #ext+2,%d7
+0210ff80	andi.b #-128,(%a0)
+021fff80	andi.b #-128,(%sp)+
+0220ff80	andi.b #-128,-(%a0)
+0234ff80017080000000	andi.b #-128,(-2147483648,%a4)
+0230ff8001307fffffff	andi.b #-128,(2147483647,%a0,%d0.w*1)
+0239ff8000008000	andi.b #-128,(32768).l
+02408000	andi.w #-32768,%d0
+027800008000 R_68K_16@2:ext+2	andi.w #ext+2,(-32768).w
+0240ffff	andi.w #65535,%d0
+02400000	andi.w #0,%d0
+02400001	andi.w #1,%d0
+02400008	andi.w #8,%d0
+02400009	andi.w #9,%d0
+024000ff	andi.w #255,%d0
+02400000 R_68K_16@2:ext+2	andi.w #ext+2,%d0
+02578000	andi.w #-32768,(%sp)
+02588000	andi.w #-32768,(%a0)+
+02678000	andi.w #-32768,-(%sp)
+02748000017080000000	andi.w #-32768,(-2147483648,%a4)
+02778000fe7f	andi.w #-32768,(127,%sp,%sp.l*8)
+027880008000	andi.w #-32768,(-32768).w
+028780000000	andi.l #-2147483648,%d7
+02b8000000007fff R_68K_32@2:ext+2	andi.l #ext+2,(32767).w
+0287ffffffff	andi.l #4294967295,%d7
+028700000000	andi.l #0,%d7
+028700000001	andi.l #1,%d7
+028700000008	andi.l #8,%d7
+028700000009	andi.l #9,%d7
+02870000007f	andi.l #127,%d7
+028700000080	andi.l #128,%d7
+0287ffffff80	andi.l #-128,%d7
+0287ffffff7f	andi.l #-129,%d7
+028700008000	andi.l #32768,%d7
+028700000000 R_68K_32@2:ext+2	andi.l #ext+2,%d7
+029080000000	andi.l #-2147483648,(%a0)
+029f80000000	andi.l #-2147483648,(%sp)+
+02a080000000	andi.l #-2147483648,-(%a0)
+02b480000000017080000000	andi.l #-2147483648,(-2147483648,%a4)
+02b0800000000130ffff7fff	andi.l #-2147483648,(-32769,%a0,%d0.w*1)
+02b8800000007fff	andi.l #-2147483648,(32767).w
+023cff80	andi.b #-128,%ccr
+023c0000 R_68K_8@3:ext+2	andi.b #ext+2,%ccr
+023c00ff	andi.b #255,%ccr
+023c0000	andi.b #0,%ccr
+023c0001	andi.b #1,%ccr
+023c0008	andi.b #8,%ccr
+0000ff80	or.b #-128,%d0
+003800000000 R_68K_8@3:ext+2	or.b #ext+2,(0).w
+000000ff	or.b #255,%d0
+00000000	or.b #0,%d0
+00000001	or.b #1,%d0
+00000008	or.b #8,%d0
+00000000 R_68K_8@3:ext+2	or.b #ext+2,%d0
+0017ff80	or.b #-128,(%sp)
+0018ff80	or.b #-128,(%a0)+
+0027ff80	or.b #-128,-(%sp)
+0034ff80017080000000	or.b #-128,(-2147483648,%a4)
+0030ff800000	or.b #-128,(0,%a0,%d0.w*1)
+0038ff800000	or.b #-128,(0).w
+00478000	or.w #-32768,%d7
+0079000000000000 R_68K_16@2:ext+2 R_68K_32@4:ext-4	or.w #ext+2,(ext-4).l
+0047ffff	or.w #65535,%d7
+00470000	or.w #0,%d7
+00470001	or.w #1,%d7
+00470008	or.w #8,%d7
+00470009	or.w #9,%d7
+004700ff	or.w #255,%d7
+00470000 R_68K_16@2:ext+2	or.w #ext+2,%d7
+00508000	or.w #-32768,(%a0)
+005f8000	or.w #-32768,(%sp)+
+00608000	or.w #-32768,-(%a0)
+00748000017080000000	or.w #-32768,(-2147483648,%a4)
+007680009d3000008000	or.w #-32768,(32768,%a6,%a1.l*4)
+0079800000000000 R_68K_32@4:ext-4	or.w #-32768,(ext-4).l
+008080000000	or.l #-2147483648,%d0
+00b90000000000000000 R_68K_32@2:ext+2 R_68K_32@6:ext+0	or.l #ext+2,(ext).l
+0080ffffffff	or.l #4294967295,%d0
+008000000000	or.l #0,%d0
+008000000001	or.l #1,%d0
+008000000008	or.l #8,%d0
+008000000009	or.l #9,%d0
+00800000007f	or.l #127,%d0
+008000000080	or.l #128,%d0
+0080ffffff80	or.l #-128,%d0
+0080ffffff7f	or.l #-129,%d0
+008000008000	or.l #32768,%d0
+008000000000 R_68K_32@2:ext+2	or.l #ext+2,%d0
+009780000000	or.l #-2147483648,(%sp)
+009880000000	or.l #-2147483648,(%a0)+
+00a780000000	or.l #-2147483648,-(%sp)
+00b480000000017080000000	or.l #-2147483648,(-2147483648,%a4)
+00b08000000001b000008000	or.l #-2147483648,(32768,%za0,%d0.w*1)
+00b98000000000000000 R_68K_32@6:ext+0	or.l #-2147483648,(ext).l
+8007	or.b %d7,%d0
+00070008	or.b #8,%d7
+8010	or.b (%a0),%d0
+801f	or.b (%sp)+,%d0
+8020	or.b -(%a0),%d0
+8034017080000000	or.b (-2147483648,%a4),%d0
+803501208000	or.b (-32768,%a5,%d0.w*1),%d0
+80397fffffff	or.b (2147483647).l,%d0
+803a7fff	or.b (32767,%pc),%d0
+803b013000000000 R_68K_PC32@4:ext+6	or.b (ext+4,%pc,%d0.w*1),%d0
+8e07	or.b %d7,%d7
+8047	or.w %d7,%d0
+8050	or.w (%a0),%d0
+805f	or.w (%sp)+,%d0
+8060	or.w -(%a0),%d0
+806f7fff	or.w (32767,%sp),%d0
+8077fe7f	or.w (127,%sp,%sp.l*8),%d0
+807900000000 R_68K_32@2:ext-4	or.w (ext-4).l,%d0
+807b0170ffff7fff	or.w (-32769,%pc),%d0
+807bfe7f	or.w (127,%pc,%sp.l*8),%d0
+00400000	or.w #0,%d0
+8e47	or.w %d7,%d7
+8087	or.l %d7,%d0
+008780000000	or.l #-2147483648,%d7
+8090	or.l (%a0),%d0
+809f	or.l (%sp)+,%d0
+80a0	or.l -(%a0),%d0
+80b30170ffff7fff	or.l (-32769,%a3),%d0
+80b0ff90	or.l (0,%za0,%sp.l*8),%d0
+80b87fff	or.l (32767).w,%d0
+80ba0000	or.l (0,%pc),%d0
+80bb01200080	or.l (128,%pc,%d0.w*1),%d0
+8e87	or.l %d7,%d7
+8117	or.b %d0,(%sp)
+8f388000	or.b %d7,(-32768).w
+8f17	or.b %d7,(%sp)
+8118	or.b %d0,(%a0)+
+8127	or.b %d0,-(%sp)
+813501707fffffff	or.b %d0,(2147483647,%a5)
+813473207fff	or.b %d0,(32767,%a4,%d7.w*2)
+81388000	or.b %d0,(-32768).w
+8157	or.w %d0,(%sp)
+8f780000	or.w %d7,(0).w
+8f57	or.w %d7,(%sp)
+8158	or.w %d0,(%a0)+
+8167	or.w %d0,-(%sp)
+8174017080000000	or.w %d0,(-2147483648,%a4)
+8170ff90	or.w %d0,(0,%za0,%sp.l*8)
+81780000	or.w %d0,(0).w
+8197	or.l %d0,(%sp)
+8fb900000000 R_68K_32@2:ext+0	or.l %d7,(ext).l
+8f97	or.l %d7,(%sp)
+8198	or.l %d0,(%a0)+
+81a7	or.l %d0,-(%sp)
+81b30170ffff7fff	or.l %d0,(-32769,%a3)
+81b17280	or.l %d0,(-128,%a1,%d7.w*2)
+81b900000000 R_68K_32@2:ext+0	or.l %d0,(ext).l
+0007ff80	ori.b #-128,%d7
+003900007fffffff R_68K_8@3:ext+2	ori.b #ext+2,(2147483647).l
+000700ff	ori.b #255,%d7
+00070000	ori.b #0,%d7
+00070001	ori.b #1,%d7
+00070008	ori.b #8,%d7
+00070000 R_68K_8@3:ext+2	ori.b #ext+2,%d7
+0010ff80	ori.b #-128,(%a0)
+001fff80	ori.b #-128,(%sp)+
+0020ff80	ori.b #-128,-(%a0)
+0033ff800170ffff7fff	ori.b #-128,(-32769,%a3)
+0030ff8001307fffffff	ori.b #-128,(2147483647,%a0,%d0.w*1)
+0039ff807fffffff	ori.b #-128,(2147483647).l
+00408000	ori.w #-32768,%d0
+00790000ffff7fff R_68K_16@2:ext+2	ori.w #ext+2,(-32769).l
+0040ffff	ori.w #65535,%d0
+00400000	ori.w #0,%d0
+00400001	ori.w #1,%d0
+00400008	ori.w #8,%d0
+00400009	ori.w #9,%d0
+004000ff	ori.w #255,%d0
+00400000 R_68K_16@2:ext+2	ori.w #ext+2,%d0
+00578000	ori.w #-32768,(%sp)
+00588000	ori.w #-32768,(%a0)+
+00678000	ori.w #-32768,-(%sp)
+007380000170ffff7fff	ori.w #-32768,(-32769,%a3)
+00778000fe7f	ori.w #-32768,(127,%sp,%sp.l*8)
+00798000ffff7fff	ori.w #-32768,(-32769).l
+008780000000	ori.l #-2147483648,%d7
+00b90000000000008000 R_68K_32@2:ext+2	ori.l #ext+2,(32768).l
+0087ffffffff	ori.l #4294967295,%d7
+008700000000	ori.l #0,%d7
+008700000001	ori.l #1,%d7
+008700000008	ori.l #8,%d7
+008700000009	ori.l #9,%d7
+00870000007f	ori.l #127,%d7
+008700000080	ori.l #128,%d7
+0087ffffff80	ori.l #-128,%d7
+0087ffffff7f	ori.l #-129,%d7
+008700008000	ori.l #32768,%d7
+008700000000 R_68K_32@2:ext+2	ori.l #ext+2,%d7
+009080000000	ori.l #-2147483648,(%a0)
+009f80000000	ori.l #-2147483648,(%sp)+
+00a080000000	ori.l #-2147483648,-(%a0)
+00b3800000000170ffff7fff	ori.l #-2147483648,(-32769,%a3)
+00b0800000000130ffff7fff	ori.l #-2147483648,(-32769,%a0,%d0.w*1)
+00b98000000000008000	ori.l #-2147483648,(32768).l
+003cff80	ori.b #-128,%ccr
+003c0000 R_68K_8@3:ext+2	ori.b #ext+2,%ccr
+003c00ff	ori.b #255,%ccr
+003c0000	ori.b #0,%ccr
+003c0001	ori.b #1,%ccr
+003c0008	ori.b #8,%ccr
+0a00ff80	eor.b #-128,%d0
+0a3800008000 R_68K_8@3:ext+2	eor.b #ext+2,(-32768).w
+0a0000ff	eor.b #255,%d0
+0a000000	eor.b #0,%d0
+0a000001	eor.b #1,%d0
+0a000008	eor.b #8,%d0
+0a000000 R_68K_8@3:ext+2	eor.b #ext+2,%d0
+0a17ff80	eor.b #-128,(%sp)
+0a18ff80	eor.b #-128,(%a0)+
+0a27ff80	eor.b #-128,-(%sp)
+0a33ff800170ffff7fff	eor.b #-128,(-32769,%a3)
+0a30ff800000	eor.b #-128,(0,%a0,%d0.w*1)
+0a38ff808000	eor.b #-128,(-32768).w
+0a478000	eor.w #-32768,%d7
+0a7800007fff R_68K_16@2:ext+2	eor.w #ext+2,(32767).w
+0a47ffff	eor.w #65535,%d7
+0a470000	eor.w #0,%d7
+0a470001	eor.w #1,%d7
+0a470008	eor.w #8,%d7
+0a470009	eor.w #9,%d7
+0a4700ff	eor.w #255,%d7
+0a470000 R_68K_16@2:ext+2	eor.w #ext+2,%d7
+0a508000	eor.w #-32768,(%a0)
+0a5f8000	eor.w #-32768,(%sp)+
+0a608000	eor.w #-32768,-(%a0)
+0a7380000170ffff7fff	eor.w #-32768,(-32769,%a3)
+0a7680009d3000008000	eor.w #-32768,(32768,%a6,%a1.l*4)
+0a7880007fff	eor.w #-32768,(32767).w
+0a8080000000	eor.l #-2147483648,%d0
+0ab8000000000000 R_68K_32@2:ext+2	eor.l #ext+2,(0).w
+0a80ffffffff	eor.l #4294967295,%d0
+0a8000000000	eor.l #0,%d0
+0a8000000001	eor.l #1,%d0
+0a8000000008	eor.l #8,%d0
+0a8000000009	eor.l #9,%d0
+0a800000007f	eor.l #127,%d0
+0a8000000080	eor.l #128,%d0
+0a80ffffff80	eor.l #-128,%d0
+0a80ffffff7f	eor.l #-129,%d0
+0a8000008000	eor.l #32768,%d0
+0a8000000000 R_68K_32@2:ext+2	eor.l #ext+2,%d0
+0a9780000000	eor.l #-2147483648,(%sp)
+0a9880000000	eor.l #-2147483648,(%a0)+
+0aa780000000	eor.l #-2147483648,-(%sp)
+0ab3800000000170ffff7fff	eor.l #-2147483648,(-32769,%a3)
+0ab08000000001b000008000	eor.l #-2147483648,(32768,%za0,%d0.w*1)
+0ab8800000000000	eor.l #-2147483648,(0).w
+b107	eor.b %d0,%d7
+bf3900000000 R_68K_32@2:ext-4	eor.b %d7,(ext-4).l
+bf07	eor.b %d7,%d7
+b110	eor.b %d0,(%a0)
+b11f	eor.b %d0,(%sp)+
+b120	eor.b %d0,-(%a0)
+b1330170ffff7fff	eor.b %d0,(-32769,%a3)
+b13501208000	eor.b %d0,(-32768,%a5,%d0.w*1)
+b13900000000 R_68K_32@2:ext-4	eor.b %d0,(ext-4).l
+b140	eor.w %d0,%d0
+bf7900000000 R_68K_32@2:ext+0	eor.w %d7,(ext).l
+bf40	eor.w %d7,%d0
+b157	eor.w %d0,(%sp)
+b158	eor.w %d0,(%a0)+
+b167	eor.w %d0,-(%sp)
+b1730170ffff7fff	eor.w %d0,(-32769,%a3)
+b17073a07fff	eor.w %d0,(32767,%za0,%d7.w*2)
+b17900000000 R_68K_32@2:ext+0	eor.w %d0,(ext).l
+b187	eor.l %d0,%d7
+bfb97fffffff	eor.l %d7,(2147483647).l
+bf87	eor.l %d7,%d7
+b190	eor.l %d0,(%a0)
+b19f	eor.l %d0,(%sp)+
+b1a0	eor.l %d0,-(%a0)
+b1b30170ffff7fff	eor.l %d0,(-32769,%a3)
+b1b473207fff	eor.l %d0,(32767,%a4,%d7.w*2)
+b1b97fffffff	eor.l %d0,(2147483647).l
+0a00ff80	eori.b #-128,%d0
+0a390000ffff7fff R_68K_8@3:ext+2	eori.b #ext+2,(-32769).l
+0a0000ff	eori.b #255,%d0
+0a000000	eori.b #0,%d0
+0a000001	eori.b #1,%d0
+0a000008	eori.b #8,%d0
+0a000000 R_68K_8@3:ext+2	eori.b #ext+2,%d0
+0a17ff80	eori.b #-128,(%sp)
+0a18ff80	eori.b #-128,(%a0)+
+0a27ff80	eori.b #-128,-(%sp)
+0a33ff800170ffff7fff	eori.b #-128,(-32769,%a3)
+0a30ff8081a08000	eori.b #-128,(-32768,%za0,%a0.w*1)
+0a39ff80ffff7fff	eori.b #-128,(-32769).l
+0a478000	eori.w #-32768,%d7
+0a79000000008000 R_68K_16@2:ext+2	eori.w #ext+2,(32768).l
+0a47ffff	eori.w #65535,%d7
+0a470000	eori.w #0,%d7
+0a470001	eori.w #1,%d7
+0a470008	eori.w #8,%d7
+0a470009	eori.w #9,%d7
+0a4700ff	eori.w #255,%d7
+0a470000 R_68K_16@2:ext+2	eori.w #ext+2,%d7
+0a508000	eori.w #-32768,(%a0)
+0a5f8000	eori.w #-32768,(%sp)+
+0a608000	eori.w #-32768,-(%a0)
+0a7380000170ffff7fff	eori.w #-32768,(-32769,%a3)
+0a738000ff20ff7f	eori.w #-32768,(-129,%a3,%sp.l*8)
+0a79800000008000	eori.w #-32768,(32768).l
+0a8080000000	eori.l #-2147483648,%d0
+0ab8000000008000 R_68K_32@2:ext+2	eori.l #ext+2,(-32768).w
+0a80ffffffff	eori.l #4294967295,%d0
+0a8000000000	eori.l #0,%d0
+0a8000000001	eori.l #1,%d0
+0a8000000008	eori.l #8,%d0
+0a8000000009	eori.l #9,%d0
+0a800000007f	eori.l #127,%d0
+0a8000000080	eori.l #128,%d0
+0a80ffffff80	eori.l #-128,%d0
+0a80ffffff7f	eori.l #-129,%d0
+0a8000008000	eori.l #32768,%d0
+0a8000000000 R_68K_32@2:ext+2	eori.l #ext+2,%d0
+0a9780000000	eori.l #-2147483648,(%sp)
+0a9880000000	eori.l #-2147483648,(%a0)+
+0aa780000000	eori.l #-2147483648,-(%sp)
+0ab3800000000170ffff7fff	eori.l #-2147483648,(-32769,%a3)
+0ab080000000ff90	eori.l #-2147483648,(0,%za0,%sp.l*8)
+0ab8800000008000	eori.l #-2147483648,(-32768).w
+0a3cff80	eori.b #-128,%ccr
+0a3c0000 R_68K_8@3:ext+2	eori.b #ext+2,%ccr
+0a3c00ff	eori.b #255,%ccr
+0a3c0000	eori.b #0,%ccr
+0a3c0001	eori.b #1,%ccr
+0a3c0008	eori.b #8,%ccr
+e200	asr.b #1,%d0
+e007	asr.b #8,%d7
+e000	asr.b #8,%d0
+e207	asr.b #1,%d7
+e240	asr.w #1,%d0
+e047	asr.w #8,%d7
+e040	asr.w #8,%d0
+e247	asr.w #1,%d7
+e280	asr.l #1,%d0
+e087	asr.l #8,%d7
+e080	asr.l #8,%d0
+e287	asr.l #1,%d7
+e020	asr.b %d0,%d0
+ee27	asr.b %d7,%d7
+ee20	asr.b %d7,%d0
+e027	asr.b %d0,%d7
+e060	asr.w %d0,%d0
+ee67	asr.w %d7,%d7
+ee60	asr.w %d7,%d0
+e067	asr.w %d0,%d7
+e0a0	asr.l %d0,%d0
+eea7	asr.l %d7,%d7
+eea0	asr.l %d7,%d0
+e0a7	asr.l %d0,%d7
+e0d7	asr.w (%sp)
+e0f80000	asr.w (0).w
+e0d8	asr.w (%a0)+
+e0e7	asr.w -(%sp)
+e0f2017000008000	asr.w (32768,%a2)
+e0f17280	asr.w (-128,%a1,%d7.w*2)
+e300	asl.b #1,%d0
+e107	asl.b #8,%d7
+e100	asl.b #8,%d0
+e307	asl.b #1,%d7
+e340	asl.w #1,%d0
+e147	asl.w #8,%d7
+e140	asl.w #8,%d0
+e347	asl.w #1,%d7
+e380	asl.l #1,%d0
+e187	asl.l #8,%d7
+e180	asl.l #8,%d0
+e387	asl.l #1,%d7
+e120	asl.b %d0,%d0
+ef27	asl.b %d7,%d7
+ef20	asl.b %d7,%d0
+e127	asl.b %d0,%d7
+e160	asl.w %d0,%d0
+ef67	asl.w %d7,%d7
+ef60	asl.w %d7,%d0
+e167	asl.w %d0,%d7
+e1a0	asl.l %d0,%d0
+efa7	asl.l %d7,%d7
+efa0	asl.l %d7,%d0
+e1a7	asl.l %d0,%d7
+e1d7	asl.w (%sp)
+e1f900000000 R_68K_32@2:ext+0	asl.w (ext).l
+e1d8	asl.w (%a0)+
+e1e7	asl.w -(%sp)
+e1d1	asl.w (0,%a1)
+e1f00130ffff7fff	asl.w (-32769,%a0,%d0.w*1)
+e208	lsr.b #1,%d0
+e00f	lsr.b #8,%d7
+e008	lsr.b #8,%d0
+e20f	lsr.b #1,%d7
+e248	lsr.w #1,%d0
+e04f	lsr.w #8,%d7
+e048	lsr.w #8,%d0
+e24f	lsr.w #1,%d7
+e288	lsr.l #1,%d0
+e08f	lsr.l #8,%d7
+e088	lsr.l #8,%d0
+e28f	lsr.l #1,%d7
+e028	lsr.b %d0,%d0
+ee2f	lsr.b %d7,%d7
+ee28	lsr.b %d7,%d0
+e02f	lsr.b %d0,%d7
+e068	lsr.w %d0,%d0
+ee6f	lsr.w %d7,%d7
+ee68	lsr.w %d7,%d0
+e06f	lsr.w %d0,%d7
+e0a8	lsr.l %d0,%d0
+eeaf	lsr.l %d7,%d7
+eea8	lsr.l %d7,%d0
+e0af	lsr.l %d0,%d7
+e2d7	lsr.w (%sp)
+e2f9ffff7fff	lsr.w (-32769).l
+e2d8	lsr.w (%a0)+
+e2e7	lsr.w -(%sp)
+e2ef7fff	lsr.w (32767,%sp)
+e2f001b000008000	lsr.w (32768,%za0,%d0.w*1)
+e308	lsl.b #1,%d0
+e10f	lsl.b #8,%d7
+e108	lsl.b #8,%d0
+e30f	lsl.b #1,%d7
+e348	lsl.w #1,%d0
+e14f	lsl.w #8,%d7
+e148	lsl.w #8,%d0
+e34f	lsl.w #1,%d7
+e388	lsl.l #1,%d0
+e18f	lsl.l #8,%d7
+e188	lsl.l #8,%d0
+e38f	lsl.l #1,%d7
+e128	lsl.b %d0,%d0
+ef2f	lsl.b %d7,%d7
+ef28	lsl.b %d7,%d0
+e12f	lsl.b %d0,%d7
+e168	lsl.w %d0,%d0
+ef6f	lsl.w %d7,%d7
+ef68	lsl.w %d7,%d0
+e16f	lsl.w %d0,%d7
+e1a8	lsl.l %d0,%d0
+efaf	lsl.l %d7,%d7
+efa8	lsl.l %d7,%d0
+e1af	lsl.l %d0,%d7
+e3d7	lsl.w (%sp)
+e3f88000	lsl.w (-32768).w
+e3d8	lsl.w (%a0)+
+e3e7	lsl.w -(%sp)
+e3e88000	lsl.w (-32768,%a0)
+e3f473207fff	lsl.w (32767,%a4,%d7.w*2)
+e210	roxr.b #1,%d0
+e017	roxr.b #8,%d7
+e010	roxr.b #8,%d0
+e217	roxr.b #1,%d7
+e250	roxr.w #1,%d0
+e057	roxr.w #8,%d7
+e050	roxr.w #8,%d0
+e257	roxr.w #1,%d7
+e290	roxr.l #1,%d0
+e097	roxr.l #8,%d7
+e090	roxr.l #8,%d0
+e297	roxr.l #1,%d7
+e030	roxr.b %d0,%d0
+ee37	roxr.b %d7,%d7
+ee30	roxr.b %d7,%d0
+e037	roxr.b %d0,%d7
+e070	roxr.w %d0,%d0
+ee77	roxr.w %d7,%d7
+ee70	roxr.w %d7,%d0
+e077	roxr.w %d0,%d7
+e0b0	roxr.l %d0,%d0
+eeb7	roxr.l %d7,%d7
+eeb0	roxr.l %d7,%d0
+e0b7	roxr.l %d0,%d7
+e4d7	roxr.w (%sp)
+e4f80000	roxr.w (0).w
+e4d8	roxr.w (%a0)+
+e4e7	roxr.w -(%sp)
+e4f501707fffffff	roxr.w (2147483647,%a5)
+e4f0ff90	roxr.w (0,%za0,%sp.l*8)
+e310	roxl.b #1,%d0
+e117	roxl.b #8,%d7
+e110	roxl.b #8,%d0
+e317	roxl.b #1,%d7
+e350	roxl.w #1,%d0
+e157	roxl.w #8,%d7
+e150	roxl.w #8,%d0
+e357	roxl.w #1,%d7
+e390	roxl.l #1,%d0
+e197	roxl.l #8,%d7
+e190	roxl.l #8,%d0
+e397	roxl.l #1,%d7
+e130	roxl.b %d0,%d0
+ef37	roxl.b %d7,%d7
+ef30	roxl.b %d7,%d0
+e137	roxl.b %d0,%d7
+e170	roxl.w %d0,%d0
+ef77	roxl.w %d7,%d7
+ef70	roxl.w %d7,%d0
+e177	roxl.w %d0,%d7
+e1b0	roxl.l %d0,%d0
+efb7	roxl.l %d7,%d7
+efb0	roxl.l %d7,%d0
+e1b7	roxl.l %d0,%d7
+e5d7	roxl.w (%sp)
+e5f900000000 R_68K_32@2:ext+0	roxl.w (ext).l
+e5d8	roxl.w (%a0)+
+e5e7	roxl.w -(%sp)
+e5f4017080000000	roxl.w (-2147483648,%a4)
+e5f17280	roxl.w (-128,%a1,%d7.w*2)
+e218	ror.b #1,%d0
+e01f	ror.b #8,%d7
+e018	ror.b #8,%d0
+e21f	ror.b #1,%d7
+e258	ror.w #1,%d0
+e05f	ror.w #8,%d7
+e058	ror.w #8,%d0
+e25f	ror.w #1,%d7
+e298	ror.l #1,%d0
+e09f	ror.l #8,%d7
+e098	ror.l #8,%d0
+e29f	ror.l #1,%d7
+e038	ror.b %d0,%d0
+ee3f	ror.b %d7,%d7
+ee38	ror.b %d7,%d0
+e03f	ror.b %d0,%d7
+e078	ror.w %d0,%d0
+ee7f	ror.w %d7,%d7
+ee78	ror.w %d7,%d0
+e07f	ror.w %d0,%d7
+e0b8	ror.l %d0,%d0
+eebf	ror.l %d7,%d7
+eeb8	ror.l %d7,%d0
+e0bf	ror.l %d0,%d7
+e6d7	ror.w (%sp)
+e6f9ffff7fff	ror.w (-32769).l
+e6d8	ror.w (%a0)+
+e6e7	ror.w -(%sp)
+e6f30170ffff7fff	ror.w (-32769,%a3)
+e6f00130ffff7fff	ror.w (-32769,%a0,%d0.w*1)
+e318	rol.b #1,%d0
+e11f	rol.b #8,%d7
+e118	rol.b #8,%d0
+e31f	rol.b #1,%d7
+e358	rol.w #1,%d0
+e15f	rol.w #8,%d7
+e158	rol.w #8,%d0
+e35f	rol.w #1,%d7
+e398	rol.l #1,%d0
+e19f	rol.l #8,%d7
+e198	rol.l #8,%d0
+e39f	rol.l #1,%d7
+e138	rol.b %d0,%d0
+ef3f	rol.b %d7,%d7
+ef38	rol.b %d7,%d0
+e13f	rol.b %d0,%d7
+e178	rol.w %d0,%d0
+ef7f	rol.w %d7,%d7
+ef78	rol.w %d7,%d0
+e17f	rol.w %d0,%d7
+e1b8	rol.l %d0,%d0
+efbf	rol.l %d7,%d7
+efb8	rol.l %d7,%d0
+e1bf	rol.l %d0,%d7
+e7d7	rol.w (%sp)
+e7f88000	rol.w (-32768).w
+e7d8	rol.w (%a0)+
+e7e7	rol.w -(%sp)
+e7f2017000008000	rol.w (32768,%a2)
+e7f001b000008000	rol.w (32768,%za0,%d0.w*1)
+0107	btst %d0,%d7
+0f07	btst %d7,%d7
+0110	btst %d0,(%a0)
+011f	btst %d0,(%sp)+
+0120	btst %d0,-(%a0)
+0132017000008000	btst %d0,(32768,%a2)
+013501208000	btst %d0,(-32768,%a5,%d0.w*1)
+01387fff	btst %d0,(32767).w
+013b017000000000 R_68K_PC32@4:ext+10	btst %d0,(ext+8,%pc)
+013b01200080	btst %d0,(128,%pc,%d0.w*1)
+08070000	btst #0,%d7
+08070007	btst #7,%d7
+0807001f	btst #31,%d7
+08100000	btst #0,(%a0)
+081f0000	btst #0,(%sp)+
+08200000	btst #0,-(%a0)
+0835000001707fffffff	btst #0,(2147483647,%a5)
+08370000fe7f	btst #0,(127,%sp,%sp.l*8)
+0839000000008000	btst #0,(32768).l
+083a00008000	btst #0,(-32768,%pc)
+083b000073207fff	btst #0,(32767,%pc,%d7.w*2)
+0140	bchg %d0,%d0
+0f79ffff7fff	bchg %d7,(-32769).l
+0f40	bchg %d7,%d0
+0157	bchg %d0,(%sp)
+0158	bchg %d0,(%a0)+
+0167	bchg %d0,-(%sp)
+016f7fff	bchg %d0,(32767,%sp)
+01700190	bchg %d0,(0,%za0,%d0.w*1)
+0179ffff7fff	bchg %d0,(-32769).l
+08470000	bchg #0,%d7
+08470007	bchg #7,%d7
+0847001f	bchg #31,%d7
+08500000	bchg #0,(%a0)
+085f0000	bchg #0,(%sp)+
+08600000	bchg #0,-(%a0)
+086f00007fff	bchg #0,(32767,%sp)
+087100007280	bchg #0,(-128,%a1,%d7.w*2)
+0879000000008000	bchg #0,(32768).l
+0180	bclr %d0,%d0
+0fb88000	bclr %d7,(-32768).w
+0f80	bclr %d7,%d0
+0197	bclr %d0,(%sp)
+0198	bclr %d0,(%a0)+
+01a7	bclr %d0,-(%sp)
+01af7fff	bclr %d0,(32767,%sp)
+01b001307fffffff	bclr %d0,(2147483647,%a0,%d0.w*1)
+01b88000	bclr %d0,(-32768).w
+08870000	bclr #0,%d7
+08870007	bclr #7,%d7
+0887001f	bclr #31,%d7
+08900000	bclr #0,(%a0)
+089f0000	bclr #0,(%sp)+
+08a00000	bclr #0,-(%a0)
+08af00007fff	bclr #0,(32767,%sp)
+08b70000fe7f	bclr #0,(127,%sp,%sp.l*8)
+08b800007fff	bclr #0,(32767).w
+01c0	bset %d0,%d0
+0ff80000	bset %d7,(0).w
+0fc0	bset %d7,%d0
+01d7	bset %d0,(%sp)
+01d8	bset %d0,(%a0)+
+01e7	bset %d0,-(%sp)
+01ef7fff	bset %d0,(32767,%sp)
+01f00130ffff7fff	bset %d0,(-32769,%a0,%d0.w*1)
+01f80000	bset %d0,(0).w
+08c70000	bset #0,%d7
+08c70007	bset #7,%d7
+08c7001f	bset #31,%d7
+08d00000	bset #0,(%a0)
+08df0000	bset #0,(%sp)+
+08e00000	bset #0,-(%a0)
+08ef00007fff	bset #0,(32767,%sp)
+08f000000000	bset #0,(0,%a0,%d0.w*1)
+08f9000000000000 R_68K_32@4:ext-4	bset #0,(ext-4).l
+f2000022	fadd.x %fp0,%fp0
+f2001fa2	fadd.x %fp7,%fp7
+f2001c22	fadd.x %fp7,%fp0
+f20003a2	fadd.x %fp0,%fp7
+f2005822	fadd.b %d0,%fp0
+f23c5ba20000 R_68K_8@5:ext+2	fadd.b #ext+2,%fp7
+f2175822	fadd.b (%sp),%fp0
+f2185822	fadd.b (%a0)+,%fp0
+f2275822	fadd.b -(%sp),%fp0
+f22f58227fff	fadd.b (32767,%sp),%fp0
+f23658229d3000008000	fadd.b (32768,%a6,%a1.l*4),%fp0
+f239582200000000 R_68K_32@4:ext+0	fadd.b (ext).l,%fp0
+f23b58220170ffff7fff	fadd.b (-32769,%pc),%fp0
+f23b58220000	fadd.b (0,%pc,%d0.w*1),%fp0
+f23c58220000 R_68K_8@5:ext+2	fadd.b #ext+2,%fp0
+f2005ba2	fadd.b %d0,%fp7
+f2005022	fadd.w %d0,%fp0
+f23c53a20001	fadd.w #1,%fp7
+f2175022	fadd.w (%sp),%fp0
+f2185022	fadd.w (%a0)+,%fp0
+f2275022	fadd.w -(%sp),%fp0
+f23350220170ffff7fff	fadd.w (-32769,%a3),%fp0
+f23150227280	fadd.w (-128,%a1,%d7.w*2),%fp0
+f23850220000	fadd.w (0).w,%fp0
+f23a50220000	fadd.w (0,%pc),%fp0
+f23b50227280	fadd.w (-128,%pc,%d7.w*2),%fp0
+f23c50220001	fadd.w #1,%fp0
+f20053a2	fadd.w %d0,%fp7
+f2004022	fadd.l %d0,%fp0
+f23c43a2ffffffff	fadd.l #4294967295,%fp7
+f2174022	fadd.l (%sp),%fp0
+f2184022	fadd.l (%a0)+,%fp0
+f2274022	fadd.l -(%sp),%fp0
+f22840228000	fadd.l (-32768,%a0),%fp0
+f230402281a08000	fadd.l (-32768,%za0,%a0.w*1),%fp0
+f23840228000	fadd.l (-32768).w,%fp0
+f23b4022017000008000	fadd.l (32768,%pc),%fp0
+f23b4022ff20ff7f	fadd.l (-129,%pc,%sp.l*8),%fp0
+f23c4022ffffffff	fadd.l #4294967295,%fp0
+f20043a2	fadd.l %d0,%fp7
+f2004422	fadd.s %d0,%fp0
+f23c47a2ffffffff	fadd.s #0xffffffff,%fp7
+f2174422	fadd.s (%sp),%fp0
+f2184422	fadd.s (%a0)+,%fp0
+f2274422	fadd.s -(%sp),%fp0
+f2324422017000008000	fadd.s (32768,%a2),%fp0
+f23644229d3000008000	fadd.s (32768,%a6,%a1.l*4),%fp0
+f2394422ffff7fff	fadd.s (-32769).l,%fp0
+f23b4422017000000000 R_68K_PC32@6:ext+10	fadd.s (ext+8,%pc),%fp0
+f23b44220130ffff7fff	fadd.s (-32769,%pc,%d0.w*1),%fp0
+f23c4422ffffffff	fadd.s #0xffffffff,%fp0
+f20047a2	fadd.s %d0,%fp7
+f23c57a20000000000000001	fadd.d #0x1,%fp7
+f2175422	fadd.d (%sp),%fp0
+f2185422	fadd.d (%a0)+,%fp0
+f2275422	fadd.d -(%sp),%fp0
+f235542201707fffffff	fadd.d (2147483647,%a5),%fp0
+f23154227280	fadd.d (-128,%a1,%d7.w*2),%fp0
+f239542200000000 R_68K_32@4:ext+0	fadd.d (ext).l,%fp0
+f23a54228000	fadd.d (-32768,%pc),%fp0
+f23b54220000	fadd.d (0,%pc,%d0.w*1),%fp0
+f23c54220000000000000001	fadd.d #0x1,%fp0
+f23c4ba2ffff0000ffffffffffffffff	fadd.x #0xffff0000ffffffffffffffff,%fp7
+f2174822	fadd.x (%sp),%fp0
+f2184822	fadd.x (%a0)+,%fp0
+f2274822	fadd.x -(%sp),%fp0
+f2114822	fadd.x (0,%a1),%fp0
+f230482281a08000	fadd.x (-32768,%za0,%a0.w*1),%fp0
+f23848220000	fadd.x (0).w,%fp0
+f23b4822017000000000 R_68K_PC32@6:ext+2	fadd.x (ext,%pc),%fp0
+f23b48227280	fadd.x (-128,%pc,%d7.w*2),%fp0
+f23c4822ffff0000ffffffffffffffff	fadd.x #0xffff0000ffffffffffffffff,%fp0
+f2000028	fsub.x %fp0,%fp0
+f2001fa8	fsub.x %fp7,%fp7
+f2001c28	fsub.x %fp7,%fp0
+f20003a8	fsub.x %fp0,%fp7
+f2005828	fsub.b %d0,%fp0
+f23c5ba80000 R_68K_8@5:ext+2	fsub.b #ext+2,%fp7
+f2175828	fsub.b (%sp),%fp0
+f2185828	fsub.b (%a0)+,%fp0
+f2275828	fsub.b -(%sp),%fp0
+f2345828017080000000	fsub.b (-2147483648,%a4),%fp0
+f23658289d3000008000	fsub.b (32768,%a6,%a1.l*4),%fp0
+f23858288000	fsub.b (-32768).w,%fp0
+f23a58287fff	fsub.b (32767,%pc),%fp0
+f23b5828ff20ff7f	fsub.b (-129,%pc,%sp.l*8),%fp0
+f23c58280000 R_68K_8@5:ext+2	fsub.b #ext+2,%fp0
+f2005ba8	fsub.b %d0,%fp7
+f2005028	fsub.w %d0,%fp0
+f23c53a80000 R_68K_16@4:ext+2	fsub.w #ext+2,%fp7
+f2175028	fsub.w (%sp),%fp0
+f2185028	fsub.w (%a0)+,%fp0
+f2275028	fsub.w -(%sp),%fp0
+f22f50287fff	fsub.w (32767,%sp),%fp0
+f23150287280	fsub.w (-128,%a1,%d7.w*2),%fp0
+f2395028ffff7fff	fsub.w (-32769).l,%fp0
+f23b50280170ffff7fff	fsub.w (-32769,%pc),%fp0
+f23b50280130ffff7fff	fsub.w (-32769,%pc,%d0.w*1),%fp0
+f23c50280000 R_68K_16@4:ext+2	fsub.w #ext+2,%fp0
+f20053a8	fsub.w %d0,%fp7
+f2004028	fsub.l %d0,%fp0
+f23c43a8ffffffff	fsub.l #4294967295,%fp7
+f2174028	fsub.l (%sp),%fp0
+f2184028	fsub.l (%a0)+,%fp0
+f2274028	fsub.l -(%sp),%fp0
+f23340280170ffff7fff	fsub.l (-32769,%a3),%fp0
+f230402881a08000	fsub.l (-32768,%za0,%a0.w*1),%fp0
+f239402800000000 R_68K_32@4:ext+0	fsub.l (ext).l,%fp0
+f23a40280000	fsub.l (0,%pc),%fp0
+f23b40280000	fsub.l (0,%pc,%d0.w*1),%fp0
+f23c4028ffffffff	fsub.l #4294967295,%fp0
+f20043a8	fsub.l %d0,%fp7
+f2004428	fsub.s %d0,%fp0
+f23c47a8ffffffff	fsub.s #0xffffffff,%fp7
+f2174428	fsub.s (%sp),%fp0
+f2184428	fsub.s (%a0)+,%fp0
+f2274428	fsub.s -(%sp),%fp0
+f22844288000	fsub.s (-32768,%a0),%fp0
+f23644289d3000008000	fsub.s (32768,%a6,%a1.l*4),%fp0
+f23844280000	fsub.s (0).w,%fp0
+f23b4428017000008000	fsub.s (32768,%pc),%fp0
+f23b44287280	fsub.s (-128,%pc,%d7.w*2),%fp0
+f23c4428ffffffff	fsub.s #0xffffffff,%fp0
+f20047a8	fsub.s %d0,%fp7
+f23c57a80000000000000001	fsub.d #0x1,%fp7
+f2175428	fsub.d (%sp),%fp0
+f2185428	fsub.d (%a0)+,%fp0
+f2275428	fsub.d -(%sp),%fp0
+f2325428017000008000	fsub.d (32768,%a2),%fp0
+f23154287280	fsub.d (-128,%a1,%d7.w*2),%fp0
+f23854288000	fsub.d (-32768).w,%fp0
+f23b5428017000000000 R_68K_PC32@6:ext+10	fsub.d (ext+8,%pc),%fp0
+f23b5428ff20ff7f	fsub.d (-129,%pc,%sp.l*8),%fp0
+f23c54280000000000000001	fsub.d #0x1,%fp0
+f23c4ba8ffff0000ffffffffffffffff	fsub.x #0xffff0000ffffffffffffffff,%fp7
+f2174828	fsub.x (%sp),%fp0
+f2184828	fsub.x (%a0)+,%fp0
+f2274828	fsub.x -(%sp),%fp0
+f235482801707fffffff	fsub.x (2147483647,%a5),%fp0
+f230482881a08000	fsub.x (-32768,%za0,%a0.w*1),%fp0
+f2394828ffff7fff	fsub.x (-32769).l,%fp0
+f23a48288000	fsub.x (-32768,%pc),%fp0
+f23b48280130ffff7fff	fsub.x (-32769,%pc,%d0.w*1),%fp0
+f23c4828ffff0000ffffffffffffffff	fsub.x #0xffff0000ffffffffffffffff,%fp0
+f2000023	fmul.x %fp0,%fp0
+f2001fa3	fmul.x %fp7,%fp7
+f2001c23	fmul.x %fp7,%fp0
+f20003a3	fmul.x %fp0,%fp7
+f2005823	fmul.b %d0,%fp0
+f23c5ba30000 R_68K_8@5:ext+2	fmul.b #ext+2,%fp7
+f2175823	fmul.b (%sp),%fp0
+f2185823	fmul.b (%a0)+,%fp0
+f2275823	fmul.b -(%sp),%fp0
+f2115823	fmul.b (0,%a1),%fp0
+f23658239d3000008000	fmul.b (32768,%a6,%a1.l*4),%fp0
+f239582300000000 R_68K_32@4:ext+0	fmul.b (ext).l,%fp0
+f23b5823017000000000 R_68K_PC32@6:ext+2	fmul.b (ext,%pc),%fp0
+f23b58230000	fmul.b (0,%pc,%d0.w*1),%fp0
+f23c58230000 R_68K_8@5:ext+2	fmul.b #ext+2,%fp0
+f2005ba3	fmul.b %d0,%fp7
+f2005023	fmul.w %d0,%fp0
+f23c53a30001	fmul.w #1,%fp7
+f2175023	fmul.w (%sp),%fp0
+f2185023	fmul.w (%a0)+,%fp0
+f2275023	fmul.w -(%sp),%fp0
+f2345023017080000000	fmul.w (-2147483648,%a4),%fp0
+f23150237280	fmul.w (-128,%a1,%d7.w*2),%fp0
+f23850230000	fmul.w (0).w,%fp0
+f23a50237fff	fmul.w (32767,%pc),%fp0
+f23b50237280	fmul.w (-128,%pc,%d7.w*2),%fp0
+f23c50230001	fmul.w #1,%fp0
+f20053a3	fmul.w %d0,%fp7
+f2004023	fmul.l %d0,%fp0
+f23c43a3ffffffff	fmul.l #4294967295,%fp7
+f2174023	fmul.l (%sp),%fp0
+f2184023	fmul.l (%a0)+,%fp0
+f2274023	fmul.l -(%sp),%fp0
+f22f40237fff	fmul.l (32767,%sp),%fp0
+f230402381a08000	fmul.l (-32768,%za0,%a0.w*1),%fp0
+f23840238000	fmul.l (-32768).w,%fp0
+f23b40230170ffff7fff	fmul.l (-32769,%pc),%fp0
+f23b4023ff20ff7f	fmul.l (-129,%pc,%sp.l*8),%fp0
+f23c4023ffffffff	fmul.l #4294967295,%fp0
+f20043a3	fmul.l %d0,%fp7
+f2004423	fmul.s %d0,%fp0
+f23c47a3ffffffff	fmul.s #0xffffffff,%fp7
+f2174423	fmul.s (%sp),%fp0
+f2184423	fmul.s (%a0)+,%fp0
+f2274423	fmul.s -(%sp),%fp0
+f23344230170ffff7fff	fmul.s (-32769,%a3),%fp0
+f23644239d3000008000	fmul.s (32768,%a6,%a1.l*4),%fp0
+f2394423ffff7fff	fmul.s (-32769).l,%fp0
+f23a44230000	fmul.s (0,%pc),%fp0
+f23b44230130ffff7fff	fmul.s (-32769,%pc,%d0.w*1),%fp0
+f23c4423ffffffff	fmul.s #0xffffffff,%fp0
+f20047a3	fmul.s %d0,%fp7
+f23c57a30000000000000001	fmul.d #0x1,%fp7
+f2175423	fmul.d (%sp),%fp0
+f2185423	fmul.d (%a0)+,%fp0
+f2275423	fmul.d -(%sp),%fp0
+f22854238000	fmul.d (-32768,%a0),%fp0
+f23154237280	fmul.d (-128,%a1,%d7.w*2),%fp0
+f239542300000000 R_68K_32@4:ext+0	fmul.d (ext).l,%fp0
+f23b5423017000008000	fmul.d (32768,%pc),%fp0
+f23b54230000	fmul.d (0,%pc,%d0.w*1),%fp0
+f23c54230000000000000001	fmul.d #0x1,%fp0
+f23c4ba3ffff0000ffffffffffffffff	fmul.x #0xffff0000ffffffffffffffff,%fp7
+f2174823	fmul.x (%sp),%fp0
+f2184823	fmul.x (%a0)+,%fp0
+f2274823	fmul.x -(%sp),%fp0
+f2324823017000008000	fmul.x (32768,%a2),%fp0
+f230482381a08000	fmul.x (-32768,%za0,%a0.w*1),%fp0
+f23848230000	fmul.x (0).w,%fp0
+f23b4823017000000000 R_68K_PC32@6:ext+10	fmul.x (ext+8,%pc),%fp0
+f23b48237280	fmul.x (-128,%pc,%d7.w*2),%fp0
+f23c4823ffff0000ffffffffffffffff	fmul.x #0xffff0000ffffffffffffffff,%fp0
+f2000020	fdiv.x %fp0,%fp0
+f2001fa0	fdiv.x %fp7,%fp7
+f2001c20	fdiv.x %fp7,%fp0
+f20003a0	fdiv.x %fp0,%fp7
+f2005820	fdiv.b %d0,%fp0
+f23c5ba00000 R_68K_8@5:ext+2	fdiv.b #ext+2,%fp7
+f2175820	fdiv.b (%sp),%fp0
+f2185820	fdiv.b (%a0)+,%fp0
+f2275820	fdiv.b -(%sp),%fp0
+f235582001707fffffff	fdiv.b (2147483647,%a5),%fp0
+f23658209d3000008000	fdiv.b (32768,%a6,%a1.l*4),%fp0
+f23858208000	fdiv.b (-32768).w,%fp0
+f23a58208000	fdiv.b (-32768,%pc),%fp0
+f23b5820ff20ff7f	fdiv.b (-129,%pc,%sp.l*8),%fp0
+f23c58200000 R_68K_8@5:ext+2	fdiv.b #ext+2,%fp0
+f2005ba0	fdiv.b %d0,%fp7
+f2005020	fdiv.w %d0,%fp0
+f23c53a00000 R_68K_16@4:ext+2	fdiv.w #ext+2,%fp7
+f2175020	fdiv.w (%sp),%fp0
+f2185020	fdiv.w (%a0)+,%fp0
+f2275020	fdiv.w -(%sp),%fp0
+f2115020	fdiv.w (0,%a1),%fp0
+f23150207280	fdiv.w (-128,%a1,%d7.w*2),%fp0
+f2395020ffff7fff	fdiv.w (-32769).l,%fp0
+f23b5020017000000000 R_68K_PC32@6:ext+2	fdiv.w (ext,%pc),%fp0
+f23b50200130ffff7fff	fdiv.w (-32769,%pc,%d0.w*1),%fp0
+f23c50200000 R_68K_16@4:ext+2	fdiv.w #ext+2,%fp0
+f20053a0	fdiv.w %d0,%fp7
+f2004020	fdiv.l %d0,%fp0
+f23c43a0ffffffff	fdiv.l #4294967295,%fp7
+f2174020	fdiv.l (%sp),%fp0
+f2184020	fdiv.l (%a0)+,%fp0
+f2274020	fdiv.l -(%sp),%fp0
+f2344020017080000000	fdiv.l (-2147483648,%a4),%fp0
+f230402081a08000	fdiv.l (-32768,%za0,%a0.w*1),%fp0
+f239402000000000 R_68K_32@4:ext+0	fdiv.l (ext).l,%fp0
+f23a40207fff	fdiv.l (32767,%pc),%fp0
+f23b40200000	fdiv.l (0,%pc,%d0.w*1),%fp0
+f23c4020ffffffff	fdiv.l #4294967295,%fp0
+f20043a0	fdiv.l %d0,%fp7
+f2004420	fdiv.s %d0,%fp0
+f23c47a0ffffffff	fdiv.s #0xffffffff,%fp7
+f2174420	fdiv.s (%sp),%fp0
+f2184420	fdiv.s (%a0)+,%fp0
+f2274420	fdiv.s -(%sp),%fp0
+f22f44207fff	fdiv.s (32767,%sp),%fp0
+f23644209d3000008000	fdiv.s (32768,%a6,%a1.l*4),%fp0
+f23844200000	fdiv.s (0).w,%fp0
+f23b44200170ffff7fff	fdiv.s (-32769,%pc),%fp0
+f23b44207280	fdiv.s (-128,%pc,%d7.w*2),%fp0
+f23c4420ffffffff	fdiv.s #0xffffffff,%fp0
+f20047a0	fdiv.s %d0,%fp7
+f23c57a00000000000000001	fdiv.d #0x1,%fp7
+f2175420	fdiv.d (%sp),%fp0
+f2185420	fdiv.d (%a0)+,%fp0
+f2275420	fdiv.d -(%sp),%fp0
+f23354200170ffff7fff	fdiv.d (-32769,%a3),%fp0
+f23154207280	fdiv.d (-128,%a1,%d7.w*2),%fp0
+f23854208000	fdiv.d (-32768).w,%fp0
+f23a54200000	fdiv.d (0,%pc),%fp0
+f23b5420ff20ff7f	fdiv.d (-129,%pc,%sp.l*8),%fp0
+f23c54200000000000000001	fdiv.d #0x1,%fp0
+f23c4ba0ffff0000ffffffffffffffff	fdiv.x #0xffff0000ffffffffffffffff,%fp7
+f2174820	fdiv.x (%sp),%fp0
+f2184820	fdiv.x (%a0)+,%fp0
+f2274820	fdiv.x -(%sp),%fp0
+f22848208000	fdiv.x (-32768,%a0),%fp0
+f230482081a08000	fdiv.x (-32768,%za0,%a0.w*1),%fp0
+f2394820ffff7fff	fdiv.x (-32769).l,%fp0
+f23b4820017000008000	fdiv.x (32768,%pc),%fp0
+f23b48200130ffff7fff	fdiv.x (-32769,%pc,%d0.w*1),%fp0
+f23c4820ffff0000ffffffffffffffff	fdiv.x #0xffff0000ffffffffffffffff,%fp0
+f2000027	fsglmul.x %fp0,%fp0
+f2001fa7	fsglmul.x %fp7,%fp7
+f2001c27	fsglmul.x %fp7,%fp0
+f20003a7	fsglmul.x %fp0,%fp7
+f2005827	fsglmul.b %d0,%fp0
+f23c5ba70000 R_68K_8@5:ext+2	fsglmul.b #ext+2,%fp7
+f2175827	fsglmul.b (%sp),%fp0
+f2185827	fsglmul.b (%a0)+,%fp0
+f2275827	fsglmul.b -(%sp),%fp0
+f2325827017000008000	fsglmul.b (32768,%a2),%fp0
+f23658279d3000008000	fsglmul.b (32768,%a6,%a1.l*4),%fp0
+f239582700000000 R_68K_32@4:ext+0	fsglmul.b (ext).l,%fp0
+f23b5827017000000000 R_68K_PC32@6:ext+10	fsglmul.b (ext+8,%pc),%fp0
+f23b58270000	fsglmul.b (0,%pc,%d0.w*1),%fp0
+f23c58270000 R_68K_8@5:ext+2	fsglmul.b #ext+2,%fp0
+f2005ba7	fsglmul.b %d0,%fp7
+f2005027	fsglmul.w %d0,%fp0
+f23c53a70001	fsglmul.w #1,%fp7
+f2175027	fsglmul.w (%sp),%fp0
+f2185027	fsglmul.w (%a0)+,%fp0
+f2275027	fsglmul.w -(%sp),%fp0
+f235502701707fffffff	fsglmul.w (2147483647,%a5),%fp0
+f23150277280	fsglmul.w (-128,%a1,%d7.w*2),%fp0
+f23850270000	fsglmul.w (0).w,%fp0
+f23a50278000	fsglmul.w (-32768,%pc),%fp0
+f23b50277280	fsglmul.w (-128,%pc,%d7.w*2),%fp0
+f23c50270001	fsglmul.w #1,%fp0
+f20053a7	fsglmul.w %d0,%fp7
+f2004027	fsglmul.l %d0,%fp0
+f23c43a7ffffffff	fsglmul.l #4294967295,%fp7
+f2174027	fsglmul.l (%sp),%fp0
+f2184027	fsglmul.l (%a0)+,%fp0
+f2274027	fsglmul.l -(%sp),%fp0
+f2114027	fsglmul.l (0,%a1),%fp0
+f230402781a08000	fsglmul.l (-32768,%za0,%a0.w*1),%fp0
+f23840278000	fsglmul.l (-32768).w,%fp0
+f23b4027017000000000 R_68K_PC32@6:ext+2	fsglmul.l (ext,%pc),%fp0
+f23b4027ff20ff7f	fsglmul.l (-129,%pc,%sp.l*8),%fp0
+f23c4027ffffffff	fsglmul.l #4294967295,%fp0
+f20043a7	fsglmul.l %d0,%fp7
+f2004427	fsglmul.s %d0,%fp0
+f23c47a7ffffffff	fsglmul.s #0xffffffff,%fp7
+f2174427	fsglmul.s (%sp),%fp0
+f2184427	fsglmul.s (%a0)+,%fp0
+f2274427	fsglmul.s -(%sp),%fp0
+f2344427017080000000	fsglmul.s (-2147483648,%a4),%fp0
+f23644279d3000008000	fsglmul.s (32768,%a6,%a1.l*4),%fp0
+f2394427ffff7fff	fsglmul.s (-32769).l,%fp0
+f23a44277fff	fsglmul.s (32767,%pc),%fp0
+f23b44270130ffff7fff	fsglmul.s (-32769,%pc,%d0.w*1),%fp0
+f23c4427ffffffff	fsglmul.s #0xffffffff,%fp0
+f20047a7	fsglmul.s %d0,%fp7
+f23c57a70000000000000001	fsglmul.d #0x1,%fp7
+f2175427	fsglmul.d (%sp),%fp0
+f2185427	fsglmul.d (%a0)+,%fp0
+f2275427	fsglmul.d -(%sp),%fp0
+f22f54277fff	fsglmul.d (32767,%sp),%fp0
+f23154277280	fsglmul.d (-128,%a1,%d7.w*2),%fp0
+f239542700000000 R_68K_32@4:ext+0	fsglmul.d (ext).l,%fp0
+f23b54270170ffff7fff	fsglmul.d (-32769,%pc),%fp0
+f23b54270000	fsglmul.d (0,%pc,%d0.w*1),%fp0
+f23c54270000000000000001	fsglmul.d #0x1,%fp0
+f23c4ba7ffff0000ffffffffffffffff	fsglmul.x #0xffff0000ffffffffffffffff,%fp7
+f2174827	fsglmul.x (%sp),%fp0
+f2184827	fsglmul.x (%a0)+,%fp0
+f2274827	fsglmul.x -(%sp),%fp0
+f23348270170ffff7fff	fsglmul.x (-32769,%a3),%fp0
+f230482781a08000	fsglmul.x (-32768,%za0,%a0.w*1),%fp0
+f23848270000	fsglmul.x (0).w,%fp0
+f23a48270000	fsglmul.x (0,%pc),%fp0
+f23b48277280	fsglmul.x (-128,%pc,%d7.w*2),%fp0
+f23c4827ffff0000ffffffffffffffff	fsglmul.x #0xffff0000ffffffffffffffff,%fp0
+f2000024	fsgldiv.x %fp0,%fp0
+f2001fa4	fsgldiv.x %fp7,%fp7
+f2001c24	fsgldiv.x %fp7,%fp0
+f20003a4	fsgldiv.x %fp0,%fp7
+f2005824	fsgldiv.b %d0,%fp0
+f23c5ba40000 R_68K_8@5:ext+2	fsgldiv.b #ext+2,%fp7
+f2175824	fsgldiv.b (%sp),%fp0
+f2185824	fsgldiv.b (%a0)+,%fp0
+f2275824	fsgldiv.b -(%sp),%fp0
+f22858248000	fsgldiv.b (-32768,%a0),%fp0
+f23658249d3000008000	fsgldiv.b (32768,%a6,%a1.l*4),%fp0
+f23858248000	fsgldiv.b (-32768).w,%fp0
+f23b5824017000008000	fsgldiv.b (32768,%pc),%fp0
+f23b5824ff20ff7f	fsgldiv.b (-129,%pc,%sp.l*8),%fp0
+f23c58240000 R_68K_8@5:ext+2	fsgldiv.b #ext+2,%fp0
+f2005ba4	fsgldiv.b %d0,%fp7
+f2005024	fsgldiv.w %d0,%fp0
+f23c53a40000 R_68K_16@4:ext+2	fsgldiv.w #ext+2,%fp7
+f2175024	fsgldiv.w (%sp),%fp0
+f2185024	fsgldiv.w (%a0)+,%fp0
+f2275024	fsgldiv.w -(%sp),%fp0
+f2325024017000008000	fsgldiv.w (32768,%a2),%fp0
+f23150247280	fsgldiv.w (-128,%a1,%d7.w*2),%fp0
+f2395024ffff7fff	fsgldiv.w (-32769).l,%fp0
+f23b5024017000000000 R_68K_PC32@6:ext+10	fsgldiv.w (ext+8,%pc),%fp0
+f23b50240130ffff7fff	fsgldiv.w (-32769,%pc,%d0.w*1),%fp0
+f23c50240000 R_68K_16@4:ext+2	fsgldiv.w #ext+2,%fp0
+f20053a4	fsgldiv.w %d0,%fp7
+f2004024	fsgldiv.l %d0,%fp0
+f23c43a4ffffffff	fsgldiv.l #4294967295,%fp7
+f2174024	fsgldiv.l (%sp),%fp0
+f2184024	fsgldiv.l (%a0)+,%fp0
+f2274024	fsgldiv.l -(%sp),%fp0
+f235402401707fffffff	fsgldiv.l (2147483647,%a5),%fp0
+f230402481a08000	fsgldiv.l (-32768,%za0,%a0.w*1),%fp0
+f239402400000000 R_68K_32@4:ext+0	fsgldiv.l (ext).l,%fp0
+f23a40248000	fsgldiv.l (-32768,%pc),%fp0
+f23b40240000	fsgldiv.l (0,%pc,%d0.w*1),%fp0
+f23c4024ffffffff	fsgldiv.l #4294967295,%fp0
+f20043a4	fsgldiv.l %d0,%fp7
+f2004424	fsgldiv.s %d0,%fp0
+f23c47a4ffffffff	fsgldiv.s #0xffffffff,%fp7
+f2174424	fsgldiv.s (%sp),%fp0
+f2184424	fsgldiv.s (%a0)+,%fp0
+f2274424	fsgldiv.s -(%sp),%fp0
+f2114424	fsgldiv.s (0,%a1),%fp0
+f23644249d3000008000	fsgldiv.s (32768,%a6,%a1.l*4),%fp0
+f23844240000	fsgldiv.s (0).w,%fp0
+f23b4424017000000000 R_68K_PC32@6:ext+2	fsgldiv.s (ext,%pc),%fp0
+f23b44247280	fsgldiv.s (-128,%pc,%d7.w*2),%fp0
+f23c4424ffffffff	fsgldiv.s #0xffffffff,%fp0
+f20047a4	fsgldiv.s %d0,%fp7
+f23c57a40000000000000001	fsgldiv.d #0x1,%fp7
+f2175424	fsgldiv.d (%sp),%fp0
+f2185424	fsgldiv.d (%a0)+,%fp0
+f2275424	fsgldiv.d -(%sp),%fp0
+f2345424017080000000	fsgldiv.d (-2147483648,%a4),%fp0
+f23154247280	fsgldiv.d (-128,%a1,%d7.w*2),%fp0
+f23854248000	fsgldiv.d (-32768).w,%fp0
+f23a54247fff	fsgldiv.d (32767,%pc),%fp0
+f23b5424ff20ff7f	fsgldiv.d (-129,%pc,%sp.l*8),%fp0
+f23c54240000000000000001	fsgldiv.d #0x1,%fp0
+f23c4ba4ffff0000ffffffffffffffff	fsgldiv.x #0xffff0000ffffffffffffffff,%fp7
+f2174824	fsgldiv.x (%sp),%fp0
+f2184824	fsgldiv.x (%a0)+,%fp0
+f2274824	fsgldiv.x -(%sp),%fp0
+f22f48247fff	fsgldiv.x (32767,%sp),%fp0
+f230482481a08000	fsgldiv.x (-32768,%za0,%a0.w*1),%fp0
+f2394824ffff7fff	fsgldiv.x (-32769).l,%fp0
+f23b48240170ffff7fff	fsgldiv.x (-32769,%pc),%fp0
+f23b48240130ffff7fff	fsgldiv.x (-32769,%pc,%d0.w*1),%fp0
+f23c4824ffff0000ffffffffffffffff	fsgldiv.x #0xffff0000ffffffffffffffff,%fp0
+f2000038	fcmp.x %fp0,%fp0
+f2001fb8	fcmp.x %fp7,%fp7
+f2001c38	fcmp.x %fp7,%fp0
+f20003b8	fcmp.x %fp0,%fp7
+f2005838	fcmp.b %d0,%fp0
+f23c5bb80000 R_68K_8@5:ext+2	fcmp.b #ext+2,%fp7
+f2175838	fcmp.b (%sp),%fp0
+f2185838	fcmp.b (%a0)+,%fp0
+f2275838	fcmp.b -(%sp),%fp0
+f23358380170ffff7fff	fcmp.b (-32769,%a3),%fp0
+f23658389d3000008000	fcmp.b (32768,%a6,%a1.l*4),%fp0
+f239583800000000 R_68K_32@4:ext+0	fcmp.b (ext).l,%fp0
+f23a58380000	fcmp.b (0,%pc),%fp0
+f23b58380000	fcmp.b (0,%pc,%d0.w*1),%fp0
+f23c58380000 R_68K_8@5:ext+2	fcmp.b #ext+2,%fp0
+f2005bb8	fcmp.b %d0,%fp7
+f2005038	fcmp.w %d0,%fp0
+f23c53b80001	fcmp.w #1,%fp7
+f2175038	fcmp.w (%sp),%fp0
+f2185038	fcmp.w (%a0)+,%fp0
+f2275038	fcmp.w -(%sp),%fp0
+f22850388000	fcmp.w (-32768,%a0),%fp0
+f23150387280	fcmp.w (-128,%a1,%d7.w*2),%fp0
+f23850380000	fcmp.w (0).w,%fp0
+f23b5038017000008000	fcmp.w (32768,%pc),%fp0
+f23b50387280	fcmp.w (-128,%pc,%d7.w*2),%fp0
+f23c50380001	fcmp.w #1,%fp0
+f20053b8	fcmp.w %d0,%fp7
+f2004038	fcmp.l %d0,%fp0
+f23c43b8ffffffff	fcmp.l #4294967295,%fp7
+f2174038	fcmp.l (%sp),%fp0
+f2184038	fcmp.l (%a0)+,%fp0
+f2274038	fcmp.l -(%sp),%fp0
+f2324038017000008000	fcmp.l (32768,%a2),%fp0
+f230403881a08000	fcmp.l (-32768,%za0,%a0.w*1),%fp0
+f23840388000	fcmp.l (-32768).w,%fp0
+f23b4038017000000000 R_68K_PC32@6:ext+10	fcmp.l (ext+8,%pc),%fp0
+f23b4038ff20ff7f	fcmp.l (-129,%pc,%sp.l*8),%fp0
+f23c4038ffffffff	fcmp.l #4294967295,%fp0
+f20043b8	fcmp.l %d0,%fp7
+f2004438	fcmp.s %d0,%fp0
+f23c47b8ffffffff	fcmp.s #0xffffffff,%fp7
+f2174438	fcmp.s (%sp),%fp0
+f2184438	fcmp.s (%a0)+,%fp0
+f2274438	fcmp.s -(%sp),%fp0
+f235443801707fffffff	fcmp.s (2147483647,%a5),%fp0
+f23644389d3000008000	fcmp.s (32768,%a6,%a1.l*4),%fp0
+f2394438ffff7fff	fcmp.s (-32769).l,%fp0
+f23a44388000	fcmp.s (-32768,%pc),%fp0
+f23b44380130ffff7fff	fcmp.s (-32769,%pc,%d0.w*1),%fp0
+f23c4438ffffffff	fcmp.s #0xffffffff,%fp0
+f20047b8	fcmp.s %d0,%fp7
+f23c57b80000000000000001	fcmp.d #0x1,%fp7
+f2175438	fcmp.d (%sp),%fp0
+f2185438	fcmp.d (%a0)+,%fp0
+f2275438	fcmp.d -(%sp),%fp0
+f2115438	fcmp.d (0,%a1),%fp0
+f23154387280	fcmp.d (-128,%a1,%d7.w*2),%fp0
+f239543800000000 R_68K_32@4:ext+0	fcmp.d (ext).l,%fp0
+f23b5438017000000000 R_68K_PC32@6:ext+2	fcmp.d (ext,%pc),%fp0
+f23b54380000	fcmp.d (0,%pc,%d0.w*1),%fp0
+f23c54380000000000000001	fcmp.d #0x1,%fp0
+f23c4bb8ffff0000ffffffffffffffff	fcmp.x #0xffff0000ffffffffffffffff,%fp7
+f2174838	fcmp.x (%sp),%fp0
+f2184838	fcmp.x (%a0)+,%fp0
+f2274838	fcmp.x -(%sp),%fp0
+f2344838017080000000	fcmp.x (-2147483648,%a4),%fp0
+f230483881a08000	fcmp.x (-32768,%za0,%a0.w*1),%fp0
+f23848380000	fcmp.x (0).w,%fp0
+f23a48387fff	fcmp.x (32767,%pc),%fp0
+f23b48387280	fcmp.x (-128,%pc,%d7.w*2),%fp0
+f23c4838ffff0000ffffffffffffffff	fcmp.x #0xffff0000ffffffffffffffff,%fp0
+f2000004	fsqrt.x %fp0,%fp0
+f2001f84	fsqrt.x %fp7,%fp7
+f2001c04	fsqrt.x %fp7,%fp0
+f2000384	fsqrt.x %fp0,%fp7
+f2005804	fsqrt.b %d0,%fp0
+f23c5b840000 R_68K_8@5:ext+2	fsqrt.b #ext+2,%fp7
+f2175804	fsqrt.b (%sp),%fp0
+f2185804	fsqrt.b (%a0)+,%fp0
+f2275804	fsqrt.b -(%sp),%fp0
+f22f58047fff	fsqrt.b (32767,%sp),%fp0
+f23658049d3000008000	fsqrt.b (32768,%a6,%a1.l*4),%fp0
+f23858048000	fsqrt.b (-32768).w,%fp0
+f23b58040170ffff7fff	fsqrt.b (-32769,%pc),%fp0
+f23b5804ff20ff7f	fsqrt.b (-129,%pc,%sp.l*8),%fp0
+f23c58040000 R_68K_8@5:ext+2	fsqrt.b #ext+2,%fp0
+f2005b84	fsqrt.b %d0,%fp7
+f2005004	fsqrt.w %d0,%fp0
+f23c53840000 R_68K_16@4:ext+2	fsqrt.w #ext+2,%fp7
+f2175004	fsqrt.w (%sp),%fp0
+f2185004	fsqrt.w (%a0)+,%fp0
+f2275004	fsqrt.w -(%sp),%fp0
+f23350040170ffff7fff	fsqrt.w (-32769,%a3),%fp0
+f23150047280	fsqrt.w (-128,%a1,%d7.w*2),%fp0
+f2395004ffff7fff	fsqrt.w (-32769).l,%fp0
+f23a50040000	fsqrt.w (0,%pc),%fp0
+f23b50040130ffff7fff	fsqrt.w (-32769,%pc,%d0.w*1),%fp0
+f23c50040000 R_68K_16@4:ext+2	fsqrt.w #ext+2,%fp0
+f2005384	fsqrt.w %d0,%fp7
+f2004004	fsqrt.l %d0,%fp0
+f23c4384ffffffff	fsqrt.l #4294967295,%fp7
+f2174004	fsqrt.l (%sp),%fp0
+f2184004	fsqrt.l (%a0)+,%fp0
+f2274004	fsqrt.l -(%sp),%fp0
+f22840048000	fsqrt.l (-32768,%a0),%fp0
+f230400481a08000	fsqrt.l (-32768,%za0,%a0.w*1),%fp0
+f239400400000000 R_68K_32@4:ext+0	fsqrt.l (ext).l,%fp0
+f23b4004017000008000	fsqrt.l (32768,%pc),%fp0
+f23b40040000	fsqrt.l (0,%pc,%d0.w*1),%fp0
+f23c4004ffffffff	fsqrt.l #4294967295,%fp0
+f2004384	fsqrt.l %d0,%fp7
+f2004404	fsqrt.s %d0,%fp0
+f23c4784ffffffff	fsqrt.s #0xffffffff,%fp7
+f2174404	fsqrt.s (%sp),%fp0
+f2184404	fsqrt.s (%a0)+,%fp0
+f2274404	fsqrt.s -(%sp),%fp0
+f2324404017000008000	fsqrt.s (32768,%a2),%fp0
+f23644049d3000008000	fsqrt.s (32768,%a6,%a1.l*4),%fp0
+f23844040000	fsqrt.s (0).w,%fp0
+f23b4404017000000000 R_68K_PC32@6:ext+10	fsqrt.s (ext+8,%pc),%fp0
+f23b44047280	fsqrt.s (-128,%pc,%d7.w*2),%fp0
+f23c4404ffffffff	fsqrt.s #0xffffffff,%fp0
+f2004784	fsqrt.s %d0,%fp7
+f23c57840000000000000001	fsqrt.d #0x1,%fp7
+f2175404	fsqrt.d (%sp),%fp0
+f2185404	fsqrt.d (%a0)+,%fp0
+f2275404	fsqrt.d -(%sp),%fp0
+f235540401707fffffff	fsqrt.d (2147483647,%a5),%fp0
+f23154047280	fsqrt.d (-128,%a1,%d7.w*2),%fp0
+f23854048000	fsqrt.d (-32768).w,%fp0
+f23a54048000	fsqrt.d (-32768,%pc),%fp0
+f23b5404ff20ff7f	fsqrt.d (-129,%pc,%sp.l*8),%fp0
+f23c54040000000000000001	fsqrt.d #0x1,%fp0
+f23c4b84ffff0000ffffffffffffffff	fsqrt.x #0xffff0000ffffffffffffffff,%fp7
+f2174804	fsqrt.x (%sp),%fp0
+f2184804	fsqrt.x (%a0)+,%fp0
+f2274804	fsqrt.x -(%sp),%fp0
+f2114804	fsqrt.x (0,%a1),%fp0
+f230480481a08000	fsqrt.x (-32768,%za0,%a0.w*1),%fp0
+f2394804ffff7fff	fsqrt.x (-32769).l,%fp0
+f23b4804017000000000 R_68K_PC32@6:ext+2	fsqrt.x (ext,%pc),%fp0
+f23b48040130ffff7fff	fsqrt.x (-32769,%pc,%d0.w*1),%fp0
+f23c4804ffff0000ffffffffffffffff	fsqrt.x #0xffff0000ffffffffffffffff,%fp0
+f2000004	fsqrt.x %fp0
+f2001f84	fsqrt.x %fp7
+f2000018	fabs.x %fp0,%fp0
+f2001f98	fabs.x %fp7,%fp7
+f2001c18	fabs.x %fp7,%fp0
+f2000398	fabs.x %fp0,%fp7
+f2005818	fabs.b %d0,%fp0
+f23c5b980000 R_68K_8@5:ext+2	fabs.b #ext+2,%fp7
+f2175818	fabs.b (%sp),%fp0
+f2185818	fabs.b (%a0)+,%fp0
+f2275818	fabs.b -(%sp),%fp0
+f2345818017080000000	fabs.b (-2147483648,%a4),%fp0
+f23658189d3000008000	fabs.b (32768,%a6,%a1.l*4),%fp0
+f239581800000000 R_68K_32@4:ext+0	fabs.b (ext).l,%fp0
+f23a58187fff	fabs.b (32767,%pc),%fp0
+f23b58180000	fabs.b (0,%pc,%d0.w*1),%fp0
+f23c58180000 R_68K_8@5:ext+2	fabs.b #ext+2,%fp0
+f2005b98	fabs.b %d0,%fp7
+f2005018	fabs.w %d0,%fp0
+f23c53980001	fabs.w #1,%fp7
+f2175018	fabs.w (%sp),%fp0
+f2185018	fabs.w (%a0)+,%fp0
+f2275018	fabs.w -(%sp),%fp0
+f22f50187fff	fabs.w (32767,%sp),%fp0
+f23150187280	fabs.w (-128,%a1,%d7.w*2),%fp0
+f23850180000	fabs.w (0).w,%fp0
+f23b50180170ffff7fff	fabs.w (-32769,%pc),%fp0
+f23b50187280	fabs.w (-128,%pc,%d7.w*2),%fp0
+f23c50180001	fabs.w #1,%fp0
+f2005398	fabs.w %d0,%fp7
+f2004018	fabs.l %d0,%fp0
+f23c4398ffffffff	fabs.l #4294967295,%fp7
+f2174018	fabs.l (%sp),%fp0
+f2184018	fabs.l (%a0)+,%fp0
+f2274018	fabs.l -(%sp),%fp0
+f23340180170ffff7fff	fabs.l (-32769,%a3),%fp0
+f230401881a08000	fabs.l (-32768,%za0,%a0.w*1),%fp0
+f23840188000	fabs.l (-32768).w,%fp0
+f23a40180000	fabs.l (0,%pc),%fp0
+f23b4018ff20ff7f	fabs.l (-129,%pc,%sp.l*8),%fp0
+f23c4018ffffffff	fabs.l #4294967295,%fp0
+f2004398	fabs.l %d0,%fp7
+f2004418	fabs.s %d0,%fp0
+f23c4798ffffffff	fabs.s #0xffffffff,%fp7
+f2174418	fabs.s (%sp),%fp0
+f2184418	fabs.s (%a0)+,%fp0
+f2274418	fabs.s -(%sp),%fp0
+f22844188000	fabs.s (-32768,%a0),%fp0
+f23644189d3000008000	fabs.s (32768,%a6,%a1.l*4),%fp0
+f2394418ffff7fff	fabs.s (-32769).l,%fp0
+f23b4418017000008000	fabs.s (32768,%pc),%fp0
+f23b44180130ffff7fff	fabs.s (-32769,%pc,%d0.w*1),%fp0
+f23c4418ffffffff	fabs.s #0xffffffff,%fp0
+f2004798	fabs.s %d0,%fp7
+f23c57980000000000000001	fabs.d #0x1,%fp7
+f2175418	fabs.d (%sp),%fp0
+f2185418	fabs.d (%a0)+,%fp0
+f2275418	fabs.d -(%sp),%fp0
+f2325418017000008000	fabs.d (32768,%a2),%fp0
+f23154187280	fabs.d (-128,%a1,%d7.w*2),%fp0
+f239541800000000 R_68K_32@4:ext+0	fabs.d (ext).l,%fp0
+f23b5418017000000000 R_68K_PC32@6:ext+10	fabs.d (ext+8,%pc),%fp0
+f23b54180000	fabs.d (0,%pc,%d0.w*1),%fp0
+f23c54180000000000000001	fabs.d #0x1,%fp0
+f23c4b98ffff0000ffffffffffffffff	fabs.x #0xffff0000ffffffffffffffff,%fp7
+f2174818	fabs.x (%sp),%fp0
+f2184818	fabs.x (%a0)+,%fp0
+f2274818	fabs.x -(%sp),%fp0
+f235481801707fffffff	fabs.x (2147483647,%a5),%fp0
+f230481881a08000	fabs.x (-32768,%za0,%a0.w*1),%fp0
+f23848180000	fabs.x (0).w,%fp0
+f23a48188000	fabs.x (-32768,%pc),%fp0
+f23b48187280	fabs.x (-128,%pc,%d7.w*2),%fp0
+f23c4818ffff0000ffffffffffffffff	fabs.x #0xffff0000ffffffffffffffff,%fp0
+f2000018	fabs.x %fp0
+f2001f98	fabs.x %fp7
+f200001a	fneg.x %fp0,%fp0
+f2001f9a	fneg.x %fp7,%fp7
+f2001c1a	fneg.x %fp7,%fp0
+f200039a	fneg.x %fp0,%fp7
+f200581a	fneg.b %d0,%fp0
+f23c5b9a0000 R_68K_8@5:ext+2	fneg.b #ext+2,%fp7
+f217581a	fneg.b (%sp),%fp0
+f218581a	fneg.b (%a0)+,%fp0
+f227581a	fneg.b -(%sp),%fp0
+f211581a	fneg.b (0,%a1),%fp0
+f236581a9d3000008000	fneg.b (32768,%a6,%a1.l*4),%fp0
+f238581a8000	fneg.b (-32768).w,%fp0
+f23b581a017000000000 R_68K_PC32@6:ext+2	fneg.b (ext,%pc),%fp0
+f23b581aff20ff7f	fneg.b (-129,%pc,%sp.l*8),%fp0
+f23c581a0000 R_68K_8@5:ext+2	fneg.b #ext+2,%fp0
+f2005b9a	fneg.b %d0,%fp7
+f200501a	fneg.w %d0,%fp0
+f23c539a0000 R_68K_16@4:ext+2	fneg.w #ext+2,%fp7
+f217501a	fneg.w (%sp),%fp0
+f218501a	fneg.w (%a0)+,%fp0
+f227501a	fneg.w -(%sp),%fp0
+f234501a017080000000	fneg.w (-2147483648,%a4),%fp0
+f231501a7280	fneg.w (-128,%a1,%d7.w*2),%fp0
+f239501affff7fff	fneg.w (-32769).l,%fp0
+f23a501a7fff	fneg.w (32767,%pc),%fp0
+f23b501a0130ffff7fff	fneg.w (-32769,%pc,%d0.w*1),%fp0
+f23c501a0000 R_68K_16@4:ext+2	fneg.w #ext+2,%fp0
+f200539a	fneg.w %d0,%fp7
+f200401a	fneg.l %d0,%fp0
+f23c439affffffff	fneg.l #4294967295,%fp7
+f217401a	fneg.l (%sp),%fp0
+f218401a	fneg.l (%a0)+,%fp0
+f227401a	fneg.l -(%sp),%fp0
+f22f401a7fff	fneg.l (32767,%sp),%fp0
+f230401a81a08000	fneg.l (-32768,%za0,%a0.w*1),%fp0
+f239401a00000000 R_68K_32@4:ext+0	fneg.l (ext).l,%fp0
+f23b401a0170ffff7fff	fneg.l (-32769,%pc),%fp0
+f23b401a0000	fneg.l (0,%pc,%d0.w*1),%fp0
+f23c401affffffff	fneg.l #4294967295,%fp0
+f200439a	fneg.l %d0,%fp7
+f200441a	fneg.s %d0,%fp0
+f23c479affffffff	fneg.s #0xffffffff,%fp7
+f217441a	fneg.s (%sp),%fp0
+f218441a	fneg.s (%a0)+,%fp0
+f227441a	fneg.s -(%sp),%fp0
+f233441a0170ffff7fff	fneg.s (-32769,%a3),%fp0
+f236441a9d3000008000	fneg.s (32768,%a6,%a1.l*4),%fp0
+f238441a0000	fneg.s (0).w,%fp0
+f23a441a0000	fneg.s (0,%pc),%fp0
+f23b441a7280	fneg.s (-128,%pc,%d7.w*2),%fp0
+f23c441affffffff	fneg.s #0xffffffff,%fp0
+f200479a	fneg.s %d0,%fp7
+f23c579a0000000000000001	fneg.d #0x1,%fp7
+f217541a	fneg.d (%sp),%fp0
+f218541a	fneg.d (%a0)+,%fp0
+f227541a	fneg.d -(%sp),%fp0
+f228541a8000	fneg.d (-32768,%a0),%fp0
+f231541a7280	fneg.d (-128,%a1,%d7.w*2),%fp0
+f238541a8000	fneg.d (-32768).w,%fp0
+f23b541a017000008000	fneg.d (32768,%pc),%fp0
+f23b541aff20ff7f	fneg.d (-129,%pc,%sp.l*8),%fp0
+f23c541a0000000000000001	fneg.d #0x1,%fp0
+f23c4b9affff0000ffffffffffffffff	fneg.x #0xffff0000ffffffffffffffff,%fp7
+f217481a	fneg.x (%sp),%fp0
+f218481a	fneg.x (%a0)+,%fp0
+f227481a	fneg.x -(%sp),%fp0
+f232481a017000008000	fneg.x (32768,%a2),%fp0
+f230481a81a08000	fneg.x (-32768,%za0,%a0.w*1),%fp0
+f239481affff7fff	fneg.x (-32769).l,%fp0
+f23b481a017000000000 R_68K_PC32@6:ext+10	fneg.x (ext+8,%pc),%fp0
+f23b481a0130ffff7fff	fneg.x (-32769,%pc,%d0.w*1),%fp0
+f23c481affff0000ffffffffffffffff	fneg.x #0xffff0000ffffffffffffffff,%fp0
+f200001a	fneg.x %fp0
+f2001f9a	fneg.x %fp7
