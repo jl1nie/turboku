@@ -65,6 +65,26 @@ fn kind(t: &str) -> String {
     }
     out.chars().map(|c| if c.is_ascii_digit() { '0' } else { c }).collect::<String>().replace("00", "0").replace("00", "0").chars().take(110).collect()
 }
+// DEBUG
+#[test]
+fn says() {
+    let Ok(to) = std::env::var("KU_SAY") else { return };
+    let (all, next) = (cases(), AtomicUsize::new(0));
+    let out = Mutex::new(vec![String::new(); all.len()]);
+    std::thread::scope(|s| {
+        for k in 0..4 {
+            let (all, next, out, to) = (&all, &next, &out, &to);
+            std::thread::Builder::new().stack_size(256 << 20).spawn_scoped(s, move || loop {
+                let n = next.fetch_add(1, Ordering::Relaxed);
+                let Some(c) = all.get(n) else { break };
+                let t = trees(c, &PathBuf::from(format!("{to}.d{k}")));
+                let l = t.lines().nth(1).unwrap().to_string();
+                out.lock().unwrap()[n] = format!("{}\t{l}", c.name);
+            }).unwrap();
+        }
+    });
+    std::fs::write(to, out.into_inner().unwrap().join("\n")).unwrap()
+}
 #[test]
 fn what_the_core_says() {
     let Ok(lean) = std::env::var("KU_LEAN") else { return eprintln!("without KU_LEAN nobody asks the core") };

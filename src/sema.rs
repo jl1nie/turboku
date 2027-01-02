@@ -371,6 +371,8 @@ pub(crate) struct Cx {
     /// Mistakes with views, of the function at hand.
     pub found: std::cell::RefCell<Vec<crate::Error>>,
     pub(crate) safe: std::cell::RefCell<crate::safe::calls::Flows>,
+    /// The program as the rules see it.
+    pub(crate) core: std::cell::RefCell<crate::safe::unfold::Core>,
     /// Nesting of layouts, to stop at types that contain themselves.
     depth: std::cell::Cell<u32>,
 }
