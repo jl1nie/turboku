@@ -553,7 +553,14 @@ const NODE: u8 = 8              // a node, or a part of one
 const PART: u8 = 32             // not all of the variable: what a variant has
 const ASKS: u8 = 16             // how many are in a list, which variant there is, or half of a slice
 fn anywhere(t: u8, how: u8) { it = Pi(t, with(root(STAT | FULL, None), None), None, None, None, how | FREE) }
-fn variable(v: Shared<fr.Var>) { it = Pi(of_var(v), with(root(LOCAL | FULL, Some(v)), None), None, Some(v), None, MAY) }
+// Most variables have nothing to do with references, so what is known of its place is made only when somebody asks.
+const ITSELF_: u8 = 64          // in how: the roots are the variable, and are not made yet
+fn variable(v: Shared<fr.Var>) { it = Pi(of_var(v), None, None, Some(v), None, MAY | ITSELF_) }
+fn rooted() {
+    if it.how & ITSELF_ == 0 { return }
+    it.how ^= ITSELF_
+    it.roots = of_place(it.ty, with(root(LOCAL | FULL, it.x), None))
+}
 fn goes(t: u8, s: u8) {
     it.ty = t
     if it.x != None { it.way = step(it.way, s) }
@@ -625,7 +632,7 @@ fn part(from: u16, want: u8) {
         }
         it.how &= ~NODE
     }
-    it.roots = of_place(it.ty, it.roots)
+    if it.how & ITSELF_ == 0 { it.roots = of_place(it.ty, it.roots) }
 }
 // Which value of an enum has this type at this place. Nobody says which variant it is. So they all have to agree.
 var fit: u8                     // its type
@@ -703,6 +710,7 @@ fn follow(p: u8) {
         anywhere(to, MAY)
         return
     }
+    rooted()
     it.how &= MAY | FREE
     if how == sy.READ {
         it.how = FREE
@@ -767,7 +775,7 @@ fn at_hand(v: Shared<fr.Var>) {
         // It was given by its address.
         it.roots = now(v)
         it.way = step(None, TO)
-        if !changes(v) { it.how = FREE }
+        it.how = if changes(v) { MAY } else { FREE }
     }
 }
 fn place(e: Shared<fr.Node>) {
@@ -854,6 +862,7 @@ fn lends_out(change: bool, w: u8) -> Option<Shared<Set>> {
 fn lends(change: bool, w: u8) -> Option<Shared<Set>> {
     if change && it.how & MAY == 0 { wrong(TO_READ) }
     if w != 0 && it.how & SHUT != 0 && !is_here() { wrong(INSIDE) }
+    rooted()
     var s = both(only(it.roots, false), it.loans)
     if it.x != None && it.how & FREE == 0 { s = add(s, item(if change { LOAN | CHANGE } else { LOAN }, it.x, it.way)) }
     touch(it.x, it.way, change, true)
@@ -862,6 +871,7 @@ fn lends(change: bool, w: u8) -> Option<Shared<Set>> {
 // What is in a place.
 fn found() -> Option<Shared<Set>> {
     if has(it.ty) & VIEW == 0 { return None }
+    rooted()
     return of_value(it.ty, behind(it.roots))
 }
 
@@ -1588,7 +1598,10 @@ fn fills(whole: bool, g: Option<Shared<Set>>, deep: bool) {
     }
     if whole {
         if let Some(v) = it.x && is_there(v) { state[slot(v)] = s }
-    } else if s != None { for r in it.roots.follow(|r| r.rest) { keeps(s, r.item) } }
+    } else if s != None {
+        rooted()
+        for r in it.roots.follow(|r| r.rest) { keeps(s, r.item) }
+    }
 }
 // `replace`: a variable without a name gets what was there, and the place the value of n.
 fn swap(s: Shared<fr.St>, n: Shared<fr.St>) {
@@ -1893,10 +1906,12 @@ pub fn function(s: Shared<sy.Sym>, body: Option<Shared<fr.St>>) {
     uses = None
     starts = None
     let last = spot.line
-    nothing = Some(new Set(None, item(NOTHING, None, None), None))
     itself_ = Some(s)
     mine = None
     walk(body)
+    // What was noted there is only of interest for closures, which may come to it once more.
+    if fr.whole.closures == None { mem.clear_kept() }
+    nothing = Some(new Set(None, item(NOTHING, None, None), None))
     begin(fr.whole.first)
     // What main gets is there as long as the program.
     params(fr.fun.all, fr.fun.result, if sy.is_in(s, 1) && sy.name(s) == token.MAIN { STAT } else { PARAM })
