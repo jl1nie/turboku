@@ -5,13 +5,13 @@ mistakes, in .work/bad, and `KU_BAD=N` says which one is there. Nothing in src/ 
 MUTANTS=keep: up to three examples that noticed each go to kept.txt."""
 import compare, os, re, subprocess, sys, shutil
 H = os.path.dirname(os.path.abspath(__file__)); W = H + '/.work'; R = os.path.normpath(H + '/../..')
-JU, UN = 'src/safe/judge.rs', 'src/safe/unfold.rs'
+JU, UN, US = 'src/safe/judge.rs', 'src/safe/unfold.rs', 'src/safe/uses.rs'
 # What it is, the file, and (old, new).. : `@` in the new text says whether the mistake is there.
 M = [
  ('unfold: what an `&` leads to is where the `&` is', UN, [('fn read_by(&mut self, p: Place) -> Place {\n', 'fn read_by(&mut self, p: Place) -> Place {\n        if @ { return p }\n')]),
  ('unfold: nothing ever happens before the value is there', UN, [('fn still(s: &TS) -> bool {\n', 'fn still(s: &TS) -> bool {\n    if @ { return true }\n')]),
- ('unfold: who changes an element of a slice changes the slice', UN, [('if let T::Slice(..) = self.f.res(&e.ty) { self.lead(e, u) } else', 'if let (T::Slice(..), true) = (self.f.res(&e.ty), !@) { self.lead(e, u) } else')]),
- ('unfold: who changes an element of a slice only looks', UN, [('if let T::Slice(..) = self.f.res(&e.ty) { self.lead(e, u) } else', 'if let (T::Slice(..), true) = (self.f.res(&e.ty), @) { self.use_place(e, u) } else if let T::Slice(..) = self.f.res(&e.ty) { self.lead(e, u) } else')]),
+ ('unfold: who changes an element of a slice changes the slice', US, [('if let T::Slice(..) = self.f.res(&e.ty) { self.lead(e, u) } else', 'if let (T::Slice(..), true) = (self.f.res(&e.ty), !@) { self.lead(e, u) } else')]),
+ ('unfold: who changes an element of a slice only looks', US, [('if let T::Slice(..) = self.f.res(&e.ty) { self.lead(e, u) } else', 'if let (T::Slice(..), true) = (self.f.res(&e.ty), @) { self.use_place(e, u) } else if let T::Slice(..) = self.f.res(&e.ty) { self.lead(e, u) } else')]),
  ('unfold: what nobody uses is not read', UN, [('if self.idle.contains(v) && !t.owns() && (apart || self.f.vars[*v].lent == Lend::No) {\n                if !apart {', 'if self.idle.contains(v) && !t.owns() && (apart || self.f.vars[*v].lent == Lend::No) {\n                if !apart && !@ {')]),
  ('unfold: what nobody uses is taken out', UN, [('if self.idle.contains(v) && !t.owns() && (', 'if self.idle.contains(v) && !t.owns() && !@ && (')]),
  ('unfold: an owner that nobody uses stays', UN, [('if self.idle.contains(v) && !t.owns() && (', 'if self.idle.contains(v) && (!t.owns() || @) && (')]),
@@ -77,7 +77,8 @@ M = [
  ('unfold: a part to write is one to read', UN, [('let m = if let Some(Ty::Slice(m, _)) = want { *m } else { m };\n                let b', 'let m = (if let Some(Ty::Slice(m, _)) = want { *m } else { m }) && !@;\n                let b')]),
  ('unfold: a `&mut` is given away where it is lent on', UN, [('if lend || less { self.reborrow', 'if lend && !@ || less { self.reborrow')]),
  ('unfold: a `&mut` is lent on where it is given away', UN, [('if lend || less { self.reborrow', 'if lend || less || @ { self.reborrow')]),
- ('unfold: what is put there is worked out after the place', UN, [('let x = self.val(e, Some(&t), false);\n        let p = self.place(l, true);', 'let (x, p) = if @ { let p = self.place(l, true); (self.val(e, Some(&t), false), p) } else { let x = self.val(e, Some(&t), false); let p = self.place(l, true); (x, p) };')]),
+ ('unfold: what is put there is worked out after the place', UN, [('        let x = self.val(e, Some(t), false);\n        (x, self.place(l, true))', '        if @ {\n            let p = self.place(l, true);\n            return (self.val(e, Some(t), false), p);\n        }\n        let x = self.val(e, Some(t), false);\n        (x, self.place(l, true))')]),
+ ('unfold: what has an owner is worked out before the place', UN, [("self.f.vars[v].name.starts_with('.') || t.owns()) {", "self.f.vars[v].name.starts_with('.') || t.owns()) && !@ {")]),
  ('unfold: `replace` only puts', UN, [('self.tmp(self.pty(&q), Exp::Swap(q, x))', 'if @ { self.push(Stmt::Set(q.clone(), Exp::Get(Place::Var(x)))); let t = self.pty(&q); return self.unknown(t) }\n                self.tmp(self.pty(&q), Exp::Swap(q, x))')]),
  ('unfold: all variables from outside are only looked at', UN, [('let changed = uses.changed.contains(&v);', 'let changed = uses.changed.contains(&v) && !@;')]),
  ('unfold: all variables from outside are changed', UN, [('let changed = uses.changed.contains(&v);', 'let changed = uses.changed.contains(&v) || @;')]),
@@ -90,6 +91,7 @@ M = [
 KNOWN = {'rule 2: arguments may look at each other': 'each argument is in a variable of its own before, and that is gone already',
     'rule 7: what moves is still there when it was taken out of a field': 'the check before this one refuses it (B8 in found/3.txt)',
     'rule 7: what moves can be taken out of anything': 'the check before this one refuses it (src/safe/own.rs)',
+    'unfold: what has an owner is worked out before the place': 'who uses it in the place, too, is found before (src/safe/own.rs), and nothing else is different',
     'unfold: what nobody uses is not read': 'who takes something apart looks at all of it, or gives all of it away, in any case',
     'unfold: an owner that nobody uses stays': 'who cleans it up uses it',
     'unfold: a `&mut` is lent on where it is given away': 'who uses what was given away is found before (src/safe/own.rs), and nothing else is different'}
@@ -103,7 +105,7 @@ def build():
     for f in 'Cargo.toml', 'Cargo.lock', 'build.rs':
         if os.path.exists(f'{R}/{f}'): shutil.copy2(f'{R}/{f}', f'{B}/{f}')
     shutil.rmtree(B + '/verify/fuzz/rust', True); shutil.copytree(H + '/rust', B + '/verify/fuzz/rust')
-    for f in JU, UN:
+    for f in JU, UN, US:
         was = open(f'{R}/{f}').read(); at = []
         for i, (name, g, es) in enumerate(M):
             es = [e for e in es if f == g]

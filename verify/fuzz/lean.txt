@@ -25,6 +25,8 @@ Ku-p/idm x/val x/again/clo	5123ae023e	3 gone:r1	done 12 12
 LLf-p/partm x/len x[1]/again/early	bfef5d0678	5 gone:r1	done 2 1 2 3
 LLs-p/eachmut x[1]/len x[0]/pass/end	5252e423d0	2 gone-behind:r1	done 1 100 2 2 101 2
 LLs-p/partm x[0]/len x[1]/pass/cont	a947ad5778	2 gone-behind:r1	done 1 2 98
+LMu-l/as x[0]/push x/none/while	48adf15201	1 empty:moved	done
+LPu-g/eachmut x/read x[1]/look/keepl	1244ca3dc6	1 r3:inside	done 13 13 13
 LSu-g/eachmut x/change x[0].f/write/else	fcc1ea3a1e	takes	done
 LWf-p/id x[0]/mix x[0]/look/actcont	d9f14fd988	8 gone:r1	done 2 3 2 3 9 2 3 2 3 9
 LWf-p/idm x[0]/two x[1]/look/cont	a6f0f1855a	7 gone-behind:r1	done 2 3
@@ -51,6 +53,7 @@ MWf-l/none/give b4[0]/none/actcont	ef11fc1a7c	takes	done 3 3
 Mb-p/addrm x.*/renew x/pass/else	dda2a24c19	takes	done
 Mb-p/addrm x.*/val x/look/line	0175df54c0	1 gone-behind:r1	done 1 1
 Mb-p/idm x.*/set x/none/else	04df674d6f	takes	done
+Ms-l/hold x.*/step x.*/apart/loop	ca1579df0e	1 empty:moved	done 17
 Ms-p/addrm x.*/swap x/look/give	c6de6be699	1 gone:r1	done 2 98 2 98
 Ms-p/some x/swap x/pass/actbrk	94fc921b2a	2 gone:r1	done 2 98 3 108
 Mu-l/pick x.*/swap x/look/line	b94322abd4	2 gone-behind:r1	done 12 12
