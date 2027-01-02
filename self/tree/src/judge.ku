@@ -1077,16 +1077,21 @@ fn uses_of(c: Shared<fr.Clo>) -> Option<Shared<Use>> {
     let was = uses
     uses = None
     walk(c.body)
-    for u in uses.follow(|u| u.next) {
+    var all: Option<Shared<Use>> = None
+    for u in uses.follow(|u| u.next) { if !is_of(c, u.v) { all = Some(new Use(all, u.v, u.how)) } }
+    for u in all.follow(|u| u.next) {
         let t = of_var(u.v)
         let k = sy.k(t)
         let again = k == sy.FUN || k == sy.CLO || (lent(t) != 0 || k == sy.SLICE) && !(has(t) & SOLO != 0 && u.how & (GIVEN | LENT) != 0)
         if !again || u.how & SETS != 0 { u.how |= STANDS }
     }
-    let r = uses
     uses = was
-    inners = Some(new Inner(inners, c, r))
-    return r
+    inners = Some(new Inner(inners, c, all))
+    return all
+}
+fn is_of(c: Shared<fr.Clo>, v: Shared<fr.Var>) -> bool {
+    for w in c.all.follow(|w| w.more) { if w == v { return true } }
+    return false
 }
 fn walk(l: Option<Shared<fr.St>>) {
     mem.deep()
@@ -1183,7 +1188,7 @@ fn use_value(e: Shared<fr.Node>, lend: bool) {
         }
         fr.PAIR => {
             if sy.k(e.ty) == sy.CLO {
-                if let Some(c) = made_of(e) { walk(c.body) }
+                if let Some(c) = made_of(e) { for u in uses_of(c).follow(|u| u.next) { use_(u.v, u.how & ~STANDS) } }
                 return
             }
             use_place(e.a)
@@ -1348,6 +1353,7 @@ fn apart(v: Shared<fr.Var>) {
 fn gets_one(s: Shared<fr.St>) {
     let a = s.a
     if a.op == fr.LOCAL {
+        if steps(s) { return }
         let v = fr.as_var(a.a)
         if is_alias(v) {
             where(s.b)
@@ -1601,12 +1607,19 @@ fn turns(r: Shared<fr.Loop>) {
 // A pointer of the compiler goes over elements: these are lent for all turns.
 fn goes_over(l: Option<Shared<fr.St>>) {
     for s in l.follow(|s| s.next) {
-        if s.op == fr.SET && s.a.op == fr.LOCAL && is_alias(fr.as_var(s.a.a)) && let Some(a) = alias(fr.as_var(s.a.a)) {
+        if s.op != fr.SET || s.a.op != fr.LOCAL { continue }
+        let v = fr.as_var(s.a.a)
+        if is_alias(v) && let Some(a) = alias(v) {
             it = a.to
-            push(None, lends(false, VIEW))
+            waits(0xffff, lends(false, VIEW))
+        } else if steps(s) && let Some(i) = slot(v) {
+            // What has a name is another variable in each turn.
+            waits(0xff00 | u16(i), state[i])
         }
     }
 }
+// A reference goes on to the next element.
+fn steps(s: Shared<fr.St>) -> bool { return s.op == fr.SET && lent(s.a.ty) != 0 && (s.b.op == fr.ADD || s.b.op == fr.SUB || s.b.op == fr.ELEM) && s.b.a == s.a }
 // Gives whether there is a next one.
 fn turn(r: Shared<fr.Loop>, line: u16, from: u8, to: u8) -> bool {
     let Some(out) = leave else { return false }
@@ -1614,7 +1627,10 @@ fn turn(r: Shared<fr.Loop>, line: u16, from: u8, to: u8) -> bool {
     spot.line = line
     out.live = false
     next.live = false
-    for i in from..to { used(state[i]) }
+    for i in from..to {
+        used(state[i])
+        if began[i] != 0xffff { state[u8(began[i])] = state[i] }
+    }
     if r.op == fr.LOOP && let Some(c) = r.a { condition(c, out) }
     if !gone { list(r.body) }
     joins(next)
@@ -1641,6 +1657,7 @@ fn grows(head: Shared<Snap>) -> bool {
 // ---- functions ----
 fn begin(line: u16) {
     spot.line = line
+    ids = 0
     count = 0
     gone = false
     quiet = false
