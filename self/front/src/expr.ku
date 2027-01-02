@@ -296,7 +296,7 @@ pub fn call_value(e: Shared<fr.Node>) -> Shared<fr.Node> {
 // `&` or `&mut` comes, as that says, and what is lent.
 fn marked(how: u8) -> Shared<fr.Node> {
     if decl.by() != how { spot.bad(why.IS_LENT_HERE + how) }
-    return unary()
+    return stored()
 }
 fn lent(t: u8) -> Shared<fr.Node> {
     let how = sy.lent(t)
@@ -738,6 +738,14 @@ fn brackets(x: Shared<fr.Node>) -> Shared<fr.Node> {
 }
 // The stage that looks after such values has to see where it goes.
 fn goes_away(e: Shared<fr.Node>) { if e.ty != fr.LIT && sy.has(e.ty, sy.SOLO) { sy.owns = true } }
+// What is lent is the place as it is, whoever reaches it only for reading.
+var last_: Option<Shared<fr.Node>>
+var whole_ty: u8                // what the type of that was before
+fn stored() -> Shared<fr.Node> {
+    let e = unary()
+    if last_ == Some(e) { e.ty = whole_ty }
+    return e
+}
 pub fn unary() -> Shared<fr.Node> {
     mem.deep()
     let t = lex.tok
@@ -745,13 +753,16 @@ pub fn unary() -> Shared<fr.Node> {
         lex.next()
         if t == '&' {
             let how = sy.READ + u8(lex.eat(token.MUT))
-            return address(unary(), how)
+            return address(stored(), how)
         }
         return before(t, unary())
     }
     var e = primary()
     loop {
+        last_ = None
         if fr.is_place(e) && make.kind(e) >= sy.PTR {
+            whole_ty = e.ty
+            last_ = Some(e)
             e.ty = make.found_in(e, e.ty)
             if lex.tok != '.' && lex.tok != '[' && lex.tok != token.AT { goes_away(e) }
         }

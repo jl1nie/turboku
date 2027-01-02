@@ -16,9 +16,9 @@ fn gcd(a: u16, b: u16) -> u16 {
     return gcd(b, a % b)
 }
 
-fn find(p: *u8, n: usize, key: u8) -> Option<usize> {
-    for i in 0..n {
-        if p[i] == key { return Some(i) }
+fn find(s: []u8, key: u8) -> Option<usize> {
+    for i in 0..s.len {
+        if s[i] == key { return Some(i) }
     }
     return None
 }
@@ -29,8 +29,8 @@ enum Shape {
     Rect(u8, u8)
 }
 
-fn area(s: *Shape) -> u16 {
-    match s {
+fn area(s: &Shape) -> u16 {
+    match s.* {
         Dot => return 0
         Circle(r) => return u16(r) * u16(r) * 3
         Rect(w, h) => return u16(w) * u16(h)
@@ -50,12 +50,10 @@ Where something is written as in Rust, it is meant to do the same. These are the
 | An integer that nothing decides | `i16`, or wider if the values need it (chapter 4) | `i32` |
 | `'a'`, and `{c}` with it | A `u8`, and its number; `{c:c}` writes the character (chapter 24) | A `char`, and the character |
 | `print("{f()} {g()}")` | `f`, write, `g`, write (chapter 24) | Both first, then write |
-| `Shared<T>` | Copied like a number. It counts nothing and frees nothing, and what it leads to can be changed (chapter 28) | `Rc<T>` counts and frees, is copied with `clone`, and is only for reading |
+| `Shared<T>` | Copied like a number. It counts nothing and frees nothing, and what it leads to can be changed. Once its memory was given back, it can show another node of the same kind (chapter 28) | `Rc<T>` counts and frees, is copied with `clone`, and is only for reading |
 | `a == b` with two of them | Whether both lead to the same node | What they hold |
 | `replace(&mut a[i], f())` | `f` first, then the place (chapter 7) | The place first |
 | A value given away on one side of an `if` | On the other side it is cleaned up behind the `if` (chapter 13, rule 6) | At the end of its scope |
-| `while pair().1 > 0 { ... }`, and `if` likewise | What is left of `pair()` is cleaned up behind the `{ }` (chapter 13, rule 10) | Before the `{ }` |
-| `let (a, _) = t` with owners in it | What is behind `_` is cleaned up there (chapter 13, rule 5) | It stays in `t` until the end of its scope |
 
 These have another way of writing. Whoever writes them as in Rust gets a message:
 
@@ -64,10 +62,16 @@ These have another way of writing. Whoever writes them as in Rust gets a message
 | `var x = 1`, also `let mut x = 1` | `let mut x = 1` |
 | `P(1, 2)`, `Shape.Circle(3)` | `P { x: 1, y: 2 }`, `Shape::Circle(3)` |
 | `[]u8`, `[]mut u8`, `[4]u8` | `&[u8]`, `&mut [u8]`, `[u8; 4]` |
-| `*T`, `p.*` | `*mut T`, `*p` |
+| `p.*` for `&T`, `&mut T` and `*T`; `*T` | `*p`; `*mut T` |
+| `match p.* { Some(ref n) => ... }` where `p` is a reference (chapter 9) | `match p { Some(n) => ... }` |
+| `for x in s` gives the elements of a slice; `for x in &s` references to them | `s.iter().copied()`; `for x in s` |
+| `p.* == q.*`, `p.* + 1` | `p == q`, `p + 1` for two references as well |
 | `own struct File { ... } drop close` | `impl Drop for File` |
-| `&T` only for parameters; `from` in place of lifetimes (chapter 26) | `&'a T` everywhere |
-| `unsafe` for a whole file (chapter 26) | `unsafe { }` |
+| `from` in place of lifetimes (chapter 26) | `&'a T` |
+| `} new trees` behind a type: its nodes lie in the arena `trees` (chapter 28) | `arena.alloc(...)` of a crate |
+| `for i in 0..g.len { ... g[i] ... }` for a list in a global variable that holds more than integers (chapter 18) | `for x in &g` |
+| A part with an owner is named, not `_` (chapter 13, rule 5) | `let (a, _) = t` |
+| `let n = pair().1` on the line before (chapter 13, rule 10) | `if pair().1 > 0 { ... }` |
 | No statements in the middle of an expression (chapter 7) | A block can stand anywhere |
 | `main` is only started by the system; the program cannot call it (chapter 20) | `main()` can be called like any other |
 | Generic types, but no generic functions and no traits (chapter 6) | Both |
@@ -81,8 +85,9 @@ These have another way of writing. Whoever writes them as in Rust gets a message
 | `u32` `i32` | 32 bits, likewise (chapter 15) |
 | `usize` | As wide as an address of the target: 16 bits on the 6809. Without a sign |
 | `bool` | `true` / `false`. Not an integer type |
-| `*T` | A pointer. It always points at something; there is no `null` |
-| `Option<*T>` | A pointer that may be missing (chapter 6) |
+| `&T` `&mut T` | A reference: leads to a value to read it, or to change it as well (chapter 9) |
+| `*T` | An address of which nobody checks where it leads. What is there is reached only in an `unsafe { }` (chapter 26). There is no `null` |
+| `Option<&T>` `Option<*T>` | One that may be missing (chapter 6) |
 | `[N]T` | An array. The length is a constant |
 | `[]T` `[]mut T` | A slice: an address and a length (chapters 18 and 26) |
 | `[..N]T` | A list that holds up to N (chapter 18) |
@@ -98,8 +103,8 @@ Integers have these widths on every machine, `usize` excepted. The width of a po
 - `usize` is a type of its own, also where another integer has the same width: with a `u16`, write `usize(i)` or `u16(n)`. It is the only integer whose results may differ from machine to machine, so take it for lengths, places and addresses, and another type for everything else. A type or function of your own with this name comes first.
 - A type has a largest size, which is decided per target (for the 6809, chapter 3 of `ABI-6809.md`). An array, list, tuple, struct or enum that would be larger is an error.
 - A global array begins at an address where any type can lie, a `[N]u8` too. So it can be the memory for something else, as for an arena.
-- A variable of type `*T`, or a struct or array that contains one, cannot be declared without a value. Global variables and arrays of `Option<*T>` start as `None`. `0 as *T` is an error.
-- `as` converts between pointers and `usize`, and no other integer. It does not turn `Option<*T>` into `*T`: look inside with `if let` or `match`.
+- A variable of type `&T` or `*T`, or a struct or array that contains one, cannot be declared without a value. Global variables and arrays of `Option<&T>` and `Option<*T>` start as `None`. `0 as *T` is an error.
+- `as` converts between `*T` and `usize`, and no other integer. A reference becomes a pointer with `&x as *T` or `&mut x as *T`, never by itself. `as` does not turn `Option<*T>` into `*T`: look inside with `if let` or `match`. Making a pointer needs no `unsafe { }`; using it does. A function made from a number, `0xF800 as fn()`, needs one already for the `as`, since anybody may call what comes out.
 - An address made from a number, such as `0xFFD0 as *u8`, is taken to be a device: its reads and writes are not left out, merged or reordered. The same holds through a `let` variable that holds it, inside a function or outside. For a pointer in a parameter, a `var` or a struct, the compiler cannot know where it points, so the promise is these two:
   - A read that is written is done, even if the value is not used. When you only write, nothing is read in addition.
   - Two reads of the same place with no write between them may become one. So may a read of a value just written. A read on every turn, as in `while p.* & 1 == 0 {}`, is not merged.
@@ -126,9 +131,9 @@ let half = n / 2       // the same type as n
 - `let x = expr` (cannot change), `let mut x = expr` (can change), `let mut x: type` (no first value; give it one before use, see the end of this chapter)
 - `var x` is short for `let mut x` and means the same. The examples and the library use `var`. It also works for global variables, and for taking apart, as in `var File(id, _) = f`
 - A parameter, and a name in a pattern (chapter 6), cannot be changed either, unless `mut` stands in front of it: `fn f(mut n: u8)`, `|mut n| ...`, `Some(mut n) => ...`. What changes is the copy that belongs to the function, not what it was taken from. The variable of a `for` and a name in a chain (chapter 18) cannot be changed
-- `x = expr`, `+= -= *= /= %= &= |= ^= <<= >>=`. `p += 1` moves on by one element
+- `x = expr`, `+= -= *= /= %= &= |= ^= <<= >>=`. For a `*T`, `p += 1` moves on by one element; a reference is not calculated with
 - `if cond { } else if cond { } else { }`, `while cond { }`, `loop { }`, `break`, `continue`, `return expr`. `if`, `match`, `loop` and a block `{ }` can also be values (chapter 7)
-- `for i in a..b { }` stops before b. So b may be one more than the type holds: `0..256` goes over every `u8` and `-128..128` over every `i8`, also with `.rev()`. `for v in array { }` gives the values of the elements, `for p in &array { }` pointers to read them, `for p in &mut array { }` pointers to change them. Slices, lists, and structs that name a `next` can be looped over too (chapter 18)
+- `for i in a..b { }` stops before b. So b may be one more than the type holds: `0..256` goes over every `u8` and `-128..128` over every `i8`, also with `.rev()`. `for v in array { }` gives the values of the elements, `for p in &array { }` references to read them, `for p in &mut array { }` references to change them. Slices, lists, and structs that name a `next` can be looped over too (chapter 18)
 - `match expr { pattern => statement, ... }`
 - `if let`, `while let`, `let ... else` (chapter 6), and `?`, which returns a failure (chapter 23)
 - `\` in characters and strings: `\n` `\r` `\t` `\0` `\\` `\'` `\"`, and `\x1b` with two hexadecimal digits
@@ -141,7 +146,7 @@ let half = n / 2       // the same type as n
 A variable declared without a value **must have been given one before it is used, on every path**. Reading something that only one side of a branch has set is the error `'x' may have no value yet`. `Option<*T>` is no different: to start with `None`, write `= None`. There are three exceptions.
 
 - Global variables start filled with zeros (`None` for an `Option`).
-- Arrays, and structs that contain arrays, are filled element by element, so they are not checked. In them, slices, enums and `bool`s start as in a global variable: an empty slice, the first variant (`None` for an `Option`), `false`. Numbers are not set; what they are is undefined. Where the first variant holds a pointer, a `Shared` or a function, there is no such start, and leaving out the first value is an error, for a global variable too. Arrays of owned values are checked.
+- Arrays, and structs that contain arrays, are filled element by element, so they are not checked. In them, slices, enums and `bool`s start as in a global variable: an empty slice, the first variant (`None` for an `Option`), `false`. Numbers are not set; what they are is undefined. Where the first variant holds a reference, a pointer, a `Shared` or a function, there is no such start, and leaving out the first value is an error, for a global variable too. Arrays of owned values are checked.
 - Lists start empty.
 
 The address of a local variable (`&x`, `&x.n`, a slice of a local array) **cannot be used once the function has ended**. Returning it, or storing it in a global variable, is an error. The compiler follows the address through other variables, structs and functions (chapter 26).
@@ -172,28 +177,28 @@ let Some(p) = find(3) else { return None }     // no match: leave here
 - A `let` in a condition can be joined to ordinary conditions with `&&`, as many as you like. The name can be used in the conditions after it and inside the `{ }`.
 - The `else` of a `let ... else` ends in `return`, `break`, `continue`, or a call that does not return.
 - That holds for owned values (chapter 13) too: when a condition behind the `let` is false, the value is cleaned up there, before the `else` or behind the loop (rule 9).
-- `== None` works. An `Option` of a pointer is the same size as the pointer itself (its representation is in chapter 6 of `ABI-6809.md`).
+- `== None` works. An `Option` of a reference or a pointer is the same size as that itself (its representation is in chapter 6 of `ABI-6809.md`).
 
 ### Using a value where it is: `ref n` and `ref mut n`
 
-A name in a pattern gets a copy, or the value itself where that is not copied (an owned value, chapter 13; a `[]mut`, chapter 26). With `ref` in front it stands for the value inside the enum itself.
+A name in a pattern gets a copy, or the value itself where that is not copied (an owned value, chapter 13; a `[]mut`, chapter 26). With `ref` in front it gets a reference (chapter 9) to the value inside the enum.
 
 ```
 var is = next()                      // a variable of this function
 match is {
-    Num(ref mut n) => n += 1         // changes the enum
-    Text(ref line, _) => show(&line) // reads it without a copy
+    Num(ref mut n) => n.* += 1       // changes the enum
+    Text(ref line, _) => show(line)  // reads it without a copy
     _ => {}
 }
-if let Some(ref f) = disk { con.write(name(&f)) }   // the file stays in `disk`
+if let Some(ref f) = disk { con.write(name(f)) }    // `disk` is one as well; the file stays in it
 ```
 
-- `ref n` is for reading, `ref mut n` for changing, as with the parameters `&T` and `&mut T` (chapter 13). It works in `match`, `if let`, `while let` and `let ... else`. `Num(mut n)` without `ref` changes only the copy (chapter 5).
-- `&n` in a pattern is an error. In Rust it means the opposite: a copy of what a pointer leads to.
+- `ref n` gives a `&T`, `ref mut n` a `&mut T`, as `&` and `&mut` would. It works in `match`, `if let`, `while let` and `let ... else`. `Num(mut n)` without `ref` changes only the copy (chapter 5).
+- `&n` in a pattern is an error. In Rust it means the opposite: a copy of what a reference leads to.
 - `ref` has this meaning only in a pattern, in front of a name. Elsewhere it is an ordinary name.
-- Such a name cannot be kept, returned or given away. It can be lent on with `f(&n)` or `f(&mut n)`.
+- What a reference leads to is matched as `match p.*`: a `match`, an `if let` or a `let ... else` of the reference itself is an error.
 - **Until its last use, the enum around it may not change** (chapter 26), so it never turns into another variant under the name. Two names of one pattern are two places, and both may be written.
-- **`ref` is for an enum in your own variable and for what is in a node (chapter 28). Elsewhere take a copy and put the changed value back**, because somebody could make another variant of it there unseen:
+- **`ref` is for an enum in your own variable and for what is in a node (chapter 28). Elsewhere take a copy and put the changed value back**, because somebody could make another variant of it there unseen (chapter 26, rule 3):
 
 ```
 if let Num(n) = pool[e].is { pool[e].is = Num(n + 1) }
@@ -206,8 +211,8 @@ for p in &mut pool { if let Num(n) = p.is { p.is = Num(n + 1) } }
 
 Notes:
 
-- "Your own variable" includes its fields and elements; in a closure it is one of the closure. A global variable, a parameter, a slice, what a pointer leads to (the `p` of `for p in &x` too) and an enum in a field of a node are "elsewhere".
-- An enum that has nothing but integers in all its variants can be named into wherever it is, as no memory breaks whatever it becomes. A file in a global variable (`disk` above) is one. Structs and arrays of integers count too; a `bool`, a slice, a pointer or another enum is not an integer.
+- "Your own variable" includes its fields and elements, and what a `ref` name leads to that was made from it; in a closure it is one of the closure. A global variable, what any other reference leads to (a parameter `&T`, the `p` of `for p in &x`), a slice, what a pointer leads to and an enum in a field of a node are "elsewhere".
+- An enum that has nothing but integers in all its variants can be named into wherever it is, as no memory breaks whatever it becomes. Structs and arrays of integers count too; a `bool`, a slice, a pointer, another enum or an `own struct` is not an integer. For a file in a global variable, an `Option<os.File>`, there is `os.at(&file)`: an `Option<&File>`.
 - An owned value, and one with a `[]mut` in it, is not copied. Take it out with `replace` and put it back: `if let Text(s, n) = replace(&mut t.is, No) { t.is = Text(s, n + 1) }`.
 
 What an arm works out may itself change the enum: that is an error too. Take the value by name first and store the result afterwards.
@@ -222,10 +227,10 @@ Comparison is weaker than `&` and `|`, so unlike in C, `x & 2 == 0` means what i
 
 What compares where two things are, and looks as if it compared what they hold, is an error:
 
-- `==` and `!=` between two `*u8`, and so between two strings, in an `Option` as well (`a == None` is right). `str.eq(a, b)` looks at the characters.
-- `&a == &b`. Leave out the `&`.
+- `==` and `!=` between two slices, and so between two strings, in an `Option` as well (`a == None` is right). `str.eq(a, b)` looks at the characters.
+- `&a == &b`, and between any two references. Write `a == b`, or `p.* == q.*`.
 
-To compare the addresses, write `as usize` behind both. Two `Shared` are equal when they lead to the same node (chapter 28).
+To compare the addresses, make pointers of both: `&a as *T == &b as *T`. Two `Shared` are equal when they lead to the same node (chapter 28).
 
 ### `if`, `match`, blocks and `loop` as values
 
@@ -255,6 +260,7 @@ let q = c && { s = b; true }    // error, likewise
 
 - The middle is every place that is not named above: an argument, what an operator such as `+` or `&&` joins, an index, the condition of an `if` or a `while`, what a `match` or a `for` looks at, and what stands behind `+=` and its like (`x += e` is `x + e`). A block with something behind it, as in `{ ... }.len`, is in the middle too.
 - `return`, `break` and `continue` are statements there. A call of a function that never returns is a value.
+- `unsafe { value }` (chapter 26) can stand there too, with one value in it and nothing else.
 - The body of a closure is a body of its own, wherever the closure stands.
 
 What else holds for them:
@@ -291,9 +297,53 @@ s[x..][change()]        // from x before the change
 - **In an assignment the right side comes first, and the place after it.** The `i` in `a[i] = f()` is the value after `f` has changed it. `x += f()` also calls `f()` first and reads `x` after that. In `x = x + f()` the `x` is inside the expression, so `x` is first. `a[f()] += g()` calls `g`, then `f`, and works out the place once. `replace(&mut place, value)` also does the value first.
 - When `?` leaves, only what is to its left has been done.
 
-## 9. Lending in parameters
+## 9. References: `&T` and `&mut T`
 
-Writing `&T` (read only) or `&mut T` (to change it) in place of `*T` makes a reference that cannot be kept (chapter 13). The speed is the same. The caller writes the same mark: `f(&x)` lends `x` to be read, `f(&mut x)` to be changed.
+`&x` makes a `&T`: it leads to `x`, to read it. `&mut x` makes a `&mut T`: it can change `x` as well. They are types like any other, for parameters, variables, fields, elements and results.
+
+```
+struct P { x: u16, y: u16 }
+fn up(n: &mut u16) { n.* += 1 }
+fn sum(p: &P) -> u16 { return p.x + p.y }
+
+var a = P(3, 4)
+up(&mut a.x)                    // the caller writes the same mark
+let p = &a
+con.putn(sum(p) + p.x)
+for x in &mut buf { x.* = 0 }   // x is a &mut u8
+```
+
+- **`p.*` is what it leads to**, to read and to assign: `n.* += 1`, `p.* = P(1, 2)`. That is so for every reference, wherever it came from: a parameter, `let p = &x`, `for p in &xs`, a `ref` name in a pattern.
+- **A field, an index and a part go through it by themselves**: `p.x`, `p[i]`, `p[1..]`; `p.len`, `p.push(x)`, `p.pop()` and `p.clear()` of a list and the start of a chain likewise. Everywhere else `.*` is written: `p.* + 1`, `p.* == 3`, `match p.* { ... }`.
+- `p = &b` lets a `var p` lead somewhere else. `p.* = b` changes what it leads to.
+- A `&T` is copied like a number. A `&mut T` is not copied, it moves, or it is lent: handing it to a parameter lends it, and so does `&mut p.*` (chapter 26, rule 7).
+- A `&mut T` can be given where a `&T` is wanted, not the other way round. A `let` variable cannot be lent with `&mut`.
+- It is one address, and calls cost no more than with a `*T`. It always leads to something that is there: chapter 26 says how long, and what may not change meanwhile. There is nothing to check when the program runs.
+
+### In the corners
+
+All of this is as in Rust. What Rust would take and is an error here is marked with (error).
+
+| Written | What it is |
+|---|---|
+| `struct S { r: &T }` | An `S` looks at something, as if it had a slice in it: chapter 26 holds for all of it. Nothing is written for how long |
+| `Option<&T>`, `Option<&mut T>` | As large as a pointer. `Some(p)` copies the `&T`; a `&mut T` moves out, or stays with `Some(ref mut p)` |
+| `fn first(l: &L) -> &T` | Looks at what `l` leads to. With two parameters it could come from, `from` says which (chapter 26) |
+| `&a` of an array or a list | A `&[N]T`. Where a `[]T` is wanted it is one, also out of a variable `p`; `&mut a` a `[]mut T`. For a list see chapter 18 |
+| `&[]mut T`, a `&S` with a `[]mut` or a `&mut T` in it | Behind the `&` everything is only read, however deep |
+| `&mut []T` | Can let the slice look at something else: `s.* = s[1..]` |
+| `f(p)` with a `&mut T` in `p` | Lends it on; `p` can be used again behind the call. `f(&p)` would be a `& &T`: leave out the `&` (error) |
+| `& &T`, `&mut &mut T` | Types like any other. Fields and indexes go through all of them; else `p.*.*` |
+| `match p`, `if let Some(n) = p` with a reference `p` | (error) Write `p.*`; then a name is a copy, and with `ref` a reference |
+| `p == q`, `p < q`, `p + q`, `-p` with references | (error) Write `p.*` |
+| `print("{p}")` | What `p` leads to, as `{p.*}` |
+| `replace(p, v)` with a `&mut T` in `p` | Puts `v` there and gives what was there. That is also how an owned value is taken from behind a reference: `let f = p.*` is an error then |
+| `&3`, `&f()` | (error) `&` needs something in memory; put it in a variable first |
+| `var p: &T` without a value | An error; `Option<&T>` can start as `None` |
+| `&x` in a pattern | (error) See chapter 6 |
+| `\|x\| x.* + 1` handed to a `&fn(&u8) -> u8` | `x` is a `&u8`; the types come from the declaration |
+| `&fn(u8)` | Not a reference but a function that is only lent, for parameters only (chapter 14) |
+| `&x as *T` | A pointer. Back again only in an `unsafe { }`: `&p.*` |
 
 ## 13. Owned types (affine types)
 
@@ -306,7 +356,7 @@ fn size(f: &File) -> u16 { ... }        // borrows to read; the caller keeps it
 fn read(f: &mut File) -> u8 { ... }     // borrows, and changes it
 fn close(f: File) { let File(id, _) = f ... }   // takes it; it ends here
 
-fn first(name: *u8) -> Result<u8, u8> {
+fn first(name: []u8) -> Result<u8, u8> {
     var f = open(name)?
     let size = check(&f)?   // f is closed too when this fails and returns
     if size == 0 { return Err(1) }          // and here
@@ -320,35 +370,34 @@ You can also write `close(f)` yourself. A value given away is not closed twice. 
 
 1. When a value of an `own struct` is assigned, passed or returned it is **given away, and the original variable can no longer be used**. A `var` can be used again after it is given a new value.
 2. A type that contains an owned type is itself owned (`Option<File>`, a struct or array that holds a `File`). It needs no extra mark.
-3. A parameter that borrows is written `&T` to read and `&mut T` to change. These can be written **only for parameters**. **The caller writes the same mark**, so that a line shows what may change in it: `size(&f)` for a `&T`, `read(&mut f)` for a `&mut T`. The other one of the two is an error. A `let` variable cannot be lent with `&mut`. Inside, `f` stands for the thing itself: with `&mut`, `f.pos += 1` changes the caller's value; with `&` it is an error. Lending it again follows the same rule: `read(&mut f)`, and what was borrowed with `&` cannot be lent with `&mut`. In the same way an array or a part of one is passed with `&mut` where the parameter is a `[]mut T`: `fill(&mut buf)`, `fill(&mut buf[..4])`. What is a `[]mut T` already is passed as it is, `fill(s)`. Where it is a `*T`, both marks are right. It cannot be kept, returned or given away. This works for types that are not owned, too. An array of owned values can only be lent as a whole or by element: `x[..]` is an error.
-4. A value cannot be taken straight out of a field, an array element, a global variable, or through a pointer. Swap it with **`replace(&mut place, new value)`** and receive the old value.
-5. A struct is taken apart with `let File(id, _) = f`. When `match` names a value, the value moves to that name. With `Some(_)` it does not move. Where a value is taken apart and an owned part of it is only `_`, that part is cleaned up right there. `let _ = open(name)` cleans up what the call gives at once. For a variable with an owner `let _ = f` is an error, as Rust would leave `f` as it is there; write `close(f)`.
+3. **A reference lends an owned value; the owner keeps it** (chapter 9). A parameter `f: &File` reads it, `f: &mut File` can change it, and **the caller writes the same mark**, so that a line shows what may change in it: `size(&f)`, `read(&mut f)`. The other one of the two is an error. What is a reference already is passed as it is: `read(f)` inside of `fn both(f: &mut File)`. In the same way an array or a part of one is passed with `&mut` where the parameter is a `[]mut T`: `fill(&mut buf)`, `fill(&mut buf[..4])`, and what is a `[]mut T` already as `fill(s)`. An array of owned values can only be lent as a whole or by element: `x[..]` is an error.
+4. A value cannot be taken straight out of a field, an array element, a global variable, or from behind a reference or a pointer. Swap it with **`replace(&mut place, new value)`** and receive the old value.
+5. A struct is taken apart with `let File(id, _) = f`. When `match` names a value, the value moves to that name. With `Some(_)` it does not move. **Where a value is taken apart, every part with an owner gets a name**: `let P(_, b) = p` and `Pair(_, b) => ...` are errors if the first part has an owner. Write `let P(a, b) = p`, and `a` is cleaned up with the others at the end of the block. To take an `own struct` apart uses all that is in it, as cleaning it up does (chapter 26): when what a reference in it looks at has changed, `let O(_, g) = o` is an error too, also if only `g` gets a name. `let _ = open(name)` cleans up what the call gives at once. For a variable with an owner `let _ = f` is an error, as Rust would leave `f` as it is there; write `close(f)`.
 6. A variable given away on only one side of a branch cannot be used after the branches meet. On the other side it is cleaned up where they meet, that is, at the end of the `if` or the `match`; if there are several, the one that was made first goes first. A variable from outside a loop can be given away inside it only if that turn leaves the loop or gives the variable a new value.
 7. **A variable that is given away in an expression is used nowhere else in it**, and gets no new value there, also not in a closure that stands in it: `g(f, read(&f))`, `see(&f, close(f))` and `g(f, (0..n).any(|i| { f = open(i); true }))` are errors. Use two lines. Of the ways of an `if` or a `match` only one is taken, and what is looked at to choose it is done with before: `g(if size(&f) > 1 { eat(f) } else { 0 })` is right. So is `f = next(f)`, as the place is no part of what stands on the right.
 8. An `own struct` must name the function that cleans it up with `drop name`. That function must be in the same file and take exactly one value of the type. Its result is thrown away (it cannot return an owned value). The type cannot have type parameters.
 9. **A value still held when its variable goes out of scope is cleaned up by that function.** It does not matter whether the scope is left by the end of the block, `return`, `?`, `let ... else`, `break` or `continue`. The order is the reverse of the order of creation. When one value contains several, they go in the order of the fields or elements. In `if let Some(f) = open(n) && small(&f) { A } else { B }` the scope of `f` is the conditions after it and `A`: if `small` is false, `f` is closed before `B`. If several `let` have taken something by then, it goes in the reverse order here as well, and in a `while` before the loop is left. If the value was in a variable, that variable cannot be used in `B`, as it may have been given away (rule 6). The same holds for a parameter taken by value: give a file to `fn f(x: File) {}` and it is closed there.
-10. A value that is overwritten, and a result that nobody receives, are cleaned up too. When overwriting, the new value is worked out first and then the old one is cleaned up. The value of a `return` is also worked out before the cleaning. When only a part is taken of a value that has no name, as in `pair().1` or `(open(n), 1).1`, the rest is cleaned up at the end of the statement; where that is in a way of an `if` or a `match`, or behind `&&` or `||`, at the end of that. An `if` and a `match` are one statement with all that is in their `{ }`, so what is left of their condition goes behind that. In a `while` it goes at the end of each turn.
+10. A value that is overwritten, and a result that nobody receives, are cleaned up too. When overwriting, the new value is worked out first and then the old one is cleaned up. The value of a `return` is also worked out before the cleaning. When only a part is taken of a value that has no name, as in `let n = pair().1`, the rest is cleaned up at the end of the statement; where that is in a way of an `if` or a `match`, or behind `&&` or `||`, at the end of that. **In the condition of an `if` or a `while` an owned value cannot be left without a name**: `if pair().1 > 0 { ... }` and `if let Some(_) = open(n) { ... }` are errors. Take it with `let` on the line before, or give it a name: `if let Some(f) = open(n)`. The same holds for what the condition does not name: `if let Ok(n) = f()` is an error if there is an owner in the `Err`. Write a `match` that names both. `let Ok(n) = f() else { ... }` and `let Ok(_) = f() else { ... }` are statements and no conditions, so they are right.
 11. The same holds when an expression is left halfway. If `take(f, g()?)` returns at the `?`, `f` has not been given away yet and is cleaned up. Here too the one that was made last goes first.
 12. The cleaning function itself must end its value by taking it apart (`let File(id, _) = f`). Leaving it whole would call the function again, so it is an error.
 13. `os.exit` and `panic` do not clean up. Values in global variables are not cleaned up at the end of the program. In both cases the OS closes the files.
 
 ### What gets past the checks
 
-- If a global variable without an enum in it is lent with `&` and a function called meanwhile changes it, the borrower sees the new value. Memory is not damaged. With an enum it is an error (chapter 26).
-- What is behind a `*T` is not checked, and neither is a pointer made from a number, as in `0x1234 as *File`. So both can be used only in files that say `unsafe` (chapter 26).
+- What is behind a `*T` is not checked, wherever the pointer came from: `0x1234 as *File` is one. So it is reached only in an `unsafe { }` (chapter 26).
 
 The hole that anybody could make a value with `File(3)` was closed when programs of several files came in. Making it, taking it apart and looking inside can be done **only in the file that defines the type** (chapter 16). It is the same for global variables: `var g: File` would be a value "just filled with zeros" that exists from the start, so it is an error. An `Option<File>` starts as `None`.
 
 ## 14. Function pointers, and closures that can only be passed
 
 ```
-fn each(p: *u8, n: usize, f: &fn(u8)) {
-    for i in 0..n { f(p[i]) }
+fn each(s: []u8, f: &fn(u8)) {
+    for c in s { f(c) }
 }
 
 var sum = 0
-each(&text, 6, |c| { sum += u16(c) })     // reads and writes the outer sum in place
-each(&text, 6, &putc)                     // a named function is lent with &
+each(&text, |c| { sum += u16(c) })        // reads and writes the outer sum in place
+each(&text, &putc)                        // a named function is lent with &
 
 let modes: [2]fn(u8) -> u8 = [same, upper]    // tables work
 putc(modes[1]('a'))
@@ -361,15 +410,15 @@ putc(modes[1]('a'))
 
 - `|x| expr` returns the value of the expression, and `|x| { ... }` that of its last one (chapter 7). A `return` in `|x| { ... }` returns from the closure. The parameter types come from the declaration of what it is passed to.
 - Something received as `&fn` can only be called or lent again. So it is never called after the outer variables are gone.
-- An address made from a number can be called too: `(0xF800 as fn())()` jumps to a ROM routine.
+- An address made from a number can be called too: `let beep = unsafe { 0xF800 as fn() }`, and `beep()` jumps to a ROM routine. That there is such a function is a promise of whoever writes the `unsafe`.
 - There are no generic functions, so `each` is written once for `u8`, once for `u16`, and so on.
 
 ### Ownership and moves
 
-- A closure only **borrows** outer variables. It can read and write them and lend them with `&` and `&mut`, but it cannot give an owned value or a `[]mut` (chapter 26) away (nobody knows how often it will be called).
-- Using a variable inside a closure of the same call that gives it away is an error.
+- A closure only **borrows** outer variables. It can read and write them and lend them with `&` and `&mut`, but it cannot give an owned value or a `[]mut` (chapter 26) away (it counts as called any number of times).
+- **The outer variables that it uses are lent for as long as the closure is there** (chapter 26, rule 6). In the same call they are not handed over a second time with `&mut`, and not given away: `each(&n, |c| { n += u16(c) })` is an error.
 - Owned values that a closure receives as parameters are treated as in any function.
-- A closure cannot put a slice into an outer variable, unless it is one of a string or a global variable (chapter 26).
+- A closure cannot put a slice or a reference into an outer variable, unless it is one of a string or a global variable (chapter 26). A part of what was in the same variable may go back: `s = s[1..]`.
 
 ## 15. 32-bit integers
 
@@ -434,16 +483,16 @@ fn sum(s: []u8) -> u16 {
 
 sum(&buf)            // all of an array or list
 sum(buf[2..5])       // elements 2 to 4; [..5] [2..] [..] work too
-sum(p[0..n])         // from a pointer, the end must be written
+sum(unsafe { p[0..n] })  // from a *u8, the end must be written
 sum("abc")           // the 3 characters; the 0 at the end is not counted
 ```
 
 - `s.len` is the length (`usize`), and `s[i]` an element that can be read and written. An index or an end of a cut is a `usize`, or as it is a `u8`, `i8`, `u16` or `i16`. `s[1..]` cuts it further.
-- `for x in s` gives values, `for p in &s` pointers to read the elements, `for p in &mut s` pointers to change them. The length is looked at once, at the start. Elements with an owner, or with a `[]mut` in them, are not copied, so for those only the two with `&` are there. In a chain they are `(&s)` and `(&mut s)`.
+- `for x in s` gives values, `for p in &s` references to read the elements, `for p in &mut s` references to change them. The length is looked at once, at the start. Elements with an owner, or with a `[]mut` in them, are not copied, so for those only the two with `&` are there. In a chain they are `(&s)` and `(&mut s)`.
 - Slices cannot be compared with `==`. It would not be clear whether the addresses or the contents are compared, so it is an error that points to `str.eq(a, b)`.
 - Tables of strings can be written: `let words: [3][]u8 = ["if", "else", "while"]`.
-- Strings as `*u8` remain. Which of the two `"abc"` is depends on the type wanted where it is used. They cannot be compared with `==` either (chapter 7).
-- As with pointers, whether what it points at still exists is checked at compile time by the rules of chapter 26. Whether an index, or either end of a cut, is within the range is checked at run time (chapter 27).
+- **A string in the source, `"abc"`, is a `[]u8`, everywhere.** Behind it lies a 0 that is not counted. Where the OS or assembly wants an address that ends in 0, that is `&"abc"[0] as *u8`.
+- As with references, whether what it leads to still exists is checked at compile time by the rules of chapter 26. Whether an index, or either end of a cut, is within the range is checked at run time (chapter 27).
 
 ### Lists, `[..N]T`
 
@@ -461,6 +510,15 @@ match stack.pop() {             // the last one in comes first
 
 - There are also `stack.clear()`, `stack.len`, `stack[i]`, `for x in stack` and `stack[1..]`. `&stack` and `&mut stack` can be passed as a slice.
 - The room is decided at compile time and does not grow.
+- **What leads into a list is made from your own variable**: a part `l[a..b]`, the list as a slice, `&l[i]`, and a `for` or a chain over it (chapter 26, rule 3). Somebody else could make the list shorter meanwhile. If it holds only integers, or arrays, tuples and structs of integers, it can be made from anywhere.
+- So a list that is in a global variable, in a node or behind a reference, and holds something else, is used one by one. Each time the number is compared with the length that the list has then:
+
+```
+var names: [..8][]u8            // global
+for i in 0..names.len { con.write(names[i]) }
+names[0] = "x"
+if let Some(s) = names.pop() { con.write(s) }
+```
 - Owned types cannot be put in, not by way of a type parameter either: a value whose `push` failed would have nowhere to go. Use `[4]Option<File>` and `replace`.
 - A `push` during a `for` does not add turns to that loop.
 
@@ -498,7 +556,7 @@ for (i, x) in xs.rev().enumerate() { ... }
 if parts.any(|p| p.len == 0) { ... }
 for n in first.follow(|x| x.next) { ... }           // along links
 if let Some(i) = xs.position(|x| x > 3) { ... }     // the number of the first one
-if (&keys).any(|k| k.name == n) { ... }             // the elements are not copied
+if (&keys).any(|k| k.id == n) { ... }               // the elements are not copied
 ```
 
 | In the middle | At the end |
@@ -513,7 +571,7 @@ if (&keys).any(|k| k.name == n) { ... }             // the elements are not copi
 - `follow` goes directly after an `Option`. Its closure is given the value and gives the next `Option`; `None` ends it. The next one is asked for only when the turn is over, so if the turn changes the links, the new ones are followed. It cannot be used with owned values.
 - `find` gives the first value for which the closure is true, `position` its number, counted from 0 in what comes to it. Both give an `Option`, and stop there.
 - The numbers of `enumerate`, `count` and `position` are `usize`.
-- `(&xs)` gives the addresses of the elements, like `for p in &xs`: of an array, a list, a slice or `&xs[a..b]`. To change the elements it is `(&mut xs)`. While such an address is in use, `xs` cannot change (chapter 26). What `find` or `fold` gives out of it is a plain pointer, and what that points at can only be used in an `unsafe` file; elsewhere take `position`, and then `xs[i]`.
+- `(&xs)` gives references to the elements, like `for p in &xs`: of an array, a list, a slice or `&xs[a..b]`. To change the elements it is `(&mut xs)`. While such a reference is in use, `xs` cannot change (chapter 26); that holds for what `find` or `fold` gives out of it, too, as in `if let Some(k) = (&keys).find(|k| k.id == n) { use(k) }`.
 - A chain is not a value and cannot be put in a variable.
 - A closure in a chain ends with its value. A `return` can only stand there, in front of it.
 
@@ -556,7 +614,7 @@ fn main(args: [][]u8) -> u8 {
 
 ```
 // low.ku
-pub extern fn swap(n: u16) -> u16
+pub unsafe extern safe fn swap(n: u16) -> u16
 ```
 ```
 ; low.s (a file of the same name)
@@ -566,7 +624,8 @@ swap:   exg a,b
 
 - Only the declaration goes in the `.ku`; the body goes in the `.s` of the same name. One function runs from `name:` at the start of a line to the next name. Those not used are not included.
 - A function must be complete in itself; it cannot call others. Jump targets are `1:` with `1b` and `1f`.
-- To the caller it is an ordinary function, and it can be a function pointer. It is never inlined. If the wrong values break memory, write `pub unsafe extern fn` (chapter 26).
+- **The declaration always has `unsafe` in front**, because nobody checks that the assembly does what it says. `unsafe extern fn f` is an `unsafe fn`: a call needs an `unsafe { }` (chapter 26). `unsafe extern safe fn f` says that no values and no order of calls can break memory; then it is called like any other. `safe` is a word of the language only there, behind `extern`.
+- It can be a function pointer. It is never inlined.
 
 ## 21. Tuples
 
@@ -633,7 +692,7 @@ let name = format(&mut buf, "conf{n:02}.txt") // []u8, with a 0 after it as well
 ```
 
 - `print` writes to the screen. `format` writes into the buffer it is given and returns the part it wrote as a slice. No memory is allocated.
-- Inside `{ }` is an expression. It can be an integer, a `bool`, or a string (`[]u8`, or a `*u8` that ends in 0). Any other type is an error at compile time.
+- Inside `{ }` is an expression. It can be an integer, a `bool`, a string (`[]u8`), or a reference to one of these. Any other type, a `*u8` too, is an error at compile time.
 - For the braces themselves, `{{` and `}}`.
 - `print` works out a value when it comes to it, and writes it before the next one. `format` does the same.
 - A character is a `u8`, so `{c}` writes its number, as `97`. For the character itself write `{c:c}`.
@@ -677,29 +736,15 @@ Converting to a narrower type keeps the low digits. Converting to a wider one fi
 
 Division by 0 is not stopped at run time because every division would be slower by one comparison. If you want to check, write `assert(b != 0)`.
 
-## 26. Checking views, and `unsafe`
+## 26. What keeps memory right, and `unsafe`
 
-A slice or a `&x` is only a window onto memory somewhere else. If the window is used after the original has been changed or is gone, it quietly reads a different value. ku finds this at compile time. Nothing is added at run time, so speed and size do not change.
+A slice, or a reference such as `&x`, is only a window onto memory somewhere else. If the window is used after that memory is gone, or after something of another shape was put there, the program reads or writes what it should not. ku finds this at compile time. Nothing is added at run time, so speed and size do not change. Below, a *view* is a `[]T`, `[]mut T`, `&T` or `&mut T`, and every value that has one in it. All of them follow the same rules.
 
-### What to remember
+### The rules
 
-For memory to be safe there are nine things to remember. For everything else in this chapter it is enough to do what the message says.
+**Whoever keeps to these eight rules does not break memory, as long as no `unsafe { }` does it.** Only the stack is left out: it is not checked (see `unsafe fn`, below). For these rules the compiler looks at one function at a time, and of what that calls at the type only. So a change inside of a function never breaks a rule in another one.
 
-| | To remember | Chapter |
-|---|---|---|
-| 1 | While a slice is in use, the original is not changed | 26 |
-| 2 | A slice does not outlive the original | 26 |
-| 3 | `[]mut T` to change what is there, `[]T` only to read it. A `[]mut T` is not copied: it moves, or `&mut s[..]` lends it | 26 |
-| 4 | An owned value cannot be used once it was given away; one that is still held at the end of the block is cleaned up | 13 |
-| 5 | `&T` lends for reading, `&mut T` for changing, and the caller writes the same mark | 13 |
-| 6 | `ref n` in a pattern is for an enum in your own variable and for what is in a node. Elsewhere take a copy and put the changed value back | 6 |
-| 7 | What a pointer leads to, and an `unsafe fn`, is only for a file that begins with `unsafe` | 26 |
-| 8 | `new` makes a node and a `Shared` leads to it. It never becomes another variant | 28 |
-| 9 | Once a mark went, a `Shared` that was got while it was held is not used | 28 |
-
-### Rules
-
-1. **While it is being viewed, the original is not changed.** "While" runs from the making of the window to its last use, not to the end of the variable's scope.
+1. **While a variable is being viewed, it is not changed.** While it is viewed with `&mut`, it is not even read. And a view does not outlive the original.
 
 ```
 let x = format(&mut buf, "one")
@@ -707,37 +752,86 @@ let y = format(&mut buf, "two") // buf changes here
 con.write(x)                    // error: x is still used
 ```
 
-2. **A window does not outlive the original.** A slice that views a local variable cannot be returned or stored in a global variable. An array or a list that a function gives back is put in a variable before a part of it is taken (`f()[..]` is an error).
-3. **A window you can write through is `[]mut T`; one you can only read is `[]T`.** `a[..]` and `&a` make a `[]T`, `&mut a[..]` and `&mut a` a `[]mut T`; that holds for a part of a `[]mut T` as well. From strings and `let` arrays only `[]T` can be made. A `[]mut T` can be passed or kept as a `[]T`, and `Some(s)` or a tuple with `s` in it is made as the place it goes to wants it. What is there already stays what it is: a variable with an `Option<[]T>` is never an `Option<[]mut T>`, nor the other way round. What can be written through can be written through a part of it as well, right where the part is taken: `s[1..][0] = 1`, `for p in &mut s[1..] { p.* = 0 }`. While a writable window is in use, the original cannot even be read.
-4. A slice received as a parameter is not stored in a global variable, because the receiver does not know how long it will last. Only what `main` receives may be (chapter 20).
-5. **While a function is lent an enum in a global variable, that global variable is not changed**, neither by it nor by what it calls.
-6. **A `[]mut T` is not copied, it moves.** When it is assigned, returned or put into something, the variable it was in cannot be used any more, until it gets a new value. The same holds for every value with a `[]mut` in it: a struct, a tuple, an array, a list, an `Option` or another `enum`. That is as with owned values (chapter 13, rules 1, 2 and 4 to 7), but nothing is cleaned up. To let somebody else write there for a while, it is lent.
+"While" runs from the making of the view to its last use, not to the end of the variable's scope. A view that is handed to a function counts as used until it returns. The variables are those of the function, its parameters too; for global variables and nodes there is rule 4.
+
+2. **What a call does is told by its type.** What is handed over with `&` is only read, however deep. What is handed over with `&mut` counts as changed, all of it. An owned value that is handed over is gone (chapter 13).
+
+```
+read(&mut f)                    // f counts as changed
+close(f)                        // and now it is gone: using f is an error
+```
+
+3. **What leads into an enum or a list is made from your own variable.** That goes for `ref n` in a pattern (chapter 6), and for `&l[i]`, `l[a..b]` and a `for` over a list (chapter 18). Where there are only integers in it, it can be made from anywhere.
+
+```
+if let N(ref mut n) = e { n.* += 1 }     // right: e is a variable of this function
+if let N(ref mut n) = q.* { n.* += 1 }   // error: q is a parameter, &mut E
+let s = names[..]                        // error: names is global, a [..8][]u8
+```
+
+4. **What is in a global variable or in a node may change while it is viewed.** Reading and writing are right then, but the next look can find another value. A node never becomes another variant, so a `ref` into it can always be made (chapter 28).
+
+```
+if let Two(ref mut a, _) = e { a.* = fold(a.*) }    // right, whatever fold does to other nodes
+```
+
+5. **The result of a function views what its `from` says. Only views of global variables, nodes and strings are stored**: in a global variable, in a node, or in what a parameter leads to. So a view that came as a parameter is not stored there, because the receiver does not know how long it will last. What `main` receives counts as a string (chapter 20).
+
+```
+fn pick(a: []u8, b: []u8) -> []u8 from a { return a[1..] }
+fn keep(h: &mut H, s: []u8) { h.s = s }                     // error
+```
+
+6. **The variables from outside that a closure uses are lent as long as the closure is there.** It counts as called any number of times (chapter 14).
+
+```
+each("abc", |c| { n += u16(c) })         // right; each(&n, |c| ...) would lend n twice
+```
+
+7. **What can change is not copied, it moves, or it is lent until its last use.** That is a `[]mut T`, a `&mut T`, and every value with one in it.
 
 ```
 let t = s                       // moves: s cannot be used any more
 fill(t)                         // to a parameter that is a []mut T: only lent
 let head = &mut t[..4]          // a part is lent too, until the last use of head
+let q = &mut p.*                // what a &mut T leads to, likewise
 w.out = &mut w.out[1..]         // goes on by one
 let old = replace(&mut w.out, more)     // out of a field, an element, a global variable, a node
 ```
 
+8. **A node never goes. Where its memory was given back, a new node of the same kind may come** (chapter 28). An old `Shared` then shows the values of the new one, but it never leads anywhere else.
+
+### What is told besides
+
+Two more things are mistakes. They do not break memory, but the value that is read is hardly ever the one that was meant. The compiler tells them where it sees them. To see them it does look at what is done by the functions that are called.
+
+- **A global variable changes while it is viewed**, here or in a function that is called, with all that it calls itself. While the view is a `&mut T` or a `[]mut T`, reading it counts as well.
+- **A `Shared` is used after the mark that it was got under has gone** (chapter 28).
+
+```
+var g: [4]u8
+fn set(b: []u8) { g[0] = b[1] }
+set(&g)                         // error: set changes g, which b views
+```
+
+This does not hold for what is reached by way of a node, or by a view that was taken out of a global variable: any number of `Shared` lead to one node, and two global variables can view the same place. There you can rely on rule 4 only.
+
 ### The details
 
-- A closure cannot put a slice into a variable from outside of it either: from there nobody sees when it is called. One of a string or a global variable can be kept there. The same holds for what a parameter of the closure leads to.
-- A slice of what is lent with `&mut` is not stored in there itself (`d.s = d.a[..]`).
-- The enums of rule 5 are those with values. The same holds while a pattern has named with `ref` what is in an enum of integers only.
-- **What cleans up an owned value uses what is in it once more**: at the end of the block, at `return`, `break` and `continue`, and when the value is overwritten. So what an owned value looks at stays and is not changed until then, unless the value was given away or taken apart before. What that function does to global variables counts there too.
+- **What was viewed with `&` is only read.** `&x` makes a `&T`, `a[..]` and `&a` a `[]T`; `&mut x` a `&mut T`, `&mut a[..]` and `&mut a` a `[]mut T`; that holds for a part of a `[]mut T` as well. From strings, `let` variables and what is behind a `&T` or in a `[]T` only the ones to read can be made, and a `[]mut` or a `&mut T` found there is only read. A `[]mut T` can be passed or kept as a `[]T`, a `&mut T` as a `&T`, and `Some(s)` or a tuple with `s` in it is made as the place it goes to wants it. What is there already stays what it is: a variable with an `Option<[]T>` is never an `Option<[]mut T>`, nor the other way round. What can be written through can be written through a part of it as well, right where the part is taken: `s[1..][0] = 1`, `for p in &mut s[1..] { p.* = 0 }`.
+- An array or a list that a function gives back is put in a variable before a part of it is taken (`f()[..]` is an error).
+- When a `[]mut T` or a `&mut T` is assigned, returned or put into something, the variable it was in cannot be used any more, until it gets a new value. That is as with owned values (chapter 13, rules 1, 2 and 4 to 7), but nothing is cleaned up.
+- A closure cannot put a view into a variable from outside of it: from there nobody sees when it is called. One of a string or a global variable can be kept there. The same holds for what a parameter of the closure leads to.
+- **What cleans up an owned value uses what is in it once more**: at the end of the block, at `return`, `break` and `continue`, and when the value is overwritten. So what an owned value looks at stays and is not changed until then, unless the value was given away or taken apart before.
 - Different fields of a struct are treated as different places. Elements of an array are not told apart.
-- A `[]mut T` is lent where a parameter is a `[]mut T` or a `[]T`, and where a part of it is taken, `s[a..b]` or `&mut s[a..b]`. Until the last use of that, or of what the function gives back out of it, `s` is not used. As a `[]T` (`let k: []u8 = s`) it is only looked at: then `s` can still be read, but not written through. What has a `[]mut` in it is lent with `&` or `&mut`; passed without, it moves.
-- **Behind `&T` and in a `[]S`, what a `[]mut` leads to is only read, too.** To write there, the parameter is a `&mut T`, or the slice a `[]mut S`. So a call with a `&T` changes nothing by way of it, and one value can be lent twice in it.
-- It cannot be taken straight out of a field, an element, a global variable, a node or through a pointer. There it is used where it is (`w.out[0] = 1`), lent (`put(w.out)`, `&mut w.out[..]`), named with `ref` in a pattern where that is allowed (chapter 6), or taken out with `replace`. A struct or a tuple is taken apart as a whole: `let W(out, n) = w`.
-- **In a global variable and in a node (chapter 28)** the same holds. What is kept there is not followed any further, though: after `a = &mut b[..]`, two global variables lead to the same place, and what is written through one is seen through the other. That is no error, and memory is not damaged.
-- What is lent with `&mut` is the thing itself. What a `[]T` in it views does not change by that, so other views of it stay usable: after `set(&mut s)`, a view of what `s.v` leads to is still good if `v` is a `[]u8`, but not if it is a `[]mut u8`.
-- For global variables, changes made inside the functions called are followed too, through all the calls beyond them; what a function does that never comes back (`-> !`) does not count. What a closure or function does that is handed over in a call counts as done by that call.
+- In one call, what is handed over with `&mut` is not handed over a second time.
+- A `[]mut T` or a `&mut T` is lent where a parameter is one of these or their `[]T` and `&T`, and where a part of it is taken, `s[a..b]` or `&mut s[a..b]`. Until the last use of that, or of what the function gives back out of it, `s` is not used. As a `[]T` (`let k: []u8 = s`) it is only looked at: then `s` can still be read, but not written through. A value that has one in it is lent with `&` or `&mut`; passed without, it moves.
+- It cannot be taken straight out of a field, an element, a global variable, a node or from behind a reference or a pointer. There it is used where it is (`w.out[0] = 1`, `w.at.* = 1`), lent (`put(w.out)`, `&mut w.out[..]`), named with `ref` in a pattern where that is allowed (chapter 6), or taken out with `replace`. A struct or a tuple is taken apart as a whole: `let W(out, n) = w`.
+- What is lent with `&mut` is the thing itself. What a `[]T` or a `&T` in it views does not change by that, so other views of it stay usable: after `set(&mut s)`, a view of what `s.v` leads to is still good if `v` is a `[]u8`, but not if it is a `[]mut u8`.
 
 ### `from`: which parameter the result views
 
-If a function returns a slice (or a type that contains one) and two or more parameters could be its source, write which one after the result.
+If a function returns a view and two or more parameters could be its source, write which one after the result.
 
 ```
 fn temp(word: []u8, to: []mut u8) -> []u8 from to { return format(to, "{word}") }
@@ -755,32 +849,49 @@ With one candidate or none, it need not be written. The body is checked against 
 
 ### `unsafe`
 
-If the first line of a file (comments aside) is `unsafe`, that file can do the following.
+What nobody can check stands in an `unsafe { }`. It is a block like any other (chapter 7), and `unsafe { value }` is a value:
 
-- Read and write through pointers (`p.*`, `p[i]`, `p.x`), also where it is not written out: `match p`, `if let A(n) = p`, `p.push(x)`. Taking a part as a slice (`p[a..b]`, also in `for t in &p[..n]`) counts too, since nobody could tell later where the slice came from, and so does lending what is there (`f(&p[0])`). A pointer that was only just made, by `for p in &x`, `(&x)` in front of a chain or `let p = &x`, can be used in any file, and an index through it is checked like one into `x`. If `x` is not an array or a list but one thing, as with `let p = &a[0]`, it has no index and no parts, since nobody could check them; for more than one element take a slice (`a[0..]`). A pointer plus or minus a number can be made and compared in any file, but not used: where it leads nobody checked. Indexing a string on the spot, as in `"0123456789"[i]`, does not need it either: the length is visible, so an index written as a number that falls outside is an error. Once put in a variable with `let p = "abc"`, it is a plain pointer and needs it.
-- Make pointers with `as`. The address has to be one where the new type can lie. On the 6809 that is every address; on other machines not (chapter 3).
-- Declare assembly functions.
-- Store a slice received as a parameter in a global variable.
+```
+let status = unsafe { (0xFFD0 as *u8).* }
+unsafe {
+    let p = at as *u16
+    p.* = 1
+}
+```
 
-Arrays, slices and lists are checked for their range there as everywhere (chapter 27). To read or write without a check, take a pointer: `let p: *u8 = &a[0]`, and then `p[i]`.
+These need one:
 
-It is per file, not per function or block, so that `grep -l '^unsafe'` shows what has to be looked over, and ordinary files need not think about it. The checks on slices work in `unsafe` files as in any other. That what is behind a pointer is right is up to whoever writes it.
+- To reach what a `*T` leads to: `p.*`, `p.x`, `p[i]`, `p.push(x)`, and also `&p.*`, `&p[i]` and a part `p[a..b]`, since nobody could tell later where the view came from.
+- To name an `unsafe fn` (below): to call it, or to use it as a value.
+- To make a function out of a number: `0xF800 as fn()`.
 
-A string that ends in 0 comes from the OS or from assembly. `str.from` makes it a slice. It reads up to the next 0, wherever that is, so it is an `unsafe fn` (below). The arguments of `main` are slices from the start.
+Everything else is without: to make a `*T` (`at as *T`, `&x as *T`), to keep it, to compare it, and to add a number to it. Nobody follows a `*T`: to return or to store one that leads to a local variable is no error, and it is up to whoever uses it in an `unsafe { }` that something is still there.
+
+**An `unsafe { }` switches no check off.** The rules of this chapter, those of `ref` (chapter 6) and the range checks (chapter 27) hold in it as anywhere. Where one of them stands in the way of something that is right all the same, go by a pointer. A view that was made from one, `&p.*` or `p[0..n]`, counts as a view of a global variable: it can be returned and stored, and that it lasts and that nobody else changes it is up to whoever wrote the `unsafe`. To read or write without a range check, take `let p = &a[0] as *u8`, and then `p[i]`.
+
+- What is written in it is a promise: whatever is done with the function around it from outside, memory stays right. Where that depends on what the function is given, the function is an `unsafe fn`.
+- `grep unsafe` shows all that has to be looked over.
+- An `unsafe { }` with nothing in it that needs one is an error. `unsafe` at the top of a file is an error, too.
+- A pointer made with `as` has to be an address where the type can lie when it is used. On the 6809 that is every address; on other machines not (chapter 3).
+
+A string that ends in 0 comes from the OS or from assembly. `str.from` makes it a slice. It reads up to the next 0, wherever that is, so it is an `unsafe fn`. The arguments of `main` are slices from the start.
 
 ### `unsafe fn`
 
-A function that breaks memory when it is given the wrong values is marked, so that no ordinary file calls it by accident.
+A function that breaks memory when it is given the wrong values is marked, so that nobody calls it by accident.
 
 ```
-unsafe
-pub unsafe fn poke(at: usize, n: u8) { (at as *u8).* = n }
+// at is an address that nobody else uses.
+pub unsafe fn poke(at: usize, n: u8) { unsafe { (at as *u8).* = n } }
+
+unsafe { poke(0x0400, 7) }
 ```
 
-1. **An `unsafe fn` can only be used in a file that begins with `unsafe`.** To name it is to use it: as a value, in a table, in a closure or behind `drop` as well.
-2. **The function behind the `new` of a node or the `from` of a mark (chapter 28) has to be in a file that begins with `unsafe`.** Which memory a node gets is said there, and nobody checks that no other one has it.
+1. **To name an `unsafe fn` needs an `unsafe { }`**: to call it, as a value, in a table, in a closure. Behind `drop` it cannot stand.
+2. **In its body the `unsafe { }` is written as well.** The mark in front of `fn` is for those who call it.
+3. A function that gives nodes memory of your own (chapter 28) is named with `unsafe` in front, `new unsafe room.take`. Which memory a node gets is said there, and nobody checks that no other one has it.
 
-The mark goes in front of `fn` or `extern fn`, behind `pub`. A function pointer made from such a function has the same type as any other. A function without the mark, in a file that begins with `unsafe`, is a promise of whoever writes it: whatever an ordinary file does with it, memory stays right. **A function that takes a pointer and gives back a slice cannot promise that, so it needs the mark:** an ordinary file can give it the address of any variable, and nobody knows how much is behind it. Only the stack is left out of that: nowhere in the language is it checked. A function that calls itself too deeply, or arrays inside of functions that are too large, write over what lies below the stack, variables or memory from `os.memory`, and the program goes on. One that hands out a mark of an arena cannot promise all of that; then look over who uses it as well (chapter 28, "What gets past the checks"). The library marks what cannot promise that (`LIBRARY.md`, 18 and 20).
+The mark goes in front of `fn`, behind `pub`; a function in assembly always has one (chapter 20). A function pointer made from such a function has the same type as any other. **A function that takes a pointer and gives back a view needs the mark:** it can be given the address of any variable, and nobody knows how much is behind it. Only the stack is left out of all this: nowhere in the language is it checked. A function that calls itself too deeply, or arrays inside of functions that are too large, write over what lies below the stack, variables or memory from `os.memory`, and the program goes on. A function that gives back memory of your own, for it to be used for something else, needs the mark too (chapter 28). The library marks what needs it (`LIBRARY.md`, 18 and 20).
 
 **Do not put values of owned types in raw memory such as an arena.** (The nodes of chapter 28 cannot hold any.) Only variables and the values inside them are cleaned up, so values in memory that an arena takes back are not. Also, `p.* = v` overwrites, so it first cleans up what was there before; in memory where nothing has been put yet, that would clean up a garbage value.
 
@@ -795,8 +906,8 @@ index out of range at $0146
 The address is that of the call at the place that failed. Compare it with the output of `ku list` to see which function it is and where. The exit code is 255, the same as for `panic`.
 
 1. The checks are made at every level of optimization. `-O2` does not remove them.
-2. Where the compiler can tell that it is within the range, there is no check.
-3. A file that begins with `unsafe` has the same checks. Only what is reached through a pointer is not checked (chapter 26).
+2. Where the compiler can tell that it is within the range, there is no check. It can tell only by the variables of the function that were not lent and that no closure uses, and by the lengths of the slices in them. A number or a length in a global variable, in a node or behind a reference is read again each time.
+3. An `unsafe { }` has the same checks. Only what is reached through a `*T` is not checked (chapter 26).
 4. What is known at compile time to be out of range (`a[8]`, `a[..9]`, `a[5..3]`) is an error before anything runs.
 
 `s[i]` needs `i < s.len`; `s[a..b]` needs `a <= b` and `b <= s.len`. A negative index of type `i8` or `i16` counts as outside. For a list, the comparison is with the number of elements in it now, not with how many it can hold. In an empty slice `&s[0]` is outside too, so make sure the length is not 0 before giving the address to the OS. Numbers in an array that have not been set are not noticed (chapter 5).
@@ -807,17 +918,18 @@ Compiling with `ku -R` (`--no-range-checks` in the Rust version) removes the che
 
 ## 28. Nodes: `new` and `Shared`
 
-Trees and lists, whose parts lead to one another and of which each takes only the memory it needs, can be written in a file without `unsafe`. The parts are called nodes here.
+Trees and lists, whose parts lead to one another and of which each takes only the memory it needs, can be written without `unsafe { }`. The parts are called nodes here. Their memory comes from an arena (`LIBRARY.md`, 18), and it can be used again.
 
 ```
-use room
+use arena
+var trees: arena.Arena
 enum Ex {
     line: u16                   // all of them have this
     Num(u16)
     Name(Shared<Var>)
     Bin(u8, Shared<Ex>, Shared<Ex>)
-} new room.take
-struct Var { value: u16, uses: u8, next: Option<Shared<Var>> } new room.take
+} new trees
+struct Var { value: u16, uses: u8, next: Option<Shared<Var>> } new trees
 
 fn value(e: Shared<Ex>) -> u16 {
     match e {
@@ -832,65 +944,66 @@ fn value(e: Shared<Ex>) -> u16 {
 fn sum(line: u16, a: u16, v: Shared<Var>) -> Shared<Ex> {
     return new Bin(line, '+', new Num(line, a), new Name(line, v))
 }
+fn main() {
+    arena.start(&mut trees, 1000)
+    ...
+}
 ```
 
 ### Rules
 
-1. **A `struct` or `enum` whose definition ends in `new` and the name of a function is made of nodes.** The function gives the memory: it takes how many bytes are needed and is a `fn(usize) -> *u8`. What it gives has to be an address where any type can lie, whatever the number of bytes, which can be an odd one. Such a type can be neither `own` nor have type parameters, and holds nothing that has an owner (chapter 13), because the nodes are thrown away without looking at each.
+1. **A `struct` or `enum` whose definition ends in `new` and the name of an arena is made of nodes.** The arena is a global variable of the type `arena.Arena`, also one of another file (`new room.trees`), and all nodes of the type lie in it. Such a type can be neither `own` nor have type parameters, and holds nothing that has an owner (chapter 13), because the nodes are not cleaned up one by one.
 2. **A node is only reached by a `Shared`.** `Shared<T>` always leads to a node; one that may be missing is an `Option<Shared<T>>`, which is as large as a pointer. The type itself cannot be written for a variable, a parameter, a field or an element, nor behind `*` or in `sizeof`. A `Shared` is copied like a number, and any number of them may lead to one node.
-3. **`new Variant(values)` and `new Struct(values)` make a node.** The values are worked out first, from left to right, then the memory is asked for, then they are put there. Each variant takes only what it needs, not as much as the largest. What stands behind is asked of the `Shared`: `new Num(1, 3).line`.
+3. **`new Variant(values)` and `new Struct(values)` make a node.** First all the values are worked out, from left to right. Then the memory is asked for, and then all of them are put there. Nothing else is done in between. So they may be read out of a node whose place is used for the new one: after `t = new T(t.b, t.a)` the two have changed places. Each variant takes only what it needs, not as much as the largest. What stands behind is asked of the `Shared`: `new Num(1, 3).line`.
 4. Fields written in front of the variants are in all of them. They come first in `new`, are read and written by name (`e.line = 2`) without asking which variant it is, and do not appear in patterns. Only an `enum` made of nodes can have them.
-5. What is in a variant is reached with `match`, `if let`, `while let` and `let ... else`, as in chapter 6. A plain name gets a copy; `ref n` and `ref mut n` stand for the value in the node (`Bin(_, ref mut a, _) => a = fold(a)`), by whatever `Shared` it is reached. Fields of a struct are read and written by name.
+5. What is in a variant is reached with `match`, `if let`, `while let` and `let ... else`, as in chapter 6. A plain name gets a copy; `ref n` and `ref mut n` give a reference to the value in the node (`Bin(_, ref mut a, _) => a.* = fold(a.*)`), by whatever `Shared` it is reached. Fields of a struct are read and written by name.
 6. A `Shared` comes from `new` and from nowhere else. It is not calculated with, put in order, indexed or converted with `as`, and what it leads to is not replaced as a whole. So **a node stays the variant it was made as**, and to change a tree is to put another `Shared` in it. `a == b` tells whether both lead to the same node.
-7. An `enum` that is a value in a node (an `Option` too) can become another variant, by way of any `Shared` that leads there. So take a copy of what is in it and put the changed value back (chapter 6; `if let Some(a) = c.args { c.args = Some(fold(a)) }`). All nodes of one type are looked at as one global variable (chapter 26): while an enum of integers in a node is named into, nothing may be done that changes an `enum` in a node of that type, also not in the functions called. A `[]mut T` in a node is used like one in a global variable as well (chapter 26, rule 6): `f.events[i] = e` where it is, `&mut f.events[..]` to lend it, `replace` to take it out. That does not depend on how the `Shared` was reached: behind a `&T`, too, what a `Shared` leads to can be changed.
-8. Nodes stay when the function ends. So the address of a local variable, or a slice of it, is not put into one, and neither is a slice received as a parameter (except in a file with `unsafe`).
+7. What is in a node is used like what is in a global variable (chapter 26, rules 3 to 5): it may change while it is viewed, and an `enum` or a list in it is only looked into for its integers, else by taking a copy and putting the changed value back (`if let Some(a) = c.args { c.args = Some(fold(a)) }`). A `[]mut T` in a node is used where it is, `f.events[i] = e`, lent, `&mut f.events[..]`, or taken out with `replace`. That does not depend on how the `Shared` was reached: behind a `&T`, too, what a `Shared` leads to can be changed.
+8. Nodes stay when the function ends. So the address of a local variable, or a slice of it, is not put into one, and neither is a slice or a reference received as a parameter (chapter 26, rule 5).
 9. `new` is a word of the language only there: in front of a name in an expression, and behind a definition. Elsewhere it can be used as a name. `Shared` is the name of a type that is there from the start, like `Option`: a type of the program with this name comes first.
-10. **An `own struct` whose definition ends in `from` and the name of a function is a mark. Once it went, a `Shared` that was got while it was held cannot be used:**
+
+### Using memory again
 
 ```
 let m = arena.mark(&mut trees)
 let a = new Num(1, 3)
 arena.back(m)               // or the end of the block that m is in
+let b = new Num(1, 5)       // may be put where a is
+```
+
+A mark is an owned value (chapter 13). **When it goes, the places of all nodes that the arena has given since are free for new nodes, each for one of the same kind.** The kind is the type, and in an `enum` the variant too: a place for a `Num` is for a `Num` again, never for a `Bin`.
+
+- A `Shared` that is still there leads to what is in its place: first to the old values, later perhaps to those of a new node. Everything in them is of the right type, so nothing breaks, but it is another node. Two that were different can be equal, and a walk along old nodes may go round in a circle and not end.
+- Marks can go in any order, be kept in any variable, and be left out. `arena.stay(m)` gives nothing back.
+- Integers and texts that the arena gives (`arena.bytes`, `arena.text`) are given back by the same mark. They share their memory with each other, and never with nodes.
+- While no mark is held, nodes of all kinds lie one behind the other. While one is, each kind gets places for four nodes at a time, or for one of 32 bytes or more, and **keeps them**. So the program can stop with "out of memory in the arena" although there are free places of other kinds. `arena.left` says what no kind has yet.
+- `unsafe { arena.anew(&mut trees, low, high) }` gives back everything that was made since `arena.low(&trees)` and `arena.high(&trees)` were these two numbers, for nodes of whatever kind, and ends all marks of this arena. Who takes the two right after `arena.start` gives back all. The promise is that nobody uses any of it any more.
+- A table of nodes is a list or an array, in a global variable or in a node: `var row: [..50]Shared<Ex>`.
+
+### What the compiler finds
+
+To use a `Shared` that was got while a mark was held after the mark has gone is nearly always a mistake. The compiler tells it where it can be seen within one function:
+
+```
+let m = arena.mark(&mut trees)
+let a = new Num(1, 3)
+arena.back(m)
 con.putn(a.line)            // 'm' gives back what 'a' leads to, but that is used later
 ```
 
-### The details of marks
+- "Got" is what `new`, a function or a node gave. That may be an older `Shared`, which would still be good; the compiler does not know that. Take such a one before the mark is made, or get it again when the mark went. A copy of a variable is as old as the variable, and a reference into a node (`ref n`, `&a.line`) as old as the `Shared` it was made from.
+- It is enough that the node leads to one from that arena by the types of its fields: `b.of.v` would look there. Only a node that this function has just made counts by itself alone, until it gets a `Shared` from the time of the mark.
+- It makes no difference how the mark goes: at the end of its block, by `return`, `break` or `continue`, when its variable gets a new value, or when a function gets it that gives back.
+- What was put into a global variable, a struct, an array or an older node is not followed. In a function with more than eight marks only the first eight are. What gets by is a wrong value, never broken memory.
 
-- `own struct Mark { ... } drop back from take` says that a value of `Mark`, when it goes, gives back the memory that `take` has given since it was made.
-- The mistake is shown at the line where the `Shared` was got. It is one no matter how the mark goes: at the end of its block, by `return`, `break` or `continue`, when its variable gets a new value or is lent with `&mut`, or when a function gets it that comes to the one behind `drop`. A function that does not come there lets the nodes stay, as `arena.stay(m)`.
-- Only nodes from the same memory count: the function behind the `new` of the node has to come to the one behind the `from` of the mark, and to change the global variable that was lent when the mark was made (or that the function that made it changes). So a mark of one arena has nothing to do with the nodes of another.
-- "Got" is what `new`, a function or a node gave. That may be an older `Shared`, which would still be good; the compiler does not know that. Take such a one before the mark is made, or get it again when the mark went. A copy of a variable is as old as the variable.
-- It is enough that the node leads to such memory by the types of its fields: `b.of.v` would look there. Only a node that this function has just made counts by itself alone, until it gets a `Shared` from the time of the mark.
-- The function behind `from` gives a `*u8`. A mark cannot have `next`.
-- **A function can have at most eight marks.** Count the places where one is put: each variable, and each name in a pattern, that gets a mark. A variable counts once however often it gets a new one, and so does a `let` in a loop; those in different blocks, or on different sides of an `if`, are added up. A closure has eight of its own. With more, the line where the function begins is told: `more than 8 marks in one function; split it`. Put a part of it in a function of its own, or use a variable again: `m = trees.mark()`, where the mark that was in `m` goes.
-- Some places without a name count as well: two for a `replace` of a mark; one for an `if`, a `match` or a `{ }` that has a mark as its value, besides the variable that gets it; one for `let _ =`. A parameter, a mark in an `Option`, and one that goes straight to a function, as in `arena.back(trees.mark())`, do not count.
+### Memory of your own
 
-### What gets past the checks
-
-When memory is taken back and given out again, a `Shared` that was kept shows what is there now, as if it were still the old node. **Rule 10 finds common mistakes; it does not show that a program has none.** The most usual thing that it does not see is a node that was there before and gets a new one:
+Nodes can also lie in memory that no arena gives, for example with something behind each of them whose length differs. Then the type ends in `new unsafe` and the name of a function in place of an arena. The function takes how many bytes are needed and is a `fn(usize) -> *u8`.
 
 ```
-let list = new Node(1, None)
-let m = arena.mark(&mut trees)
-list.next = Some(new Node(2, None))
-arena.back(m)               // nothing is said, but list.next leads to memory that is gone
+struct Ins { op: u8, next: Option<Shared<Ins>> } new unsafe room.take
 ```
 
-Lists and trees are often built that way. Then it is up to you that nothing leads there any more when the mark goes.
-
-Neither does it find a `Shared` that gets away in between
-
-- into a global variable, a struct, a tuple or an array;
-- as a slice of an array in a node, or as the address of a part of it (`ref mut n` of a pattern counts, `&a.line as *u16` does not);
-- through a closure that changes a variable outside.
-
-And it does not look at these marks: one that is a parameter, that is in an `Option`, a struct or a global variable, or that went from one variable to another; one of an arena that is a parameter; and one that was made by a function out of a table that was filled where it is declared. A function that gets a mark and only lets it end, without calling the one behind `drop`, counts as if the nodes stayed. Giving an arena new memory (`trees = arena.new(&mut room)`), or a copy of what it was before, counts as nothing at all.
-
-You can rely on the rule where all of this holds. For the core of the language that was proven; for the rest, such as `return`, closures and giving a mark away, there are only tests.
-
-1. Each `Shared` is in a local variable, a parameter or a result, or was given to `new`.
-2. What goes into a field of an older node, or into a global variable, leads only to nodes whose memory has no marks.
-3. Each arena is a global variable that is not passed on, copied, or filled anew, except to the functions of `arena`.
-4. A mark stays in the variable that it was made for, and the one that was made last goes first.
-
-All of that is up to whoever takes back. As the function that gives the memory works with pointers, it is in an `unsafe` file; keep what takes back next to it, and give back only when nothing leads there any more. With `arena` of the library the function behind `new` is one line, `pub fn take(n: usize) -> *u8 { return arena.take(&mut nodes, n) }`, and `arena.mark(&mut nodes)` gives the memory back at the end of a block (`LIBRARY.md`, 18).
+- The `unsafe` is a promise: what the function gives is memory that nobody else has, at an address where any type can lie, whatever the number of bytes. When it gives the same memory again, for nodes of whatever kind, nobody uses the old ones any more.
+- So what gives the memory back is an `unsafe fn`. An `own struct Mark { ... } drop back from unsafe take` is a mark for such memory: when it goes, what `take` has given since is given back, and the compiler looks for mistakes as above.
+- For as long as the promise is kept, all rules hold for these nodes too. Both sorts can be in one program; which one a node is, its type says.

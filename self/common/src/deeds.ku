@@ -3,12 +3,22 @@
 // together.
 pub const CHANGE: u16 = 0x8000  // a global; without it a function that is called
 pub const GIVES: u16 = 0x4000   // the result leads to this global, or to what this function gives
+pub const ONLY: u16 = 0x2000    // with CHANGE: it only gets another value, and what it led to stays as it was; with
+                                // GIVES: it is only looked at
+pub const ID: u16 = 0x1fff
 pub const VALUE: u16 = 0x3fff   // who is called is only known when it runs
+// Of who is called: what this function gets by a parameter for that. Who hands it on has said so by a PASS: three words,
+// with the function that gets it (or VALUE) and what that is.
+pub const GETS: u16 = 0x2000
+pub const PASS: u16 = 0xfffd
 // Nobody is called: two things that a function gave are used by turns.
 pub const ITSELF: u16 = 0x3ffe
+// Of a look: what it is of is lent to be changed, or is behind a reference in the global.
+pub const TO_CHANGE: u16 = 4
+pub const BEHIND: u16 = 8
 // Before those of a function comes its number with HEAD. In the file between the two, that is
 //
-//     such words, and among them LOOK, for a look at a global while something is called: six words and
+//     such words, and among them PASS, and LOOK, for a look at a global while something is called: six words and
 //         what is to be said when that is a mistake, as a line
 //     END
 //     the functions that are used as values, END

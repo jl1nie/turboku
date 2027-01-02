@@ -870,4 +870,5 @@ if __name__ == '__main__':
                 c = Case(ls); p = show(c.whole(said.startswith('!')))
                 if c.stubs: said += ' (without the tree of a function)'
             except Out as e: p = 'outside: ' + str(e)
+            except RecursionError: p = 'outside: a type that leads to itself'
             o.write(f'{name_}\t{said}\t{p}\n')

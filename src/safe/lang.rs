@@ -32,6 +32,9 @@ pub(crate) enum Ty {
     Own(usize, Rc<Ty>),
     /// What can be called, with this signature: `&fn(..)` if the bool is set, a closure, in which there may be references.
     Fn(bool, usize),
+    /// Where a reference or a slice leads if what lies there has such references in it again: `Prog::recs` has the type.
+    /// The proof has no such types.
+    Rec(usize),
 }
 /// How wide a `usize` is.
 pub(crate) const BITS: u8 = 16;
@@ -172,6 +175,8 @@ pub(crate) struct Prog {
     pub fns: Vec<Sig>,
     pub nodes: Vec<Node>,
     pub sigs: Vec<Sig>,
+    /// What `Ty::Rec` stands for.
+    pub recs: Vec<Ty>,
     /// What the functions do, as far as that is known.
     pub bodies: Vec<Option<Fn>>,
     pub main: Option<usize>,
@@ -182,6 +187,30 @@ impl Prog {
         let l = self.fns.len().max(n + 1);
         self.bodies.resize_with(l, || None);
         self.bodies[n] = Some(f)
+    }
+    /// What lies where a reference to this leads.
+    pub fn open<'a>(&'a self, t: &'a Ty) -> &'a Ty {
+        if let Ty::Rec(n) = t { &self.recs[*n] } else { t }
+    }
+    pub fn same(&self, a: &Ty, b: &Ty) -> bool {
+        a == b || !self.recs.is_empty() && self.same_if(a, b, &mut vec![])
+    }
+    /// If these are the same, so are those.
+    fn same_if(&self, a: &Ty, b: &Ty, seen: &mut Vec<(usize, usize)>) -> bool {
+        match (a, b) {
+            (Ty::Rec(n), Ty::Rec(m)) => {
+                n == m || seen.contains(&(*n, *m)) || {
+                    seen.push((*n, *m));
+                    self.same_if(&self.recs[*n], &self.recs[*m], seen)
+                }
+            }
+            (Ty::Rec(_), _) | (_, Ty::Rec(_)) => self.same_if(self.open(a), self.open(b), seen),
+            (Ty::Pair(a, b), Ty::Pair(c, d)) | (Ty::Alt(a, b), Ty::Alt(c, d)) => self.same_if(a, c, seen) && self.same_if(b, d, seen),
+            (Ty::Arr(n, a), Ty::Arr(m, b)) | (Ty::List(n, a), Ty::List(m, b)) => n == m && self.same_if(a, b, seen),
+            (Ty::Ref(n, a), Ty::Ref(m, b)) | (Ty::Slice(n, a), Ty::Slice(m, b)) => n == m && self.same_if(a, b, seen),
+            (Ty::Own(n, a), Ty::Own(m, b)) => n == m && self.same_if(a, b, seen),
+            _ => a == b,
+        }
     }
 }
 impl Ty {
@@ -283,6 +312,7 @@ fn ty(t: &Ty) -> String {
         Ty::Node(n) => format!("( node {n} )"),
         Ty::Own(n, t) => format!("( own {n} {} )", ty(t)),
         Ty::Fn(k, n) => format!("( fun {} {n} )", *k as u8),
+        Ty::Rec(n) => format!("( again {n} )"),
     }
 }
 struct Dump<'a> {

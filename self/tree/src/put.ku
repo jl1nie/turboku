@@ -164,7 +164,7 @@ fn is_mark(t: u8) -> bool {
     let s = sy.sym(sy.res(t))
     if s.flags & sy.OWN == 0 { return false }
     if let Some(f) = s.more { return sy.k(f.ty) == sy.PTR }
-    return false
+    return sy.is_its_mark(s)
 }
 // What an Option has that is kept as a pointer.
 fn inner(t: u8) -> u8 {
@@ -350,6 +350,8 @@ fn parts(l: Option<Shared<sy.Field>>, of: u8, from: u16) {
     }
     b(0)
 }
+// That one goes with all that lies in the arena that it was made of: for ku-list, which knows this as deeds.ITSELF.
+const ARENA: u16 = 0x3ffe
 // What drops it, and of a mark what gives the memory that goes with it.
 fn dropped(t: u8, f: Shared<sy.Sym>) {
     // Not before all types are known.
@@ -357,7 +359,7 @@ fn dropped(t: u8, f: Shared<sy.Sym>) {
     let goes = is_mark(t)
     b(1 + u8(goes))
     n(image.id(f))
-    if goes && let Some(g) = sy.sym(t).more { n(image.id(g)) }
+    if goes { n(if let Some(g) = sy.sym(t).more { image.id(g) } else { ARENA }) }
     type(f.ty)
 }
 // Whether two types are laid out alike. Not with `unify`: that would decide an integer that is still

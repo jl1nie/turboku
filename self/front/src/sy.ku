@@ -488,6 +488,8 @@ pub fn has_owner(x: u8) -> bool { return spot.all.owners && has(x, OWNER) }
 pub fn moves(x: u8) -> bool { return has(x, SOLO) || has_owner(x) }
 // Of a type made by `new`: the arena, or what gives the memory.
 pub fn lies_in(f: Shared<Sym>) -> Shared<Sym> { return if f.what & KIND == GLOBAL && f.flags & KINDS != 0 { of(f.pos) } else { f } }
+// That of an arena: it is the other own struct in there.
+pub fn is_its_mark(s: Shared<Sym>) -> bool { return s.flags & OWN != 0 && name(s) != token.AN_ARENA && spot.name_of(file(s)) == token.ARENA }
 // The one of lib/arena.ku.
 pub fn is_arena(t: u8) -> bool {
     if k(t) != STRUCT { return false }

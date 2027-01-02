@@ -14,71 +14,68 @@ Read with `use`. If you have a file of the same name, yours is used. **Functions
 |---|---|
 | `str` | `eq` `starts` `find` `number` (from a string to a number), `until` (up to that byte, or all if it is not there; `str.until(&name, 0)` is the string held in an array), `from` (from a string that ends in 0; an `unsafe fn`, chapter 26) |
 | `mem` | `copy` (the two may overlap), `fill`, `move` (from one place of an array to another; it stops when that is outside) |
-| `arena` | A region whose memory is given back all at once, for nodes too (chapter 28). `new` `left`; `take` `bytes` for what goes soon, `mark` `back` `stay`; `keep` `text` for what stays, `kept` `forget` |
+| `arena` | A region whose memory is used again all at once, for nodes too (chapter 28). `start` `left` `bytes` `text`, `mark` `back` `stay`, `give` `low` `high` `anew` |
 | `names` | A table from names to numbers. `new` `find` `put` |
 
 The full list, with the rest of the standard library, is in chapter 24.
 
 ### `arena`
 
-`arena` takes the place of growing arrays and of freeing things one by one. A program has as many as it likes, for instance one for each kind of thing. An arena is a global variable that gets its memory once. **In which one a node lies is said by its type:** behind `new` stands a function of one line that takes the bytes from there. What has to be right for that goes into a small file that begins with `unsafe`. The rest of the program does without, but where it holds a mark, look over what is said below.
+`arena` takes the place of growing arrays and of freeing things one by one. An arena is a global variable of the type `arena.Arena`, and a program has as many as it likes. **In which one a node lies is said by its type** (`LANGUAGE.md`, 28). Nothing of this needs an `unsafe { }`.
 
 ```
-// trees.ku
-unsafe
 use arena
 var nodes: arena.Arena
-var room: [1000]u8
-pub fn start() { nodes = arena.new(&mut room) }     // or all that is free: os.memory(1024)
-pub fn take(n: usize) -> *u8 { return arena.take(&mut nodes, n) }
-pub fn mark() -> arena.Mark { return arena.mark(&mut nodes) }
-```
-```
-// main.ku
-use trees
-struct Node { value: u16, next: Option<Shared<Node>> } new trees.take
+struct Node { value: u16, next: Option<Shared<Node>> } new nodes
 
 fn main() {
-    trees.start()
+    arena.start(&mut nodes, 1000)
     for line in lines {
-        let nodes = trees.mark()         // what is taken from here on goes with this
+        let m = arena.mark(&mut nodes)   // what is made from here on goes with this
         let l = Some(new Node(1, None))
         ...
     }                                    // here, in every turn
 }
 ```
 
-A second arena is two more lines, `var texts: arena.Arena` and `pub fn text(n: usize) -> *u8 { return arena.take(&mut texts, n) }`. Nodes of one type are all in the same arena.
+| | |
+|---|---|
+| `start(&mut a, n)` | Gives the arena n bytes of what the system has. Once for each arena; a second time the program stops |
+| `mark(&mut a)` `back(m)` | From here on, and back to there: the memory of what was made in between is used again |
+| `stay(m)` | Lets the mark go without giving anything back, for a try that was good |
+| `bytes(&mut a, n)` | A `[]mut u8` of which nothing is set |
+| `text(&mut a, s)` | A copy of a string |
+| `left(&a)` | How many bytes have not been given to anything yet |
+| `give(&mut a, &mut room)` | In place of `start`: a global array of your own. An `unsafe fn`: nobody else uses that array any more |
+| `low(&a)` `high(&a)` | Where bytes and strings end now, and where the nodes begin |
+| `anew(&mut a, low, high)` | Gives back everything that was made since these two were that, for whatever comes next, and ends all marks. An `unsafe fn`: nobody uses any of it any more |
 
-**`arena.mark(&mut nodes)` gives a value with an owner (chapter 13), and when that goes, everything taken from that arena since is given back.** So it cannot be forgotten: it happens at the end of the block, and also at an early `return`, `break`, `continue` or `?`. Give the value a name; one that nobody receives goes at once. A mark knows which arena it is of, so others are not touched. `back(m)` does it earlier. `stay(m)` lets the mark go without giving anything back, for a try that was good:
+**`arena.mark(&mut nodes)` gives a value with an owner (chapter 13), and when that goes, the memory of everything that was made in that arena since is used again.** So it cannot be forgotten: it happens at the end of the block, and also at an early `return`, `break`, `continue` or `?`. Give the value a name; one that nobody receives goes at once. A mark knows which arena it is of, so others are not touched. Marks may go in any order.
 
 ```
-let m = trees.mark()
+let m = arena.mark(&mut nodes)
 let e = parse(&t)
 if good(e) { arena.stay(m) }        // otherwise all of it goes
 ```
 
-Each arena is used from both ends, so that what stays and what goes soon can share one room, and neither needs a size of its own.
+- The memory of a node goes only to nodes of the same kind, and that of bytes and strings only to bytes and strings. So an old one shows what is there now, and nothing breaks (`LANGUAGE.md`, 28).
+- Places that a kind got while a mark was held stay with it (`LANGUAGE.md`, 28). When there is no room for a new node, the program stops with "out of memory in the arena", and so does an arena without `start`. What stays and what goes soon can be in two arenas.
+- In a program that has `arena.mark` nowhere, an arena costs nothing but its variable. Otherwise, on the 6809, there are 7 bytes for each kind of node, and for each mark 10 for every kind of which nodes were made while it was held.
 
-| | From the end, for what goes soon | From the start, for what stays |
-|---|---|---|
-| Bytes, for the function behind `new` | `take(&mut a, n)` | `keep(&mut a, n)` |
-| As a slice | `bytes(&mut a, n)`, of which nothing is set | `text(&mut a, s)`, a copy of a string |
-| Gives back | `mark(&mut a)`, `back(m)`, `stay(m)` | `kept(&mut a)`, `forget(k)` |
-
-`left(&a)` says how many bytes are free. When there is not enough, the program stops with "out of memory in the arena"; an arena without `new` has no bytes at all. `arena.new(arena.bytes(&mut a, 200))` makes a small one inside of another.
-
-`new`, `bytes`, `text`, `mark` and `kept` are `unsafe fn` (`LANGUAGE.md`, 26). Whoever calls them sees to these:
-
-- Nothing may be used after its memory was given back. For a `Shared` in a variable the compiler finds that (`LANGUAGE.md`, 28, rule 10). For one that was put somewhere else, and for bytes and strings, it does not: they show what is there then.
-- `new` gets a global array or what the system gives, not an array of a function that ends before the arena is done with. A mark may not outlive the arena that it is of; for one in a global variable that cannot happen.
-- Several marks of one arena go in the reverse order of how they were made, as variables do. Do not give back an outer one while an inner one is still held. Marks of different arenas have nothing to do with each other.
-
-The example `slope` works out derivatives with trees. `trees.ku` there has 11 lines and begins with `unsafe`; `main.ku` does without.
+The example `slope` works out derivatives with trees.
 
 ### `names`
 
-`names` is a compiler's name table as it stands. The keys are always strings, so it could be written without type parameters. Names and their `value` (a number for the user's purposes) are piled up in an arena of its own, `names.new(&mut heads, arena.new(&mut room))`; the array of heads is passed in by the user. `put` gives `None` when that is full. `new` and `put` are `unsafe fn`, since they write into that arena. The number of heads is a power of 2.
+`names` is a compiler's name table as it stands. The keys are always strings, so it could be written without type parameters. The names are nodes in an arena of their own, `names.all`, and `value` is a number for the user's purposes. The array of heads is passed in by the user; the number of heads is a power of 2.
+
+```
+var heads: [16]Option<Shared<names.Name>>
+arena.start(&mut names.all, 400)
+var table = names.new(&mut heads)
+names.put(&mut table, "let").value = 1000
+```
+
+`find` gives an `Option<Shared<names.Name>>`, `put` a `Shared<names.Name>`, the old one if the name is there. The program stops when the arena is full.
 
 The example `words` uses `lex` (an iterator), `names`, `arena` and a list to count new names in a text and how often they occur. It is a small version of the first stage of a compiler.
 
@@ -108,6 +105,7 @@ match os.open("data", os.READ) {
 | `read(&f, place)` `write(&f, contents)` | Take slices. Return the number of bytes read or written |
 | `lseek(&f, position, origin)` | `origin` is `os.SEEK_SET` (the start), `os.SEEK_CUR` (here) or `os.SEEK_END` (the end). Returns the new position from the start (32 bits) |
 | `close(f)` `unlink(name)` `rename(old, new)` | Close, delete, rename |
+| `at(&file)` | What is in an `Option<File>`, also in a global variable: an `Option<&File>` |
 | `stat(name, &mut s)` | Fills an `os.Stat` with the kind and permissions (`mode`), the size (`size`), times and so on |
 | `is_there(name)` `is_folder(name)` | Whether it exists, whether it is a folder. Short forms of `stat` |
 | `chmod(name, mode)` `mkdir(name, mode)` | Change permissions (`0x1ed` for a program), make a folder (usually `0x1ff`) |

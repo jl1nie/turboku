@@ -24,12 +24,34 @@ const OWNER: u8 = 16            // somebody has to clean it up
 const HOLDS: u8 = 32            // something else than integers
 const OPEN: u8 = 255
 var seen: [sy.TYPES]u8               // of each type, once it was asked for
+const BUSY: u8 = 64             // that is being found out, and this is what is known so far:
+var around: bool                // somebody has asked for it: a type may have references to itself in it
+var inner_: u8                  // so many are being found out
 fn has(x: u8) -> u8 {
     let t = sy.res(x)
     let was = seen[t]
-    if was != OPEN { return was }
+    if was != OPEN {
+        if was & BUSY != 0 { around = true }
+        return was & ~BUSY
+    }
     mem.deep()
-    seen[t] = 0
+    let before = around
+    var r: u8 = 0
+    inner_ += 1
+    loop {
+        seen[t] = BUSY | r
+        around = false
+        let s = r
+        r = all_in(t)
+        if !around || s == r { break }
+    }
+    inner_ -= 1
+    // What is known of one on the way around may be too little.
+    seen[t] = if around && inner_ != 0 { OPEN } else { r }
+    around = inner_ != 0 && (before || around)
+    return r
+}
+fn all_in(t: u8) -> u8 {
     var r = HOLDS
     match sy.sure(t) {
         sy.VOID | sy.U8 | sy.I8 | sy.U16 | sy.I16 | sy.U32 | sy.I32 => r = 0
@@ -47,7 +69,6 @@ fn has(x: u8) -> u8 {
         sy.ENUM => r |= inside(t)
         _ => {}
     }
-    seen[t] = r
     return r
 }
 fn leads(to: u8, change: bool) -> u8 {
@@ -928,7 +949,8 @@ fn worked(e: Shared<fr.Node>, calm: bool) -> Option<Shared<Set>> {
     // Where something ends that somebody goes over was looked for when that was lent.
     if (e.op == fr.ADD || e.op == fr.SUB || e.op == fr.ELEM) && lent(e.a.ty) != 0 { return None }
     asked(e.a)
-    if e.op >= fr.LAND { asked(fr.as_two(e).b) }
+    // The machine looks how long it is: nobody asked for that.
+    if e.op >= fr.LAND && !(e.op >= fr.CHECK && fr.is_place(fr.as_two(e).b)) { asked(fr.as_two(e).b) }
     return None
 }
 

@@ -39,7 +39,7 @@ pub fn function(id: u16, name: []u8, symbols: u16) {
         if str.eq(data[p + 1..words], name) {
             for i in 0..n {
                 let w = word(words + 1 + i * 2)
-                if w == deeds.VALUE { facts.calls(w) } else if w & deeds.CHANGE != 0 { facts.changes((w & 0x3fff) + symbols) } else { facts.gives((w & 0x3fff) + symbols) }
+                if w == deeds.VALUE { facts.calls(w) } else if w & deeds.CHANGE != 0 { facts.changes((w & deeds.ID) + symbols) } else { facts.gives((w & deeds.ID) + symbols) }
             }
             facts.done(id, facts.apart())
             return

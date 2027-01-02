@@ -3216,6 +3216,15 @@ impl<'a> FnCx<'a> {
             _ => t,
         }
     }
+    /// The type of what lies in this place: who only lends it does not get it from there.
+    fn stored(&self, e: &TE) -> Ty {
+        match &e.k {
+            TEK::Field(b, n) if let Ty::Struct(i, a) = self.res(&b.ty) => subst(&self.cx.structs[i].fields[*n].1, &a),
+            TEK::Index(b, _, true) if let Ty::Arr(_, t) | Ty::List(_, t) = self.res(&b.ty) => (*t).clone(),
+            TEK::Deref(p) | TEK::Index(p, _, false) if let Ty::Lent(t, _) = self.res(&p.ty) => (*t).clone(),
+            _ => e.ty.clone(),
+        }
+    }
     pub(crate) fn expr(&mut self, e: &Expr) -> Res<TE> {
         let mut x = self.expr_(e)?;
         if x.place() && matches!(self.res(&x.ty), Ty::Slice(_, true) | Ty::Lent(_, true)) {
@@ -3586,6 +3595,7 @@ impl<'a> FnCx<'a> {
                 if change {
                     self.writable(&a)?
                 }
+                a.ty = self.stored(&a);
                 self.mark_addr(&a);
                 let t = Ty::Lent(Rc::new(a.ty.clone()), change);
                 te(TEK::Addr(Box::new(a), change), t)
@@ -3739,7 +3749,8 @@ impl<'a> FnCx<'a> {
                     format!("'{n}' takes this as &{} and only reads it; write & and the variable", self.cx.show(want))
                 }),
             };
-            let x = self.expr(x)?;
+            let mut x = self.expr(x)?;
+            x.ty = self.stored(&x);
             if !self.alike(&x.ty, want) {
                 let have = x.ty.clone();
                 return self.differ(TE { line: a.line, ..x }, &have, want).map(|_| vec![]);
@@ -3939,7 +3950,7 @@ impl<'a> FnCx<'a> {
     }
     /// Whether this variable may have another value once those are worked out.
     fn moves_on(&self, v: V, then: &[&TE]) -> bool {
-        (self.vars[v].addr_taken || self.vars[v].caught) && then.iter().any(|e| e.calls()) || then.iter().any(|e| crate::safe::trace::trace(self, &[TS::Expr((*e).clone())]).changes(self, v))
+        (self.vars[v].addr_taken || self.vars[v].caught) && then.iter().any(|e| e.calls()) || then.iter().any(|e| crate::safe::uses::changed(self, e).contains(&v))
     }
     fn slice(&mut self, a: TE, lo: Option<&Expr>, hi: Option<&Expr>, line: u32) -> Res<TE> {
         let lo = lo.map(|e| self.end(e)).transpose()?;

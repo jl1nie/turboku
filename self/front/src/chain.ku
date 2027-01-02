@@ -658,7 +658,8 @@ fn start_here(c: Shared<Chain>, s: Shared<Cur>, n: Option<Shared<fr.Node>>) -> S
     c.cur = was
     if let Some(m) = more { leave_if(c, make.unless(m)) }
     make.join(&mut c.cur, front)
-    return make.kept(x, &mut c.cur)
+    // What leads to the place stays, and is only lent on.
+    return make.kept(if s.places { fr.one(fr.ADDR, x.ty, fr.one(fr.DEREF, sy.to(x.ty), x)) } else { x }, &mut c.cur)
 }
 // The loop with all that is in it, behind what comes before it. `b`: the body of a `for`.
 pub fn finish(c: Shared<Chain>, b: Option<Shared<fr.St>>, skips: bool) {

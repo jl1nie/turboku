@@ -386,7 +386,10 @@ fn is_global(of: event.Root) -> bool {
 var mask: u8                    // of `mine`
 // Function f is called while v is alive.
 fn looks_at(f: u16, line_: u16, v: Shared<event.Var>) {
+    // One that somebody has to change what it leads to.
+    let alone = v.name != names.NOBODY && v.ty & (15 | 32) == 8 | 32
     for k in 0..mine.n {
+        if alone { mine.all[k].how |= event.WRITES }
         look(&mine.all[k], f, line_, v.name)
     }
 }
@@ -484,19 +487,19 @@ fn meet(v: Shared<event.Var>, l: &event.Loan, change: bool, line_: u16) {
 pub var looks: Option<Shared<facts.Look>> // of this function; they stay when it is all right
 fn look(l: &event.Loan, what: u16, at: u16, name_: u16) {
     var of: u16 = 0
-    var given = false
+    var k = u8(l.how & event.WRITES != 0) << 2 | u8(l.part >= event.DEEP) << 3
     match l.of {
         Global(n) => of = n
         Static(n) => {
             of = n
-            given = true
+            k |= 1
         }
         _ => {}
     }
     for x in looks.follow(|x| x.next) {
-        if x.line == at && x.of == of && x.what == what && x.name == name_ { return }
+        if x.line == at && x.of == of && x.what == what && x.name == name_ && x.kind == k { return }
     }
-    looks = Some(new facts.Look(looks, u8(given), of, what, name_, at, 0))
+    looks = Some(new facts.Look(looks, k, of, what, name_, at, 0))
 }
 
 // ---- a function ----
@@ -598,9 +601,9 @@ fn each(judge: bool) {
     }
 }
 // What is lent of a global may become something else, if the function changes that.
-fn lent_to(i: u16, how: u8, what: u16) {
+fn lent_to(i: u16, what: u16) {
     sum(i, &mut mine)
-    for l in &there(&mut mine) { if how == 3 || l.way != None { look(&l.*, what, ev(i).line, names.NOBODY) } }
+    for l in &there(&mut mine) { look(&l.*, what, ev(i).line, names.NOBODY) }
 }
 fn masks(f: Shared<event.Fun>) {
     var live = true
@@ -620,7 +623,7 @@ fn masks(f: Shared<event.Fun>) {
             At(a) => if event.is_via(a.of) { leads(i, e, a.change) } else { e.mask = bit(a.of) }
             Def(_, _) => leads(i, e, false)
             // What is lent of a global may become something else, if the function changes that.
-            Use(_, how, what) => if how == 3 || how != 0 && event.lends { lent_to(i, how, what) }
+            Use(_, how, what) => if how != 0 { lent_to(i, what) }
             Return(_, _) => if f.up == None { gives(i) }
             _ => {}
         }
@@ -646,7 +649,7 @@ fn leads(i: u16, e: Shared<event.Ev>, change: bool) {
             d.how |= event.CHANGES
             changes = true
         }
-        if let Global(n) = l.of && changes { facts.changes(n) }
+        if let Global(n) = l.of { facts.does(n, changes, true) }
     }
 }
 // ---- marks ----
