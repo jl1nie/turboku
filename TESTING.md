@@ -54,7 +54,7 @@ This was tried on Linux on x86-64. It takes about 200 MB of disk besides Rust it
 | The checks of types and views, the text of mistakes | `--test rules`, `verify/fuzz/check.py`, with Lean `verify/core/compare.sh`, `--test borrow`, `--test drops`, `--test selfhost what_the_spec_says`, `--test selfhost mistakes`, `--test compare verdicts` |
 | Range checks | `--test ranges`, `--test selfhost ranges`, `--test compare indexes`, `no_way_to_an_element` |
 | The optimizations and the code of the Rust version | `--test programs`, `--test fuzz`, `--test order`, `--test compare answers` |
-| A stage of the ku version (`self/`) | `--test selfhost compiles_itself`, `--test selfhost what_is_too_large`, `--test selfhost the_stack`, `--test selfhost random`, `--test stages`, `--test compare` |
+| A stage of the ku version (`self/`) | `--test selfhost compiles_itself`, `--test selfhost what_is_too_large`, `--test stack`, `--test selfhost random`, `--test stages`, `--test compare` |
 | The assembler: `src/text.rs`, `src/parts.rs`, `self/asm`, `self/link` | `--test asm`, `--test fuzix`, `--test os9`, `--test selfhost functions_in_assembly`, `--test selfhost programs_for_the_bare_board` |
 | The library (`lib/`) | `--test collections`, `--test chains`, `--test nodes`, `--test marks`, `--test selfhost library` |
 | How FUZIX is reached, `src/fuzix.rs` | `--test fuzix`, `--test os9`, `--test samples` |
@@ -194,19 +194,17 @@ The ku version works within 64KB, so a program can be too large for it. Then it 
 | Each stage | 4,096 bytes | The compiler will grow. This tells before there is no room left |
 | The first half of `ku-borrow`, while it makes the trees | 256 bytes | It takes over the memory of `ku-parse`, so what is free is what lies between its own end and that. `ku-decl` puts that memory far enough behind both stages, and it hardly depends on the program |
 
-The stages of the ku version call themselves as they go through expressions and blocks, and when these are nested deeply the stack could grow over other data. So every function that comes back to itself has to look on the way whether there is enough of it left. `the_stack_is_asked_for` follows all calls in the machine code and checks two things:
+The stages of the ku version call themselves as they go through expressions and blocks, and when these are nested deeply the stack could grow over other data. What stops them is the check of the stack that every program gets, and a stage gets it in the same way. `tests/stack.rs` looks at programs made by the Rust version and by the ku version:
 
-- that there is no way back to the same function without looking
-- that from one look to the next there is no more on the stack than the number that is set for the stage
-
-What was found and is not fixed yet is listed in `KNOWN` in that test. Where calls through function values lead is not looked at.
+- whether they stop before the stack runs into variables or memory, with many kinds of functions that come back to themselves, with memory that grows while they run, and with long arguments
+- whether the same holds for functions that call each other by chance
 
 That no stage touches memory outside of what it got is checked with a special set that leaves gaps (chapter 22 of [CONFORMANCE.md](CONFORMANCE.md)).
 
 ```
 cargo test --release --test selfhost what_is_too_large_is_told
 cargo test --release --test selfhost compiles_itself -- --nocapture    # also shows what each stage has free
-cargo test --release --test selfhost the_stack -- --nocapture          # also shows the deepest way
+KU_STACKS=6000 cargo test --release --test stack                       # with more of those by chance; the ku version gets an eighth of them
 ```
 
 **Found this way:** when the check of `Shared` was added, one level of nesting less could be compiled, and this test told. The stages now use less stack there, and the limit is what it was.
@@ -252,4 +250,3 @@ The sources for Lean and their examples are in [proofs/](proofs). `cd proofs && 
 - Where both compilers and whoever read the rules have understood them wrongly in the same way
 - Where the real machine differs from the emulator. What was tried on the real one is in chapter 20 of [CONFORMANCE.md](CONFORMANCE.md)
 - Whether files with `unsafe` keep their promises. That is up to who writes them
-- Programs that run out of stack. Nothing looks for that at run time

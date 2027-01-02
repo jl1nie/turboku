@@ -54,7 +54,7 @@ NitrOS-9のROMとディスクは、再配布の許可がはっきりしないの
 | 型や借用の検査、誤りの文 | `--test rules`、`verify/fuzz/check.py`、Leanがあれば `verify/core/compare.sh`、`--test borrow`、`--test drops`、`--test selfhost what_the_spec_says`、`--test selfhost mistakes`、`--test compare verdicts` |
 | 範囲チェック | `--test ranges`、`--test selfhost ranges`、`--test compare indexes`、`no_way_to_an_element` |
 | Rust版の最適化、生成コード | `--test programs`、`--test fuzz`、`--test order`、`--test compare answers` |
-| ku版のステージ（`self/`） | `--test selfhost compiles_itself`、`--test selfhost what_is_too_large`、`--test selfhost the_stack`、`--test selfhost random`、`--test stages`、`--test compare` |
+| ku版のステージ（`self/`） | `--test selfhost compiles_itself`、`--test selfhost what_is_too_large`、`--test stack`、`--test selfhost random`、`--test stages`、`--test compare` |
 | アセンブラ: `src/text.rs`、`src/parts.rs`、`self/asm`、`self/link` | `--test asm`、`--test fuzix`、`--test os9`、`--test selfhost functions_in_assembly`、`--test selfhost programs_for_the_bare_board` |
 | ライブラリ（`lib/`） | `--test collections`、`--test chains`、`--test nodes`、`--test marks`、`--test selfhost library` |
 | FUZIXとのやり取り、`src/fuzix.rs` | `--test fuzix`、`--test os9`、`--test samples` |
@@ -194,19 +194,17 @@ ku版は64KBの中で動くので、大きすぎるプログラムはコンパ�
 | 各ステージ | 4,096バイト | コンパイラは今後も大きくなる。余裕がなくなる前に気づくため |
 | `ku-borrow` の前半（構文木を作る間） | 256バイト | `ku-parse` のメモリを引き継ぐので、空きは、自分の終わりからその場所までの間になる。`ku-decl` が、両方のステージの十分後ろに置くように決めている。コンパイルするプログラムにはほとんどよらない |
 
-ku版の各ステージは、式やブロックの入れ子をたどるとき、自分自身を呼び出す。入れ子が深いと、スタックがほかのデータの上まで伸びてしまう。そこで、自分に戻ってくる関数は、途中で必ずスタックの残りを確かめる決まりになっている。`the_stack_is_asked_for` は、できた機械語の呼び出しをすべてたどり、次の2つを調べる。
+ku版の各ステージは、式やブロックの入れ子をたどるとき、自分自身を呼び出す。入れ子が深いと、スタックがほかのデータの上まで伸びてしまう。それを止めるのは、どのプログラムにも入るスタックの検査で、ステージにも同じように入る。`tests/stack.rs` は、Rust版とku版の両方が作ったプログラムで、次のことを調べる。
 
-- 確かめないまま自分に戻ってくる道筋がないか
-- 確かめてから次に確かめるまでに使うスタックが、ステージごとに決めた数に収まるか
-
-すでに見つかっていて、まだ直していないものは、テストの中の `KNOWN` に並べてある。関数の値を使った呼び出しの先は調べていない。
+- 自分に戻る関数のいろいろな形、動いている間に増えるメモリ、長い引数で、変数やメモリに食い込む前に止まるか
+- 乱数で作った、互いに呼び合う関数で、同じことが成り立つか
 
 確保したメモリの外に触っていないことは、すき間を空けた特別版で確かめる（[CONFORMANCE.md](CONFORMANCE.md) の22章）。
 
 ```
 cargo test --release --test selfhost what_is_too_large_is_told
 cargo test --release --test selfhost compiles_itself -- --nocapture    # 各ステージの空きも表示する
-cargo test --release --test selfhost the_stack -- --nocapture          # 一番深い道筋も表示する
+KU_STACKS=6000 cargo test --release --test stack                       # もっと多くの乱数で。ku版にはその8分の1
 ```
 
 **見つけた例:** `Shared` の検査を加えたとき、コンパイルできる入れ子が1段浅くなり、このテストで気づいた。スタックの使用量を減らして、元に戻した。
@@ -252,4 +250,3 @@ Leanのソースとその例は、[proofs/](../../proofs) にある。`cd proofs
 - 両方のコンパイラと規則の読み方が、同じように間違っている所
 - エミュレータと違う、実機の動き。実機で確かめたのは、[CONFORMANCE.md](CONFORMANCE.md) の20章に書いたことだけ
 - `unsafe` のファイルが約束を守っているか。書く人の責任になる
-- スタックあふれ。実行時には検査しない
