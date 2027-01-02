@@ -1,5 +1,5 @@
 // What is said about mistakes: the numbers are in why.ku (self/common), in this order.
-pub let texts: [204][]u8 = [
+pub let texts: [205][]u8 = [
     "the file of tokens is not complete",
     "expected a name",
     "expected end of statement",
@@ -204,4 +204,5 @@ pub let texts: [204][]u8 = [
     "this function can end without returning a value",
     "is given away behind && or ||, which may not happen; use an if of its own",
     "has to be taken apart here, as this is what drops it",
+    "does not change; write mut in front of it",
 ]

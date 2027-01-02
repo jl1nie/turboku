@@ -212,16 +212,10 @@ pub fn part(n: Shared<fr.Node>, off: u16, ty: u8) -> Shared<fr.Node> {
     r.val = n.val + off
     return r
 }
-// A slice that is to be written through. Whether an array that it was just taken from may change is seen later.
-pub fn through(n: Shared<fr.Node>) {
-    let p = if n.op == fr.DO { fr.as_do(n).b } else { n }
-    if if p.op == fr.PAIR { lent(p.a) == sy.READ } else { sy.n(typed(n)) != 1 } { spot.bad(why.THIS_IS_ONLY) }
-}
 // `&mut x[a..b]` where it stands for that part, to write through; what `&mut x` leads to has to be such.
 pub fn written(n: Shared<fr.Node>) -> Shared<fr.Node> {
     if n.op == fr.ADDR && n.val == 2 { writable(n.a) }
     if n.op != fr.PLACES || n.val != 2 { return n }
-    through(n.a)
     return viewed(sy.make(sy.SLICE, sy.to(n.a.ty), 0, 1), n.a)
 }
 pub fn viewed(t: u8, n: Shared<fr.Node>) -> Shared<fr.Node> {
@@ -403,7 +397,6 @@ pub fn writable(n: Shared<fr.Node>) {
         if s.flags & sy.MUT == 0 { sy.wrong(why.DOES_NOT_CHANGE, s) }
     }
     // What else is reached only for reading ku-tree knows.
-    if n.op == fr.DEREF && let Some(v) = variable_at(n.a) && v.flags & fr.VREAD != 0 { refuse(v, why.IS_ONLY_LENT_FOR - u8(v.lo == 1)) }
     if !fr.is_place(n) { spot.bad(why.THIS_CANNOT_BE) }
 }
 // Keeps the bits that the type has.

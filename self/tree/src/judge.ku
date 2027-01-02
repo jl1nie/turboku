@@ -326,6 +326,7 @@ const NOT_YET: u8 = 22
 const NO_RESULT: u8 = 23
 const MAYBE: u8 = 24
 const OWN_DROP: u8 = 25
+const NO_CHANGE: u8 = 26
 const MORE: u8 = 128            // it is lent to be changed
 fn say(n: u8) { spot.tell(why.RULES + n) }
 // What is said of `of`, or by `far` of what it leads to, and then of `by` and what was lent for that on line `from`.
@@ -1021,6 +1022,7 @@ fn taken(want: u8, lend: bool) -> Option<Shared<Set>> {
         return None
     }
     let slice = sy.k(it.ty) == sy.SLICE
+    if slice && (if sy.k(want) == sy.SLICE { sy.n(sy.res(want)) == 1 } else { lent(want) == sy.WRITE }) && sy.n(sy.res(it.ty)) != 1 { wrong(TO_READ) }
     if slice && sy.n(sy.res(it.ty)) == 1 || lent(it.ty) == sy.WRITE {
         let less = want == TO_LOOK || (if sy.k(want) == sy.SLICE { sy.n(sy.res(want)) != 1 } else { lent(want) != sy.WRITE })
         if less || lend || slice && sy.k(want) == sy.PTR {
@@ -1471,6 +1473,7 @@ fn apart(v: Shared<fr.Var>) {
 }
 fn gets_one(s: Shared<fr.St>) {
     let a = s.a
+    if lent(a.ty) == sy.WRITE && lent(s.b.ty) == sy.READ { wrong(TO_READ) }
     if a.op == fr.LOCAL {
         if steps(s) { return }
         let v = fr.as_var(a.a)
@@ -1552,7 +1555,10 @@ fn length(s: Shared<fr.St>) {
 fn itself(s: Option<Shared<Set>>, deep: bool) { for x in s.follow(|s| s.rest) { if is_loan(x.item) && x.item.of == it.x && meets(deep, x.item.way, it.way) { tell(meeting(x.item, true), spot.line, it.x, is_far(it.x, x.item.way), it.x, x.item.line) } } }
 // A value is put into a place. whole: that is a variable.
 fn fills(whole: bool, g: Option<Shared<Set>>, deep: bool) {
-    if it.how & MAY == 0 { wrong(TO_READ) }
+    if it.how & MAY == 0 { wrong(TO_READ) } else if let Some(v) = it.x && v.lo == 1 && v.flags & fr.VREAD != 0 && refs(it.way) == 0 {
+        // It came by its address, but is no other one than that.
+        tell(NO_CHANGE, spot.line, Some(v), false, None, 0)
+    }
     itself(g, deep)
     if whole { reaches_(it.x, None, true, deep) } else { touch(it.x, it.way, true, deep) }
     var s = g

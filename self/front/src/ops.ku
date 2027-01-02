@@ -341,7 +341,6 @@ fn later(a: Shared<fr.Node>, end: Shared<fr.Node>, i: Shared<fr.Node>, l: &mut m
 // The elements of it are gone over, with `&` or with `&mut`.
 pub fn gone_over(e: Shared<fr.Node>, reads: bool) -> Shared<fr.Node> {
     if make.kind(e) == sy.SLICE {
-        if !reads { make.through(e) }
         return make.viewed(sy.make(sy.SLICE, sy.to(e.ty), 0, u16(!reads)), e)
     }
     if !reads { make.writable(e) }
@@ -380,7 +379,6 @@ pub fn fit(e: Shared<fr.Node>, want: u8) -> Shared<fr.Node> {
         if sy.n(w) == sy.n(h) { return n }
         // Nothing can be written into nothing.
         if sy.n(w) != 0 && !(n.op == fr.PAIR && n.a.op == fr.STR && fr.as_two(n).b.val == 0) {
-            make.through(n)
             spot.bad(why.IS_LENT_HERE + 2)
         }
         return make.viewed(w, n)
