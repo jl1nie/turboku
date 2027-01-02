@@ -7,7 +7,7 @@ use token
 use names
 
 let given: []u8 = "? min max abs panic assert replace len main _ prelude bool u8 i8 u16 i16 u32 i32 Option next push pop clear map filter enumerate zip rev step_by follow sum count fold any all find position con fmt putc str putn write digits long yes one from "
-let more: []u8 = "fill add end Error failed drop unsafe static new Shared usize ref safe arena Arena take take_of Kind mark MARKS "
+let more: []u8 = "fill add end Error failed drop unsafe static new Shared usize ref safe arena Arena take take_of Kind mark MARKS atomic interrupt irq firq atomic$ off "
 let words: []u8 = "fn let var const struct if else while loop for in break continue return match true false null as sizeof enum own use pub mut extern print format "
 
 fn list(s: []u8, word: u8) {
@@ -24,6 +24,7 @@ fn list(s: []u8, word: u8) {
 pub fn start() {
     list(given, token.NAME)
     list(more, token.NAME)
+    names.intern("atomic { }")
     list(words, token.FN)
 }
 
@@ -101,6 +102,15 @@ fn look(f: u8) -> bool {
     }
     return place_of[f] != last
 }
+// Whether the folder that came with ku has this file.
+pub fn has(name: []u8) -> bool {
+    plen = 0
+    put(dirs[dirs.len - 1])
+    put("/")
+    put(name)
+    put(".ku")
+    return os.is_there(path[..usize(plen)])
+}
 // Whether it came with ku.
 pub fn comes_along(f: u8) -> bool { return dirs.len > 1 && usize(place_of[f]) == dirs.len - 1 }
 // Behind what was read is a 0, so only that needs a look at where the end is. In front is
@@ -125,6 +135,14 @@ pub fn peek() -> u8 {
     return buf[at]
 }
 fn step() { if at != end { at += 1 } }
+// What comes behind this name, if that is on the same line.
+pub fn ahead() -> u8 {
+    loop {
+        let c = peek()
+        if c != ' ' && c != '\t' { return c }
+        at += 1
+    }
+}
 
 pub fn place() {
     con.write(name_of(file))

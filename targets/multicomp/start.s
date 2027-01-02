@@ -10,7 +10,8 @@ irq?    ldd #HANDLER
 irq?    std $fff8
 firq?   ldd #HANDLER
 firq?   std $fff6
-any?    andcc #$af      ; from here on they come, once a device is allowed to
+firq?   andcc #$bf      ; from here on they come, once a device is allowed to
+irq?    andcc #$ef
 args?   ldd #0          ; there are none
         bsr main
 any?    orcc #$50

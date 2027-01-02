@@ -8,6 +8,7 @@
 // ku-asm comes before the next one.
 use con
 use os
+use str
 use mem
 use next
 use save
@@ -147,10 +148,11 @@ fn head(public: bool, m: Shared<names.Name>, free: bool, at: Option<Shared<names
     if let Some(t) = at { put.named(t) }
 }
 
-fn function(outside: bool) {
+fn function(outside: bool, called: bool) {
     form.begin()
     if !catch.keep(&catch.place as *u16) {
-        form.head()
+        let none = form.head()
+        if called { form.takes_none(none && !outside) }
         if outside {
             rest(false)
             return
@@ -167,6 +169,41 @@ fn function(outside: bool) {
         }
     }
     if lex.tok == token.NL { put.newline() }
+}
+// ---- interrupts ----
+var board: bool                 // no system takes them
+// Whether the program has a function that one calls: then an `atomic { }` has to keep them off. All of it is read once more for that,
+// but only for such a target. What is made for others to use does not know who that will be.
+fn handlers(name: []u8) {
+    board = lex.has("atomic$")
+    if !board { return }
+    form.handled = str.eq(name, "all")
+    for f in 1..put.count {
+        if lex.comes_along(f) { continue }
+        begin(f, false)
+        while lex.tok != token.EOF {
+            let marked = lex.tok == token.NAME && lex.word == token.INTERRUPT
+            lex.next()
+            if marked && lex.tok == token.FN {
+                lex.next()
+                if is_called() { form.handled = true }
+            }
+        }
+    }
+}
+fn is_called() -> bool { return lex.tok == token.NAME && (lex.word == token.IRQ || lex.word == token.FIRQ) }
+var there: u8                   // which of the two there is, a bit each
+fn handler() {
+    if !board { told(why.THE_SYSTEM_TAKES) }
+    let b: u8 = 1 << u8(lex.word - token.IRQ)
+    if there & b != 0 { told(why.ANOTHER_ONE) }
+    there |= b
+    form.handler()
+}
+fn word(n: u16) -> bool {
+    if lex.tok != token.NAME || lex.word != n { return false }
+    lex.next()
+    return true
 }
 // The program has functions in assembly of its own.
 var asm: bool
@@ -195,10 +232,9 @@ fn declarations() {
             constant(flags != 0)
             continue
         }
-        if lex.tok == token.NAME && lex.word == token.UNSAFE {
+        if word(token.UNSAFE) {
             flags |= token.IS_UNSAFE
-            lex.next()
-            if lex.tok != token.FN && lex.tok != token.EXTERN { told(why.UNSAFE_GOES_BEFORE) }
+            if lex.tok != token.FN && lex.tok != token.EXTERN && !(lex.tok == token.NAME && lex.word == token.INTERRUPT) { told(why.UNSAFE_GOES_BEFORE) }
         }
         let outside = lex.tok == token.EXTERN
         if outside {
@@ -206,11 +242,16 @@ fn declarations() {
             if flags & token.IS_UNSAFE == 0 { told(why.NOBODY_CHECKS) }
             flags |= token.IS_EXTERN
             lex.next()
-            if lex.tok == token.NAME && lex.word == token.SAFE {
-                flags ^= token.IS_UNSAFE
-                lex.next()
-            }
-            if lex.tok != token.FN { told(why.EXTERN_GOES_BEFORE) }
+            if word(token.SAFE) { flags ^= token.IS_UNSAFE }
+        }
+        form.within = word(token.INTERRUPT)
+        if lex.tok != token.FN {
+            if form.within { told(why.INTERRUPT_GOES) }
+            if outside { told(why.EXTERN_GOES_BEFORE) }
+        }
+        if word(token.ATOMIC) {
+            if lex.tok != token.VAR { told(why.ATOMIC_GOES_BEFORE) }
+            flags |= token.IS_ATOMIC
         }
         if lex.tok == token.OWN {
             lex.next()
@@ -221,7 +262,7 @@ fn declarations() {
         lex.next()
         var kind = token.A_FN
         match t {
-            token.FN => {}
+            token.FN => if form.within { kind = token.AN_INTERRUPT }
             token.VAR | token.LET => {
                 kind = token.A_VARIABLE
                 if t == token.VAR { flags |= token.IS_MUT } else if lex.tok == token.MUT {
@@ -234,12 +275,21 @@ fn declarations() {
             _ => told(why.EXPECTED_FN_VAR)
         }
         if lex.tok != token.NAME { told(why.EXPECTED_A_NAME) }
+        form.first = 0
+        form.off = false
+        let called = form.within && is_called()
+        if called {
+            handler()
+            if flags & token.IS_UNSAFE != 0 { told(why.THE_INTERRUPT_GIVES) }
+            // Nobody else uses it, but it is used.
+            flags |= token.IS_WRONG
+        }
         let m = lex.name()
         lex.next()
         wrong = usize(known)
         declare(m, kind, flags)
-        if kind == token.A_FN {
-            function(outside)
+        if t == token.FN {
+            function(outside, called)
             continue
         }
         if lex.tok == '<' {
@@ -320,6 +370,11 @@ fn main(args: [][]u8) -> u8 {
     // are known then.
     var done: u32 = 0
     var seen: u8 = 0
+    while seen < put.count {
+        uses(seen)
+        seen += 1
+    }
+    handlers(args[2])
     loop {
         // print and format use files too, so there may be new ones each time.
         while seen < put.count {

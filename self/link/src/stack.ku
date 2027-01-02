@@ -374,18 +374,13 @@ fn counted() {
         k += 2
     }
 }
-// Goes through all calls from main on. `says` is who says that there is no more. Those whose addresses are used
-// are called by the one behind the last. Gives what `says` needs.
-pub fn choose(main_: u16, says: u16) -> u16 {
-    known(count)
-    if takes { for f in 0..count { if what[f] & (TAKEN | IS) == TAKEN | IS { call(f, 0) } } }
-    known_all(0)
-    counted()
+// Goes through all calls from f on.
+var others: u16
+fn follow(number_: u16) {
+    if number_ == NONE { return }
+    var f = row_of[number_]
+    if state[f] & OVER != 0 { return }
     let rows = mem.words(calls)
-    let main = row_of[main_]
-    let over = row_of[says]
-    let others = row_of[count]
-    var f = over
     enter(f, NONE, 0)
     loop {
         let k = next[f]
@@ -395,10 +390,7 @@ pub fn choose(main_: u16, says: u16) -> u16 {
             order[done] = f
             done += 1
             f = back[f]
-            if f != NONE { continue }
-            if state[main] & OVER != 0 { break }
-            f = main
-            enter(f, NONE, 0)
+            if f == NONE { return }
             continue
         }
         next[f] = k + 2
@@ -412,13 +404,55 @@ pub fn choose(main_: u16, says: u16) -> u16 {
             if s > sum[to] { state[if to == others { f } else { to }] |= ASKS }
         }
     }
+}
+// What main needs until the first who asks, with its own address and what interrupts need; and without these, when that
+// one gets as much as any may want.
+pub var needs: u16
+pub var first_needs: u16
+pub var most: u16               // that is this
+// Who asks, and for how much. `says` is who says that there is no more; an IRQ and a FIRQ call those two. Those whose
+// addresses are used are called by the one behind the last. Gives whether anybody asks.
+pub fn choose(main_: u16, says: u16, ints: &[2]u16) -> bool {
+    known(count)
+    if takes { for f in 0..count { if what[f] & (TAKEN | IS) == TAKEN | IS { call(f, 0) } } }
+    known_all(0)
+    counted()
+    others = row_of[count]
+    follow(says)
+    follow(main_)
+    let usual = done
+    follow(ints[0])
+    follow(ints[1])
     // Often others make up for one of them.
     for f in order[..done] { sum[f] = NONE }
-    for f in order[..done] {
-        if asks(f) && !comes_back(f) { state[f] = OVER }
-    }
+    for f in order[..done] { if asks(f) && !comes_back(f) { state[f] = OVER } }
     add(0)
-    return need[over]
+    let over = need[row_of[says]]
+    add(over)
+    let main = need[row_of[main_]] + 2
+    // Who asks only within an interrupt needs no room for another one.
+    var deep: u16 = 0
+    for (k, f) in order[..done].enumerate() {
+        if !asks(f) { continue }
+        back[f] = need[f]
+        if k >= usual { deep = max(deep, need[f]) }
+    }
+    var more = INTERRUPT
+    if ints[0] & ints[1] != NONE {
+        if deep > over { add(deep) }
+        // An IRQ has all registers on the stack, a FIRQ 3 bytes, and then A, B and X. It comes at the start of the other too.
+        let fast = if ints[1] != NONE { need[row_of[ints[1]]] + 9 } else { 0 }
+        more = if ints[0] != NONE { INTERRUPT + max(need[row_of[ints[0]]] + 2, fast) } else { max(INTERRUPT, fast) }
+    }
+    for (k, f) in order[..done].enumerate() {
+        if !asks(f) { continue }
+        if k < usual { back[f] += more }
+        most = max(most, back[f])
+    }
+    needs = main + more
+    if most > over { add(most) }
+    first_needs = need[row_of[main_]] + 2
+    return most != 0
 }
 // Whether there is a way from f back to it without anybody else who asks.
 fn comes_back(f: u16) -> bool {
@@ -442,24 +476,7 @@ fn comes_back(f: u16) -> bool {
     }
     return false
 }
-// What each of them needs until the next who asks, and what these want to see: `more` on top of that. Gives
-// whether anybody asks.
-pub fn add_up(over: u16, more: u16) -> bool {
-    add(over)
-    for f in order[..done] {
-        if asks(f) {
-            back[f] = need[f] + more
-            most = max(most, back[f])
-        }
-    }
-    return most != 0
-}
-// What main needs; when the first who asks gets all that one may want.
-pub fn from_main(main: u16) -> u16 { return need[row_of[main]] }
-pub fn from_main_at_most(main: u16) -> u16 {
-    if most != 0 { add(most) }
-    return from_main(main)
-}
+// What each of them needs until the next who asks, when that one gets `over`.
 fn add(over: u16) {
     if over != 0 && !rounds { return }
     let rows = mem.words(calls)
@@ -490,11 +507,10 @@ fn add(over: u16) {
         turns += 1
     }
 }
-pub var most: u16
 // main asks as well, for as much as it needs.
-pub fn also(main: u16, n: u16) {
+pub fn also(main: u16) {
     let f = row_of[main]
-    back[f] = if asks(f) { max(back[f], n) } else { n }
+    back[f] = if asks(f) { max(back[f], needs) } else { needs }
     state[f] |= ASKS
 }
 // Each of them has a place where it is called instead: there it asks, and goes on. These are in groups, with what they

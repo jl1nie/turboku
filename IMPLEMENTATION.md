@@ -424,6 +424,17 @@ A mistake is reported as `file.ku:line: reason`. If it is inside a function, tha
 
 Mistakes found are collected in the file that would have been the output (`k1` above, for `ku-decl`, `ku-parse` and `ku-borrow`). A few can be told only when a function has been read to its end, such as a number that does not fit the type found for it, and `ku-borrow` finds those while it makes the trees. So `ku-parse` goes on to `ku-borrow` even with mistakes, hands over the functions without any and says how many there were, and those of all are told at once. `ku-decl` hands its own on to `ku-parse` in the same way. At the end `ku-list` is started with `-e`, sorts them by line and prints them. Only `ku-list` has the texts, about 9KB, so they are in memory only when there is something to tell; the other stages write numbers. The way back out of the middle of a function is `self/common/src/catch.ku`.
 
+### Interrupts
+
+`ku-lex` reads all the words of chapter 29 and writes them as what the later stages know already, so `ku-parse` gets no larger.
+
+- `atomic { B }` becomes `{ let HELD = e; B }`, where `HELD` is a variable with the name `"atomic { }"`. In a program for the bare board with an `interrupt fn irq()` or `firq()`, `e` is `atomic$.off()`: a value with an owner, and when it is dropped interrupts are as they were (`targets/multicomp/atomic$.ku`). In all other programs, and in the body of the function that the interrupt calls, it is a 0 of one byte, and `ku-lower` leaves the variable out.
+- An `atomic { }` inside of another one is only a block.
+- To know whether `off()` is needed, `ku-lex` reads the files of the program once before it makes tokens of them.
+- `interrupt fn` and `atomic var` put a mark on the declaration. `ku-decl` checks that an `atomic var` holds no views, and `ku-tree` the other rules (`self/tree/src/judge.ku`). For it, what looks at an `atomic var` looks at `HELD`: if it is kept longer than the block, it is a mistake by the same rule as for any other variable.
+
+The function that an interrupt calls is compiled as an ordinary one. `ku-tree` puts a dot behind its name (`main.irq.`), and `ku-opt` keeps a function with such a name though nobody calls it. The stages that make code write a record `I` to `OUT.s` (the number of the symbol, and 1 for a FIRQ). If there is one, `ku-link` adds `irq.` and `firq.` of `parts`. They run before `main`, write the vector and set the mask to 0. When an interrupt comes, a few instructions in them call the function and go back with `rti`.
+
 ### Files between the stages
 
 From `ku-lex` to `ku-decl` and `ku-parse` goes a file of tokens. Names are numbers, and a line number appears only where the line changes. A constant becomes `TYPED` (type and value). The numbers are in `self/common/src/token.ku`. The first two bytes (`K` and the version) are followed by four that say where the table of names is (known only at the end, so it is filled in before closing).

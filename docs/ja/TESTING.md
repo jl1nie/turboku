@@ -58,7 +58,7 @@ NitrOS-9のROMとディスクは、再配布の許可がはっきりしないの
 | アセンブラ: `src/text.rs`、`src/parts.rs`、`self/asm`、`self/link` | `--test asm`、`--test fuzix`、`--test os9`、`--test selfhost functions_in_assembly`、`--test selfhost programs_for_the_bare_board` |
 | ライブラリ（`lib/`） | `--test collections`、`--test chains`、`--test nodes`、`--test marks`、`--test selfhost library` |
 | FUZIXとのやり取り、`src/fuzix.rs` | `--test fuzix`、`--test os9`、`--test samples` |
-| 割り込み、`multicomp` の始まりのコード | `--test interrupts`、`--test rules` |
+| 割り込み、`multicomp` の始まりのコード | `--test interrupts`、`--test rules`、`--test selfhost interrupts` |
 | `tku` | `--test tku` |
 | テストだけ | 変えたテスト |
 | リリース | 全部（`cargo test --release`） |

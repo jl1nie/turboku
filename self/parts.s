@@ -42,6 +42,27 @@ args:   puls y
         leax 2,s
         jsr main
         rts
+; For a board: these run before main when a function for an IRQ or a FIRQ is there, the one for a FIRQ first. They say
+; where the interrupt goes and let it come. That is right here, and from there the function is called.
+irq:    leax 1f,pcr
+        stx $fff8
+        andcc #$ef
+        jsr main
+        orcc #$50
+        rts
+1:      orcc #$40
+        jsr irq!
+        rti
+firq:   leax 1f,pcr
+        stx $fff6
+        andcc #$bf
+        jsr main
+        orcc #$50
+        rts
+1:      pshs a,b,x
+        jsr firq!
+        puls a,b,x
+        rti
 ; os.sys: the last value is in D, the others on the stack, the call highest.
 sys:    pshs d
         ldd 4,s

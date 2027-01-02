@@ -37,6 +37,8 @@ mod touch;
 mod views;
 #[path = "common/nodes.rs"]
 mod nodes;
+#[path = "common/interrupts.rs"]
+mod interrupts;
 #[path = "common/marks.rs"]
 mod marks;
 
@@ -936,6 +938,77 @@ fn programs_for_the_bare_board() {
     d.insert("w/app/src/main.ku".into(), "var a: [60000]u8\nfn main() { a[1] = 1 }\n".into());
     assert!(commanded(&ku, &d, &["w/app"]).is_ok());
 }
+/// What LANGUAGE 29 says of programs with a function that an interrupt calls, for the bare board.
+#[test]
+fn interrupts() {
+    let (ku, d) = whole_kit();
+    let all: Vec<_> = rules::all().into_iter().filter(|r| rules::bare(&r.files)).collect();
+    assert!(all.len() > 9);
+    let one = |r: &rules::Case, level: &str| {
+        let mut d = d.clone();
+        for (n, t) in &r.files { d.insert(format!("{n}.ku"), t.clone().into()); }
+        let wrong = matches!(r.want, rules::Want::Wrong(..));
+        let after = commanded(&ku, &d, &[if wrong { "-c" } else { level }, "-t", "multicomp", "main.ku"]).map_err(|e| e.0)?;
+        if wrong { return Ok((0, "no mistakes".into())) }
+        ku::run::machine(&Image::board(after["main.bin"].clone()), 5_000_000).map(|e| (0, String::from_utf8_lossy(&e.0).into_owned()))
+    };
+    let bad: Vec<String> = all.iter().flat_map(|r| ["-O0", "-O1", "-O2"].map(|l| rules::judge(r, &one(r, l)).map(|b| format!("[{l}] {b}")))).flatten().collect();
+    assert!(bad.is_empty(), "{} of {}\n{}", bad.len(), all.len(), bad.join("\n"))
+}
+/// An interrupt at every place where one can come, and again and again, as tests/interrupts.rs has it for our own compiler.
+#[test]
+fn interrupts_anywhere() {
+    use interrupts::{SHARED, When, busy, run};
+    let (ku, d) = whole_kit();
+    let made = |src: &str, level: usize| {
+        let mut d = d.clone();
+        d.insert("main.ku".into(), src.into());
+        d.insert("main.s".into(), b"bump: addd #1\n rts\n".to_vec());
+        d.insert("clock.ku".into(), b"pub atomic var n: u16\npub interrupt fn firq() { n += 1 }\n".to_vec());
+        let after = commanded(&ku, &d, &[["-O0", "-O1", "-O2"][level], "-t", "multicomp", "main.ku"]).map_err(|e| e.0)?;
+        let mut i = Image::board(after["main.bin"].clone());
+        for n in ["irq", "firq"] { if src.contains(&format!("interrupt fn {n}(")) || n == "firq" && src.contains("use clock") { i.syms.insert(n.into(), 0); } }
+        Ok::<_, String>(i)
+    };
+    // One with a function in assembly, and one that has what the interrupt calls in another file.
+    let more = [
+        ("assembly", "unsafe extern safe interrupt fn bump(n: u16) -> u16\natomic var n: u16\natomic var m: u16\ninterrupt fn irq() { n = bump(n)\n m += 1 }\nfn main() { for i in 0..5 { atomic { n = bump(n) } }\n if atomic { n == m + 5 } { print(\"well\") } }", "well"),
+        ("clock", "use clock\nfn main() { let a = atomic { clock.n }\n for i in 0..9 { atomic { clock.n += 1 } }\n if atomic { clock.n } >= a + 9 { print(\"well\") } }", "well"),
+    ];
+    for (name, src, wanted) in SHARED.into_iter().chain(more) {
+        for level in 0..3 {
+            let i = made(src, level).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let all = run(&i, When::Never, false).unwrap().2;
+            for when in (0..all).map(When::At).chain([2, 3, 7].map(When::Each)) {
+                let (said, came, _) = run(&i, when, false).unwrap_or_else(|e| panic!("{name} -O{level} {when:?}: {e}"));
+                assert!(came > 0 && said == wanted, "{name} -O{level} {when:?}: {came} came: {said}")
+            }
+        }
+    }
+    // Programs that know nothing of them.
+    let all: Vec<_> = rules::all().into_iter().filter(|c| matches!(c.want, rules::Want::Says(..)) && c.files.len() == 1 && !c.files[0].1.contains("irq")).collect();
+    let (next, ran, bad) = (std::sync::atomic::AtomicUsize::new(0), std::sync::atomic::AtomicUsize::new(0), std::sync::Mutex::new(vec![]));
+    std::thread::scope(|s| for _ in 0..4 {
+        s.spawn(|| while let Some(c) = all.get(next.fetch_add(7, std::sync::atomic::Ordering::Relaxed)) {
+            let k = next.load(std::sync::atomic::Ordering::Relaxed) / 7;
+            let src = &c.files[0].1;
+            // Some are for a system only.
+            let Ok(plain) = made(&format!("{src}\ninterrupt fn irq() {{ }}"), k % 3) else { continue };
+            let Ok((said, _, n)) = run(&plain, When::Never, false) else { continue };
+            let i = made(&busy(src, k), k % 3).unwrap_or_else(|e| panic!("{}: {e}", c.place));
+            for each in [3, 17].map(|e| (n / 5_000).max(e).min(n.max(1))) {
+                match run(&i, When::Each(each), k % 2 == 0) {
+                    Ok((s, came, _)) if s == said && came > 0 => (),
+                    r => bad.lock().unwrap().push(format!("{}, -O{} each {each}: {said:?}, but {r:?}", c.place, k % 3)),
+                }
+            }
+            ran.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        });
+    });
+    let (bad, ran) = (bad.into_inner().unwrap(), ran.into_inner());
+    eprintln!("{ran} programs");
+    assert!(bad.is_empty() && ran > 50, "{ran}\n{}", bad.join("\n"))
+}
 /// Where kur is with the compiler, a program is in one file with it: a module of OS-9.
 #[test]
 fn one_file_with_kur() {
@@ -1160,7 +1233,7 @@ fn the_library_made_ahead() {
     let files: Vec<&str> = d.keys().filter_map(|k| k.strip_prefix("usr/lib/")).collect();
     assert_eq!(made.len(), files.len() + 2);
     let head = |n: &str| String::from_utf8(after[&format!("usr/heads/{n}.ku")].clone()).unwrap();
-    assert!(head("con").starts_with("pub unsafe extern safe fn write(s: []u8)\n"));
+    assert!(head("con").starts_with("pub unsafe extern safe interrupt fn write(s: []u8)\n"));
     assert!(head("os").contains("\npub unsafe extern safe fn exit(code: u8) -> !\npub unsafe extern safe fn strerror"));
     assert!(head("prelude").starts_with("pub enum Option<T>"));
     // Every function in the headings is in the code, and all of the file is accounted for.
@@ -1186,7 +1259,7 @@ fn the_library_made_ahead() {
     assert_eq!(i + code.iter().map(|c| c.0).sum::<usize>(), c.len());
     for f in files {
         let f = f.strip_suffix(".ku").unwrap();
-        for l in head(f).lines().filter_map(|l| l.strip_prefix("pub unsafe extern ")).map(|l| l.trim_start_matches("safe ").strip_prefix("fn ").unwrap()) {
+        for l in head(f).lines().filter_map(|l| l.strip_prefix("pub unsafe extern ")).map(|l| l.trim_start_matches("safe ").trim_start_matches("interrupt ").strip_prefix("fn ").unwrap()) {
             let name = format!("{f}.{}", l.split('(').next().unwrap());
             assert!(names.contains(&name), "{name}")
         }
@@ -1441,7 +1514,8 @@ fn nothing_beyond_an_end() {
     the_rules(fenced())
 }
 fn the_rules(c: &Stages) {
-    let all = rules::all();
+    // Those with a function that an interrupt calls: see `interrupts`.
+    let all: Vec<_> = rules::all().into_iter().filter(|r| !rules::bare(&r.files)).collect();
     let one = |r: &rules::Case, level: u8| {
         let files: Vec<_> = r.files.iter().map(|(n, t)| (&**n, &**t)).collect();
         if matches!(r.want, rules::Want::Wrong(..)) { return all_of_it(c, &files).map(|_| (0, "no mistakes".into())) }

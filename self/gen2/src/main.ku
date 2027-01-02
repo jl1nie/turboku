@@ -78,6 +78,7 @@ fn main(args: []mut []u8) -> u8 {
             }
             'F' | 'O' => {
                 if str.eq(name, "main") { main = sym }
+                obj.called(sym, name)
                 if k == 'O' {
                     fun.ret = load.byte()
                     data(sym, true)

@@ -93,4 +93,6 @@ Random sets of functions that return failures to each other, and `print` and `fo
 
 ## 29. Interrupts
 
-`tests/rules/29-interrupts.txt` has the rules one by one. `tests/interrupts.rs` lets interrupts come in the emulator. Small programs that share something with them get one at each place where one can come, once each, and then again and again; what belongs together is never seen half written, no step is lost, and what has an owner is closed once. Some 520 examples from `tests/rules`, which know nothing of interrupts, have to write the same while a function that uses all registers comes again and again.
+`tests/rules/29-interrupts.txt` has the rules one by one, and both versions are tested with it. `tests/interrupts.rs` lets interrupts come in the emulator. Small programs that share something with them get one at each place where one can come, once each, and then again and again; what belongs together is never seen half written, no step is lost, and what has an owner is closed once. Some 520 examples from `tests/rules`, which know nothing of interrupts, have to write the same while a function that uses all registers comes again and again.
+
+The same is done with the ku version and `-O0`, `-O1` and `-O2` (`interrupts` and `interrupts_anywhere` of `tests/selfhost.rs`). Of the examples that know nothing of interrupts it takes 75.

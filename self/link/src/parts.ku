@@ -25,8 +25,8 @@ var before: [PARTS]bool
 pub var count: u8
 var ours: u8                    // from here on they are of the program
 // Where it begins, stops, where its variables begin and end; what the stack needs, what those who ask want,
-// and where that is added to the end; and 0.
-pub var made: [8]u16
+// and where that is added to the end; 0; and what an IRQ and a FIRQ call.
+pub var made: [10]u16
 pub const LIMIT: u8 = 6
 fn number(p: usize) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
 pub fn org() -> u16 { return number(1) }
@@ -130,7 +130,7 @@ pub fn look_at(i: u8, base: u16, main: u16) -> bool {
     while r != from {
         let k = data[r + 2]
         stack.ref(number(r), if k == 255 { main } else if k < 224 { base + u16(of(i, k)) } else { stack.NONE })
-        if k >= 224 && k != 255 && k & 7 == LIMIT { uses = true }
+        if k >= 224 && k != 255 && k & 15 == LIMIT { uses = true }
         r += 3
     }
     stack.look()
@@ -148,7 +148,7 @@ pub fn write(i: u8, main: u16, base: u16) {
         var v = number(at)
         let n = data[r + 2]
         if n == 255 { v += main } else if n < 224 { v += stack.gate(base + u16(of(i, n)), v, place[of(i, n)]) } else {
-            v += made[n & 7]
+            v += made[n & 15]
             if n < 240 { v -= place[i] + k + 2 }
         }
         data[at] = u8(v >> 8)

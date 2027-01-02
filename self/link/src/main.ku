@@ -58,6 +58,7 @@ var ahead_: u16
 fn number_of(w: u16) -> u16 { return if w >= symbols { parts_ + u16(routines[w - symbols]) } else { w } }
 fn too_much() -> ! { bad("the program needs too much memory") }
 var main_: u16 = 0xffff
+var calls: [2]u16 = [0xffff, 0xffff] // what an IRQ and a FIRQ call
 var gives: bool                 // it has a result
 var gets: bool                  // arguments
 // Symbol a is something from elsewhere with a name of b letters. Gives its number for `stack`.
@@ -134,6 +135,7 @@ fn record_all() -> u16 {
                 r += 1
             }
             'L' => {}               // of ku-list
+            'I' => calls[usize(b & 1)] = a
             'M' => {
                 main_ = a
                 gives = b & 1 != 0
@@ -221,10 +223,6 @@ fn done(size: u16, last: u16, one: bool, wanted: bool) {
     con.write("\n")
 }
 // ---- the stack ----
-const INTERRUPT: u16 = 12        // what one puts there, as it may come at any time
-var needs: u16                  // from main to the first who asks
-var first: u16                  // the same, with as much as that one wants to see
-var wants: u16
 var moves: bool                 // the program says where its memory ends
 var limit: u16                  // where that is then
 var says: u8                    // the part that says that there is no more
@@ -233,10 +231,7 @@ fn stacks() {
     ahead.look(ahead_, parts_)
     says = parts.attempt("over.")
     for i in 1..parts.count { if parts.need[i] && parts.look_at(i, parts_, main_) { moves = true } }
-    if !stack.add_up(stack.choose(main_, parts_ + u16(says)), INTERRUPT) { parts.undo() }
-    needs = stack.from_main(main_) + 2 + INTERRUPT
-    first = stack.from_main_at_most(main_) + 2
-    wants = max(needs, stack.most)
+    if !stack.choose(main_, parts_ + u16(says), &calls) { parts.undo() }
 }
 var full: u16
 // Gives everything a place behind the functions, which end at `end`: who asks, the parts, the code of the
@@ -334,14 +329,19 @@ fn places(end: u16) -> u16 {
     let variables = rest
     var last = lay(end, variables)
     let sure = if fuzix() { parts.top() - 0x200 } else { parts.top() }
-    if sure - last < needs || last > sure {
+    if sure - last < stack.needs || last > sure {
         says = parts.find("over.")
-        stack.also(main_, needs)
+        stack.also(main_)
         last = lay(end, variables)
     }
-    if last > parts.top() || parts.top() + (if fuzix() { 0x3fe } else { 0 }) - last < needs { too_much() }
+    if last > parts.top() || parts.top() + (if fuzix() { 0x3fe } else { 0 }) - last < stack.needs { too_much() }
     return last
 }
+let names: [2][]u8 = ["irq.", "firq."]
+var ints: [2]u8                 // the parts with these names, if they are needed
+var first: u8                   // what makes the arguments
+// Where part i is, or else that.
+fn part(i: u8, other: u16) -> u16 { return if i != 0 { parts.place[i] } else { other } }
 fn make(name: []u8, asm: bool, tidy: bool, kur: []u8) {
     let end = sizes(name)
     let m = parts.mistake()
@@ -351,8 +351,8 @@ fn make(name: []u8, asm: bool, tidy: bool, kur: []u8) {
         files.remove(name, 'r', 0)
         bad(m)
     }
-    let args_ = gets && fuzix()
-    if args_ { parts.find("args") }
+    if gets && fuzix() { first = parts.find("args") }
+    for (i, c) in calls.enumerate() { if c != 0xffff { ints[i] = parts.find(names[i]) } }
     let last = places(end)
     files.open(&mut files.code, name, 't')
     files.open(&mut files.refs, name, 'r')
@@ -363,7 +363,7 @@ fn make(name: []u8, asm: bool, tidy: bool, kur: []u8) {
     parts.made[3] = last
     let size = top - parts.org()
     if fuzix() { header(size) }
-    parts.made[4] = max(wants, first)
+    parts.made[4] = max(max(stack.needs, stack.most), stack.first_needs)
     parts.made[5] = stack.most
     parts.made[6] = limit
     let entry = stack.gate(main_, 0, address(main_))
@@ -371,11 +371,13 @@ fn make(name: []u8, asm: bool, tidy: bool, kur: []u8) {
     if kur.len != 0 { one = os9.fits(kur, name, size, last) }
     files.create(name)
     if one { os9.begin(size) }
-    // What makes the arguments goes first.
-    parts.write(0, if args_ { parts.place[parts.find("args")] } else { entry }, parts_)
+    for (i, c) in calls.enumerate() { if c != 0xffff { parts.made[i + 8] = stack.gate(c, 0, address(c)) } }
+    // What makes the arguments goes first, or what lets interrupts come: for a FIRQ, and then for an IRQ.
+    let inner = part(ints[0], entry)
+    parts.write(0, part(first, part(ints[1], inner)), parts_)
     functions()
     gates(last)
-    for j in 1..parts.count { if parts.need[j] { parts.write(j, entry, parts_) } }
+    for j in 1..parts.count { if parts.need[j] { parts.write(j, if j == ints[1] { inner } else { entry }, parts_) } }
     ahead.write(ahead_)
     for j in full..top { files.put(0) }
     if one { os9.end(name) }

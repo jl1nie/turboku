@@ -171,6 +171,7 @@ pub const VREAD: u8 = 4         // lent for reading
 pub const VADDR: u8 = 8         // must be in memory
 pub const VPARAM: u8 = 16
 pub const VRANGE: u8 = 32       // from lo to hi in its loop
+pub const VHELD: u8 = 64        // it stands for an `atomic { }`
 pub var all: Option<Shared<Var>>    // of the function, the oldest first
 var newest: Option<Shared<Var>>
 pub var ret: u8

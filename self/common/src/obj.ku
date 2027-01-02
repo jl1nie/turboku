@@ -64,6 +64,8 @@ fn close(f: &mut Out) {
     flush(f)
     f.file = None
 }
+// An interrupt calls it, if there is a dot behind its name: 1 for a FIRQ.
+pub fn called(sym: u16, name: []u8) { if name.len > 4 && name[name.len - 1] == '.' { record('I', sym, u16(name[name.len - 5] == 'f')) } }
 // A variable without a value.
 pub fn space(sym: u16, size: u16) { record('G', sym, size) }
 

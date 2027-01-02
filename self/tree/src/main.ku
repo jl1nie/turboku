@@ -13,6 +13,7 @@ use load
 use file
 use spot
 use sy
+use token
 use fr
 use oops
 use catch
@@ -44,7 +45,8 @@ fn record() {
         put.takes = u16(s.ty)
         return
     }
-    name(s, n, false)
+    // One that an interrupt calls has the dot behind it: so the last stages know it.
+    name(s, n, s.what & sy.HAND != 0 && (n == token.IRQ || n == token.FIRQ))
     put.takes = load.word()
     if letter != 'F' { return }
     spot.file = sy.file(s)

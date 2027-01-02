@@ -59,7 +59,7 @@ fn find() -> u32 {
             let name = load.word()
             load.word()
             let line = load.word()
-            if kind == token.A_FN && flags & token.IS_EXTERN != 0 {
+            if kind | 16 == token.AN_INTERRUPT && flags & token.IS_EXTERN != 0 {
                 if many == MOST { say.bad("too many functions in assembly") }
                 wants[many] = Want(t.file, false, name, line, "")
                 many += 1

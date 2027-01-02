@@ -23,7 +23,7 @@ pub fn names() {
         let name = lex.word()
         let pos = lex.word()
         spot.line = lex.word()
-        let s = syms.add(name, kind & sy.KIND, flags)
+        let s = syms.add(name, kind & (sy.KIND | sy.HAND), flags)
         if s.what & sy.KIND != sy.GLOBAL { s.pos = pos }
         // To be looked at by the next stage: see main.
         if flags & token.IS_WRONG != 0 { s.flags ^= sy.USED | sy.DONE }
@@ -185,7 +185,10 @@ fn giver(of_mark: bool) -> Shared<sy.Sym> {
     let Some(f) = decl.meant(n) else { spot.wrong(if sure { why.IS_NOT_DEFINED } else { why.HAS_TO_BE_AN }, n) }
     spot.open -= 1
     // That it is one is seen to when all types are known.
-    if !sure && !of_mark && f.what & sy.KIND == sy.GLOBAL { return f }
+    if !sure && !of_mark && f.what & sy.KIND == sy.GLOBAL {
+        if f.flags & sy.ATOMIC != 0 { spot.wrong(why.USED_ANYWHERE, n) }
+        return f
+    }
     now(f)
     if !sure { spot.wrong(why.GIVES_TO_NODES, n) }
     let p = sy.params(f)
@@ -283,6 +286,7 @@ fn function(s: Shared<sy.Sym>) {
 fn global(s: Shared<sy.Sym>) {
     if lex.eat(':') { s.ty = decl.ty() }
     if lex.eat('=') { s.flags |= sy.INIT }
+    kept(s)
     if sy.has(s.ty, sy.STARTS) { sy.wrong(why.STARTS_AS_ZEROS, s) }
     if s.flags & sy.INIT == 0 && kinds.points(s.ty) { sy.wrong(why.HOLDS_POINTERS, s) }
     if s.ty == sy.VOID {
@@ -303,6 +307,27 @@ fn global(s: Shared<sy.Sym>) {
     if s.flags & sy.INIT == 0 { lex.over() }
     // One that is too large is told here.
     sy.size(s.ty)
+    kept(s)
+}
+// What an atomic var leads to would not be kept from the interrupts.
+fn kept(s: Shared<sy.Sym>) { if s.flags & sy.ATOMIC != 0 && elsewhere(s.ty) { spot.bad(why.CANNOT_HOLD) } }
+// Whether a value of this type leads to something that is not in it.
+fn elsewhere(x: u8) -> bool {
+    let t = sy.res(x)
+    match sy.k(t) {
+        sy.PTR => return sy.lent(t) != 0 || sy.n(t) & sy.REF != 0
+        sy.SLICE | sy.FUN | sy.CLO => return true
+        sy.ARR | sy.LIST => return elsewhere(sy.to(t))
+        sy.TUPLE => return elsewhere(sy.to(t)) || elsewhere(sy.other(t))
+        sy.STRUCT => return any_elsewhere(sy.sym(t).list, t)
+        sy.ENUM => for v in sy.fields(sy.sym(t).list) { if any_elsewhere(sy.values(v), t) { return true } }
+        _ => {}
+    }
+    return false
+}
+fn any_elsewhere(l: Option<Shared<sy.Field>>, of: u8) -> bool {
+    for f in sy.fields(l) { if elsewhere(sy.subst(f.ty, of)) { return true } }
+    return false
 }
 fn constant(s: Shared<sy.Sym>) {
     var t = sy.VOID

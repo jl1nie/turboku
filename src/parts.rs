@@ -21,6 +21,8 @@ const TEXT: &str = include_str!("../self/parts.s");
 const ABSOLUTE: u8 = 240;
 const FROM_HERE: u8 = 224;
 const MAIN: u8 = 255;
+/// What an interrupt calls, behind those of `MADE` and the 0.
+const CALLED: [(&str, u8); 2] = [("irq!", ABSOLUTE + 8), ("firq!", ABSOLUTE + 9)];
 
 /// What the compiler itself uses of other files: `os.sys`, and `catch` of the stages.
 pub fn ours() -> Vec<(String, Rc<str>)> {
@@ -45,7 +47,7 @@ pub fn file_for(t: &Target, more: &[(String, Rc<str>)]) -> Vec<u8> {
     let mut all = match t.name {
         "fuzix" => vec![own("start"), own("panic."), own("copy"), own("args"), own("over.")],
         // Here main may always be given no arguments: one that wants none does not look.
-        _ => vec![("start".into(), plain(t.start)), ("panic.".into(), plain(t.panic)), own("copy"), own("over.")],
+        _ => vec![("start".into(), plain(t.start)), ("panic.".into(), plain(&t.panic.replace("any?", ""))), own("copy"), own("irq."), own("firq."), own("over.")],
     };
     all.extend(crate::runtime::HELPERS.iter().map(|h| (h.0.to_string(), h.1.to_string())));
     all.extend(more.iter().map(|m| (m.0.clone(), m.1.to_string())));
@@ -81,7 +83,7 @@ pub fn part(name: &str, mut items: Vec<Item>, names: &[&str]) -> (Vec<u8>, Optio
         // The other parts may be anywhere.
         if let Item::Ins(i @ Ins { op: "bsr" | "jsr", .. }) = i
             && let Arg::To(Sym::Name(s)) = &i.arg
-            && (s == "main" || names.contains(&s.as_str()))
+            && (s == "main" || names.contains(&s.as_str()) || CALLED.iter().any(|c| c.0 == s.as_str()))
         {
             i.op = "jsr";
             i.arg = Arg::Ext(Sym::Name(s.clone()), 0)
@@ -100,7 +102,7 @@ pub fn part(name: &str, mut items: Vec<Item>, names: &[&str]) -> (Vec<u8>, Optio
     // With the place itself: what moves up is of this part, what moves down is counted from there.
     let itself = moved(HERE + 256, None);
     let mut open: Vec<(usize, u8, u16)> = itself.iter().filter(|m| m.1).map(|m| (m.0, names.iter().position(|n| *n == name).map_or(1, |p| p as u8 + 1), word(m.0) - HERE)).collect();
-    let of = MADE.iter().enumerate().map(|(i, n)| (*n, i as u8 | ABSOLUTE)).chain([("main", MAIN)]).chain(names.iter().enumerate().map(|(i, n)| (*n, i as u8 + 1)));
+    let of = MADE.iter().enumerate().map(|(i, n)| (*n, i as u8 | ABSOLUTE)).chain([("main", MAIN)]).chain(CALLED).chain(names.iter().enumerate().map(|(i, n)| (*n, i as u8 + 1)));
     for (n, k) in of {
         for (p, _) in moved(HERE, Some(n)) {
             if itself.contains(&(p, false)) {
@@ -130,7 +132,7 @@ pub fn part(name: &str, mut items: Vec<Item>, names: &[&str]) -> (Vec<u8>, Optio
     (out, syms.get("halt.").filter(|a| **a != THERE).map(|a| *a as u16 - HERE))
 }
 fn made(name: &str, items: &[Item], org: u16, at: impl Fn(&str) -> i32, names: &[&str]) -> (Vec<u8>, HashMap<String, i32>) {
-    let given = names.iter().chain(&["main"]).chain(&MADE).map(|n| (n.to_string(), at(n))).collect();
+    let given = names.iter().chain(&["main"]).chain(&MADE).chain(CALLED.iter().map(|c| &c.0)).map(|n| (n.to_string(), at(n))).collect();
     let o = text::assemble(items, org, &given).unwrap_or_else(|e| panic!("{name}: {e}"));
     (o.code, o.syms)
 }
