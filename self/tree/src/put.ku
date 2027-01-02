@@ -47,6 +47,17 @@ fn next_st(w: &mut EachSt) -> Option<Shared<fr.St>> {
     w.on = true
     return w.at
 }
+fn is_none(n: Shared<fr.Node>) -> bool { return n.op == fr.MAKE && fr.as_call(n).args == None }
+// What cannot be compared. Two places may be in comparisons that ku-parse made by itself.
+fn compares(e: Shared<fr.Node>) {
+    var t = sy.res(e.a.ty)
+    let k = sy.k(t)
+    if k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST { spot.bad(why.THIS_TYPE_CANNOT) }
+    // With None it is asked if there is one.
+    if sy.niche(t) != 0 && !is_none(e.a) && !is_none(fr.as_two(e).b) { t = sy.led }
+    if e.op <= fr.NE && sy.k(t) == sy.PTR && sy.lent(t) == 0 && sy.res(sy.to(t)) == sy.U8 { spot.bad(why.COMPARES_TEXTS) }
+    if k == sy.ENUM && sy.niche(e.a.ty) == 0 && sy.size(e.a.ty) != 1 { spot.bad(why.AN_ENUM_WITH) }
+}
 fn check(e: Shared<fr.Node>) {
     var v = e.val
     var h = fr.high(e)
@@ -543,6 +554,7 @@ fn ex(all: Shared<fr.Node>) {
             e = e.a
             continue
         }
+        if o >= fr.EQ && o <= fr.GT { compares(e) }
         first(e, o)
         match o {
             fr.CONST => {

@@ -402,11 +402,8 @@ pub fn writable(n: Shared<fr.Node>) {
         let s = fr.as_sym(n.a)
         if s.flags & sy.MUT == 0 { sy.wrong(why.DOES_NOT_CHANGE, s) }
     }
-    if n.op == fr.DEREF {
-        if let Some(v) = variable_at(n.a) && v.flags & fr.VREAD != 0 { refuse(v, why.IS_ONLY_LENT_FOR - u8(v.lo == 1)) }
-        // Of an element the next stage but one says it.
-        if lent(n.a) == sy.READ && n.a.op != fr.ADDR && n.a.op != fr.ELEM && n.a.op != fr.ADD { spot.bad(why.ONLY_TO_READ) }
-    }
+    // What else is reached only for reading ku-tree knows.
+    if n.op == fr.DEREF && let Some(v) = variable_at(n.a) && v.flags & fr.VREAD != 0 { refuse(v, why.IS_ONLY_LENT_FOR - u8(v.lo == 1)) }
     if !fr.is_place(n) { spot.bad(why.THIS_CANNOT_BE) }
 }
 // Keeps the bits that the type has.

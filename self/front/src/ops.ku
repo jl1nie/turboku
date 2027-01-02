@@ -341,9 +341,10 @@ fn later(a: Shared<fr.Node>, end: Shared<fr.Node>, i: Shared<fr.Node>, l: &mut m
 // The elements of it are gone over, with `&` or with `&mut`.
 pub fn gone_over(e: Shared<fr.Node>, reads: bool) -> Shared<fr.Node> {
     if make.kind(e) == sy.SLICE {
-        if reads { return make.viewed(sy.make(sy.SLICE, sy.to(e.ty), 0, 0), e) }
-        make.through(e)
-    } else if !reads { make.writable(e) }
+        if !reads { make.through(e) }
+        return make.viewed(sy.make(sy.SLICE, sy.to(e.ty), 0, u16(!reads)), e)
+    }
+    if !reads { make.writable(e) }
     return e
 }
 // `n` where a `want` belongs: texts and arrays become slices, arrays pointers.
@@ -454,7 +455,6 @@ pub fn numbers(a: Shared<fr.Node>, b: Shared<fr.Node>) -> bool {
     }
     return true
 }
-fn is_none(n: Shared<fr.Node>) -> bool { return n.op == fr.MAKE && fr.as_call(n).args == None }
 pub fn binary(op: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node> {
     mem.deep()
     if op == fr.LAND && (a.ty == fr.COND || b.ty == fr.COND) {
@@ -470,17 +470,9 @@ pub fn binary(op: u8, a: Shared<fr.Node>, b: Shared<fr.Node>) -> Shared<fr.Node>
     if op <= fr.GT {
         if make.lent(a) != 0 || make.lent(b) != 0 { spot.bad(why.COMPARES_PLACES) }
         both(a, b)
-        let k = make.kind(a)
-        if k >= sy.ARR && k <= sy.STRUCT || k == sy.LIST { spot.bad(why.THIS_TYPE_CANNOT) }
         // There is no order but that of numbers and addresses.
         if op > fr.NE && !kinds.raw(a.ty) { make.integer(a) }
-        if op <= fr.NE {
-            var t = make.typed(a)
-            // With None it is asked if there is one.
-            if sy.niche(t) != 0 && !is_none(a) && !is_none(b) { t = sy.led }
-            if sy.k(t) == sy.PTR && sy.res(sy.to(t)) == sy.U8 { spot.bad(why.COMPARES_TEXTS) }
-        }
-        if k == sy.ENUM && sy.niche(a.ty) == 0 && sy.size(a.ty) != 1 { spot.bad(why.AN_ENUM_WITH) }
+        // What else cannot be compared, ku-tree says.
         return make.compare(op, a, b)
     }
     if op <= fr.SUB && a.ty != fr.LIT && kinds.raw(a.ty) { return move(op, a, b) }

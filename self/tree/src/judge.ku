@@ -811,6 +811,16 @@ fn leads_to(p: Shared<fr.Node>) {
 }
 // It is in a variable of this function: no reference is on the way.
 fn is_here() -> bool { return it.x != None && refs(it.way) == 0 }
+// It is a part of a variable that does not change.
+fn is_fixed() -> bool {
+    let Some(v) = it.x else { return false }
+    return v.name != 0 && refs(it.way) == 0 && (if v.lo == 1 { v.flags & fr.VREAD != 0 } else { v.flags & fr.VMUT == 0 })
+}
+// The same where that is written.
+fn lends_out(change: bool, w: u8) -> Option<Shared<Set>> {
+    if change && is_fixed() { wrong(TO_READ) }
+    return lends(change, w)
+}
 // Somebody looks at this place now.
 fn lends(change: bool, w: u8) -> Option<Shared<Set>> {
     if change && it.how & MAY == 0 { wrong(TO_READ) }
@@ -839,7 +849,7 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
         fr.LOCAL | fr.GLOB | fr.DEREF => {
             if let Some(v) = comes_by(e) {
                 at_hand(v)
-                return lends(!calm && lent(e.ty) == sy.WRITE, has(e.ty))
+                return lends_out(!calm && lent(e.ty) == sy.WRITE, has(e.ty))
             }
             place(e)
             stays_on = on
@@ -848,7 +858,7 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
         fr.ADDR => {
             if e.a.op == fr.GLOB && fr.as_sym(e.a.a).what & sy.KIND == sy.FN { return None }
             place(e.a)
-            return lends(!calm && (if lent(e.ty) == 0 { e.val == 2 } else { lent(e.ty) == sy.WRITE }), has(e.ty))
+            return lends_out(!calm && (if lent(e.ty) == 0 { e.val == 2 } else { lent(e.ty) == sy.WRITE }), has(e.ty))
         }
         fr.CAST => {
             if sy.k(e.a.ty) != sy.ENUM || !fr.is_place(e.a) { return cast(e, calm) }
@@ -864,7 +874,7 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
             value(n, false)
             if e.a.op == fr.STR && n.op == fr.CONST && n.val == 0 { return None }
             where(e.a)
-            return lends(!calm && sy.n(sy.res(e.ty)) == 1, has(e.ty))
+            return lends_out(!calm && sy.n(sy.res(e.ty)) == 1, has(e.ty))
         }
         fr.CALL | fr.CALLV => return call(e)
         fr.MAKE => {
@@ -887,7 +897,7 @@ fn cast(e: Shared<fr.Node>, calm: bool) -> Option<Shared<Set>> {
     if lent(e.a.ty) != 0 {
         // Who only counts where something is does not look there.
         if lent(e.ty) != 0 || sy.k(e.ty) == sy.PTR { where(e.a) } else { value(e.a, true) }
-        if lent(e.ty) != 0 { return lends(!calm && lent(e.ty) == sy.WRITE, has(e.ty)) }
+        if lent(e.ty) != 0 { return lends_out(!calm && lent(e.ty) == sy.WRITE, has(e.ty)) }
     } else { value(e.a, true) }
     return None
 }
@@ -910,7 +920,7 @@ fn decides(e: Shared<fr.Node>) {
 fn worked(e: Shared<fr.Node>, calm: bool) -> Option<Shared<Set>> {
     if (e.op == fr.ELEM || e.op == fr.ADD) && lent(e.ty) != 0 {
         where(e)
-        return lends(!calm && lent(e.ty) == sy.WRITE, has(e.ty))
+        return lends_out(!calm && lent(e.ty) == sy.WRITE, has(e.ty))
     }
     // Where something ends that somebody goes over was looked for when that was lent.
     if (e.op == fr.ADD || e.op == fr.SUB || e.op == fr.ELEM) && lent(e.a.ty) != 0 { return None }
@@ -1416,7 +1426,7 @@ fn gets_one(s: Shared<fr.St>) {
         } else if lent(v.ty) != 0 && lent(s.b.ty) == 0 && sy.k(s.b.ty) == sy.PTR && v.lo != 1 {
             // An address that the compiler made for it.
             where(s.b)
-            g = lends(!is_calm(v) && lent(v.ty) == sy.WRITE, has(v.ty))
+            g = lends_out(!is_calm(v) && lent(v.ty) == sy.WRITE, has(v.ty))
         } else {
             calm_ = is_calm(v) || lent(v.ty) == sy.READ || sy.k(v.ty) == sy.SLICE && sy.n(sy.res(v.ty)) != 1
             stays_on = s.op == fr.INIT && s.val == 1
