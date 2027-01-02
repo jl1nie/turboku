@@ -1,0 +1,43 @@
+open-missing: carry=1 d0=2 d1=22222222 a0=11111111
+read-bad-fd: carry=1 d0=9
+write-bad-address: carry=1 d0=14
+open-new-carry=0
+a0-kept-on-success=1
+d1-kept-on-success=1
+open-exclusive-again: carry=1 d0=17
+lseek: carry=0 d0=0 d1=4
+read-after-lseek=456
+pread-at-10=abc
+__syscall-lseek-end: carry=0 d0=0 d1=16
+__syscall-getpid-carry=0
+pipe-carry=0
+pipe-read-end-is-d0=abc
+fork-in-parent-carry=0
+fork-in-parent-d1=0
+wait4-gives-the-child=1
+child-has-d0-zero-and-d1-kept=3
+mmap-anon-carry=0
+mmap-page-aligned=1
+mmap-reads-zero=1
+mmap-file-carry=0
+mmap-file=0123456789abcdef
+mprotect-carry=0
+written-code-answers=42
+munmap-carry=0
+hw.pagesize=4096
+break: carry=0 d0=0
+break-memory=1
+bss-end-above-text=1
+sigaction-carry=0
+handler-ran=1
+handler-arg-signal=30
+handler-arg-code=0
+handler-context-above-frame=1
+sigreturn-code=206f000c 4e90588f 4e432f40 00047001 4e40
+context-onstack=0
+context-pc-in-text=1
+context-ps-supervisor=0
+context-mask=0
+registers-kept-over-signal=14
+fp-kept-over-signal=1
+unlink-carry=0

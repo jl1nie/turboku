@@ -1,0 +1,16 @@
+registers-but-a2-a7-zero=1
+sp-mod-4=0
+argc=3
+argv=one
+argv=two
+argv-ends-with-null=1
+env=KU=1
+auxv-type=0
+auxv-value=0
+a2=fffbfff0
+a2-is-argv=1
+a2-argc=3
+a2-is-envp=1
+strings-above-sp=1
+pagesize=4096
+text-at=2

@@ -94,11 +94,13 @@ cargo run --release --bin dis FILE        # FUZIX向けの実行ファイルを�
 - [SPEC.md](SPEC.md): 仕様書の入口。各章への索引
   - [LANGUAGE.md](LANGUAGE.md): 言語仕様
   - [ABI-6809.md](ABI-6809.md): 6809でのデータのサイズと配置、引数の渡し方、OSとの取り決め
+  - [M68K.md](../../M68K.md): NetBSDで動く68020・68040向けに用意したもの（kuのコード生成はまだない）。NetBSDとCとの取り決めは [ABI-M68K.md](../../ABI-M68K.md)（どちらも英語）
   - [LIBRARY.md](LIBRARY.md): 標準ライブラリの関数
   - [IMPLEMENTATION.md](IMPLEMENTATION.md): コンパイラの構造、制限、測定結果
   - [DESIGN.md](DESIGN.md): 設計上の判断とその理由、検討中の案、未決事項
   - [CONFORMANCE.md](CONFORMANCE.md): 2つのコンパイラが共通して守る仕様と、そのテスト
 - [TESTING.md](TESTING.md): コンパイラをどう確かめているか。動かし方と、わかることの限界
+- [BUGS.md](BUGS.md): コンパイラで見つかったバグ。何が見つけたかと、まだ残っているもの
 - [proofs.md](proofs.md): メモリの安全の規則のうち4つの、Leanによる証明
 - [RESULTS.md](RESULTS.md): Cコンパイラとの比較
 - [examples/](../../examples): サンプルプログラム。`notes` は別のプロジェクト（`ring`）に依存する例、`words` は字句解析と名前表の例、`slope` はアリーナに置いた木で微分を計算する例、`copy.ku` はFUZIX用のファイルコピー。FUZIXとNitrOS-9の画面で遊べるものは、コンピューターと対戦するオセロの `reversi.ku`（同じ探索をBASIC09で書いた `reversi.b09` との比較は [OS9.md](OS9.md)）と、CHIP-8のプログラムを動かす `chip8.ku`（小さなゲーム入り）

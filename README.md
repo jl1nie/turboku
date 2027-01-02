@@ -85,11 +85,13 @@ cargo run --release --bin dis FILE        # disassemble an executable for FUZIX
 - [SPEC.md](SPEC.md): start here for the specification; an index of its chapters
   - [LANGUAGE.md](LANGUAGE.md): the rules of the language
   - [ABI-6809.md](ABI-6809.md): sizes, layout, passing and agreements with the OS on the 6809
+  - [M68K.md](M68K.md): what is ready for the 68020 and 68040 under NetBSD (no code from ku yet), with [ABI-M68K.md](ABI-M68K.md), the agreement with NetBSD and C
   - [LIBRARY.md](LIBRARY.md): the functions of the standard library
   - [IMPLEMENTATION.md](IMPLEMENTATION.md): how the compilers are made, limits, measurements
   - [DESIGN.md](DESIGN.md): why things were decided, candidates, open questions
   - [CONFORMANCE.md](CONFORMANCE.md): the specification both compilers keep, and its tests
 - [TESTING.md](TESTING.md): how the compilers are checked, how to run it, and how far it goes
+- [BUGS.md](BUGS.md): the bugs found in the compilers, what found them, and which are still there
 - [proofs/](proofs): proofs in Lean of four of the rules for memory to be safe
 - [RESULTS.md](RESULTS.md): comparison with C compilers
 - [examples/](examples): examples. `notes` is a project with a dependency (`ring`), `words` has tokens and a name table, `slope` works out derivatives with trees in an arena, `copy.ku` copies a file on FUZIX. For the screen of FUZIX and NitrOS-9: `reversi.ku` plays against you (`reversi.b09` is its search in BASIC09, compared in [OS9.md](OS9.md)), and `chip8.ku` runs CHIP-8 programs, with a small game in it

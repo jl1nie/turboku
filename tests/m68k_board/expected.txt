@@ -1,0 +1,72 @@
+== sh
+n1
+n2
+n3
+n4
+n5
+42 14 -1
+other:one
+t:two
+t:three
+status=3
+substituted
+in f with 2: a b
+trapped
+after-the-signal
+document here
+child of name
+status=5
+nosuchcommand: not found
+status=127
+== cat
+alpha
+beta
+one two
+three
+alpha
+one two
+three
+beta
+     1	one two
+     2	three
+cat: nothing: No such file or directory
+status=1
+alpha
+more
+alpha
+more
+beta
+== ls
+a
+b
+c
+d
+.
+..
+.hidden
+five
+-rw-r--r-- 0 .hidden
+-rw-r--r-- 6 five
+a
+b
+c
+d/
+.hidden
+five*
+d/five
+ls: nothing: No such file or directory
+status=1
+.hidden
+five
+== awk
+3.844231
+2 3 12
+0 3
+1 5
+2 7
+HELL0 WORLD 7 hell
+3000000 0.333 2.14748e+09  -2.2|
+0.841471 0.540302 2.30259 3.14159
+got one
+got three
+done
