@@ -356,6 +356,6 @@ fn main(args: [][]u8) -> u8 {
     save.close_with(u32(h) << 16 | u32(l))
     if next.at(args, k) { next.go(args, k) }
     con.putn(u16(mem.least))
-    con.write(" bytes of the first stage were free\n")
+    con.write(" bytes were free\n")
     return 0
 }

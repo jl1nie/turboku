@@ -181,6 +181,6 @@ fn main(args: [][]u8) -> u8 {
     if oops.count != 0 { say.restore() }
     if next.at(args, 4) { next.go(args, 4) }
     con.putn(u16(mem.least))
-    con.write(" bytes of the second stage were free\n")
+    con.write(" bytes were free\n")
     return 0
 }

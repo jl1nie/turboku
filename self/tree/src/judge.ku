@@ -824,20 +824,12 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
             return lends(!calm && (if lent(e.ty) == 0 { e.val == 2 } else { lent(e.ty) == sy.WRITE }), has(e.ty))
         }
         fr.CAST => {
-            if sy.k(e.a.ty) == sy.ENUM && fr.is_place(e.a) {
-                place(e.a)
-                it.how |= PART
-                it.ty = e.ty
-                stays_on = on
-                return taken(if calm { TO_LOOK } else { e.ty }, lend)
-            }
-            if lent(e.ty) != 0 && lent(e.a.ty) != 0 {
-                where(e.a)
-                return lends(!calm && lent(e.ty) == sy.WRITE, has(e.ty))
-            }
-            // Who only counts where something is does not look there.
-            if sy.k(e.ty) == sy.PTR && lent(e.a.ty) != 0 { where(e.a) } else { value(e.a, true) }
-            return None
+            if sy.k(e.a.ty) != sy.ENUM || !fr.is_place(e.a) { return cast(e, calm) }
+            place(e.a)
+            it.how |= PART
+            it.ty = e.ty
+            stays_on = on
+            return taken(if calm { TO_LOOK } else { e.ty }, lend)
         }
         fr.PAIR => {
             if sy.k(e.ty) == sy.CLO { return closure(e) }
@@ -859,25 +851,36 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
             stays_on = on
             return value(fr.as_do(e).b, lend)
         }
-        fr.SHOW => {
-            // It is written: that looks at all of it.
-            if fr.is_place(e.a) {
-                place(e.a)
-                touch(it.x, it.way, false, true)
-                found()
-            } else { value(e.a, true) }
-            return None
-        }
-        fr.LAND | fr.LOR => {
-            let m = mem.mark()
-            let no = room(0)
-            condition(e, no)
-            joins(no)
-            back(no)
-            return None
-        }
-        _ => {}
+        fr.SHOW | fr.LAND | fr.LOR => decides(e)
+        _ => return worked(e, calm)
     }
+    return None
+}
+fn cast(e: Shared<fr.Node>, calm: bool) -> Option<Shared<Set>> {
+    if lent(e.a.ty) != 0 {
+        // Who only counts where something is does not look there.
+        if lent(e.ty) != 0 || sy.k(e.ty) == sy.PTR { where(e.a) } else { value(e.a, true) }
+        if lent(e.ty) != 0 { return lends(!calm && lent(e.ty) == sy.WRITE, has(e.ty)) }
+    } else { value(e.a, true) }
+    return None
+}
+fn decides(e: Shared<fr.Node>) {
+    if e.op == fr.SHOW {
+        // It is written: that looks at all of it.
+        if fr.is_place(e.a) {
+            place(e.a)
+            touch(it.x, it.way, false, true)
+            found()
+        } else { value(e.a, true) }
+        return
+    }
+    let m = mem.mark()
+    let no = room(0)
+    condition(e, no)
+    joins(no)
+    back(no)
+}
+fn worked(e: Shared<fr.Node>, calm: bool) -> Option<Shared<Set>> {
     if (e.op == fr.ELEM || e.op == fr.ADD) && lent(e.ty) != 0 {
         where(e)
         return lends(!calm && lent(e.ty) == sy.WRITE, has(e.ty))

@@ -27,6 +27,6 @@ fn main(args: [][]u8) -> u8 {
     }
     if next.at(args, rest) { next.go(args, rest) }
     con.putn(u16(mem.least))
-    con.write(" bytes of the stage for the library were free\n")
+    con.write(" bytes were free\n")
     return 0
 }

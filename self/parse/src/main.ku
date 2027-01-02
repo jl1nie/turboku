@@ -59,17 +59,8 @@ fn all_used(last: u16) {
         } else { raw.known('G', s) }
     }
 }
-fn main(args: [][]u8) -> u8 {
-    if args.len < 5 {
-        return 1
-    }
-    mem.start(1473, 148)
-    oops.me = args[0]
-    lex.open(args[2])
-    oops.out = args[4]
-    raw.read(args[1])
-    let last = spot.all.last
-    decl.ready = true
+// What files cannot name that would go round.
+fn hooks() {
     make.expr = expr.expr
     make.stmt = stmt.stmt
     make.block = stmt.block
@@ -82,6 +73,19 @@ fn main(args: [][]u8) -> u8 {
     make.builtin = expr.builtin
     make.printed = expr.written
     make.asked = expr.list_call
+}
+fn main(args: [][]u8) -> u8 {
+    if args.len < 5 {
+        return 1
+    }
+    mem.start(1473, 148)
+    oops.me = args[0]
+    lex.open(args[2])
+    oops.out = args[4]
+    raw.read(args[1])
+    let last = spot.all.last
+    decl.ready = true
+    hooks()
     file.start(args[3])
     file.word(0)
     spot.file = 1

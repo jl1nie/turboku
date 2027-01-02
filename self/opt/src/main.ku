@@ -99,7 +99,7 @@ fn main(args: [][]u8) -> u8 {
     load.close()
     if next.at(args, next_) { next.go(args, next_) }
     con.putn(u16(mem.least))
-    con.write(" bytes of the middle stage were free\n")
+    con.write(" bytes were free\n")
     return 0
 }
 fn write(i: u16) {
