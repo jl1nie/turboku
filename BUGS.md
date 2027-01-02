@@ -2,7 +2,7 @@
 
 [日本語](docs/ja/BUGS.md)
 
-The bugs found in the two compilers of ku and in its library from pull request #38 on: 152 of them. 96 are fixed in `main`. The other 56 are not: 52 of these are fixed on the branch `all-in-one`, and 4 are not fixed anywhere yet. How the compilers are checked is in [TESTING.md](TESTING.md).
+The bugs found in the two compilers of ku and in its library from pull request #38 on: 153 of them. 96 are fixed in `main`. The other 57 are not: 52 of these are fixed on the branch `all-in-one`, one on the branch `eight-rules`, and 4 are not fixed anywhere yet. How the compilers are checked is in [TESTING.md](TESTING.md).
 
 As of December 31, 2026, 15:30 in Japan: `main` at `03c291e`, `all-in-one` at `a35f40a`. The states come from the pull requests, the commits and the notes taken while the bugs were looked for. The examples were not all run again for this list.
 
@@ -10,7 +10,7 @@ As of December 31, 2026, 15:30 in Japan: `main` at `03c291e`, `all-in-one` at `a
 
 One line is one cause. What was wrong for a while on a branch and never came into `main` is not listed.
 
-**Version** says which compiler has the bug: `Rust` is the one in `src/`, `ku` the one in `self/`. 74 are only in the ku version, 33 only in the Rust version, 45 in both.
+**Version** says which compiler has the bug: `Rust` is the one in `src/`, `ku` the one in `self/`. 74 are only in the ku version, 34 only in the Rust version, 45 in both.
 
 **v0.2.0** says `yes` where the bug was seen in that release (26 of them) and `no` where it was tried and is not there. Where nothing stands, it was not tried or not written down.
 
@@ -21,7 +21,7 @@ One line is one cause. What was wrong for a while on a branch and never came int
 | by hand | Reading the rules or the source and writing a program to break them | 30 |
 | at work | Something else was being written or changed, and it showed | 34 |
 | lined up | All ways to combine a few features were lined up and run, mostly through both compilers | 54 |
-| by chance | Programs made by chance | 20 |
+| by chance | Programs made by chance | 21 |
 | a check | A range check, a check of a `ref` or a test of the limits stopped | 5 |
 | Lean | A rule was written down or proven in Lean, and something was missing | 3 |
 | all small ones | All small programs of a kind were made, and the compilers were compared to what the rules in Lean say | 5 |
@@ -35,8 +35,9 @@ One line is one cause. What was wrong for a while on a branch and never came int
 | ku | Mistakes in functions and global variables that are not used are only told with `-c` | at work |  |
 | both | When two global variables view the same array, what one of them views changes by a write through the other (memory stays right) | lined up |  |
 | ku | In a file with more than 65,535 lines, the lines in messages start again from 0 | at work |  |
+| Rust | The compiler stops when a function that puts a reference made of its parameter into an Option, as in `{ Some(&x[0]) }`, is put into the one that calls it. No wrong code was seen | by chance |  |
 
-The first is worked on now: both versions will refuse the ninth mark. The second is known and stands in [CONFORMANCE.md](CONFORMANCE.md); it is to be told always.
+The first is worked on now: both versions will refuse the ninth mark. The second is known and stands in [CONFORMANCE.md](CONFORMANCE.md); it is to be told always. The last was found on January 2, 2027, and is fixed on the branch `eight-rules`.
 
 ### Being looked into
 
