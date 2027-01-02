@@ -77,7 +77,7 @@ fn main() { var b: u8 = 1
 
 ## E1 見ている元が変わった後の own struct を `let O(_, g) = o` と分解する。Leanは断り、Rust版は通す(中の見方を使わないので壊れない)。
 ## own でない構造体なら、Leanも分解を通し、数だけは使える。仕様の文からは、どちらとも決まらない
-### E1 takes
+### E1 no 1
 own struct O { f: &[]u8, g: u8 } drop c
 fn c(o: O) { let O(_, _) = o }
 fn main() { var e: []u8 = "abc"

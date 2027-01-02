@@ -1,0 +1,310 @@
+# ku版(枝 ku-eight-rules の ad0c1aac)で見つけた違い(2027年1月2日)
+# `### 名前 正しい答え` で、takes は通す、no N は規則Nで断る、no read は読むだけの決まりで断る。正しい答えはLeanの判定で、Rust版(9936df9d)も同じ答えを出す。
+# M: ku版が通すが、規則が断る物。(壊れる)と書いた種類は、Leanの機械でメモリが壊れる事を見た。
+
+## M1 (壊れる) `for v in &mut x` と `for v in &x` の間、`x` を貸した事になっていない
+### M1a no 1
+fn cut(a: &mut [..3][]u8) { a.clear() }
+fn main() { var x: [..3][]u8
+ for y in &mut x { cut(&mut x) } }
+### M1b no 1
+fn chg(a: &mut [2]bool) { }
+fn main() { var x: [2]bool
+ for y in &x { chg(&mut x) } }
+### M1c no 5
+fn test() -> &u8 from static { var b: [2]u8
+ for y in &b { return y }
+ panic("p") }
+fn main() { }
+### M1d no 5
+fn test(k: &mut Option<&u8>) { var b: [2]u8
+ for y in &b { k.* = Some(y) } }
+fn main() { }
+## M2 (壊れる) 関数に `&リスト` を渡し、中の物を返してもらう。リストに `push` した物の貸し先が、答えに付かない。配列や構造体なら付く
+### M2a no 5
+fn first(a: &[..2]&u8) -> &u8 from a { return a[0] }
+fn main() { var k: u8 = 3
+ var r: &u8 = &k
+ var p: [..2]&u8
+ { var v: u8 = 7
+  let _ = p.push(&v)
+  r = first(&p) }
+ let _ = r.* }
+### M2b no 1
+fn first(a: &[..2]&u8) -> &u8 from a { return a[0] }
+fn main() { var p: [..2]&u8
+ var v: u8 = 7
+ let _ = p.push(&v)
+ let r = first(&p)
+ v = 8
+ let _ = r.* }
+## M3 `replace(&mut 場所, 値)` で入れる物に、規則5を聞いていない。グローバル変数にも、所有者にも入る
+### M3a no 5
+var g: []u8
+fn test(s: []u8) { let _ = replace(&mut g, s) }
+fn main() { }
+### M3b no 5
+var g: [..3][]u8
+fn main() { var b: [2]u8
+ let _ = replace(&mut g[0], b[..]) }
+### M3c no 5
+own struct O { f: &u8, g: u8 } drop c
+fn c(o: O) { let O(_, _) = o }
+fn test(mut x: O) { var b: u8 = 1
+ let _ = replace(&mut x, O(&b, 2)) }
+fn main() { }
+## M4 `&mut` を、ループの中で渡してしまう(次の回には無い)。分解、引数、`let` のどれでも
+### M4a no 7
+fn main() { var x: u8 = 12
+ var y: &mut u8 = &mut x
+ for i in 0..2 { let z: &mut u8 = y } }
+### M4b no 7
+struct H { h: &mut u8, n: u8 }
+fn main() { var x: u8 = 12
+ var y = H(&mut x, 1)
+ var c: u8 = 0
+ while c < 2 { c += 1
+  let H(p, q) = y } }
+### M4c no 7
+fn main() { var b: u8 = 1
+ var c: u8 = 2
+ var x: &mut u8 = &mut b
+ var n: &mut u8 = &mut c
+ for i in 0..2 { x = n } }
+## M5 2回呼ばれるかもしれないクロージャの中で渡してしまう
+### M5 no 7
+fn twice(f: &fn()) { f()
+ f() }
+fn main() { var x: u8 = 12
+ var y: &mut u8 = &mut x
+ twice(|| { let z: &mut u8 = y }) }
+## M6 `&mut` を渡した後で、その先を見る
+### M6 no 7
+fn main() { var b: bool = true
+ var x: &mut bool = &mut b
+ var y: &mut bool = x
+ if x.* { } }
+## M7 クロージャの中で、外の `y` が見ている物を変える。`y` はその後、同じクロージャの中で使う
+### M7 no 1
+struct H { h: &bool, n: u8 }
+fn run(f: &fn()) { f() }
+fn main() { var x: bool = true
+ var y: H = H(&x, 14)
+ run(|| { x = false
+  let _ = y.n }) }
+## M8 `x[0] = ...` とすると、前に入っていた物の貸し先を忘れる。`y` はまだそこを見ている
+### M8 no 1
+fn main() { var a: u8 = 1
+ var c: u8 = 3
+ var x: [..3]&mut u8
+ let _ = x.push(&mut a)
+ var y: &u8 = &x[0].*
+ x[0] = &mut c
+ a = 50
+ let _ = y.* }
+## M9 リストに入れた `&mut` の先を、切り出しと構造体を通して貸した後、元の変数を読む
+### M9 no 1
+struct H { h: &mut bool, n: u8 }
+fn eat(a: H) { }
+fn main() { var b: [..3]&mut bool
+ var c: bool = true
+ let _ = b.push(&mut c)
+ var x: []mut &mut bool = &mut b[..]
+ var y: H = H(&mut x[0].*, 23)
+ let z = c
+ eat(y) }
+## M10 `pop` した物を、まだ `y` が見ている
+### M10 no 1
+fn main() { var a: u8 = 0
+ var l: [..3]&mut u8
+ let _ = l.push(&mut a)
+ let y: &u8 = &l[0].*
+ let v = l.pop()
+ let _ = y.* }
+## M11 グローバル変数から、写せない物を取り出す
+### M11 no 7
+var g: [..3]&mut u8
+fn main() { let v: &mut u8 = g[1] }
+## M12 own の構造体の欄から、`&mut` だけを取り出す(26章)
+### M12 no 7
+own struct O { f: &mut u8, g: u8 } drop c
+fn c(o: O) { let O(_, _) = o }
+fn main() { var b: u8 = 1
+ var x: O = O(&mut b, 13)
+ var y: &mut u8 = x.f }
+## M13 中の先を見ている人がいる時の分解(決まり: own でない構造体でも断る)
+### M13 no 1
+struct S { f: &mut u8, g: u8 }
+fn main() { var a: u8 = 1
+ var o: S = S(&mut a, 5)
+ let k: &u8 = &o.f.*
+ let S(_, g) = o
+ let _ = k.* }
+## M14 読むだけの切り出しの中を `for v in &mut x[1]` で変える
+### M14 no read
+fn main() { var b: [2][2]u8
+ var x: [][2]u8 = b[..]
+ for y in &mut x[1] { } }
+## M15 同じ要素への `&mut` を2つ、`リスト[0][1]` の形で同時に渡す(7ec6aea1 でも)
+### M15 no 1
+fn two(a: &mut u8, b: &mut u8) { }
+fn test(x: [..3][]mut u8) { two(&mut x[0][1], &mut x[0][1]) }
+fn main() { }
+## M16 `for y in &mut x` の中で `y` を渡した後、`x` をもう見てよい事になる(7ec6aea1)
+### M16 no 1
+fn see(a: &bool) { }
+fn test(mut x: [..3]bool) { for y in &mut x { var z: &mut bool = y
+  see(&x[1]) } }
+fn main() { }
+
+
+# R: ku版が断りすぎる物
+## R1 `&mut []u8` の先の `[]u8` を写した後、元を読む。写した物は元の変数を貸していない
+### R1 takes
+fn main() { var b: []u8 = "bb"
+ var x: &mut []u8 = &mut b
+ var y: []u8 = x[..]
+ let n = b.len
+ let _ = y[0] }
+## R2 `for y in x`(1つずつ写す)の中で `x` を読む
+### R2 takes
+fn main() { var x: [..3]u8
+ for y in x { let _ = x.len
+  let z = x[1] } }
+## R3 `&` の先の `[]mut` を読む。`a.h[0]` を読むだけで「only a view to read」と断る
+### R3a takes
+struct H { h: &[]mut bool, n: u8 }
+fn eat(a: H) { if a.h[0] { } }
+fn main() { }
+### R3b takes
+var g: []mut u8
+fn run(f: &fn()) { f() }
+fn main() { let y: &[]mut u8 = &g
+ run(|| { let _ = y[0] }) }
+## R4 引数のリストや配列の要素を、クロージャの中で変える。「only a view to read」と断る
+### R4 takes
+fn run(f: &fn()) { f() }
+fn test(mut x: [..3]bool) { run(|| { x[1] = false }) }
+fn main() { }
+## R5 クロージャの中のクロージャで、外の外の `x` を使う
+### R5a takes
+fn run(f: &fn()) { f() }
+fn test(x: []mut []u8) { run(|| { run(|| { x[0] = "ll" }) }) }
+fn main() { }
+### R5b takes
+fn run(f: &fn()) { f() }
+fn test(x: []mut []u8) { run(|| { run(|| { let v: &[]u8 = &x[1] }) }) }
+fn main() { }
+## R6 分解で名前を付けただけで使わない欄も、使うと数える
+### R6a takes
+struct H { h: &mut u8, n: u8 }
+fn eat(a: []mut u8) { }
+fn test(x: []mut u8) { var y: H = H(&mut x[0], 28)
+ eat(x)
+ let H(p, q) = y }
+fn main() { }
+### R6b takes
+struct S { f: u8, g: u8 }
+own struct O { f: S, g: u8 } drop c
+struct H { h: &S, n: u8 }
+fn c(o: O) { let O(_, _) = o }
+fn main() { var x: O = O(S(12, 13), 14)
+ var y: H = H(&x.f, 22)
+ x.f = S(52, 53)
+ let H(p, q) = y }
+## R7 own の構造体の中の、写せる構造体を分解するだけで、変えると数える
+### R7 takes
+struct S { f: u8, g: u8 }
+own struct O { f: S, g: u8 } drop c
+fn c(o: O) { let O(_, _) = o }
+fn test(x: O) { var y: &S = &x.f
+ let S(a, b) = x.f
+ let _ = y.g }
+fn main() { }
+## R8 `x[0]` の先を `&mut` で借りた後、`x[0]` に別の物を入れる、または `push` する。`y` の先は変わらない
+### R8a takes
+fn main() { var a: u8 = 1
+ var c: u8 = 3
+ var x: [..3]&mut u8
+ let _ = x.push(&mut a)
+ var y: &mut u8 = &mut x[0].*
+ x[0] = &mut c
+ let _ = y.* }
+### R8b takes
+fn main() { var a: u8 = 1
+ var c: u8 = 3
+ var x: [..3]&mut u8
+ let _ = x.push(&mut a)
+ var y: &mut u8 = &mut x[0].*
+ let _ = x.push(&mut c)
+ let _ = y.* }
+## R9 ノードの別の欄を、クロージャの中で変える
+### R9 takes
+use arena
+var trees: arena.Arena
+struct N { f: u8, g: u8 } new trees
+fn run(f: &fn()) { f() }
+fn test(x: Shared<N>) { var y: &mut u8 = &mut x.f
+ run(|| { x.g = 52 })
+ y.* = 58 }
+fn main() { }
+## R10 ノードのenumの中の配列を `for y in z.*` で1つずつ写す
+### R10 takes
+use arena
+var trees: arena.Arena
+enum K { Nu(u8), In([2]bool) } new trees
+fn main() { var i: [2]bool
+ let x: Shared<K> = new In(i)
+ if let In(ref z) = x { for y in z.* { } } }
+## R11 own の構造体の欄のenumを、ループの中で `if let ... (ref v) = x.f` と見る
+### R11 takes
+enum E { No, On([]u8) }
+own struct O { f: E, g: u8 } drop c
+fn c(o: O) { let O(_, _) = o }
+fn test(x: O) { loop { if let On(ref v) = x.f { } } }
+fn main() { }
+## R12 `for y in &x`(`x` は `[]mut`)の中で、`x` の要素を読む(7ec6aea1)
+### R12 takes
+fn main() { var b: [2][]u8
+ var x: []mut []u8 = &mut b[..]
+ for y in &x { let z = x[0].len } }
+## R13 構造体の欄のenumを `if let ... (ref mut v) = x.f` と見て、`v` に入れる(7ec6aea1)。`use con` が無ければ通るので、型か関数の番号の取り違えかもしれない
+### R13 takes
+use con
+enum E { No, On(u8) }
+struct S { f: E, g: u8 }
+fn obs(n: u8) { con.putn(u16(n)) }
+fn test(mut x: S) { if let On(ref mut v) = x.f { v.* = 54 } }
+fn main() { }
+## R14 `Shared` を見ている `y` がいる間に、クロージャの中でそのノードの欄に `replace` する(7ec6aea1)
+### R14 takes
+use arena
+var trees: arena.Arena
+struct N { f: bool, g: u8 } new trees
+fn in0(a: &Shared<N>) -> &bool { return &a.f }
+fn eat(a: &bool) { }
+fn run(f: &fn()) { f() }
+fn test(x: Shared<N>) { var y: &bool = in0(&x)
+ run(|| { let v: bool = replace(&mut x.f, false)
+  eat(y) }) }
+fn main() { }
+
+
+# W: 両方が通すが、動きが違う物
+## W1 own の構造体の中の、写せる構造体を分解すると(R7と同じ所)、`x` の片付けが呼ばれない。正しくは 12 13 14、ku版は 12 13
+### W1 takes 12 13 14
+struct S { f: u8, g: u8 }
+own struct O { f: S, g: u8 } drop c
+var yes: bool = true
+var Told: [64]u8
+var Many: u8
+fn obs(n: u8) {
+ Told[Many] = n
+ Many += 1
+}
+fn c(o: O) { let O(_, g) = o
+ obs(g) }
+fn test(x: O) { if yes { let S(a, b) = x.f
+  obs(a)
+  obs(b) } }
+fn main() { test(O(S(12, 13), 14)) }

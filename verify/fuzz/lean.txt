@@ -203,6 +203,12 @@ u-p/pick x/put x/look/clo2	63589f88a5	4 gone-behind:r1	done 21
 u-p/pick x/see x/look/keepc	e7381e3f96	6 r5:other into parameter	done 12 12
 u-p/ring x/chg x/ringnew/if	1baa8dcf16	2 r1:what was there looks at the place	done 12 33
 u-p/some x/two x/pass/cloall	c8d54574ca	takes	done 12 12 12
+again-st/new/line/none	c4780977ae	takes	done 1 20
+again-st/call/if/after	f41798c0ea	takes	done 1 8 7
+again-stst/call/param/before	e7a53a3c3e	takes	done 4 3 7
+again-pair/var/twice/after	fd528ef0ff	takes	done 1 2 20 21 31 30 31
+again-ownst/new/line/after	99cad6ae99	takes	done 3 1 21 22 20
+again-enum/call/early/none	0ed71de52a	takes	done 1 7
 read-own/mut/end	f8047a9273	takes	done 2 4
 read-own/mut/look	0c446efcc0	takes	done 2 4 2 4
 read-own/mut/ret	c252b5fd8f	takes	done 2 4

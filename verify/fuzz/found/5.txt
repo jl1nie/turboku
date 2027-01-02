@@ -1,0 +1,56 @@
+# 5回目: eight-rules の 9936df9d で見つけた違い(2027年1月2日)
+# `### 名前 正しい答え` で、takes は通す、no N は規則Nで断る、no read、no type は読むだけの決まりと型の検査で断る。
+
+# B. Rust版が断りすぎる物
+## B20 own でない構造体かタプルに own の欄があり、変数全体に新しい値を入れる。「nobody cleans up 'x'」と断る。前の版(154ea33a)でも同じ
+##     own の構造体そのもの、Option、enum、`x.f = ...`、`if` の中、`for` の中なら通る。入れる値が変数でも関数の結果でも同じ
+### B20a takes
+own struct O { f: u8 } drop c
+struct S { f: O, g: u8 }
+fn c(o: O) { let O(_) = o }
+fn main() { var x: S = S(O(1), 2)
+ x = S(O(3), 4) }
+### B20b takes
+own struct O { f: u8 } drop c
+fn c(o: O) { let O(_) = o }
+fn main() { var x: (O, u8) = (O(1), 2)
+ x = (O(3), 4) }
+## 引数でも同じ。言葉は「a value on its way has no value here」になる事がある
+### B20c takes
+own struct O { f: u8 } drop c
+struct S { f: O, g: u8 }
+fn c(o: O) { let O(_) = o }
+fn test(mut x: S) { x = S(O(3), 4) }
+fn main() { test(S(O(1), 2)) }
+## B21 `& &mut T` の変数に `&x.*` を入れ直すと型が合わない(型付けの断りすぎ。Rust版の担当も知っている)
+### B21 takes
+fn main() { var b: u8 = 1
+ var c: &mut u8 = &mut b
+ var x: & &mut u8 = &c
+ x = &x.*
+ let _ = x.*.* }
+
+# C. 規則の側(Leanの判定も断りすぎる物)
+## C3 `&mut` への `&mut` を関数に渡した後、もう誰も見ていない変数を使うと断る。呼ばれた側が「`b` を貸した物」を `b` の中にも入れるかもしれない、と
+##    数えるため。`b` の型にはその物は入らない。壊れる側ではない
+### C3 no 1
+fn f(a: &mut &mut []mut u8) { }
+fn see(a: & []mut u8) { }
+fn main() { var c: [2]u8
+ var b: []mut u8 = &mut c[..]
+ var x: &mut []mut u8 = &mut b
+ f(&mut x)
+ see(&b) }
+
+# D. コンパイラが落ちる物
+## D2 B20 の例に `ku judge` をかけると落ちる(src/safe/lang.rs の Dump。variable N is not there)。build と check は普通に断る
+
+# 合っている物。わざと壊す測りで、これだけが気づく
+## 添字を求める間に、切り出す元が変わる
+### G1 no 1
+fn cut(p: &mut []mut u8) -> u16 { p.* = &mut p.*[..1]
+ return 0 }
+fn eat(a: []u8) { }
+fn main() { var b: [4]u8
+ var x: []mut u8 = &mut b[..]
+ eat(x[cut(&mut x)..]) }

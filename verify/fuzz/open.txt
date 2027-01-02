@@ -1,0 +1,7 @@
+B20a	found: takes is right, and the compiler says: line 4: whether this is safe cannot be told: nobody cleans up 'x' | line 5: whether this is safe cannot be told: a value on its way has no value here; -
+B20b	found: takes is right, and the compiler says: line 3: whether this is safe cannot be told: nobody cleans up 'x' | line 4: whether this is safe cannot be told: a value on its way has no value here; -
+B20c	found: takes is right, and the compiler says: line 4: whether this is safe cannot be told: a value on its way has no value here | line 4: whether this is safe cannot be told: nobody cleans up 'x'; -
+B21	found: takes is right, and the compiler says: line 4: expected &&mut u8, found &&u8; -
+again-pair/var/twice/after	ONLY RUST REFUSES other: PANIC
+again-st/new/line/none	ONLY RUST REFUSES empty, other: whether this is safe cannot be told: nobody cleans up _
+again-stst/call/param/before	ONLY RUST REFUSES empty, other: whether this is safe cannot be told: nobody cleans up _
