@@ -285,10 +285,10 @@ fn leading(t: u8) -> u8 {
         return node(if n & sy.REF != 0 { sy.to(t) } else { sy.other(t) })
     }
     p |= u8(n & 3) << 5
-    if n & 5 != 0 || n == 0 && spot.all.nodes {
+    if n & 5 != 0 || spot.all.nodes {
         let may = turns(sy.to(t))
-        if n != 0 { p |= may }
-        if may == 0 && n & 2 == 0 && spot.all.nodes { p |= STAYS }
+        if n & 5 != 0 { p |= may }
+        if may == 0 && spot.all.nodes { p |= STAYS }
     }
     return p
 }
@@ -864,7 +864,7 @@ fn table(first: Option<Shared<fr.Var>>, result: Option<Shared<fr.Var>>, env: Opt
             var m = v.flags & 0x38 | (v.flags & fr.VMUT) << 1
             if caught { m &= 0x32 }
             m |= (v.flags & fr.VLENT) << 1
-            b(m | u8(v.name != 0) << 7 | u8(Some(v) == result) << 6 | u8(Some(v) == env && param))
+            b(m | u8(v.name != 0) << 7 | u8(Some(v) == result) << 6 | u8(if param { Some(v) == env } else { v.flags & fr.VUSED != 0 }))
             if v.flags & fr.VRANGE != 0 {
                 w(v.lo)
                 w(v.hi)

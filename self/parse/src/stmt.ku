@@ -541,12 +541,8 @@ pub fn stmt(l: &mut make.List) {
 }
 // An assignment, or something that is called.
 fn a_value(l: &mut make.List, want: u8, alone: bool) {
-    if want != sy.VOID && ops.is_closure() {
-        give(l, expr.given(want))
-        return
-    }
     let before = make.acts
-    var e = expr.expr()
+    var e = if want != sy.VOID && (lex.tok == '&' || ops.is_closure()) { expr.given(want) } else { expr.expr() }
     let op = lex.tok
     // With a '=' behind it?
     let i = token.sign(op - 128)
