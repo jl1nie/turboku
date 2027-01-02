@@ -369,7 +369,12 @@ impl<'a> Unfold<'a, '_, '_> {
             TS::Init(l, e) | TS::Set(l, e) => {
                 let named = matches!(l.k, TEK::Local(v) if self.f.vars[v].kind == Kind::Named);
                 let made = matches!(l.k, TEK::Local(v) if self.f.vars[v].kind != Kind::Named);
-                self.use_val(e, !named && made, u);
+                if let (TS::Init(..), true, TEK::Local(v)) = (s, made && e.place(), &l.k) && self.inits.get(v).is_some_and(|x| std::ptr::eq(*x, e)) {
+                    // What is done with it by that name says what is done to it.
+                    self.use_place(e, u)
+                } else {
+                    self.use_val(e, !named && made, u)
+                }
                 if !matches!((s, &l.k), (TS::Init(..), TEK::Local(_))) {
                     self.change(l, u);
                     self.use_place(l, u)
@@ -476,6 +481,8 @@ impl<'a> Unfold<'a, '_, '_> {
                 }
                 a.iter().for_each(|a| self.use_val(a, true, u))
             }
+            // Only whether there is something.
+            TEK::Cast(a) if a.place() && matches!(self.f.res(&a.ty), T::Enum(..)) => self.use_place(a, u),
             _ => parts(e).into_iter().for_each(|e| self.use_val(e, false, u)),
         }
     }
@@ -768,7 +775,12 @@ impl<'a> Unfold<'a, '_, '_> {
                     self.element(base, None, t)
                 }
                 _ => {
-                    let p = self.place(a, w);
+                    let mut p = self.place(a, w);
+                    let t = self.pty(&p);
+                    if let (Ty::Ref(false, _), false) = (&t, matches!(p, Place::Var(_))) {
+                        // What an `&` leads to is not there where the `&` is: that can be copied first.
+                        p = Place::Var(self.tmp(t, Exp::Get(p)))
+                    }
                     Place::Deref(Box::new(p))
                 }
             },
@@ -1366,7 +1378,8 @@ impl<'a> Unfold<'a, '_, '_> {
     fn list_op(&mut self, b: &'a [TS], x: &'a TE, want: Option<&Ty>) -> Option<X> {
         let n = b.len();
         if let Some(TS::Set(l, e)) = b.last() && let TEK::Int(0) = e.k && let Some(list) = self.count(l) {
-            self.list(&b[..n - 1]);
+            let before = &b[..n - 1];
+            if before.iter().all(still) { self.still(before, e) } else { self.list(before) }
             let p = self.place(list, true);
             let t = self.pty(&p);
             self.push(Stmt::Set(p, Exp::Start(t)));
