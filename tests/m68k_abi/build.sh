@@ -1,7 +1,7 @@
 #!/bin/sh
 # build.sh NANO68K [OUT]: the probes with GCC 2.95.3 of NetBSD 1.6.2, out of the build tree of
 # nano68k (NANO68K/build/netbsd/work/usr/tools) in its Docker image netbsd162-build. Only our
-# code goes into them: no libc, no libgcc, no header of NetBSD.
+# code goes into them: no libc, no libgcc; of NetBSD only the macros of <machine/stdarg.h>.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 usr=$(cd "$1/build/netbsd/work/usr" && pwd)

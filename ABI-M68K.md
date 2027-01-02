@@ -4,7 +4,7 @@ What `M68K.md`, point 3, asks for. It is about NetBSD and GCC, not about ku: how
 
 Two kinds of rule, and they are not equally sure:
 
-- **Measured** (calls, types): what GCC 2.95.3 of NetBSD 1.6.2 does, shown by programs it compiled, run on QEMU's 68040. Lines of `tests/m68k_abi/call.out`.
+- **Measured** (calls, types): what GCC 2.95.3 of NetBSD 1.6.2 does, shown by programs it compiled (`-O2`, its default of a 68020 with FPU), run on QEMU's 68040. Lines of `tests/m68k_abi/call.out`.
 - **Read in the sources** of the 1.6.2 kernel (`sys/arch/m68k`, `sys/arch/nano68k`, `sys/kern`) and libc: program start, system calls, signals, memory. The probes `start` and `sys` show them, but until `tests/m68k_abi/board.sh` has run on NetBSD they have only met the runner's copy of these rules.
 
 `cargo test --test m68k_abi` holds each probe to its `.out` file. The probes are our code alone (no libc, no libgcc); `tests/m68k_abi/build.sh` makes them again.
