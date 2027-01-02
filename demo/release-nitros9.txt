@@ -11,7 +11,7 @@ What it needs:
   - a terminal of 80 x 24 that knows the sequences of a VT100, with a driver that
     says with SS.Ready how many keys wait, and lets ESC and 8 bits through
   - /pipe
-  - about 340 KB on the disk /dd
+  - about 390 KB on the disk /dd
 It was tried on the Multicomp09 only (a Tang Nano 20K, and an emulator), and not
 on a CoCo 3. OS9.md in the project says what had to be changed in the system there.
 

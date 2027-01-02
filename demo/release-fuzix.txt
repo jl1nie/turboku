@@ -14,7 +14,7 @@ programs keep their mode 0755:
   usr/lib/ku       the stages of the compiler and the library
   usr/src/ku       examples, and the sources of the compiler and of tku
 
-That is 1.3 MB; without the sources of the compiler and tku (usr/src/ku/self and
+That is 1.5 MB; without the sources of the compiler and tku (usr/src/ku/self and
 usr/src/ku/tku) it is much less, and nothing misses them.
 
 A program gets the memory from $0100 to $E000, 56 KB, as in FUZIX's port for the

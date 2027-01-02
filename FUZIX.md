@@ -110,7 +110,7 @@ cd /usr/games/demo
 ./hello0
 ```
 
-One line starting with `688 bytes` appears, and `./hello0` writes the same as 1. The stages run one after another, each taking the place of the last, so this tests `execve` and file reading and writing widely.
+One line starting with `686 bytes` appears, and `./hello0` writes the same as 1. The stages run one after another, each taking the place of the last, so this tests `execve` and file reading and writing widely.
 
 **3. The optimizing stages**
 
@@ -119,7 +119,7 @@ One line starting with `688 bytes` appears, and `./hello0` writes the same as 1.
 /usr/games/ku -O2 -L /usr/games/kit -o hello2 hello.ku
 ```
 
-`683 bytes` and `628 bytes`. `-O2` also makes `hello2.o`. Type the same again and it says `... functions are as before`: the earlier result is used.
+`683 bytes` and `623 bytes`. `-O2` also makes `hello2.o`. Type the same again and it says `... functions are as before`: the earlier result is used.
 
 **4. A project**
 
@@ -128,7 +128,7 @@ cd /usr/games/src/self/link
 /usr/games/ku -L /usr/games/kit
 ```
 
-It says `8805 bytes` and makes `build/ku-link`. You have compiled the last stage of the compiler on the board.
+It says `8960 bytes` and makes `build/ku-link`. You have compiled the last stage of the compiler on the board.
 
 **5. TurboKu**
 
@@ -164,7 +164,7 @@ To end, type `reboot`, and stop after `CamelForth` appears.
 
 | What appears or happens | Likely reason |
 |---|---|
-| `hello` gives `exec format error` or `not found` | It was damaged when copied to the disk, or the `chmod` is missing. Look at the size (628 bytes) and the `x` with `ls -l` |
+| `hello` gives `exec format error` or `not found` | It was damaged when copied to the disk, or the `chmod` is missing. Look at the size (621 bytes) and the `x` with `ls -l` |
 | `cannot start the next stage` | The folder for `-L` is wrong, or the programs in `kit` have no `x` |
 | `out of memory by` | The kernel refused to extend the memory. Note the number and which step it was |
 | `cannot open a file` | A place that cannot be written. See with `mount` whether `/usr/games` is mounted read-only |
@@ -174,3 +174,21 @@ To end, type `reboot`, and stop after `CamelForth` appears.
 | It goes silent in the middle | `nano6809-cli`, and `--fpga` of rs6809, show the address where it is stopped |
 
 When it stops, three things are enough to follow it in the imitated environment: the number of the step, what appeared, and the commit from which the `ku.img` was made.
+
+## 5. A new version, in one command
+
+`demo/board/make.sh` makes a second disk with a new `ku` and `tku` that tries them by itself. The first disk stays as it is.
+
+```
+cargo build --release
+sh demo/self.sh kit
+sh demo/board/make.sh kit ../fuzix6809-source/Standalone ku-check.img
+```
+
+In `nano6809` choose it as the second disk and start FUZIX. Log in as `root`, then:
+
+```
+# sh /usr/games/check
+```
+
+It compiles `sieve.ku` with `-O0` and with `-O2`, a program with what is new, and one with a mistake, and compares what comes out. For the sieve it also says how long that took by the clock, and more than ten seconds is wrong. All of it takes about 30 seconds. The last line is `=== all ok`, or it names those that are wrong, with what they should have written above it. With `/usr/games/tku -L /usr/games/kit /usr/games/check.d/sieve.ku` you can try the new TurboKu too.

@@ -1,0 +1,9 @@
+// Where the nodes lie.
+unsafe
+use arena
+var nodes: arena.Arena
+var room: [60]u8                // for one turn, not for all of them
+pub fn start() { nodes = arena.new(&room) }
+pub fn take(n: usize) -> *u8 { return arena.take(&nodes, n) }
+pub fn mark() -> arena.Mark { return arena.mark(&nodes) }
+pub fn left() -> usize { return arena.left(&nodes) }

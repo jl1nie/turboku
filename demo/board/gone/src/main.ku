@@ -1,0 +1,11 @@
+// A mistake that is found when compiling: the memory of `a` went with `m`.
+use con
+use trees
+struct Node { value: u16 } new trees.take
+fn main() {
+    trees.start()
+    let m = trees.mark()
+    let a = new Node(3)
+    trees.back(m)
+    con.putn(a.value)
+}

@@ -1,0 +1,29 @@
+// took NAME PROGRAM ARGS...: runs that and says how long it took by the clock, so that the disk
+// counts too. Gives 1 if it fails, or takes more than ten seconds.
+unsafe
+use os
+use proc
+use str
+
+const TIMES: u16 = 42
+struct Clock { used: [4]u32, now: u32 }
+// In tenths of a second, as FUZIX counts them.
+fn now() -> u32 {
+    var c: Clock
+    let _ = os.sys(TIMES, (&c) as usize, 0, 0)
+    return c.now
+}
+fn main(args: []mut *u8) -> u8 {
+    if args.len < 3 { return 1 }
+    var list: [12]Option<*u8>
+    let n = min(args.len - 2, 11)
+    for i in 0..n { list[i] = Some(args[i + 2]) }
+    list[n] = None
+    let from = now()
+    let Ok(c) = proc.start(&list) else { return 1 }
+    let e = proc.wait(c)
+    let tenths = now() - from
+    print("{str.from(args[1])} took {tenths / 10}.{tenths % 10} s\n")
+    if e.code != 0 || e.signal != 0 || tenths > 100 { return 1 }
+    return 0
+}
