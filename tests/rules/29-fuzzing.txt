@@ -424,3 +424,42 @@ fn main() { var r: []u8 = "ab"
  let y = x.*[..]
  x.* = "cd"
  print("{y}") }
+# 26.7 `own` でない構造体も、分けると全部を取り出した事になる
+! 4 borrow
+struct S { f: &mut u8, g: u8 }
+fn main() { var a: u8 = 1
+ let s = S(&mut a, 5)
+ let k = &s.f.*
+ let S(_, g) = s
+ print("{k.*} {g}") }
+# 26.1 `&` の先を見ているものは、その `&` がどこにあっても、そこを見ていない
+= 1
+enum E { No, On(&u8) }
+fn main() { var a: u8 = 1
+ var x: E = On(&a)
+ if let On(ref mut z) = x {
+  let y = &z.*.*
+  x = No
+  print("{y.*}") } }
+= 1
+fn main() { let a: u8 = 1
+ let b: u8 = 2
+ var r: &u8 = &a
+ var x: &mut &u8 = &mut r
+ let y = &x.*.*
+ x.* = &b
+ print("{y.*}") }
+# 26.6 クロージャの中で、外のリストの要素の先を読むのは、読むだけ
+= 12
+fn run(f: &fn()) { f() }
+fn test(x: [..3][]mut u8) { let y = &x[1]
+ run(|| { if x[0][0] == 1 { print("1") } })
+ print("{y[0]}") }
+fn main() { var a: [1]u8
+ a[0] = 1
+ var b: [1]u8
+ b[0] = 2
+ var l: [..3][]mut u8
+ let _ = l.push(&mut a)
+ let _ = l.push(&mut b)
+ test(l) }

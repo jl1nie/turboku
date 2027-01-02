@@ -6,19 +6,20 @@ def judge(n):
     """In parts, side by side."""
     ls = open(n + '.core').read().splitlines(True); k = max(1, (len(ls) + J - 1) // J); ps = []
     for i in range(0, len(ls), k): p = f'{n}.core.{i}'; open(p, 'w').writelines(ls[i:i + k]); ps.append(p)
-    def go(p): r = subprocess.run([W + '/judge', p], capture_output=True, text=True); os.remove(p); return r.stdout + ('' if r.returncode == 0 else f'? judge ended with {r.returncode}\n')
+    def go(p): r = subprocess.run([os.environ.get('JUDGE', W + '/judge'), p], capture_output=True, text=True); os.remove(p); return r.stdout + ('' if r.returncode == 0 else f'? judge ended with {r.returncode}\n')
     with cf.ThreadPoolExecutor(J) as x: return [l.split('\t') for o in x.map(go, ps) for l in o.splitlines()]
-def ku(n, rust=None, runs=True): return [l.split('\t') for l in subprocess.run([rust or W + '/rust/release/ku-fuzz', n + '.ku'] + ([] if runs else ['check']), capture_output=True, text=True).stdout.splitlines()]
+def ku(n, rust=None, runs=True): return [l.split('\t') for l in subprocess.run([rust or os.environ.get('KU') or W + '/rust/release/ku-fuzz', n + '.ku'] + ([] if runs else ['check']), capture_output=True, text=True).stdout.splitlines()]
 
 # What a mistake that the compiler tells is, by its words, and the rules of the proof that are the same.
-KINDS = [('r1', r'is used later'), ('r5', r'would keep a view|cannot put a view|does not name'), ('life', r'is gone where|gone after the return'), ('r3', r'would lead into an enum'),
-    ('read', r'only a view to read|only lent for reading|expected (&mut|\[\]mut) .*found (&|\[\])(?!mut)|cannot be changed'),
-    ('own', r'given away|cannot be moved out|are not copied|cannot be copied|has an owner|without the rest'), ('empty', r'no value yet')]
+KINDS = [('r1', r'is used later|still looks at it|may change it'), ('r5', r'would keep a view|cannot put a view|does not name|a view of .* is kept|which is not behind'), ('life', r'is gone where|gone after the return|ends before'),
+    ('r3', r'would lead into an?'), ('read', r'only a view to read|only lent for reading|expected (&mut|\[\]mut) .*found (&|\[\])(?!mut)|cannot be changed'),
+    ('own', r'(given|was given) away|cannot be (moved|taken) out|are not copied|cannot be copied|has an owner|without the rest'), ('empty', r'no value (yet|here)')]
 SAME = {'r1': {'r1', 'gone:r1', 'gone-behind:r1'}, 'life': {'life', 'gone:life', 'gone-behind:life', 'filled'}, 'r5': {'r5', 'r6'}, 'r3': {'r3'}, 'read': {'type:only to read'}, 'own': {'own', 'r7', 'empty:moved', 'empty-behind:moved', 'filled:moved'}, 'empty': {'empty:unset', 'empty-behind:unset', 'filled:unset'}}
 def kinds(v):
     """Of what the compiler says; a global variable that changes while somebody looks at it is not one of the rules."""
     out = set()
     for m in v.split(' | '):
+        if re.search(r'(: |^)a global (changes|is used)|a view of a global is used', m): out.add('global'); continue
         if re.search(r"(: |^)'?G\w*'? (changes|is looked at)|'G\w+' (changes|is looked at)|(the closure|'\w+') (changes|looks at) 'G", m): out.add('global'); continue
         k = [k for k, w in KINDS if re.search(w, m)]; out.add(k[0] if k else 'other: ' + re.sub(r"'[^']*'|\d+", '_', m.split(': ', 1)[-1]))
     return out

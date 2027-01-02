@@ -1,0 +1,109 @@
+# ファジングが見つけた違い、その4。eight-rules の 154ea33a(判定に核の形を渡す版)と、verify/core の 4c87fa7d。「## 」は説明。
+# 通しすぎは無い。どれも断りすぎか、コンパイラが落ちる物。その1から3の違いは、B6a、B8、D1 と、決めを待つ E1b のほかは直っていた。
+
+## B11 所有者の欄を持つ構造体の引数があり、途中で return する。「nobody cleans up」と断る。よくある形
+### B11a takes
+own struct O { f: u8 } drop c
+struct S { f: O, g: u8 }
+fn c(o: O) { let O(_) = o }
+fn test(x: S, y: bool) { if y { return } }
+fn main() { }
+### B11b takes
+own struct O { f: u8 } drop c
+struct S { f: O, g: u8 }
+fn c(o: O) { let O(_) = o }
+fn test(mut x: S, y: bool) { if y {
+ x.f.f = 1
+ return } }
+fn main() { }
+## B12 中身が `&mut` の Option を、読むだけの参照から `if let Some(_)` で調べる。何も取り出さないのに、取り出せないと断る
+### B12 takes
+fn see(a: &Option<&mut u8>) { if let Some(_) = a.* { print("x") } }
+fn main() { }
+## B13 同じ形を自分の変数で。「'x' has no value here」と言う。調べただけで、渡した事になっている
+### B13 takes
+fn test(x: Option<&mut u8>) { if let Some(ref z) = x {
+ let y = &z.*.*
+ for i in 0..2 { if let Some(_) = x { } }
+ print("{y.*}") } }
+fn main() { }
+## B14 グローバルのリストの中のリストに push する。添字で1つずつ使う形で、参照は作らない。規則3は通す
+### B14 takes
+var g: [..3][..3]bool
+fn main() { let _ = g[1].push(true) }
+## B15 クロージャの中で `for v in &mut x`。x は外の引数 []mut &mut u8
+### B15 takes
+fn run(f: &fn()) { f() }
+fn test(x: []mut &mut u8) { let y = &x[0].*
+ run(|| { for v in &mut x { v.*.* = 36 } }) }
+fn main() { }
+## B16 プログラムのどこかに own struct があると、`push` が核の push にならず、「全部を変える」形になる(unfold.rs の list_op が合わない)。
+## そのため、own struct が無ければ通る物(B16b)を断る。own struct は使っていなくてもよい
+### B16a takes
+own struct O { f: u8 } drop c
+fn c(o: O) { let O(_) = o }
+fn main() { var a: u8 = 1
+ var b: u8 = 2
+ var l: [..3]&mut u8
+ let _ = l.push(&mut a)
+ let y = &mut l[0].*
+ let _ = l.push(&mut b)
+ y.* = 3 }
+### B16b takes
+fn main() { var a: u8 = 1
+ var b: u8 = 2
+ var l: [..3]&mut u8
+ let _ = l.push(&mut a)
+ let y = &mut l[0].*
+ let _ = l.push(&mut b)
+ y.* = 3 }
+## B17 `[]mut` を入れたリスト(配列、`[]mut` の中でも同じ)。1つを見ている間に、別の1つの要素を読むだけで、「'x' changes」と断る。
+## 読むために作る見方が、変えるための物になっているように見える
+### B17 takes
+fn test(x: [..3][]mut u8) { let y = &x[1]
+ let v = x[0][1]
+ print("{y[0]} {v}") }
+fn main() { }
+## B18 クロージャの中で `for v in x`(x は外の `[]mut`)。読むだけなのに、変えると数える
+### B18 takes
+fn run(f: &fn()) { f() }
+fn main() { var b: [2]bool
+ var x: []mut bool = &mut b
+ let y = &x[1]
+ run(|| { for v in x { } })
+ print("{y.*}") }
+
+## D1の続き コンパイラが落ちる(inline.rs の move_ex)。found-2 の D1 は小さくしすぎて起きなくなっていた。これは起きる。--no-inline なら通る
+### D1a takes
+fn eat(a: u8) { }
+fn test(x: []u8) { var y: Option<&u8> = { Some(&x[0]) }
+ eat(x[1]) }
+fn main() { let b = "bb"
+ test(b) }
+### D1b takes
+var yes: bool = true
+fn chg(a: &mut [..3]u8) { a.clear() }
+fn test(mut x: [..3]u8) { var y: Option<&[..3]u8>
+ if yes { y = Some(&x) }
+ chg(&mut x) }
+fn main() { var b: [..3]u8
+ test(b) }
+
+## B19 `ref mut z` で名前を付けたenumの中身が `&` の時、その先を見ている `&z.*.*` が、enumも借りていると数えられる(B19a)。
+## 同じ事を `&x.*.*` と書けば通る(B19b)。`&` の先は、その `&` が入っていた場所とは別なので、通すのが規則に合う
+### B19a takes
+enum E { No, On(&u8) }
+fn main() { var a: u8 = 1
+ var x: E = On(&a)
+ if let On(ref mut z) = x {
+  let y = &z.*.*
+  x = No
+  print("{y.*}") } }
+### B19b takes
+fn main() { let a: u8 = 1
+ let b: u8 = 2
+ var r: &u8 = &a
+ var x: &mut &u8 = &mut r
+ let y = &x.*.*
+ x.* = &b
+ print("{y.*}") }

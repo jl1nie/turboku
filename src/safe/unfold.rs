@@ -432,6 +432,10 @@ impl<'a> Unfold<'a, '_, '_> {
                 self.use_place(a, u);
                 self.use_val(i, false, u)
             }
+            TEK::Do(b, x) if x.place() => {
+                self.use_list(b, u);
+                self.use_place(x, u)
+            }
             _ => self.use_val(e, true, u),
         }
     }
@@ -775,13 +779,8 @@ impl<'a> Unfold<'a, '_, '_> {
                     self.element(base, None, t)
                 }
                 _ => {
-                    let mut p = self.place(a, w);
-                    let t = self.pty(&p);
-                    if let (Ty::Ref(false, _), false) = (&t, matches!(p, Place::Var(_))) {
-                        // What an `&` leads to is not there where the `&` is: that can be copied first.
-                        p = Place::Var(self.tmp(t, Exp::Get(p)))
-                    }
-                    Place::Deref(Box::new(p))
+                    let p = self.place(a, w);
+                    Place::Deref(Box::new(self.read_by(p)))
                 }
             },
             TEK::Do(b, x) if quiet(e) && x.place() => {
@@ -912,6 +911,13 @@ impl<'a> Unfold<'a, '_, '_> {
         self.val(e, None, false);
         (Base::Raw, None)
     }
+    /// `p`: on the way to something. What an `&` leads to is not there where the `&` is: that is copied first.
+    fn read_by(&mut self, p: Place) -> Place {
+        match self.pty(&p) {
+            t @ (Ty::Ref(false, _) | Ty::Slice(false, _)) if !matches!(p, Place::Var(_) | Place::Glob(_)) => Place::Var(self.tmp(t, Exp::Get(p))),
+            _ => p,
+        }
+    }
     /// An element from there on; `t`: its type.
     fn element(&mut self, (b, off): (Base, Option<X>), i: Option<X>, t: Ty) -> Place {
         let x = |u: &mut Self| match (off, i) {
@@ -927,7 +933,10 @@ impl<'a> Unfold<'a, '_, '_> {
             Base::Arr(p, _) | Base::One(p) if self.pty(&p) == t => p,
             Base::Arr(p, n) => Place::Idx(Box::new(p), n, x(self)),
             Base::List(p) => Place::Ent(Box::new(p), x(self)),
-            Base::Slice(p) => Place::At(Box::new(p), x(self)),
+            Base::Slice(p) => {
+                let p = self.read_by(p);
+                Place::At(Box::new(p), x(self))
+            }
             Base::One(_) | Base::Raw => {
                 let r = self.unknown(Ty::Ref(true, Rc::new(t)));
                 Place::Deref(Box::new(Place::Var(r)))
@@ -937,6 +946,7 @@ impl<'a> Unfold<'a, '_, '_> {
     /// So many elements from there on, or all; `t`: their type.
     fn cut(&mut self, (b, off): (Base, Option<X>), many: Option<X>, m: bool, t: Ty) -> X {
         let ty = Ty::Slice(m, Rc::new(t));
+        let b = if let Base::Slice(p) = b { Base::Slice(self.read_by(p)) } else { b };
         let lo = off.unwrap_or_else(|| self.lit(SIZE, 0));
         let hi = match (many, &b) {
             (Some(n), _) if off.is_some() => {

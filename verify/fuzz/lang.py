@@ -290,7 +290,7 @@ class Fn:
             return k(('deref', ('var', n)) if far else ('var', n), env)
         if q == 'g': return k(('glob', s.c.gnum[p[1]]), env)
         if q == 'made': return s.val(p[2], env, lambda x, env: k(('var', x), env))
-        if q == '*': return s.place(p[1], env, lambda x, env: k(('deref', x), env))
+        if q == '*': return s.place(p[1], env, s.read_by(p[1], env, lambda x, env: k(('deref', x), env)))
         t = s.tp(p[1], env)
         if q == 'f':
             d = s.P.types[t[1]]; names = [f[0] for f in d['fields']]; i, m = names.index(p[2]), len(names)
@@ -301,7 +301,13 @@ class Fn:
             return s.place(p[1], env, fld)
         def at(x, env):
             return s.val(p[2], env, lambda i, env: k(('idx', x, t[1], i) if t[0] == 'arr' else ('ent', x, i) if t[0] == 'list' else ('at', x, i), env))
-        return s.place(p[1], env, at)
+        return s.place(p[1], env, s.read_by(p[1], env, at))
+    def read_by(s, p, env, k):
+        """`p`: on the way to something. A reference to read is copied first: what lies behind it has nothing to do with who has lent the place
+        where the reference is."""
+        t = s.tp(p, env)
+        if p[0] in 'vg' or t[0] not in ('ref', 'slice') or t[1]: return k
+        return lambda x, env: s.tmp(env, s.c.ty(t), ('get', x), lambda y, env: k(('var', y), env))
     def lend_on(s, x, t, m, env, k):
         """`x`: the place of a reference or slice of type `t`; what it leads to is lent on."""
         el = s.c.ty(t[2])
@@ -343,7 +349,7 @@ class Fn:
                     if t[0] == 'arr': return s.lit(env, CS, t[1], done)
                     return s.tmp(env, CS, ('count' if t[0] == 'list' else 'len', x), done)
                 return s.val(e[3], env, low) if e[3] else s.lit(env, CS, 0, low)
-            return s.place(e[2], env, cut)
+            return s.place(e[2], env, s.read_by(e[2], env, cut))
         if q in ('call', 'via'):
             if q == 'call':
                 ps = [U8] if e[1] == 'obs' else [t for _, t in s.P.fns[e[1]]['params']]; ret = None if e[1] == 'obs' else s.P.fns[e[1]]['ret']
