@@ -161,7 +161,7 @@ theorem exec_ok (tk : Taken true P) (inp : Nat → Int) : ∀ n, ExecOk P true (
       have pl := addr_sat gd hp' vs' p i pi
       refine sat_bind.2 ((pl.and (isVar_sat vs' p pi (pl.mono fun _ _ _ => trivial))).mono fun a σ'' k => ?_)
       obtain ⟨⟨rfl, pl⟩, iv⟩ := k
-      refine sat_bind.2 ((put_sat gd hp' vs' (nums_le true p.nums _) pu pl iv f full r cal).mono fun _ σ'' k => ?_)
+      refine sat_bind.2 ((put_here gd hp' vs' (nums_le true p.nums _) pu pl iv f full r cal).mono fun _ σ'' k => ?_)
       exact ⟨G', ex, k.1, B, rfl, k.2.1⟩
     | case p j how a b =>
       simp only [stmt, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
@@ -293,12 +293,20 @@ theorem initOk_fits {G : Tys} (hG : ∀ g Q, P.globs[g]? = some Q → G g = some
     simp only [Bool.and_eq_true] at h
     obtain ⟨f, l, r⟩ := iha h.1; obtain ⟨f', l', r'⟩ := ihb h.2
     exact ⟨⟨n, rfl, f, f'⟩, by simp [Val.full, l, l'], fun m q k => k.elim (r m q) (r' m q)⟩
-  case case7 a b a' b' c v ih =>
+  case case7 n t m u c =>
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
+    exact ⟨⟨rfl, rfl⟩, rfl, fun _ _ k => k.elim⟩
+  case case8 n t a b iha ihb =>
+    simp only [Bool.and_eq_true] at h
+    obtain ⟨f, l, r⟩ := iha h.1; obtain ⟨f', l', r'⟩ := ihb h.2
+    exact ⟨⟨n, rfl, f, f'⟩, by simp [Val.full, l, l'], fun m q k => k.elim (r m q) (r' m q)⟩
+  case case9 a b a' b' c v ih =>
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
     obtain ⟨⟨rfl, rfl⟩, h⟩ := h
     obtain ⟨f, l, r⟩ := ih h
     exact ⟨⟨rfl, rfl, f⟩, l, r⟩
-  case case8 m t m' a =>
+  case case10 m t m' a =>
     simp only [Bool.and_eq_true, beq_iff_eq] at h
     obtain ⟨rfl, h⟩ := h
     split at h
@@ -307,8 +315,8 @@ theorem initOk_fits {G : Tys} (hG : ∀ g Q, P.globs[g]? = some Q → G g = some
       refine ⟨⟨rfl, Q.ty, hG _ _ e, h.1⟩, rfl, fun m q k => ?_⟩
       obtain ⟨_, rfl⟩ := k; exact ⟨(List.getElem?_eq_some_iff.1 e).1, Q.ty, _, hG _ _ e, h⟩
     · simp at h
-  case case9 => simp [Fits, Val.full, Val.has]
-  case case10 m t m' a n =>
+  case case11 => simp [Fits, Val.full, Val.has]
+  case case12 m t m' a n =>
     simp only [Bool.and_eq_true, beq_iff_eq] at h
     obtain ⟨rfl, h⟩ := h
     split at h
@@ -319,8 +327,11 @@ theorem initOk_fits {G : Tys} (hG : ∀ g Q, P.globs[g]? = some Q → G g = some
       · rename_i k u e'
         simp only [decide_eq_true_eq] at h
         obtain ⟨rfl, nk, small⟩ := h
-        refine ⟨⟨rfl, Q.ty, k, hG _ _ e, e', nk, small⟩, rfl, fun m q k => ?_⟩
-        obtain ⟨_, rfl⟩ := k; exact ⟨(List.getElem?_eq_some_iff.1 e).1, Q.ty, _, hG _ _ e, e', so⟩
+        refine ⟨⟨rfl, Q.ty, _, k, hG _ _ e, e', rfl, nk, small⟩, rfl, fun m q z => ?_⟩
+        obtain ⟨_, j, l, rfl⟩ := z
+        have sb := sub_elem u j k (by omega)
+        exact ⟨(List.getElem?_eq_some_iff.1 e).1, Q.ty, _, hG _ _ e, by simp only [Addr.to, sub_append, e', Option.bind_some]; exact sb,
+          solid_append so e' (still_solid (still_elem u j k (by omega))) sb⟩
       · simp at h
     · simp at h
   all_goals simp at h

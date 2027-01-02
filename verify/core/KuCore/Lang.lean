@@ -1,6 +1,6 @@
 /-! # The small core of ku: types, values, programs
 
-Integers and `bool`, structs, enums, arrays and slices, references, functions, global variables. A struct is pairs of pairs, an array is
+Integers and `bool`, structs, enums, arrays, lists and slices, references, functions, global variables. A struct is pairs of pairs, an array is
 its first element and the rest, an enum its first variant or one of the rest: so a place is a way of `first` / `second` and every proof
 about places is about one list.
 
@@ -15,6 +15,8 @@ inductive Ty
   | unit
   | pair (a b : Ty)
   | arr (n : Nat) (t : Ty)
+  /-- `[..n]T`: a list, up to `n` elements -/
+  | list (n : Nat) (t : Ty)
   /-- an enum: what the first variant holds, or a variant of `b`. Behind the last one is `unit` -/
   | alt (a b : Ty)
   /-- `&T`, and `&mut T` if `m` -/
@@ -43,6 +45,8 @@ inductive Val
   | slice (m : Bool) (a : Addr) (n : Nat)
   /-- the slice of nothing, which an array of slices starts with -/
   | nil
+  /-- a list ends here, with room for `n` more; `c`: it has a value, which may be no elements -/
+  | gap (n : Nat) (t : Ty) (c : Bool)
   /-- no value has been put here -/
   | junk
   deriving Repr, DecidableEq, Inhabited
@@ -59,6 +63,8 @@ inductive Place
   | fld (p : Place) (b : Bool)
   /-- element `x` (a variable) of an array of `n` -/
   | idx (p : Place) (n x : Nat)
+  /-- element `x` of the list in `p`, as many as are there now -/
+  | ent (p : Place) (x : Nat)
   /-- what the reference in `p` leads to -/
   | deref (p : Place)
   /-- element `x` of the slice in `p` -/
@@ -85,7 +91,16 @@ inductive Exp
   | cutA (m : Bool) (p : Place) (n lo hi : Nat)
   /-- a part of the slice in `p` -/
   | cutS (m : Bool) (p : Place) (lo hi : Nat)
+  /-- a part of the list in `p` -/
+  | cutL (m : Bool) (p : Place) (lo hi : Nat)
+  /-- of a slice -/
   | len (p : Place)
+  /-- of a list: how many elements are there -/
+  | count (p : Place)
+  /-- `x` is the last element now; gives whether there was room -/
+  | push (p : Place) (x : Nat)
+  /-- takes the last element out; stops if there is none -/
+  | last (p : Place)
   | mk (x y : Nat)
   /-- variant `j` of the enum `t`, which holds `x` -/
   | inj (t : Ty) (j x : Nat)
@@ -181,6 +196,8 @@ def Ty.sub : Ty → List Bool → Option Ty
   | .pair _ b, true :: w => b.sub w
   | .arr (_ + 1) t, false :: w => t.sub w
   | .arr (n + 1) t, true :: w => (Ty.arr n t).sub w
+  | .list (_ + 1) t, false :: w => t.sub w
+  | .list (n + 1) t, true :: w => (Ty.list n t).sub w
   | .alt a _, false :: w => a.sub w
   | .alt _ b, true :: w => b.sub w
   | _, _ :: _ => none
@@ -204,7 +221,7 @@ def Ty.loose : Ty → Bool
   | .unit => true
   | _ => false
 
-/-- On this way no other variant can come in between that matters: it goes into an enum only where all is integers, and to integers. -/
+/-- On this way nothing can be put in between that matters: it goes into an enum or a list only where all is integers, and to integers. -/
 def Ty.solid : Ty → List Bool → Bool
   | _, [] => true
   | .pair a _, false :: w => a.solid w
@@ -212,6 +229,7 @@ def Ty.solid : Ty → List Bool → Bool
   | .arr (_ + 1) t, false :: w => t.solid w
   | .arr (n + 1) t, true :: w => (Ty.arr n t).solid w
   | .alt a b, d :: w => (Ty.alt a b).loose && ((Ty.alt a b).sub (d :: w)).any Ty.nums
+  | .list n t, d :: w => t.nums && ((Ty.list n t).sub (d :: w)).any Ty.nums
   | _, _ => false
 
 /-! ## Values by ways -/
@@ -235,10 +253,23 @@ def Val.full : Val → Bool
   | .junk => false
   | .pair a b => a.full && b.full
   | .tag _ _ _ v => v.full
+  | .gap _ _ c => c
   | _ => true
+
+/-- It has the shape of a value of this type. -/
+def Val.shape : Val → Ty → Bool
+  | .num _, .int .. | .junk, .int .. | .num _, .bool | .junk, .bool | .unit, .unit | .unit, .arr 0 _ => true
+  | .pair a b, .pair s t => a.shape s && b.shape t
+  | .pair a b, .arr (n + 1) t => a.shape t && b.shape (.arr n t)
+  | .pair a b, .list (n + 1) t => a.shape t && b.shape (.list n t)
+  | .gap m u _, .list n t => n = m ∧ t = u
+  | .tag c d _ _, .alt a b => a = c ∧ b = d
+  | .junk, .alt .. | .ref .., .ref .. | .junk, .ref .. | .slice .., .slice .. | .nil, .slice .. | .junk, .slice .. => true
+  | _, _ => false
 
 /-- They have the same shape: one may stand where the other was. -/
 def Val.like : Val → Val → Bool
+  | .gap n t _, v | v, .gap n t _ => v.shape (.list n t)
   | .num _, .num _ | .num _, .junk | .junk, .num _ => true
   | .unit, .unit => true
   | .pair a b, .pair c d => a.like c && b.like d
@@ -272,6 +303,7 @@ def startV (inp : Nat → Int) : Ty → Nat → Val × Nat
     let (y, k) := startV inp b k
     (.pair x y, k)
   | .arr n t, k => rep (startV inp t) n k
+  | .list n t, k => (.gap n t true, k)
   | .alt a b, k =>
     let (x, k) := startV inp a k
     (.tag a b false x, k)
@@ -282,6 +314,7 @@ def startV (inp : Nat → Int) : Ty → Nat → Val × Nat
 def junkV : Ty → Val
   | .pair a b => .pair (junkV a) (junkV b)
   | .arr n t => (rep (fun k => (junkV t, k)) n 0).1
+  | .list n t => .gap n t false
   | .unit => .unit
   | _ => .junk
 
@@ -295,15 +328,24 @@ def Ty.inj : Ty → Nat → Val → Val
 
 The variants of an enum lie in the same room. By a way into another variant an integer is read as some number, if what is there is
 integers, too; and one that is written there changes these to some numbers. All else breaks: a `bool` that is neither, a reference
-made of numbers, a tag that no variant has. -/
+made of numbers, a tag that no variant has.
+
+Behind the end of a list it is the same: there lies anything, since a list that is put there is copied with all its room. -/
 
 /-- What integers the way leads to, when it goes into another variant than the one that is there, and all of them
-hold nothing but integers. -/
+hold nothing but integers; or behind the end of a list of integers. -/
 def Val.lax : Val → List Bool → Option Ty
   | .pair a _, false :: w => a.lax w
   | .pair _ b, true :: w => b.lax w
   | .tag a b c v, d :: w => if d = c then v.lax w else if (Ty.alt a b).loose then ((Ty.alt a b).sub (d :: w)).filter Ty.nums else none
+  | .gap n t _, d :: w => if t.nums then ((Ty.list n t).sub (d :: w)).filter Ty.nums else none
   | _, _ => none
+
+/-- A list: how many elements, and the room that is left. -/
+def Val.list : Val → Option (Nat × Nat × Ty)
+  | .gap n t _ => some (0, n, t)
+  | .pair _ b => b.list.map fun (c, n, t) => (c + 1, n, t)
+  | _ => none
 
 /-- All that the variant holds is numbers that nobody knows. -/
 def Val.blur (inp : Nat → Int) : Val → Val

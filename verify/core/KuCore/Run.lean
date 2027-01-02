@@ -2,8 +2,8 @@ import KuCore.Lang
 /-! # What a program of the core does
 
 `broken` is what must never happen: something is read or written that is gone, that lies outside, or that has another shape than it is
-taken for; or a value is used that was never put there. Of another variant of an enum that is there than the way goes into, only
-integers over integers can be read and written (`Val.lax`). `stop` is a check of a range that fails, or `panic`: that is no damage.
+taken for; or a value is used that was never put there. Of another variant of an enum than the one that is there, and behind the end of
+a list, only integers over integers can be read and written (`Val.lax`). `stop` is a check of a range that fails, or `panic`: that is no damage.
 `fuel` says that it is not done yet. The machine does not look at types. -/
 namespace KuCore
 
@@ -87,6 +87,13 @@ def addr (E : Env) : Place → M Addr
     let a ← addr E p
     let i ← num E x
     if 0 ≤ i ∧ i < n then pure (a.to (elem i.toNat)) else halt
+  | .ent p x => do
+    let a ← addr E p
+    let v ← load a
+    let i ← num E x
+    match v.list with
+    | some (c, _, _) => if 0 ≤ i ∧ i < c then pure (a.to (elem i.toNat)) else halt
+    | none => broken
   | .deref p => do
     match ← load (← addr E p) with
     | .ref _ a => pure a
@@ -147,6 +154,38 @@ def eval (inp : Nat → Int) (call : Nat → List Val → M Val) (E : Env) : Exp
     | .slice _ a n => cut m a n l h
     | .nil => if l = 0 ∧ h = 0 then pure .nil else halt
     | _ => broken
+  | .cutL m p lo hi => do
+    let a ← addr E p
+    let v ← load a
+    let l ← num E lo
+    let h ← num E hi
+    match v.list with
+    | some (c, _, _) => cut m a c l h
+    | none => broken
+  | .count p => do
+    match (← load (← addr E p)).list with
+    | some (c, _, _) => pure (.num c)
+    | none => broken
+  | .push p x => do
+    let v ← var E x
+    let a ← addr E p
+    match (← load a).list with
+    | some (c, n + 1, t) => do
+      store (a.to (List.replicate c true)) (.pair v (.gap n t true))
+      pure (.num 1)
+    | some (_, 0, _) => pure (.num 0)
+    | none => broken
+  | .last p => do
+    let a ← addr E p
+    let v ← load a
+    match v.list with
+    | some (c + 1, n, t) => match v.get (elem c) with
+      | some x => do
+        store (a.to (List.replicate c true)) (.gap (n + 1) t true)
+        pure x
+      | none => broken
+    | some (0, _, _) => halt
+    | none => broken
   | .len p => do
     match ← load (← addr E p) with
     | .slice _ _ n => pure (.num n)

@@ -347,9 +347,6 @@ theorem variant_sub : ∀ {t u : Ty} {j : Nat}, t.variant j = some u → t.sub (
 theorem variant_nums {t u : Ty} {j : Nat} (h : t.variant j = some u) (l : t.loose = true) : u.nums = true := by
   fun_induction Ty.variant t j <;> simp_all [Ty.loose]
 
-theorem get_append {v x y : Val} {w w' : List Bool} (h : v.get w = some x) (k : x.get w' = some y) : v.get (w ++ w') = some y := by
-  fun_induction Val.get v w <;> simp_all [Val.get]
-
 theorem alt_of_variant {t u : Ty} {j : Nat} (h : t.variant j = some u) : ∃ a b, t = .alt a b := by
   cases t with
   | alt a b => exact ⟨a, b, rfl⟩
@@ -365,17 +362,19 @@ theorem held_ok (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {i : P
   unfold held at h
   cases how with
   | some m =>
-    change (if m && !i.w || !(i.ty.loose || i.own) then none else _) = _ at h
+    change (if m && !i.w || !(i.ty.loose && !i.shut || i.own) then none else _) = _ at h
     split at h
     · simp at h
     rename_i c
     simp at h; subst h
     simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true', not_or, not_and, Bool.not_eq_false, Bool.or_eq_false_iff] at c
     have mw : m = true → i.w = true := c.1
-    have lo : i.ty.loose = true ∨ i.own = true := by
+    have lo : i.own = true ∨ i.ty.loose = true ∧ i.shut = false := by
       cases h1 : i.ty.loose
-      · exact .inr (c.2 h1)
-      · exact .inl rfl
+      · exact .inl (c.2 (by simp [h1]))
+      · cases h2 : i.shut
+        · exact .inr ⟨rfl, rfl⟩
+        · exact .inl (c.2 (by simp [h2]))
     have so : i.ty.loose = true → i.ty.solid (elem j) = true := fun l => by
       obtain ⟨s, t, e⟩ := alt_of_variant vr
       have : ∃ d w, elem j = d :: w := by cases j <;> simp [elem, List.replicate_succ]
@@ -384,21 +383,15 @@ theorem held_ok (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {i : P
       rw [e, e']
       rw [e'] at sb
       simp only [Ty.solid, l, sb, Option.any_some, variant_nums vr l, Bool.and_self]
-    have new : i.own = true → W.base ≤ a.obj := fun o => by
-      rcases pl.2.2.2 with ⟨x, U, _, e, _⟩ | ⟨n, _⟩
-      · exact own_new vs e
-      · simp only [PI.own, Bool.and_eq_true, Bool.not_eq_true'] at o
-        rcases n with n | n
-        · rw [o.2] at n; simp at n
-        · simp [n] at o
     have f : Fits G (.ref m (a.to (elem j))) (.ref m u) := ⟨rfl, ty.to sb⟩
+    obtain ⟨fr, d⟩ := part_from gd hp vs pl sb (lo.imp id fun l => ⟨l.2, so l.1⟩)
     refine .here hp (vs.le (place_le ..)) f rfl (fun k r q => near_ofVal f q ?_)
-      (lend_calm gd hp vs (nums_le ..) pl mw (lo.symm.imp id fun l => (Part.refl ty).step ty (so l) sb))
+      ((lend_calm gd hp vs (nums_le ..) (N := (· = a.to (elem j))) (fun r n => by subst n; exact fr) (fun b r n n' => by subst n; subst n'; exact not_hurt_self) mw).mono fun k r => Or.imp id id)
     obtain ⟨rfl, rfl⟩ := q
-    refine ⟨dens_ofPlace (ty.to sb) (dens_to gd hp ty sb (lo.symm.imp new so) (dens_as gd mw pl.2.1)), ?_, lend_cover vs pl mw _⟩
+    refine ⟨dens_ofPlace (ty.to sb) (dens_as gd mw d), ?_, lend_cover vs fr mw⟩
     obtain ⟨_, U, t, _, g, s, _⟩ := pl.2.2.1
     obtain ⟨U', g', s'⟩ := ty.to sb
-    exact ⟨V, U', u, e, g', s', .inl ⟨x, get_append gv gx⟩⟩
+    exact ⟨V, U', u, e, g', s', .inl ⟨x, by simp only [Addr.to, get_append, gv, Option.bind_some]; exact gx⟩⟩
   | none =>
     simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨rs, vo, h⟩ := h

@@ -17,6 +17,7 @@ def Ty.plain : Ty → Bool
   | .int .. | .bool | .unit => true
   | .pair a b => a.plain && b.plain
   | .arr _ t => t.plain
+  | .list _ t => t.plain
   | .alt a b => a.plain && b.plain
   | .ref .. | .slice .. => false
 
@@ -25,6 +26,7 @@ def Ty.deep : Ty → Bool
   | .int .. | .bool | .unit => false
   | .pair a b => a.deep || b.deep
   | .arr _ t => t.deep
+  | .list _ t => t.deep
   | .alt a b => a.deep || b.deep
   | .ref _ t | .slice _ t => !t.plain
 
@@ -33,6 +35,7 @@ def Ty.copy : Ty → Bool
   | .int .. | .bool | .unit => true
   | .pair a b => a.copy && b.copy
   | .arr _ t => t.copy
+  | .list _ t => t.copy
   | .alt a b => a.copy && b.copy
   | .ref m _ | .slice m _ => !m
 
@@ -41,6 +44,7 @@ def Ty.stores : Ty → Bool
   | .int .. | .bool | .unit => false
   | .pair a b => a.stores || b.stores
   | .arr _ t => t.stores
+  | .list _ t => t.stores
   | .alt a b => a.stores || b.stores
   | .ref m t | .slice m t => m && !t.plain
 
@@ -49,6 +53,7 @@ def Ty.starts : Ty → Bool
   | .int .. | .bool | .unit | .slice .. => true
   | .pair a b => a.starts && b.starts
   | .arr _ t => t.starts
+  | .list .. => true
   | .alt a _ => a.starts
   | .ref .. => false
 
@@ -158,7 +163,16 @@ structure PI where
   ls : List Loan
   /-- there is an `&` on the way: then the variable is not needed any more -/
   free : Bool
+  /-- since the last reference the way goes into a list of more than integers -/
+  shut : Bool
   deriving Repr, Inhabited
+
+/-- The place is in a variable of this function: no reference is on the way. -/
+def PI.own (i : PI) : Bool := i.x.isSome && !i.way.contains .deref
+
+/-- Rule 3: a reference into an enum or a list is made only where nobody else can put another one: in an own variable. Where all is
+integers it does not matter. -/
+def PI.lends (i : PI) : Bool := !i.shut || i.own
 
 def isInt (A : Ctx) (x : Nat) : Bool :=
   match A[x]? with
@@ -168,10 +182,10 @@ def isInt (A : Ctx) (x : Nat) : Bool :=
 def place (P : Prog) (A : Ctx) : Place → Option PI
   | .var x => do
     let (t, _) ← A[x]?
-    some ⟨t, ofPlace t [⟨.loc x, true⟩], true, some x, [], [], false⟩
+    some ⟨t, ofPlace t [⟨.loc x, true⟩], true, some x, [], [], false, false⟩
   | .glob g => do
     let G ← P.globs[g]?
-    some ⟨G.ty, ofPlace G.ty [⟨.stat, true⟩], G.mutable, none, [], [], true⟩
+    some ⟨G.ty, ofPlace G.ty [⟨.stat, true⟩], G.mutable, none, [], [], true, false⟩
   | .fld p b => do
     let i ← place P A p
     match i.ty with
@@ -183,12 +197,18 @@ def place (P : Prog) (A : Ctx) : Place → Option PI
     match i.ty with
     | .arr k t => if k = n then some { i with ty := t, rs := ofPlace t i.rs, way := i.way ++ [.elem] } else none
     | _ => none
+  | .ent p x => do
+    let i ← place P A p
+    if !isInt A x || !filled A i.rs then none else
+    match i.ty with
+    | .list _ t => some { i with ty := t, rs := ofPlace t i.rs, way := i.way ++ [.elem], shut := i.shut || !t.nums }
+    | _ => none
   | .deref p => do
     let i ← place P A p
     match i.ty with
     | .ref m t => do
       let rs ← conts A i.rs
-      some ⟨t, ofPlace t rs, i.w && m, i.x, i.way ++ [.deref], i.ls ++ loansAt A i.rs, i.free || !m⟩
+      some ⟨t, ofPlace t rs, i.w && m, i.x, i.way ++ [.deref], i.ls ++ loansAt A i.rs, i.free || !m, false⟩
     | _ => none
   | .at p x => do
     let i ← place P A p
@@ -196,14 +216,14 @@ def place (P : Prog) (A : Ctx) : Place → Option PI
     match i.ty with
     | .slice m t => do
       let rs ← conts A i.rs
-      some ⟨t, ofPlace t rs, i.w && m, i.x, i.way ++ [.deref, .elem], i.ls ++ loansAt A i.rs, i.free || !m⟩
+      some ⟨t, ofPlace t rs, i.w && m, i.x, i.way ++ [.deref, .elem], i.ls ++ loansAt A i.rs, i.free || !m, false⟩
     | _ => none
 
 /-- The variables that say which element. -/
 def Place.nums : Place → List Nat
   | .var _ | .glob _ => []
   | .fld p _ | .deref p => p.nums
-  | .idx p _ x | .at p x => p.nums ++ [x]
+  | .idx p _ x | .at p x | .ent p x => p.nums ++ [x]
 
 /-- The roots of the value in a place. -/
 def valueOf (A : Ctx) (i : PI) : Option (List Root) :=
@@ -284,13 +304,14 @@ def addTo (rs : List Root) (ls : List Loan) (to : List Root) (A : Ctx) : Ctx :=
     | .has qs ks => if to.contains ⟨.loc y, true⟩ then .has (qs ++ rs.filter (!qs.contains ·)) (ks ++ ls.filter (!ks.contains ·)) else s
     | _ => s)
 
-/-- A value is put into a place. -/
-def put (strict : Bool) (stores : Nat → Bool) (A : Ctx) (i : PI) (p : Place) (g : Given) (deep : Bool) : Option Ctx :=
+/-- A value is put into a place. `more`: what was there stays, as with `push`. -/
+def put (strict : Bool) (stores : Nat → Bool) (A : Ctx) (i : PI) (p : Place) (g : Given) (deep more : Bool) : Option Ctx :=
   if g.ty ≠ i.ty ∨ !i.w then none else
   -- What is put there must not look at what is there now.
   if strict && !g.ty.plain && g.ls.any (fun l => some l.x == i.x && meets deep l.way i.way) then none else
-  let A := forget (touch strict A i.x i.way true deep) i.x i.way
-  let ls := over i.x i.way g.ls
+  let A := touch strict A i.x i.way true deep
+  let A := if more then A else forget A i.x i.way
+  let ls := if more then g.ls else over i.x i.way g.ls
   match p with
   | .var x => some (setSt A x (.has g.rs ls))
   | _ =>
@@ -402,15 +423,15 @@ def exp (strict : Bool) (stores : Nat → Bool) (P : Prog) (A : Ctx) : Exp → O
     let rs ← valueOf g.A i
     let ls := if i.ty.plain then [] else loansAt g.A i.rs
     if strict && ls.any (fun l => some l.x == i.x && meets true l.way i.way) then none else
-    let A ← put strict stores (nums strict g.A p.nums) i p g true
+    let A ← put strict stores (nums strict g.A p.nums) i p g true false
     some ⟨i.ty, rs, ls, A⟩
   | .lend m p => do
     let i ← place P A p
-    if m && !i.w then none else
+    if m && !i.w || !i.lends then none else
     some ⟨.ref m i.ty, ofVal (.ref m i.ty) i.rs, loanOf i m, touch strict (nums strict A p.nums) i.x i.way m true⟩
   | .cutA m p n lo hi => do
     let i ← place P A p
-    if m && !i.w || !isInt A lo || !isInt A hi then none else
+    if m && !i.w || !i.lends || !isInt A lo || !isInt A hi then none else
     match i.ty with
     | .arr k t => if k = n ∧ n < 2 ^ sizeBits then some ⟨.slice m t, ofVal (.slice m t) i.rs, loanOf i m, touch strict (nums strict A (p.nums ++ [lo, hi])) i.x i.way m true⟩ else none
     | _ => none
@@ -418,6 +439,37 @@ def exp (strict : Bool) (stores : Nat → Bool) (P : Prog) (A : Ctx) : Exp → O
     let i ← sliceAt P A p
     if m && !i.w || !isInt A lo || !isInt A hi then none else
     some ⟨.slice m i.ty, ofVal (.slice m i.ty) i.rs, loanOf i m, touch strict (nums strict A (p.nums ++ [lo, hi])) i.x i.way m true⟩
+  | .cutL m p lo hi => do
+    let i ← place P A p
+    if m && !i.w || !isInt A lo || !isInt A hi || !filled A i.rs then none else
+    match i.ty with
+    | .list n t => if n < 2 ^ sizeBits ∧ { i with shut := i.shut || !t.nums }.lends then some ⟨.slice m t, ofVal (.slice m t) i.rs, loanOf i m, touch strict (nums strict A (p.nums ++ [lo, hi])) i.x i.way m true⟩ else none
+    | _ => none
+  | .count p => do
+    let i ← place P A p
+    match i.ty with
+    | .list n _ => if filled A i.rs ∧ n < 2 ^ sizeBits then some ⟨.int false sizeBits, [], [], touch strict (nums strict A p.nums) i.x i.way false false⟩ else none
+    | _ => none
+  | .push p x => do
+    let g ← take strict A x
+    let i ← place P g.A p
+    if !filled g.A i.rs then none else
+    match i.ty with
+    | .list _ t => do
+      let A ← put strict stores (nums strict g.A p.nums) { i with ty := t } (.ent p x) g false true
+      some ⟨.bool, [], [], A⟩
+    | _ => none
+  | .last p => do
+    let i ← place P A p
+    if !i.w || !filled A i.rs then none else
+    match i.ty with
+    | .list _ t => do
+      let rs ← valueOf A { i with ty := t, rs := ofPlace t i.rs }
+      let ls := if t.plain then [] else loansAt A (ofPlace t i.rs)
+      if strict && ls.any (fun l => some l.x == i.x && meets true l.way i.way) then none else
+      let B ← put strict stores (nums strict A p.nums) { i with ty := .unit } (.ent p 0) ⟨.unit, [], [], A⟩ true true
+      some ⟨t, rs, ls, B⟩
+    | _ => none
   | .len p => do
     let i ← place P A p
     match i.ty with
@@ -440,7 +492,7 @@ where
     match i.ty with
     | .slice m t => do
       let rs ← conts A i.rs
-      some ⟨t, ofPlace t rs, i.w && m, i.x, i.way ++ [.deref], i.ls ++ loansAt A i.rs, i.free || !m⟩
+      some ⟨t, ofPlace t rs, i.w && m, i.x, i.way ++ [.deref], i.ls ++ loansAt A i.rs, i.free || !m, false⟩
     | _ => none
 
 /-! ## Statements -/
@@ -510,15 +562,12 @@ def turns (body : Ctx → Option Out) : Nat → Ctx → Option (Ctx × Out)
 /-- Parameter `p` leads to where references can be put. -/
 def Fn.stores (F : Fn) (p : Nat) : Bool := ((F.params[p]?).map Ty.stores).getD false
 
-/-- The place is in a variable of this function: no reference is on the way. -/
-def PI.own (i : PI) : Bool := i.x.isSome && !i.way.contains .deref
-
-/-- What a name for what the variant holds is, which has type `u`. `N`: before the enum is looked at, `B`: after that. Rule 3: a
-reference into a variant is made only where nobody else can put another one: in an own variable. Where all is integers it does not matter. -/
+/-- What a name for what the variant holds is, which has type `u`. `N`: before the enum is looked at, `B`: after that. Rule 3 holds
+here, too. -/
 def held (strict : Bool) (A : Ctx) (i : PI) (u : Ty) (how : Option Bool) (N B : Ctx) : Option Given :=
   match how with
   | some m =>
-    if m && !i.w || !(i.ty.loose || i.own) then none else
+    if m && !i.w || !(i.ty.loose && !i.shut || i.own) then none else
     some ⟨.ref m u, ofVal (.ref m u) (ofPlace u i.rs), loanOf i m, touch strict N i.x i.way m true⟩
   | none => do
     let vs ← valueOf A { i with ty := u }
@@ -543,7 +592,7 @@ def stmt (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) : Stmt → Option Out
   | .set p e => do
     let g ← exp strict F.stores P A e
     let i ← place P g.A p
-    let A ← put strict F.stores (nums strict g.A p.nums) i p g false
+    let A ← put strict F.stores (nums strict g.A p.nums) i p g false false
     some ⟨some A, none, none⟩
   | .ite x a b => do
     if tyAt A x ≠ some .bool then none else
@@ -592,6 +641,8 @@ def initOk (P : Prog) : Ty → Val → Bool
   | .unit, .unit | .arr 0 _, .unit => true
   | .pair s t, .pair a b => initOk P s a && initOk P t b
   | .arr (n + 1) t, .pair a b => initOk P t a && initOk P (.arr n t) b
+  | .list n t, .gap m u c => n = m && t = u && c
+  | .list (n + 1) t, .pair a b => initOk P t a && initOk P (.list n t) b
   | .alt a b, .tag a' b' c v => a = a' && b = b' && initOk P (if c then b else a) v
   | .ref m t, .ref m' a => m == m' && match P.globs[a.obj]? with | some G => G.ty.sub a.way == some t && G.ty.solid a.way | none => false
   | .slice .., .nil => true

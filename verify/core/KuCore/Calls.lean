@@ -135,6 +135,7 @@ theorem stores_deep : ∀ {t : Ty}, t.stores = true → t.deep = true := by
   induction t with
   | pair a b iha ihb => simp only [Ty.stores, Ty.deep, Bool.or_eq_true]; exact Or.imp iha ihb
   | arr n t ih => exact ih
+  | list n t ih => exact ih
   | alt a b iha ihb => simp only [Ty.stores, Ty.deep, Bool.or_eq_true]; exact Or.imp iha ihb
   | ref m t => simp [Ty.stores, Ty.deep]
   | slice m t => simp [Ty.stores, Ty.deep]
@@ -190,7 +191,7 @@ theorem inner_good (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {F 
     intro rs m a r fl d
     obtain ⟨v, U, t, e, g, s, go⟩ := ri.there m a r
     refine ⟨v, U, t, e, g, s, go ?_⟩
-    rcases filled_keep gd fl d with k | ⟨y, t, s, ey, ay, n⟩
+    rcases filled_keep gd fl (dens_lies d) with k | ⟨y, t, s, ey, ay, n⟩
     · exact hp.keep _ _ k e
     · obtain ⟨o, v', e', _, _, c, k⟩ := vs.var y t s ay
       rw [ey] at e'; cases e'; rw [e] at c; cases c
@@ -211,7 +212,7 @@ theorem inner_good (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {F 
     obtain ⟨x, m, _, d, _⟩ := inv h
     have := c.closed x m
     simp only [KuCore.closed, Bool.and_eq_true] at this
-    exact filled_keep gd this.1 d
+    exact filled_keep gd this.1 (dens_lies d)
   · rintro o (h | ⟨x, t, s, e, _⟩)
     · exact .inl (gd.keep _ h)
     · exact .inr ⟨x, e⟩
@@ -236,7 +237,7 @@ theorem inner_good (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {F 
     obtain ⟨_, ⟨_, cls⟩, cl⟩ := cl
     split at cl
     · rename_i cs hc
-      have den := World.dens.mono (fun _ _ => id) (fun _ _ => id) (fun _ k => mem_of_sub cl k) (conts_ok gd hp dp d hc ok.1 fun x t rs ls e a => (ok.2 x t rs ls e a).1)
+      have den := World.dens.mono (fun _ _ => id) (fun _ _ => id) (fun _ k => mem_of_sub cl k) (conts_ok gd hp dp (dens_lies d) hc ok.1 fun x t rs ls e a => (ok.2 x t rs ls e a).1)
       refine .inl ⟨x, e, den, dx, ?_⟩
       rcases conts_who gd dp d hc with ⟨y, t, qs, ls, ey, ay, sub⟩ | ⟨lt, k⟩
       · obtain ⟨_, r1, _, r2⟩ := ok.2 y t qs ls ey ay

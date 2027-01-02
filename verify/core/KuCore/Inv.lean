@@ -53,7 +53,7 @@ def Pre : Ty → List Step → List Bool → Prop
   | _, [], _ => True
   | .pair a _, .fld false :: l, false :: w => Pre a l w
   | .pair _ b, .fld true :: l, true :: w => Pre b l w
-  | .arr _ t, .elem :: l, w => ∃ i w', w = elem i ++ w' ∧ Pre t l w'
+  | .arr _ t, .elem :: l, w | .list _ t, .elem :: l, w => ∃ i w', w = elem i ++ w' ∧ Pre t l w'
   | _, _, _ => False
 
 structure World.Good (W : World) (P : Prog) : Prop where
@@ -109,6 +109,18 @@ def World.root (W : World) (E : Env) (G : Tys) (r : Root) (m : Bool) (a : Addr) 
 
 /-- One of the roots leads there; `m`: by a way that can be written. -/
 def World.dens (W : World) (E : Env) (G : Tys) (rs : List Root) (m : Bool) (a : Addr) : Prop := ∃ r, r ∈ rs ∧ W.root E G r m a
+
+/-- Where a place may be that has this root: in something that one of the roots leads to. What is between does not matter, so it is less
+than what is known of a reference. -/
+def World.lie (W : World) (E : Env) (r : At) (m : Bool) (a : Addr) : Prop :=
+  match r with
+  | .loc x => E[x]? = some a.obj
+  | .par p => ∃ c w, W.D p m c ∧ a = c.to w
+  | .past p => ∃ c w, W.B p m c ∧ a = c.to w
+  | .stat => a.obj < W.ng
+
+def World.lies (W : World) (E : Env) (G : Tys) (rs : List Root) (m : Bool) (a : Addr) : Prop :=
+  ∃ r, r ∈ rs ∧ W.lie E r.at_ m a ∧ (r.deep = false → FlatA G a ∨ r.at_ = .stat ∧ m = false)
 
 /-- A reference to something in a variable of this function is there by one of the loans. -/
 def Cover (W : World) (E : Env) (G : Tys) (ls : List Loan) (m : Bool) (r : Addr) : Prop :=
@@ -179,6 +191,7 @@ theorem Pre.flat {U : Ty} {l : List Step} {w : List Bool} (h : Pre U l w) : l.co
   · rfl
   · rename_i ih; simpa using ih h
   · rename_i ih; simpa using ih h
+  · rename_i ih; obtain ⟨_, _, _, h⟩ := h; simpa using ih _ h
   · rename_i ih; obtain ⟨_, _, _, h⟩ := h; simpa using ih _ h
   · exact h.elim
 
@@ -489,6 +502,51 @@ theorem dens_to (gd : W.Good P) (hp : Heap W G σ) {rs : List Root} {m : Bool} {
   · exact gd.extB _ _ _ _ b (part (Good.obj (a := a) gd (.inr b)))
   · exact ⟨b.1, b.2.to (part (Nat.lt_of_lt_of_le b.1 gd.ngb))⟩
 
+theorem dens_lies {rs : List Root} {m : Bool} {a : Addr} (d : W.dens E G rs m a) : W.lies E G rs m a := by
+  obtain ⟨r, mem, b, f⟩ := d
+  refine ⟨r, mem, ?_, f⟩
+  unfold World.at_ at b; unfold World.lie
+  split at b
+  · exact b
+  · exact ⟨a, [], b, (to_nil a).symm⟩
+  · exact ⟨a, [], b, (to_nil a).symm⟩
+  · exact b.1
+
+theorem lies_ofPlace {t : Ty} {rs : List Root} {m : Bool} {a : Addr} (h : Typed G a t) (d : W.lies E G rs m a) : W.lies E G (ofPlace t rs) m a := by
+  obtain ⟨r, mem, k, f⟩ := d
+  unfold ofPlace
+  split
+  · obtain ⟨U, b, c⟩ := h
+    exact ⟨{ r with deep := false }, List.mem_map.2 ⟨r, mem, rfl⟩, k, fun _ => .inl ⟨U, t, b, c, ‹_›⟩⟩
+  · rename_i n
+    refine ⟨r, List.mem_filter.2 ⟨mem, ?_⟩, k, f⟩
+    cases e : r.deep
+    · rcases f e with f | ⟨f, _⟩
+      · exact absurd f (not_flat_deep h (by simpa using n))
+      · simp [f]
+    · rfl
+
+theorem lies_to {rs : List Root} {m : Bool} {a : Addr} {t u : Ty} {w : List Bool} (h : Typed G a t) (k : t.sub w = some u) (d : W.lies E G rs m a) : W.lies E G rs m (a.to w) := by
+  obtain ⟨r, mem, b, f⟩ := d
+  refine ⟨r, mem, ?_, fun e => (f e).imp (·.to h k) id⟩
+  unfold World.lie at *
+  split at b
+  · exact b
+  · obtain ⟨c, v, b, rfl⟩ := b; exact ⟨c, v ++ w, b, to_to ..⟩
+  · obtain ⟨c, v, b, rfl⟩ := b; exact ⟨c, v ++ w, b, to_to ..⟩
+  · exact b
+
+/-- In a variable of this function the two are the same. -/
+theorem lies_new (gd : W.Good P) {rs : List Root} {m : Bool} {a : Addr} (n : W.base ≤ a.obj) (d : W.lies E G rs m a) : W.dens E G rs m a := by
+  obtain ⟨r, mem, b, f⟩ := d
+  refine ⟨r, mem, ?_, f⟩
+  unfold World.lie at b; unfold World.at_
+  split at b
+  · exact b
+  · obtain ⟨c, v, b, rfl⟩ := b; have := Good.obj (a := c) gd (.inl b); simp only [Addr.to] at n; omega
+  · obtain ⟨c, v, b, rfl⟩ := b; have := Good.obj (a := c) gd (.inr b); simp only [Addr.to] at n; omega
+  · have := gd.ngb; omega
+
 /-- Where roots lead there is something. -/
 theorem dens_live (gd : W.Good P) (hp : Heap W G σ) {A : Ctx} (vs : Vars W G σ E A) {rs : List Root} {m : Bool} {a : Addr} (d : W.dens E G rs m a) : ∃ v, σ.cell a.obj = some v := by
   obtain ⟨r, m, b, f⟩ := d
@@ -598,6 +656,7 @@ theorem Pre.to : ∀ {U : Ty} {l : List Step} {v : List Bool} (w : List Bool), P
   · rename_i ih; exact ih h
   · rename_i ih; exact ih h
   · rename_i ih; obtain ⟨i, w', rfl, h⟩ := h; exact ⟨i, w' ++ w, by simp, ih _ h⟩
+  · rename_i ih; obtain ⟨i, w', rfl, h⟩ := h; exact ⟨i, w' ++ w, by simp, ih _ h⟩
   · exact h.elim
 
 theorem Cover.part {ls : List Loan} {m : Bool} {r c : Addr} (h : Cover W E G ls m r) (k : Part G r c) : Cover W E G ls m c := fun o => by
@@ -632,6 +691,13 @@ theorem pre_meets {deep : Bool} : ∀ {U : Ty} {l k : List Step} {w : List Bool}
         · simpa [meets] using ih a b
         · simpa [meets] using ih a b
       | arr n t =>
+        cases s <;> simp only [Pre] at a
+        cases s' <;> simp only [Pre] at b
+        obtain ⟨i, v, rfl, a⟩ := a
+        obtain ⟨j, v', e, b⟩ := b
+        obtain ⟨_, rfl⟩ := elem_inj e
+        simpa [meets] using ih a b
+      | list n t =>
         cases s <;> simp only [Pre] at a
         cases s' <;> simp only [Pre] at b
         obtain ⟨i, v, rfl, a⟩ := a

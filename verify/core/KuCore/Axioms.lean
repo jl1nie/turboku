@@ -5,4 +5,5 @@ import KuCore.Examples
 #print axioms KuCore.Examples.needed
 #print axioms KuCore.Examples.words_safe
 #print axioms KuCore.Examples.names_safe
+#print axioms KuCore.Examples.shelf_safe
 #print axioms KuCore.Examples.cut_safe

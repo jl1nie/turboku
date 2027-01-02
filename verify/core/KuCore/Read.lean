@@ -18,12 +18,14 @@ partial def ty : S → R Ty
   | .l [.w "bool"] => .ok .bool | .l [.w "unit"] => .ok .unit
   | .l [.w "pair", a, b] => return .pair (← ty a) (← ty b)
   | .l [.w "alt", a, b] => return .alt (← ty a) (← ty b)
+  | .l [.w "list", n, t] => return .list (← nat n) (← ty t)
   | .l [.w "arr", n, t] => return .arr (← nat n) (← ty t)
   | .l [.w "ref", m, t] => return .ref (← flag m) (← ty t)
   | .l [.w "slice", m, t] => return .slice (← flag m) (← ty t)
   | _ => .error "type"
 partial def value : S → R Val
   | .l [.w "num", n] => return .num (← int n) | .l [.w "unit"] => .ok .unit | .l [.w "nil"] => .ok .nil
+  | .l [.w "gap", n, t] => return .gap (← nat n) (← ty t) true
   | .l [.w "pair", a, b] => return .pair (← value a) (← value b)
   | .l [.w "tag", a, b, c, v] => return .tag (← ty a) (← ty b) (← flag c) (← value v)
   | .l [.w "many", n, v] => do let v ← value v; return (← nat n).fold (fun _ _ r => Val.pair v r) .unit
@@ -36,6 +38,7 @@ partial def plc : S → R Place
   | .l [.w "var", x] => return .var (← nat x) | .l [.w "glob", x] => return .glob (← nat x)
   | .l [.w "fld", p, b] => return .fld (← plc p) (← flag b) | .l [.w "idx", p, n, x] => return .idx (← plc p) (← nat n) (← nat x)
   | .l [.w "deref", p] => return .deref (← plc p) | .l [.w "at", p, x] => return .at (← plc p) (← nat x)
+  | .l [.w "ent", p, x] => return .ent (← plc p) (← nat x)
   | _ => .error "place"
 def xp : S → R Exp
   | .l [.w "lit", t, n] => return .lit (← ty t) (← int n) | .l [.w "unit"] => .ok .unit | .l [.w "ask", t] => return .ask (← ty t) | .l [.w "start", t] => return .start (← ty t)
@@ -44,6 +47,8 @@ def xp : S → R Exp
   | .l [.w "lend", m, p] => return .lend (← flag m) (← plc p)
   | .l [.w "cutA", m, p, n, l, h] => return .cutA (← flag m) (← plc p) (← nat n) (← nat l) (← nat h)
   | .l [.w "cutS", m, p, l, h] => return .cutS (← flag m) (← plc p) (← nat l) (← nat h)
+  | .l [.w "cutL", m, p, l, h] => return .cutL (← flag m) (← plc p) (← nat l) (← nat h)
+  | .l [.w "count", p] => return .count (← plc p) | .l [.w "push", p, x] => return .push (← plc p) (← nat x) | .l [.w "last", p] => return .last (← plc p)
   | .l [.w "len", p] => return .len (← plc p) | .l [.w "mk", x, y] => return .mk (← nat x) (← nat y)
   | .l [.w "inj", t, j, x] => return .inj (← ty t) (← nat j) (← nat x)
   | .l [.w "call", f, .l xs] => return .call (← nat f) (← xs.mapM nat)

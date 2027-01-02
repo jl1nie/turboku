@@ -15,7 +15,7 @@ def seq(a, b):
     if a == ('skip',): return b
     if b == ('skip',): return a
     return ('seq', a, b)
-def has_arr(t): return t[0] == 'arr' or t[0] == 'pair' and (has_arr(t[1]) or has_arr(t[2]))
+def has_arr(t): return t[0] in ('arr', 'list') or t[0] == 'pair' and (has_arr(t[1]) or has_arr(t[2]))
 def copies(t): return not (t[0] in ('ref', 'slice') and t[1]) and (t[0] in ('ref', 'slice') or all(copies(x) for x in t[1:] if isinstance(x, tuple)))
 def starts(t): return starts(t[1]) if t[0] == 'alt' else t[0] not in ('ref',) and all(starts(x) for x in t[1:] if isinstance(x, tuple) and t[0] in ('pair', 'arr'))
 def product(fs):
@@ -28,6 +28,21 @@ def part(p, i, m):
     """Field `i` of `m` behind `p`."""
     for _ in range(i): p = ('fld', p, 1)
     return ('fld', p, 0) if i < m - 1 else p
+def inlist(e, i):
+    """The list whose count (0) or room (1) this is, or None."""
+    return args(K(e))[0] if name(K(e)) == 'Field' and name(T(args(K(e))[0])) == 'List' and int(args(K(e))[1]) == i else None
+def listop(l, r):
+    """`push`, `pop` and `clear`, as the compiler writes them out: what stands before, which, the list, the value."""
+    x = l[-1] if l else None
+    if x and x[0] == 'Set' and inlist(x[1][0], 0) is not None and name(K(x[1][1])) == 'Int': return l[:-1], 'clear', inlist(x[1][0], 0), None
+    if len(l) < 2 or x[0] != 'If' or l[-2][0] != 'Init' or name(K(x[1][0])) != 'Bin': return None
+    c = args(K(x[1][0])); L = inlist(c[1], 0) if c[0] == 'Ne' else None
+    if L is None or not x[1][1]: return None
+    y = x[1][1][0]
+    if y[0] != 'Set': return None
+    if name(K(y[1][0])) == 'Index' and inlist(args(K(y[1][0]))[0], 1) is not None: return l[:-2], 'push', L, y[1][1]
+    if inlist(y[1][0], 0) is not None: return l[:-2], 'pop', L, None
+    return None
 class Env:
     def __init__(s, m, d): s.m, s.d = m, d
     def new(s, v=None):
@@ -53,6 +68,7 @@ class Case:
         if n == 'Void': return UNIT
         if n == 'Param': return sub[int(a[0])]
         if n == 'Arr': return ('arr', int(a[0]), s.ty(a[1], sub))
+        if n == 'List': return ('list', int(a[0]), s.ty(a[1], sub))
         if n == 'Slice': return ('slice', int(a[1] == 'true'), s.ty(a[0], sub))
         if n == 'Lent': return ('ref', int(a[1] == 'true'), s.ty(a[0], sub))
         if n == 'Ptr' and ptr is not None: return ('ref', ptr, s.ty(a[0], sub))
@@ -68,7 +84,7 @@ class Case:
             sub2 = [s.ty(x, sub) for x in a[1]]; r = UNIT
             for v in reversed(d['variants']): r = ('alt', product([s.ty(x, sub2) for x in v[1]]), r)
             return r
-        raise Out({'List': 'list', 'Ref': 'node', 'Ptr': 'pointer', 'Fn': 'function value', 'Clo': 'closure'}.get(n, n))
+        raise Out({'Ref': 'node', 'Ptr': 'pointer', 'Fn': 'function value', 'Clo': 'closure'}.get(n, n))
     def fields(s, t):
         return len(s.structs[int(args(t)[0])]['fields'])
     def glob(s, key, t, mut):
@@ -80,6 +96,7 @@ class Case:
         if t[0] == 'unit': return ('unit',)
         if t[0] == 'pair': return ('pair', s.zero(t[1]), s.zero(t[2]))
         if t[0] == 'arr': return ('many', t[1], s.zero(t[2]))
+        if t[0] == 'list': return ('gap', t[1], t[2])
         if t[0] == 'slice': return ('nil',)
         if t[0] == 'alt': return ('tag', t[1], t[2], 0, s.zero(t[1]))
         raise Out('global with a reference')
@@ -170,7 +187,7 @@ class Fn:
     def lit(s, env, t, n, k): return s.tmp(env, t, ('lit', t, n), k)
     def is_place(s, e):
         n = name(K(e))
-        return n in ('Local', 'Global', 'Deref') or n in ('Field',) and s.is_place(args(K(e))[0]) or n == 'Index'
+        return n in ('Local', 'Global', 'Deref') or n in ('Field',) and name(T(args(K(e))[0])) != 'List' and s.is_place(args(K(e))[0]) or n == 'Index'
     def place(s, e, env, k):
         n, a = name(K(e)), args(K(e))
         if n == 'Local':
@@ -197,12 +214,15 @@ class Fn:
             def at(base, env):
                 how, p, off = base
                 def done(x, env):
+                    if how == 'list': return k(('ent', p, x), env)
                     return k(('idx', p, how, x) if how is not None else ('at', p, x), env)
                 if off is None: return s.val(i, env, done)
                 return s.val(i, env, lambda x, env: s.tmp(env, SIZE, ('conv', SIZE, x), lambda x, env: s.tmp(env, SIZE, ('op', 0, 16, 'add', off, x), done)))
             if a[2] == 'true':
+                L = inlist(a[0], 1)
+                if L is not None: return s.place(L, env, lambda p, env: at(('list', p, None), env))
                 t = T(a[0])
-                if name(t) != 'Arr': raise Out('list' if name(t) == 'List' else 'index')
+                if name(t) != 'Arr': raise Out('index')
                 return s.place(a[0], env, lambda p, env: at((int(args(t)[0]), p, None), env))
             return s.base(a[0], env, at)
         return s.val(e, env, lambda x, env: k(('var', x), env))
@@ -211,6 +231,8 @@ class Fn:
         n, a = name(K(e)), args(K(e))
         if n == 'Half' and a[1] == 'true':
             return s.place(a[0], env, lambda p, env: k((None, p, None), env))
+        if n == 'Addr' and inlist(a[0], 1) is not None:
+            return s.place(inlist(a[0], 1), env, lambda p, env: k(('list', p, None), env))
         if n == 'Addr' and name(T(a[0])) == 'Arr':
             t = T(a[0]); return s.place(a[0], env, lambda p, env: k((int(args(t)[0]), p, None), env))
         if n == 'Str':
@@ -241,6 +263,8 @@ class Fn:
                 return s.place(e, env, lambda p, env: s.reborrow(p, t, w, env, k))
             return s.place(e, env, lambda p, env: s.tmp(env, t, ('get', p), k))
         if n == 'Int': return s.lit(env, s.c.ty(T(e)), int(a[0]), k)
+        if inlist(e, 0) is not None:
+            return s.place(a[0], env, lambda p, env: s.tmp(env, SIZE, ('count', p), lambda x, env: s.tmp(env, t0, ('conv', t0, x), k))) if (t0 := s.c.ty(T(e))) else None
         if n == 'Addr':
             if want is not None and want[0] == 'ref': m = want[1]
             else: m = int(a[1] == 'true')
@@ -299,6 +323,23 @@ class Fn:
             if name(K(to)) == 'Addr': to = args(K(to))[0]
             tt = s.ety(to)
             return s.val(a[1], env, lambda x, env: s.place(to, env, lambda p, env: s.tmp(env, tt, ('swap', p, x), k)), want=tt)
+        op = listop(a[0], a[1]) if n == 'Do' else None
+        if op:
+            before, which, L, v = op; w = want or t; d = env.d
+            def done(x, env): return ('set', ('var', d), ('get', ('var', x)))
+            if which == 'clear':
+                tl = s.ety(L); c = s.block(before, env, lambda env: s.place(L, env, lambda p, env: ('set', p, ('start', tl))))
+                return seq(c, s.tmp(env, UNIT, ('unit',), k) if t == UNIT else s.val(a[1], env, k))
+            if which == 'push':
+                el = s.ety(L)[2]
+                b = s.block(before, env.new(), lambda env: s.val(v, env, lambda x, env: s.place(L, env, lambda p, env: ('set', ('var', d), ('push', p, x))), want=el))
+            else:
+                def have(p, c, env):
+                    some = lambda env: s.tmp(env, w[2][1], ('last', p), lambda x, env: s.tmp(env, w, ('inj', w, 1, x), done))
+                    none = lambda env: s.tmp(env, UNIT, ('unit',), lambda x, env: s.tmp(env, w, ('inj', w, 0, x), done))
+                    return s.lit(env, SIZE, 0, lambda z, env: s.tmp(env, BOOL, ('op', 0, 16, 'ne', c, z), lambda y, env: ('ite', y, some(env), none(env))))
+                b = s.block(before, env.new(), lambda env: s.place(L, env, lambda p, env: s.tmp(env, SIZE, ('count', p), lambda c, env: have(p, c, env))))
+            return ('decl', w, seq(b, k(d, env.new())))
         if n == 'Do':
             if t == UNIT: return seq(s.block(a[0], env, lambda env2: s.val(a[1], env2, lambda x, env3: ('skip',))), s.tmp(env, UNIT, ('unit',), k))
             w = want or t; b = s.block(a[0], env.new(), lambda env2: s.val(a[1], env2, lambda x, env3: ('set', ('var', env.d), ('get', ('var', x))), want=w, lend=lend))
@@ -309,7 +350,7 @@ class Fn:
                 how, p, off = b
                 def size(lo, env):
                     def end(x, env):
-                        return s.tmp(env, SIZE, ('op', 0, 16, 'add', lo, x), lambda hi, env: s.tmp(env, ('slice', m, t[2]), ('cutA', m, p, how, lo, hi) if how is not None else ('cutS', m, p, lo, hi), k))
+                        return s.tmp(env, SIZE, ('op', 0, 16, 'add', lo, x), lambda hi, env: s.tmp(env, ('slice', m, t[2]), ('cutL', m, p, lo, hi) if how == 'list' else ('cutA', m, p, how, lo, hi) if how is not None else ('cutS', m, p, lo, hi), k))
                     return s.val(a[1], env, lambda x, env: s.tmp(env, SIZE, ('conv', SIZE, x), end))
                 return s.lit(env, SIZE, 0, size) if off is None else size(off, env)
             return s.base(a[0], env, cut)

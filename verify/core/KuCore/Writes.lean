@@ -7,9 +7,6 @@ theorem Sat.and {m : M α} {σ : Mem} {Q R : α → Mem → Prop} (h : Sat m σ 
   unfold Sat at *
   split <;> simp_all
 
-theorem get_lax {v y : Val} {w : List Bool} {q : Ty} (h : v.get w = some y) (k : v.lax w = some q) : False := by
-  fun_induction Val.get v w <;> simp_all [Val.lax]
-
 /-- There is this value now, and it is later. -/
 def putIn (σ : Mem) (o : Nat) (w : Val) : Mem := { σ with cell := fun p => if p = o then some w else σ.cell p, time := σ.time + 1 }
 
@@ -110,9 +107,9 @@ theorem own_new (vs : Vars W G σ E A) {x o : Nat} (e : E[x]? = some o) : W.base
 
 /-- What the caller looks at. -/
 theorem unhurtK (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {i : PI} {a : Addr} (bk : Back W E G σ A i a) (w : i.w = true) {r : Addr} (k : W.K r) : ¬ Hurts G a r := fun h => by
-  rcases bk with ⟨x, U, _, e, _⟩ | ⟨_, b, sb, pt, _⟩
+  rcases bk with ⟨x, U, _, e, _⟩ | ⟨_, b, sb, ⟨z, rfl⟩, _⟩
   · have := own_new vs e; have := gd.oldK r k; rw [h.obj] at this; omega
-  · have h := pt.hurts h
+  · have h := to_hurts h
     rw [w] at sb
     rcases sb with ⟨m', e, sb⟩ | sb
     · obtain ⟨_, _, d⟩ := sb.near vs
@@ -125,7 +122,7 @@ theorem unhurtK (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {i : P
 theorem unhurt (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {S : Bool → Addr → Prop} (cal : Calm G fun m r => S m r ∨ Held σ E A m r)
     (cls : ∀ m r, S m r → ∃ rs, W.dens E G rs m r) {i : PI} {a : Addr} (bk : Back W E G σ A i a) (w : i.w = true) {m : Bool} {r : Addr} (hr : W.or (fun m r => S m r ∨ Held σ E A m r) m r)
     {ls : List Loan} (cv : Cover W E G ls m r) {deep : Bool} (no : ∀ l, l ∈ ls → some l.x = i.x → meets deep l.way i.way = false) : ¬ Hurts G a r := fun h => by
-  rcases bk with ⟨x, U, ix, e, g, wy, _⟩ | ⟨_, b, sb, pt, _⟩
+  rcases bk with ⟨x, U, ix, e, g, wy, _⟩ | ⟨_, b, sb, ⟨z, rfl⟩, _⟩
   · obtain ⟨l, U', mem, e', _, g', p⟩ := cv (by rw [h.obj]; exact own_new vs e)
     rw [h.obj] at e' g'
     rw [g] at g'; cases g'
@@ -133,7 +130,7 @@ theorem unhurt (gd : W.Good P) (hp : Heap W G σ) (vs : Vars W G σ E A) {S : Bo
     have q := no l mem (by rw [ix, this])
     obtain ⟨z, _, _, _, rfl, _⟩ := h
     rw [pre_meets p (wy.pre.to z)] at q; simp at q
-  · refine calm_or gd hp cal ?_ b m r ?_ hr (pt.hurts h)
+  · refine calm_or gd hp cal ?_ b m r ?_ hr (to_hurts h)
     · rintro m r (h | h)
       · obtain ⟨_, d⟩ := cls m r h; exact dens_sees gd vs d
       · obtain ⟨_, _, d⟩ := h.near vs; exact dens_sees gd vs d
@@ -239,12 +236,33 @@ theorem over_keeps {x : Option Nat} {way : List Step} {ls : List Loan} {q : Loan
       exact fun h => n (List.mem_of_mem_drop h)
     simp only [this, Bool.and_false, Bool.not_false]
 
+/-- It only takes away from what is known, unless a variable gets another value as a whole. -/
+theorem put_le {stores : Nat → Bool} {deep more : Bool} {i : PI} {p : Place} {g : Given} {B : Ctx} (h : put true stores A i p g deep more = some B) (np : ∀ x, p ≠ .var x) : LeCtx A B := by
+  unfold put at h
+  split at h
+  · simp at h
+  split at h
+  · simp at h
+  dsimp only at h
+  have l2 : LeCtx A (if more then touch true A i.x i.way true deep else forget (touch true A i.x i.way true deep) i.x i.way) := by
+    split
+    · exact touch_le ..
+    · exact (touch_le ..).trans (forget_le ..)
+  split at h
+  · exact absurd rfl (np _)
+  · split at h
+    · simp at h; subst h; exact l2
+    · split at h
+      · simp at h; subst h; exact l2.trans (addTo_le ..)
+      · simp at h
+
 /-- A value is put where a place leads. `A₀`: what was known when the place was found. -/
 theorem put_sat (gd : W.Good P) (hp : Heap W G σ) {A₀ : Ctx} (vs₀ : Vars W G σ E A₀) (l₀ : LeCtx A₀ A) {deep : Bool} {i : PI} {p : Place} {g : Given} {a : Addr} {x : Val} {B : Ctx}
-    (h : put true W.S A i p g deep = some B) (pl : PlaceOk W E G σ A₀ i a) (isVar : ∀ y, p = .var y → E[y]? = some a.obj ∧ a.way = [])
+    {more : Bool} (h : put true W.S A i p g deep more = some B) (dp : i.ty.plain = false → DeepA G a) (d : W.lies E G i.rs i.w a) (bk : Back W E G σ A₀ i a)
+    {w₀ : List Bool} {u : Ty} {X : Val} (ty : Typed G (a.to w₀) u) (lv : Live G σ (a.to w₀)) (fX : Fits G X u) (lX : X.full = true) (sX : ∀ m r, X.has m r → x.has m r)
+    (isVar : ∀ y, p = .var y → E[y]? = some a.obj ∧ a.way = [] ∧ w₀ = [] ∧ X = x)
     (fx : Fits G x g.ty) (full : x.full = true) (rx : ∀ m r, x.has m r → W.near E G σ g.rs g.ls m r) (cal : Calm G fun m r => x.has m r ∨ Held σ E A₀ m r) :
-    Sat (store a x) σ fun _ σ' => Heap W G σ' ∧ Vars W G σ' E B ∧ (∀ r, Live G σ r → ¬ Hurts G a r → Live G σ' r) ∧ ∀ m r, Held σ' E B m r → x.has m r ∨ Held σ E A₀ m r := by
-  obtain ⟨ty, d, lv, bk⟩ := pl
+    Sat (store (a.to w₀) X) σ fun _ σ' => Heap W G σ' ∧ Vars W G σ' E B ∧ (∀ r, Live G σ r → ¬ Hurts G a r → Live G σ' r) ∧ ∀ m r, Held σ' E B m r → x.has m r ∨ Held σ E A₀ m r := by
   have vs := vs₀.le l₀
   unfold put at h
   split at h
@@ -275,30 +293,41 @@ theorem put_sat (gd : W.Good P) (hp : Heap W G σ) {A₀ : Ctx} (vs₀ : Vars W 
       simp only [te, np, Bool.not_false, Bool.true_and, List.any_eq_true]
       exact ⟨l, mem, by simp [← e, q]⟩
   have l1 : LeCtx A (touch true A i.x i.way true deep) := touch_le ..
-  have le : LeCtx A (forget (touch true A i.x i.way true deep) i.x i.way) := l1.trans (forget_le ..)
-  have unh : ∀ m r, Held σ E (forget (touch true A i.x i.way true deep) i.x i.way) m r → ¬ Hurts G a r := fun m r k => touched gd hp vs₀ bk wt l₀ (Held.le (forget_le ..) k)
+  have l2 : LeCtx (touch true A i.x i.way true deep) (if more then touch true A i.x i.way true deep else forget (touch true A i.x i.way true deep) i.x i.way) := by
+    split
+    · exact .refl _
+    · exact forget_le ..
+  have le := l1.trans l2
+  have unh := fun m r k => touched gd hp vs₀ bk wt l₀ (Held.le (m := m) (r := r) l2 k)
   have unK : ∀ r, W.K r → ¬ Hurts G a r := fun r k => unhurtK gd hp vs₀ bk wt k
   have vs1 := vs.le le
   dsimp only at h
-  have h0 : ∀ m r, Held σ E (forget (touch true A i.x i.way true deep) i.x i.way) m r → Held σ E A₀ m r := fun m r => Held.le (l₀.trans le)
-  generalize forget (touch true A i.x i.way true deep) i.x i.way = A1 at *
+  have h0 := fun m r => Held.le (σ := σ) (E := E) (m := m) (r := r) (l₀.trans le)
+  have ovk : ∀ q, q ∈ g.ls → q.way.contains .deref = false → q ∈ if more then g.ls else over i.x i.way g.ls := fun q k n => by
+    split
+    · exact k
+    · exact over_keeps k n
+  generalize (if more then touch true A i.x i.way true deep else forget (touch true A i.x i.way true deep) i.x i.way) = A1 at *
+  generalize (if more then g.ls else over i.x i.way g.ls) = gl at *
   split at h
   · -- a variable as a whole
     rename_i y
-    obtain ⟨ey, aw⟩ := isVar y rfl
+    obtain ⟨ey, aw, w0, xe⟩ := isVar y rfl
+    subst w0; subst x
+    rw [to_nil] at ty lv ⊢
     have ylt : y < A1.length := by have := (List.getElem?_eq_some_iff.1 ey).1; have := vs1.len; omega
     have bo := own_new vs₀ ey
-    refine (store_sat hp ty lv fx full (fun l => absurd l (by omega)) unK).mono fun _ σ' ⟨v, w, e, e1, hp', _, _, wx, live⟩ => ?_
+    refine (store_sat hp ty lv fX full (fun l => absurd l (by omega)) unK).mono fun _ σ' ⟨v, w, e, e1, hp', _, _, wx, live⟩ => ?_
     subst e1; cases wx aw
     simp only [Option.some.injEq] at h; subst h
     have q : A1[y]? = some (A1[y].1, A1[y].2) := by simp [ylt]
-    have get : ∀ z t s, (setSt A1 y (.has g.rs (over i.x i.way g.ls)))[z]? = some (t, s) → z = y ∧ s = .has g.rs (over i.x i.way g.ls) ∧ t = A1[y].1 ∨ z ≠ y ∧ A1[z]? = some (t, s) := by
+    have get : ∀ z t s, (setSt A1 y (.has g.rs gl))[z]? = some (t, s) → z = y ∧ s = .has g.rs gl ∧ t = A1[y].1 ∨ z ≠ y ∧ A1[z]? = some (t, s) := by
       intro z t s m
       simp only [setSt, q] at m
       by_cases yz : y = z
       · subst yz; simp [ylt] at m; exact .inl ⟨rfl, m.2.symm, m.1.symm⟩
       · rw [List.getElem?_set_ne yz] at m; exact .inr ⟨fun h => yz h.symm, m⟩
-    have sub : ∀ m r, Held (putIn σ a.obj x) E (setSt A1 y (.has g.rs (over i.x i.way g.ls))) m r → x.has m r ∨ Held σ E A1 m r := by
+    have sub : ∀ m r, Held (putIn σ a.obj X) E (setSt A1 y (.has g.rs gl)) m r → X.has m r ∨ Held σ E A1 m r := by
       rintro m r ⟨z, t, rs, ls, o, u, e1, e2, c, k⟩
       rcases get z t _ e1 with ⟨rfl, _, _⟩ | ⟨n, e1⟩
       · rw [ey] at e2; cases e2; simp [putIn] at c; subst c; exact .inl k
@@ -310,7 +339,7 @@ theorem put_sat (gd : W.Good P) (hp : Heap W G σ) {A₀ : Ctx} (vs₀ : Vars W 
     rcases get z t s m with ⟨rfl, rfl, rfl⟩ | ⟨n, m⟩
     · refine ⟨A1[z].2, q, fun n => absurd ey n, fun _ _ _ _ => ⟨full, fun m r k => ?_⟩⟩
       obtain ⟨r1, r2, r3⟩ := rx m r k
-      exact ⟨r1, live r r2 (unx m r k), r3.mono (fun _ _ => id) (fun _ _ => id) fun l mem n => over_keeps mem n⟩
+      exact ⟨r1, live r r2 (unx m r k), r3.mono (fun _ _ => id) (fun _ _ => id) fun l mem n => ovk l mem n⟩
     · exact ⟨s, m, fun _ => .refl s, fun e => absurd (vs.inj _ _ _ e ey) n⟩
   · -- a part of something, or behind a reference
     have okc : g.ty.plain = true ∨ i.rs.all (canKeep W.S g.rs) = true := by
@@ -328,14 +357,35 @@ theorem put_sat (gd : W.Good P) (hp : Heap W G σ) {A₀ : Ctx} (vs₀ : Vars W 
           · rfl
           · exact absurd k (fx.plain q)
         obtain ⟨q, m, at_⟩ := d
-        have rd := root_deep at_ (not_flat_deep ty np)
+        have rd : q.deep = true := by
+          cases z : q.deep
+          · rcases at_.2 z with f | ⟨_, f⟩
+            · exact absurd f (dp np).not_flat
+            · simp at f
+          · rfl
         replace at_ := at_.1
-        refine canKeep_ok gd hp rfl rd (List.all_eq_true.1 ck q m) at_ ?_ l ?_ (rx m' r k).1
-        · intro y z
-          rw [z] at at_
-          have := own_new vs (x := y) at_; omega
-        · obtain ⟨U, b, c⟩ := ty; exact ⟨U, _, b, c, np⟩
-    refine (store_sat hp ty lv fx full okW unK).mono fun _ σ' ⟨v, w, e, e1, hp', hw, lw, _, live⟩ => ?_
+        have ck := List.all_eq_true.1 ck q m
+        unfold World.lie at at_
+        cases z : q.at_ with
+        | loc y => rw [z] at at_; have := own_new vs (x := y) at_; omega
+        | par p =>
+          simp only [z] at at_; obtain ⟨c, v, at_, rfl⟩ := at_
+          exact canKeep_ok (a := c) gd hp rfl rd ck (by rw [z]; exact at_) (by simp [z]) l (dp np).whole (rx m' r k).1
+        | past p =>
+          simp only [z] at at_; obtain ⟨c, v, at_, rfl⟩ := at_
+          exact canKeep_ok (a := c) gd hp rfl rd ck (by rw [z]; exact at_) (by simp [z]) l (dp np).whole (rx m' r k).1
+        | stat =>
+          simp only [z] at at_
+          simp only [canKeep, rd, z, Bool.not_true, Bool.false_or, List.all_eq_true, beq_iff_eq] at ck
+          obtain ⟨⟨s, sm, sa, _⟩, _⟩ := rx m' r k
+          rw [ck s sm] at sa
+          exact (gd.globs _ _ _ at_).2 sa
+    refine (store_sat hp ty lv fX lX (fun l m r k => okW l m r (sX m r k)) fun r k h => unK r k (to_hurts h)).mono fun _ σ' ⟨v, w, e, e1, hp', hw', lw, _, live'⟩ => ?_
+    have hw : ∀ m r, w.has m r → v.has m r ∨ x.has m r := fun m r k => (hw' m r k).imp id (sX m r)
+    have live : ∀ r, Live G σ r → ¬ Hurts G a r → Live G (putIn σ a.obj w) r := fun r k n => live' r k fun h => n (to_hurts h)
+    have e : σ.cell a.obj = some v := e
+    have hp' : Heap W G (putIn σ a.obj w) := hp'
+    have e1 : σ' = putIn σ a.obj w := e1
     subst e1
     have live1 : ∀ m r, Held σ E A1 m r → Live G (putIn σ a.obj w) r := fun m r k => live r (k.near vs1).1 (unh m r k)
     -- Whoever has something afterwards had it before, or it is what was put there.
@@ -364,7 +414,7 @@ theorem put_sat (gd : W.Good P) (hp : Heap W G σ) {A₀ : Ctx} (vs₀ : Vars W 
     · have ck := okc.resolve_left pl
       simp only [pl, ck, ite_true] at h
       simp only [Bool.false_eq_true, ite_false, Option.some.injEq] at h; subst h
-      have sub := subs _ (addTo_le g.rs (over i.x i.way g.ls) i.rs A1)
+      have sub := subs _ (addTo_le g.rs gl i.rs A1)
       refine ⟨hp', vs1.put (by simp [addTo]) (fun y t s m => ?_) live1 (cal.mono fun m r k => (sub m r k).imp id (h0 m r)), live, fun m r k => (sub m r k).imp id (h0 m r)⟩
       obtain ⟨s', m', l⟩ := (addTo_le _ _ _ _).2 y t s m
       obtain ⟨s'', m'', q⟩ := getElem?_addTo m
@@ -379,21 +429,39 @@ theorem put_sat (gd : W.Good P) (hp : Heap W G σ) {A₀ : Ctx} (vs₀ : Vars W 
         · have np : i.ty.plain = false := by rw [← te]; simpa using pl
           have mem : ⟨.loc y, true⟩ ∈ i.rs := by
             obtain ⟨q, mem, at_⟩ := d
-            have rd := root_deep at_ (not_flat_deep ty np)
+            have rd : q.deep = true := by
+              cases z : q.deep
+              · rcases at_.2 z with f | ⟨_, f⟩
+                · exact absurd f (dp np).not_flat
+                · simp at f
+              · rfl
             replace at_ := at_.1
             have bo := own_new vs₀ ey
             obtain ⟨z, zd⟩ := q
             simp only at rd; subst rd
             cases z with
             | loc y' => have := vs.inj _ _ _ at_ ey; subst this; exact mem
-            | par p => have := Good.obj (a := a) gd (.inl at_); omega
-            | past p => have := Good.obj (a := a) gd (.inr at_); omega
-            | stat => have := at_.1; have := gd.ngb; omega
+            | par p => obtain ⟨c, v, at_, rfl⟩ := at_; have := Good.obj (a := c) gd (.inl at_); simp only [Addr.to] at bo; omega
+            | past p => obtain ⟨c, v, at_, rfl⟩ := at_; have := Good.obj (a := c) gd (.inr at_); simp only [Addr.to] at bo; omega
+            | stat => have at_ : a.obj < W.ng := at_; have := gd.ngb; omega
           obtain ⟨r1, r2, r3⟩ := rx md r z
-          exact ⟨World.dens.mono (fun _ _ => id) (fun _ _ => id) (q2 mem) r1, live r r2 (unx md r z), r3.mono (fun _ _ => id) (fun _ _ => id) fun l h n => q4 mem l (over_keeps h n)⟩
+          exact ⟨World.dens.mono (fun _ _ => id) (fun _ _ => id) (q2 mem) r1, live r r2 (unx md r z), r3.mono (fun _ _ => id) (fun _ _ => id) fun l h n => q4 mem l (ovk l h n)⟩
       · cases s with
         | empty => trivial
         | gone => exact lw k
         | has qs ks => exact absurd rfl (q qs ks)
+
+/-- The same where the place is what the value is for. -/
+theorem put_here (gd : W.Good P) (hp : Heap W G σ) {A₀ : Ctx} (vs₀ : Vars W G σ E A₀) (l₀ : LeCtx A₀ A) {deep more : Bool} {i : PI} {p : Place} {g : Given} {a : Addr} {x : Val} {B : Ctx}
+    (h : put true W.S A i p g deep more = some B) (pl : PlaceOk W E G σ A₀ i a) (isVar : ∀ y, p = .var y → E[y]? = some a.obj ∧ a.way = [])
+    (fx : Fits G x g.ty) (full : x.full = true) (rx : ∀ m r, x.has m r → W.near E G σ g.rs g.ls m r) (cal : Calm G fun m r => x.has m r ∨ Held σ E A₀ m r) :
+    Sat (store a x) σ fun _ σ' => Heap W G σ' ∧ Vars W G σ' E B ∧ (∀ r, Live G σ r → ¬ Hurts G a r → Live G σ' r) ∧ ∀ m r, Held σ' E B m r → x.has m r ∨ Held σ E A₀ m r := by
+  have te : g.ty = i.ty := by
+    by_cases z : g.ty = i.ty
+    · exact z
+    · simp [put, z] at h
+  have key := put_sat gd hp vs₀ l₀ h (fun n => pl.1.elim fun U s => ⟨U, _, s.1, s.2, n⟩) pl.2.1 pl.2.2.2.1 (w₀ := []) (by rw [to_nil]; exact pl.1) (by rw [to_nil]; exact pl.2.2.1)
+    (X := x) (te ▸ fx) full (fun _ _ => id) (fun y h => ⟨(isVar y h).1, (isVar y h).2, rfl, rfl⟩) fx full rx cal
+  rwa [to_nil] at key
 
 end KuCore

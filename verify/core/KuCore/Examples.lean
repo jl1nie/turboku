@@ -141,19 +141,41 @@ def names : Prog := ⟨[], [⟨[.ref false u16], u16, [], .decl u16 (.seq (.set 
       .set (.fld (.deref (.var 1)) true) (.get (.var 3)), .brk])))) .stop,
     .case (.var 0) 0 none .stop .skip, text 1 (.var 0), .case (.var 0) 0 none (.decl u16 (.set (.var 2) (.len (.var 1)))) .stop])⟩], 1⟩
 
+/-! Lists. `var g: [..2]bool` -/
+
+abbrev L : Ty := .list 2 .bool
+/-- `push(true)`, with the variables from `d` on free -/
+def more (d : Nat) (p : Place) : Stmt := .decl .bool (.seq (.set (.var d) (.lit .bool 1)) (.decl .bool (.set (.var (d + 1)) (.push p d))))
+
+/-- Whatever a list holds, it can be anywhere, also in a global variable: `g.push(true)  g[0]  g[0] = true  g.pop()  g.push(true)  g.clear()  g.len` -/
+def shelf : Prog := ⟨[⟨L, true, .gap 2 .bool true⟩], [⟨[], .unit, [], .decl u16 (all [more 1 (.glob 0), .set (.var 0) (.lit u16 0),
+  .decl .bool (all [.set (.var 1) (.get (.ent (.glob 0) 0)), .set (.ent (.glob 0) 0) (.get (.var 1)), .set (.var 1) (.last (.glob 0)), more 2 (.glob 0),
+    .set (.glob 0) (.start L), .set (.var 0) (.count (.glob 0))])])⟩], 0⟩
+
+/-- Rule 3: a slice of such a list, which others can change. `g.push(true)  let s = g[..1]  clear()  s[0]` -/
+def sliced : Prog := ⟨[⟨L, true, .gap 2 .bool true⟩], [⟨[], .unit, [], .set (.glob 0) (.start L)⟩,
+  ⟨[], .unit, [], .seq (more 0 (.glob 0)) (.decl u16 (.decl u16 (.decl (.slice false .bool) (all [.set (.var 0) (.lit u16 0), .set (.var 1) (.lit u16 1),
+    .set (.var 2) (.cutL false (.glob 0) 0 1), .decl .unit (.set (.var 3) (.call 0 [])), .decl .bool (.set (.var 3) (.get (.at (.var 2) 0)))]))))⟩], 1⟩
+
+/-- Rule 1: the same with an own list. `l.push(true)  let e = &l[0]  l.pop()  e.*` -/
+def popped : Prog := ⟨[], [⟨[], .unit, [], .decl L (.seq (.set (.var 0) (.start L)) (.seq (more 1 (.var 0)) (.decl u16 (.decl (.ref false .bool) (all [.set (.var 1) (.lit u16 0),
+  .set (.var 2) (.lend false (.ent (.var 0) 1)), .decl .bool (.set (.var 3) (.last (.var 0))), .decl .bool (.set (.var 3) (.get (.deref (.var 2))))])))))⟩], 0⟩
+
 /-- An index outside stops the program. -/
 def outside : Prog := ⟨[⟨.arr 2 u8, true, .pair (.num 1) (.pair (.num 2) .unit)⟩], [⟨[], .unit, [], .decl u8 (.seq (.set (.var 0) (.lit u8 2)) (.decl u8 (.set (.var 1) (.get (.idx (.glob 0) 2 0)))))⟩], 0⟩
 
-theorem goods : (good sum && good cut && good words && good names) = true := by decide +kernel
-theorem bads : (bad longer && bad own && bad keep && bad other && bad into && bad unset && bad shared && bad borrowed && bad truth) = true := by decide +kernel
+theorem goods : (good sum && good cut && good words && good names && good shelf) = true := by decide +kernel
+theorem bads : (bad longer && bad own && bad keep && bad other && bad into && bad unset && bad shared && bad borrowed && bad truth && bad sliced) = true := by decide +kernel
 theorem only_strict : (!twice.taken && twice.takenBy false && says twice 200 == "done") = true := by decide +kernel
 /-- What the strict rules are for: refused only by them, and it breaks. -/
-theorem needed : (!turned.taken && turned.takenBy false && says turned 200 == "broken" && !both.taken && both.takenBy false && says both 200 == "broken") = true := by decide +kernel
+theorem needed : (!turned.taken && turned.takenBy false && says turned 200 == "broken" && !both.taken && both.takenBy false && says both 200 == "broken"
+  && !popped.taken && popped.takenBy false && says popped 200 == "broken") = true := by decide +kernel
 theorem stops : (outside.taken && says outside 200 == "stop") = true := by decide +kernel
 
 /-- So the theorem says something of them. -/
 theorem sum_safe : sum.Safe := taken_safe sum (by decide +kernel)
 theorem words_safe : words.Safe := taken_safe words (by decide +kernel)
 theorem names_safe : names.Safe := taken_safe names (by decide +kernel)
+theorem shelf_safe : shelf.Safe := taken_safe shelf (by decide +kernel)
 theorem cut_safe : cut.Safe := taken_safe cut (by decide +kernel)
 end KuCore.Examples
