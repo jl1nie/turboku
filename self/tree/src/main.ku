@@ -20,7 +20,7 @@ use put
 use judge
 use image
 
-var text: [128]u8              // the name of what is at hand
+var text: [132]u8              // the name of what is at hand
 var letter: u8
 var symbol: Option<Shared<sy.Sym>>
 var body: Option<Shared<fr.St>>
@@ -37,14 +37,44 @@ fn record() {
     if letter == 0 || letter == 'S' { return }
     let s = sy.of(load.word())
     symbol = Some(s)
-    let n = load.num()
-    load.bytes(&mut text[..n])
-    put.called = text[..n]
+    let n = load.word()
+    if letter == 'K' {
+        let of = sy.of(n)
+        name(of, sy.name(of), true)
+        put.takes = u16(s.ty)
+        return
+    }
+    name(s, n, false)
     put.takes = load.word()
     if letter != 'F' { return }
     spot.file = sy.file(s)
     body = image.function()
     spot.line = fr.whole.line
+}
+// What something is called in the program: what stands in the first file has only its own name. What an arena knows
+// of a type is called like that type, with both, and a dot.
+var near: u8                    // the file whose name is there already
+var long: usize
+fn name(s: Shared<sy.Sym>, n: u16, kinds: bool) {
+    let f = sy.file(s)
+    if f != near {
+        near = f
+        long = 0
+        add(spot.name_of(f))
+    }
+    let from = long
+    add(n)
+    put.called = text[if f == 1 && !kinds { from } else { 0 }..if kinds { long } else { long - 1 }]
+    long = from
+}
+// A name and a dot.
+fn add(n: u16) {
+    for c in spot.spell(n) {
+        text[long] = c
+        long += 1
+    }
+    text[long] = '.'
+    long += 1
 }
 // From the number of a text to the one it has from here on: those of a first value come right before it.
 var far: u16
@@ -98,6 +128,7 @@ fn main(args: [][]u8) -> u8 {
     judge.start()
     catch.keep(&catch.place as *u16)
     sy.brief = true
+    near = 255
     loop {
         sy.deep = 0
         mem.clear()
@@ -123,7 +154,7 @@ fn main(args: [][]u8) -> u8 {
                 file.word(sy.size(u8(put.takes)))
                 first()
             }
-            'G' => put.empty(s)
+            'G' | 'K' => put.empty(s)
             'X' => put.outside(s)
             'N' => {
                 put.heading(letter, s)

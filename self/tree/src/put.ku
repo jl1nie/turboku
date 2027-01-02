@@ -188,7 +188,28 @@ fn node(t: u8) -> u8 {
     return LED | i & 3 | (i & 28) << 2
 }
 // Whether what is lent has values that may become of another kind.
-fn turns(t: u8) -> u8 { return u8(sy.has(t, sy.TURNS)) << 4 }
+fn turns(t: u8) -> u8 { return u8(holds(t, true)) << 4 }
+fn views(t: u8) -> bool { return holds(t, false) }
+// Whether there is a slice, a &T or a function that is lent in it, or what turns: an enum with values,
+// which may become something else.
+fn holds(x: u8, turning: bool) -> bool {
+    mem.deep()
+    let t = sy.res(x)
+    let k = sy.k(t)
+    let first = sy.to(t)
+    if k == sy.SLICE && !turning || k == sy.CLO || k == sy.PTR { return !turning && (k != sy.PTR || sy.lent(t) != 0) }
+    if k == sy.TUPLE && holds(sy.other(t), turning) { return true }
+    if k == sy.TUPLE || k == sy.ARR || k == sy.SLICE || k == sy.LIST { return holds(first, turning) }
+    if k != sy.STRUCT && k != sy.ENUM { return false }
+    let l = sy.sym(t).list
+    if k == sy.STRUCT { return some_hold(l, t, turning) }
+    for v in l.follow(sy.behind) { if sy.values(v) != None && (turning || some_hold(sy.values(v), t, turning)) { return true } }
+    return false
+}
+fn some_hold(l: Option<Shared<sy.Field>>, of: u8, turning: bool) -> bool {
+    for f in l.follow(sy.behind) { if holds(sy.subst(f.ty, of), turning) { return true } }
+    return false
+}
 // An Option of a Shared or a reference goes like what is in it.
 fn plain(ty: u8) -> u8 {
     let t = sy.res(ty)
@@ -238,7 +259,7 @@ fn type(ty: u8) {
         3 => b(SMALL | o)
         4 => if k == sy.CLO { b(SLICE | 32) } else { b(SLICE | (if sy.n(t) == 2 { 96 } else { u8(sy.n(t)) << 6 }) | turns(t)) }
         _ => {
-            if sy.has(t, sy.VIEW) { o |= 64 | turns(t) }
+            if views(t) { o |= 64 | turns(t) }
             // Only what looks after such values asks for it.
             if sy.owns && sy.has(t, sy.SOLO) { o |= 32 }
             b(MEMORY | o)
@@ -253,7 +274,7 @@ fn type(ty: u8) {
 // What `from` says, and whether it has to.
 fn behind_from(s: Shared<sy.Sym>, first: Option<Shared<fr.Var>>, result: Option<Shared<fr.Var>>) {
     let said = s.flags & sy.SAID != 0
-    if !sy.has(s.ty, sy.VIEW) {
+    if !views(s.ty) {
         if said { spot.bad(why.FROM_STANDS) }
         return
     }
@@ -266,7 +287,7 @@ fn behind_from(s: Shared<sy.Sym>, first: Option<Shared<fr.Var>>, result: Option<
         // One that came by its address, but is not lent.
         let large = v.flags & fr.VLENT != 0 && v.lo == 1
         if large { t = sy.to(t) }
-        let may = v.flags & fr.VLENT != 0 && !large || sy.has(t, sy.VIEW)
+        let may = v.flags & fr.VLENT != 0 && !large || views(t)
         if named & 1 != 0 && !may { spot.bad(why.NOTHING_CAN_LEAD) }
         named >>= 1
         many += u8(may)
@@ -275,7 +296,7 @@ fn behind_from(s: Shared<sy.Sym>, first: Option<Shared<fr.Var>>, result: Option<
 }
 // Into which parameters the result of a function leads, if there is a slice in it.
 fn leads(s: Shared<sy.Sym>) {
-    if !sy.has(s.ty, sy.VIEW) { return }
+    if !views(s.ty) { return }
     b(if s.flags & sy.SAID != 0 { sy.at(sy.said(s)) } else { 255 })
 }
 // ---- values with an owner ----
@@ -827,7 +848,7 @@ fn one(first: Option<Shared<fr.Var>>, body: Option<Shared<fr.St>>, ret: u8, resu
     }
     type(ret)
     // What main gives is a number, also when it is written with an Error.
-    if sy.has(ret, sy.VIEW) { if let Some(s) = itself { leads(s) } else { b(255) } }
+    if views(ret) { if let Some(s) = itself { leads(s) } else { b(255) } }
     itself = None
     // The lines in it are told from that of the function, less 254 as often as that goes.
     var at = fr.whole.first

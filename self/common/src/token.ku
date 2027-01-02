@@ -62,9 +62,6 @@ pub const TYPED: u8 = 15
 pub const LEADS: u8 = 16
 // In front of another: the statement that begins here is the last of its block.
 pub const LAST: u8 = 17
-// In front of the first behind the name of a function or variable: how that is called in the
-// program, a length and `file.name`.
-pub const TITLE: u8 = 18
 // The grammar is wrong here: the number of the text, and of the token that was expected. The
 // rest of the function is left out.
 pub const WRONG: u8 = 19

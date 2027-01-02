@@ -57,7 +57,6 @@ fn table() {
     known = 0
     put.flush()
 }
-fn text(s: []u8) { for c in s { put.b(c) } }
 // One of that name; what it says follows.
 fn declare(m: Shared<names.Name>, kind: u8, flags: u8) {
     decls[known] = Decl(flags, kind, m.n, here(), lex.line)
@@ -65,16 +64,6 @@ fn declare(m: Shared<names.Name>, kind: u8, flags: u8) {
     put.mark(m, 0)
     // A constant that is kept here is no declaration, so the next stage would not see it.
     if kind != token.A_CONST && put.find(m, lex.file) != None { told(why.IS_THE_NAME_OF) }
-    if kind == token.A_FN || kind == token.A_VARIABLE {
-        put.b(token.TITLE)
-        if lex.file == 1 { put.b(m.len) } else {
-            let f = lex.name_of(lex.file)
-            put.b(u8(f.len) + 1 + m.len)
-            text(f)
-            put.b('.')
-        }
-        text(names.text(m))
-    }
     put.said = 0
     put.line()
 }
