@@ -116,3 +116,14 @@ fn main() { let _ = g.push(1)
  let i = g.len - 1
  if i < g.len { cut()
   print("{g[i]}") } }
+# 26.5 読むための参照の先のノードから作った、書けるスライスでも同じ
+! 6 escape
+use low
+struct M { t: [2][]u8 } new unsafe low.take
+struct W { m: Shared<M>, k: u8 }
+fn go(w: &W, s: []u8) {
+ let k: []mut []u8 = &mut w.m.t[..]
+ k[0] = s }
+fn main() { }
+@ low
+pub fn take(n: usize) -> *u8 { return 0x8000 as *u8 }

@@ -3413,14 +3413,20 @@ impl<'a> FnCx<'a> {
             }
             EK::Addr(a) | EK::AddrMut(a) => {
                 let change = matches!(e.k, EK::AddrMut(_));
-                let a = self.expr(a)?;
+                let mut a = self.expr(a)?;
                 if change
                     && !a.place()
                     && let Ty::Slice(t, _) = self.res(&a.ty)
                 {
                     // &mut x[a..b]: a part to write through; without it, it is one to read.
                     self.all_change(&a)?;
-                    return Ok(TE { ty: Ty::Slice(t, true), ..a });
+                    let mut x = &mut a;
+                    loop {
+                        x.ty = Ty::Slice(t.clone(), true);
+                        let TEK::Do(_, y) = &mut x.k else { break };
+                        x = y
+                    }
+                    return Ok(a);
                 }
                 if !a.lasts() {
                     return err(line, "& needs something in memory");

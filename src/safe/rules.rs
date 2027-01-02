@@ -330,6 +330,12 @@ impl Judge<'_, '_> {
         self.touch(s, Some(v), &[], true, true);
         s.remove(&v);
     }
+    /// No type on the way makes more of a view to read: what may be put where it leads was not asked then.
+    fn fits(&self, from: &Ty, to: &Ty) {
+        if let (Ty::Slice(_, false) | Ty::Lent(_, false), Ty::Slice(_, true) | Ty::Lent(_, true)) = (from, to) {
+            self.wrong("this is only a view to read; to write through it takes a []mut or &mut where it is made".to_string())
+        }
+    }
     /// The value of a variable: a copy, or the variable is gone.
     fn take(&self, s: &mut Ctx, v: V, t: &Ty) -> Has {
         let h = self.has(s, v);
@@ -483,7 +489,10 @@ impl Judge<'_, '_> {
                     self.touch(s, i.x, &i.way, change, true);
                     h
                 }
-                Part::Take(p) => self.get(s, p),
+                Part::Take(p) => {
+                    self.fits(&p.ty, t);
+                    self.get(s, p)
+                }
                 Part::Lend(p, change) => {
                     let change = made.unwrap_or(*change);
                     // Who only counts where something is does not look there.
@@ -609,6 +618,7 @@ impl Judge<'_, '_> {
                 s.insert(*v, St::Has(h));
             }
             Do::Put(p, v) => {
+                self.fits(self.ty(*v), &p.ty);
                 let h = self.take(s, *v, self.ty(*v));
                 gone.iter().for_each(|v| self.clean_old(s, *v));
                 // What walks over something goes on there.
@@ -619,6 +629,7 @@ impl Judge<'_, '_> {
                 self.put(s, &i, p, h, false)
             }
             Do::Swap(old, p, v) => {
+                self.fits(self.ty(*v), &p.ty);
                 let h = self.take(s, *v, self.ty(*v));
                 let i = self.place(s, p);
                 let was = self.value_of(s, &i, &p.ty);
@@ -630,6 +641,7 @@ impl Judge<'_, '_> {
                 s.insert(*old, St::Has(was));
             }
             Do::Fill(p, v) => {
+                self.fits(self.ty(*v), &p.ty);
                 self.place(s, p);
                 let h = self.take(s, *v, self.ty(*v));
                 self.keeps(&h.rs, &Root { at: At::Stat, deep: true }, Some("a node"))
@@ -684,6 +696,7 @@ impl Judge<'_, '_> {
                 let first: Vec<V> = if let Who::Value(v) = who { vec![*v] } else { vec![] };
                 let types: Vec<Ty> = first.iter().map(|v| self.ty(*v).clone()).chain(kind.params.iter().cloned()).collect();
                 let l: Vec<Has> = first.iter().chain(args.iter().map(|a| &a.0)).zip(&types).map(|(v, t)| {
+                    self.fits(self.ty(*v), t);
                     let h = self.take(s, *v, self.ty(*v));
                     if self.plain(t) { Has::default() } else { Has { rs: self.of_val(t, h.rs), ls: h.ls } }
                 }).collect();
@@ -694,6 +707,9 @@ impl Judge<'_, '_> {
             }
             Do::End(of) | Do::Turn(of) | Do::Fail(of) => self.ends(s, of, gone),
             Do::Return(v) => {
+                if let Some(v) = v && self.level == 0 {
+                    self.fits(self.ty(*v), &self.f.cx.sigs[self.me].ret)
+                }
                 let h = v.map(|v| self.take(s, v, self.ty(v)));
                 for v in gone {
                     self.clean(s, *v)

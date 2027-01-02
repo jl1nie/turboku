@@ -419,7 +419,7 @@ class Fn:
         if n == 'Addr' and name(T(a[0])) == 'Arr':
             t = T(a[0]); return s.place(a[0], env, lambda p, env: k((int(args(t)[0]), p, None), env))
         if n == 'Str':
-            m = int(s.texts[int(a[0])]); g = s.c.glob((s.i, 'str', int(a[0])), ('arr', m, ('int', 0, 8)), 0)
+            m = int(s.texts[int(a[0])]); g = s.c.glob((s.i, 'str', int(a[0])), ('arr', m, ('int', 0, 8)), int(m == 0))
             return k((m, ('glob', g), None), env)
         if n == 'Bin' and a[0] == 'Add':
             def add(b, env):
@@ -437,7 +437,7 @@ class Fn:
     def val(s, e, env, k, want=None, lend=False):
         """`want`: the type of the place it goes to; `lend`: to a parameter."""
         n, a = name(K(e)), args(K(e))
-        if want is not None and want[0] == 'slice' and n in ('Call', 'Replace') and s.ety(e) != want:
+        if want is not None and want[0] == 'slice' and n == 'Replace' and s.ety(e) != want:
             return s.val(e, env, lambda x, env: s.reborrow(('var', x), s.ety(e), want, env, k))
         if n == 'Panic': return s.val(a[0], env, lambda x, env: ('stop',))
         if s.is_place(e):
@@ -486,6 +486,9 @@ class Fn:
             return s.val(a[0], env, lambda x, env: s.tmp(env, t, ('conv', t, x), k))
         if n == 'Call':
             f = int(a[0]); ps, ret, src, never = s.c.sig(f); g = s.c.fn(f)
+            # The tree has the type that is wanted already.
+            if ret[0] in ('ref', 'slice') and not (w := want or t)[1] and ret[1]:
+                k0 = k; k = lambda x, env: s.reborrow(('var', x), ret, w, env, k0)
             def more(i, xs, env):
                 if i == len(a[1]): return s.tmp(env, ret, ('call', g, xs), k)
                 return s.val(a[1][i], env, lambda x, env: more(i + 1, xs + [x], env), want=ps[i], lend=True)
@@ -706,7 +709,7 @@ class Fn:
                 if t[0] == 'own': return s.tmp(env2, t[2], ('apart', t[1], y), lambda y, env2: fields(y, t[2], env2))
                 return fields(y, t, env2)
             def fields(y, t, env2):
-                if owns(t):
+                if owns(t) or not copies(t):
                     def have(xs, env2):
                         for v, i in a[1]: env2 = env2.also(int(v), xs[int(i)])
                         return s.block(rest, env2, k)
