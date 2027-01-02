@@ -42,7 +42,7 @@ def sort(name, v, run, said, does, empty=False):
         # The rules of the proof do not ask whether what is lent has a value; LANGUAGE.md 5 and 26 (rule 7) do.
         if empty and k - {'global'} <= {'own', 'empty'}: return 'only the compiler refuses: a variable without a value is lent'
         # Chapter 26 of the language: what moves is not taken out of a field alone. The core can do it.
-        if k == {'own'} and re.fullmatch(r"(line \d+: a (\[\]mut|&mut) .* cannot be moved out of a field; [^|]*(\| )?)+", said): return 'only the compiler refuses: a field is taken out alone'
+        if k == {'own'} and re.fullmatch(r"((line |main\.ku:)\d+: a (\[\]mut|&mut) .* cannot be moved out of a field; [^|]*(\| )?)+", said): return 'only the compiler refuses: a field is taken out alone'
         return 'only the compiler refuses: a global variable changes' if k == {'global'} else 'ONLY RUST REFUSES ' + ', '.join(sorted(k))
     rs = rules(v)
     if said == 'takes': return ('ONLY LEAN REFUSES ' + ', '.join(sorted(rs))) + (' (and it breaks)' if run == 'BROKEN' else '')

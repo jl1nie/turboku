@@ -1,0 +1,85 @@
+# 動きの例。借用ではなく、コードを作る所の間違いに気づくための物(mut68.py)。`### 名前 正しい答え`。どの機械でも同じ答えになる。
+## K1 32バイトより大きく、4で割り切れない物を写す
+### K1 takes 7 9 7 9
+var Told: [64]u8
+var Many: u8
+fn obs(n: u8) {
+ Told[Many] = n
+ Many += 1
+}
+fn main() { var a: [35]u8
+ a[32] = 7
+ a[34] = 9
+ var b: [35]u8 = a
+ obs(b[32])
+ obs(b[34])
+ b[34] = 1
+ a = b
+ b[34] = 9
+ obs(a[32])
+ obs(b[34]) }
+## K2 ループの中の新しいリストは、いつも空から始まる
+### K2 takes 0 1 0 1
+var Told: [64]u8
+var Many: u8
+fn obs(n: u8) {
+ Told[Many] = n
+ Many += 1
+}
+fn main() { for i in 0..2 { var l: [..3]u8
+  obs(u8(l.len))
+  let _ = l.push(5)
+  obs(u8(l.len)) } }
+## K3 ループの中の、切り出しの配列は、いつも空の切り出しから始まる
+### K3 takes 0 2 0 2
+var Told: [64]u8
+var Many: u8
+fn obs(n: u8) {
+ Told[Many] = n
+ Many += 1
+}
+fn main() { for i in 0..2 { var a: [2][]u8
+  obs(u8(a[1].len))
+  a[1] = "ab"
+  obs(u8(a[1].len)) } }
+## K4 大きい物の `replace` は、前の物を渡す
+### K4 takes 1 2 3 4
+var Told: [64]u8
+var Many: u8
+fn obs(n: u8) {
+ Told[Many] = n
+ Many += 1
+}
+struct S { a: u8, b: u16, c: u8 }
+fn main() { var x: S = S(1, 20, 2)
+ let y = replace(&mut x, S(3, 30, 4))
+ obs(y.a)
+ obs(y.c)
+ obs(x.a)
+ obs(x.c) }
+## K5 2のべき乗でない大きさの要素
+### K5 takes 0 1 2 10 11 12
+var Told: [64]u8
+var Many: u8
+fn obs(n: u8) {
+ Told[Many] = n
+ Many += 1
+}
+struct S { a: u16, b: u16, c: u16 }
+fn main() { var x: [3]S
+ for i in 0..3 { x[i] = S(u16(i), 5, u16(i) + 10) }
+ for i in 0..3 { obs(u8(x[i].a)) }
+ for i in 0..3 { obs(u8(x[i].c)) } }
+## K6 `g += f()` は、右側を先に求め、その後で `g` を読む
+### K6 takes 11
+var Told: [64]u8
+var Many: u8
+fn obs(n: u8) {
+ Told[Many] = n
+ Many += 1
+}
+var g: u8 = 1
+fn f() -> u8 { g = 10
+ return 1 }
+fn main() { g += f()
+ obs(g) }

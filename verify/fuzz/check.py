@@ -37,7 +37,7 @@ def main(cmd):
         b, _, form = l[0].partition(' ~'); _, v, run = lean[b]; s = compare.sort(b, v, run, l[1], l[2], b in none); t[s if s.startswith('both take') else 'both refuse' if s.startswith('both') else s] += 1
         if not s.startswith(RIGHT): now[l[0]] = s; text[l[0]] = f'  Lean: {v}; {run}\n  compiler: {l[1]}; {l[2]}'
     for s, c in t.most_common(): print(f'{c:6} {s}')
-    more = found() | found('found-ku') | found('width'); now |= more; text |= {n: '' for n in more}
+    more = found() | found('found-ku') | found('width') | found('runs'); now |= more; text |= {n: '' for n in more}
     if t.total() < len(sums): sys.exit('not all of them have an answer')
     if cmd == 'open':
         with open(H + '/open.txt', 'w') as o: o.writelines(f'{n}\t{s}\n' for n, s in sorted(now.items()))
