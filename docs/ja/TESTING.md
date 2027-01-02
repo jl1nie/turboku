@@ -53,10 +53,11 @@ NitrOS-9のROMとディスクは、再配布の許可がはっきりしないの
 | 文書だけ | なし |
 | 型や借用の検査、誤りの文 | `--test rules`、`verify/fuzz/check.py`、Leanがあれば `verify/core/compare.sh`、`--test borrow`、`--test drops`、`--test selfhost what_the_spec_says`、`--test selfhost mistakes`、`--test compare verdicts` |
 | 範囲チェック | `--test ranges`、`--test selfhost ranges`、`--test compare indexes`、`no_way_to_an_element` |
-| Rust版の最適化、生成コード | `--test programs`、`--test fuzz`、`--test order`、`--test compare answers` |
+| Rust版の最適化、生成コード | `--test programs`、`--test interrupts`、`--test fuzz`、`--test order`、`--test compare answers` |
 | ku版のステージ（`self/`） | `--test selfhost compiles_itself`、`--test selfhost what_is_too_large`、`--test selfhost the_stack`、`--test selfhost random`、`--test stages`、`--test compare` |
 | ライブラリ（`lib/`） | `--test collections`、`--test chains`、`--test nodes`、`--test marks`、`--test selfhost library` |
 | FUZIXとのやり取り、`src/fuzix.rs` | `--test fuzix`、`--test os9`、`--test samples` |
+| 割り込み、`multicomp` の始まりのコード | `--test interrupts`、`--test rules` |
 | `tku` | `--test tku` |
 | テストだけ | 変えたテスト |
 | リリース | 全部（`cargo test --release`） |

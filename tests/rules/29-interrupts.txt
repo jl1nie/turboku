@@ -1,3 +1,39 @@
+# 29 章の初めの例
+= bcdefghijklmnopabcde 20\n
+use con
+const TIMER = 0xFFDD as *u8
+struct Ring { buf: [16]u8, put: u8, got: u8 }
+interrupt fn add(r: &mut Ring, c: u8) {
+    if r.put - r.got < 16 {
+        r.buf[r.put & 15] = c
+        r.put += 1
+    }
+}
+fn take(r: &mut Ring) -> Option<u8> {
+    if r.put == r.got { return None }
+    let c = r.buf[r.got & 15]
+    r.got += 1
+    return Some(c)
+}
+atomic var keys: Ring
+atomic var ticks: u32
+interrupt fn irq() {
+    unsafe { TIMER.* = 0x82 }
+    ticks += 1
+    add(&mut keys, 'a' + (u8(ticks) & 15))
+}
+fn main() {
+    unsafe { TIMER.* = 2 }
+    var left = 20
+    while left > 0 {
+        if let Some(c) = atomic { take(&mut keys) } {
+            con.putc(c)
+            left -= 1
+        }
+    }
+    let n = atomic { ticks }
+    print(" {n}\n")
+}
 # 29.1 `interrupt fn irq()` は、割り込みが来た時にシステムが呼ぶ
 = 3 3
 use con

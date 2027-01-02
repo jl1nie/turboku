@@ -774,7 +774,7 @@ if let N(ref mut n) = q.* { n.* += 1 }   // error: q is a parameter, &mut E
 let s = names[..]                        // error: names is global, a [..8][]u8
 ```
 
-4. **What is in a global variable or in a node may change while it is viewed.** Reading and writing are right then, but the next look can find another value. A node never becomes another variant, so a `ref` into it can always be made (chapter 28).
+4. **What is in a global variable or in a node may change while it is viewed.** Reading and writing are right then, but the next look can find another value. What an interrupt changes is an `atomic var` (chapter 29). A node never becomes another variant, so a `ref` into it can always be made (chapter 28).
 
 ```
 if let Two(ref mut a, _) = e { a.* = fold(a.*) }    // right, whatever fold does to other nodes
@@ -1012,3 +1012,79 @@ struct Ins { op: u8, next: Option<Shared<Ins>> } new unsafe room.take
 - The `unsafe` is a promise: what the function gives is memory that nobody else has, at an address where any type can lie, whatever the number of bytes. When it gives the same memory again, for nodes of whatever kind, nobody uses the old ones any more.
 - So what gives the memory back is an `unsafe fn`. An `own struct Mark { ... } drop back from unsafe take` is a mark for such memory: when it goes, what `take` has given since is given back, and the compiler looks for mistakes as above.
 - For as long as the promise is kept, all rules hold for these nodes too. Both sorts can be in one program; which one a node is, its type says.
+
+## 29. Interrupts: `interrupt fn` and `atomic`
+
+On a machine without a system, a function of the program can take the interrupts. An interrupt comes at any time, so if it uses a global variable that the program is writing, it finds a value that is half new. With a slice or an enum that alone breaks memory. Two words keep this from happening.
+
+```
+use con
+const TIMER = 0xFFDD as *u8
+struct Ring { buf: [16]u8, put: u8, got: u8 }
+
+interrupt fn add(r: &mut Ring, c: u8) {     // an interrupt may call it
+    if r.put - r.got < 16 {
+        r.buf[r.put & 15] = c
+        r.put += 1
+    }
+}
+fn take(r: &mut Ring) -> Option<u8> {       // any other function
+    if r.put == r.got { return None }
+    let c = r.buf[r.got & 15]
+    r.got += 1
+    return Some(c)
+}
+
+atomic var keys: Ring                       // shared with interrupts
+atomic var ticks: u32
+
+interrupt fn irq() {                        // runs when one comes
+    unsafe { TIMER.* = 0x82 }
+    ticks += 1
+    add(&mut keys, 'a' + (u8(ticks) & 15))
+}
+
+fn main() {
+    unsafe { TIMER.* = 2 }                  // lets the device send them
+    var left = 20
+    while left > 0 {
+        if let Some(c) = atomic { take(&mut keys) } {
+            con.putc(c)
+            left -= 1
+        }
+    }
+    let n = atomic { ticks }
+    print(" {n}\n")
+}
+```
+
+### Rules
+
+Chapter 26 gets no new rule. Of rule 4 (what is in a global variable may change while it is viewed), what an interrupt changes is written like this.
+
+1. **`interrupt fn irq()` and `interrupt fn firq()` run when that interrupt comes.** They take nothing and give nothing. As with `main`, nothing in the program uses them. There is one of each in a program, in any file; with several devices, it calls a function in the file of each. While one runs, no other interrupt comes. All of it is like the inside of an `atomic { }`.
+2. **During an `atomic { }` no interrupt comes.** It is a block like others (chapter 7), and however it is left, by `return`, `?` or `break`, things are as before then. One may stand in another. With one value only, it may be part of an expression.
+3. **A global variable that is shared with interrupts is an `atomic var`, and is used in `atomic { }` only.**
+4. **A view of it does not last longer than the `atomic { }`.** It is neither returned nor stored. Lending it to a function is right. For a `ref` into it, it is a global variable like others (rule 3).
+5. **An `atomic var` holds nothing that looks somewhere else**: no slice, reference, `Shared` or function, because what it looks at is not `atomic`. It may hold a `*T`, which takes `unsafe { }` to follow. It cannot be the arena of nodes.
+6. **An `interrupt fn` uses only each `atomic var`, `let` and `const`, and calls only each other `interrupt fn`.** It uses no other `var`, no `new`, no `print` or `format`, and calls no function that it has as a value (`fn(..)`). It may call a parameter of type `&fn(..)`. What `drop` and `next` name has to be one too.
+7. The program itself calls an `interrupt fn` like any other function.
+
+```
+atomic var n: u16
+fn now() -> u16 { return n }                // error: write atomic { n }
+fn all() -> []u8 { atomic { return keys.buf[..] } }     // error: used behind the atomic { }
+interrupt fn up() { count += 1 }            // error: count is any other var
+```
+
+`interrupt` stands right before `fn` (`pub interrupt fn`, `unsafe interrupt fn`, `unsafe extern safe interrupt fn`). `interrupt` and `atomic` are words of the language in these places only.
+
+- Interrupts come from the start of `main` on, when all variables have their first values. None comes before the device is told to send them. None comes after the end of `main` or after a `panic`.
+- In a program without a function for interrupts, `atomic { }` does nothing. So a library for both can have it.
+- Under a system, the system takes the interrupts. There, `interrupt fn irq()` is an error.
+
+### What is left to the writer
+
+- While an `atomic { }` works for long, interrupts are late. One that waits for what an interrupt changes never ends. Wait outside, as with `while atomic { n } == 0 {}`.
+- It is no error to use the registers of a device (a `*T`, in `unsafe { }`) from both sides. Where the order matters, put the side of the program into `atomic { }`.
+- A function for interrupts uses the stack below whatever function is running.
