@@ -20,7 +20,7 @@ fn data(sym: u16) {
             for i in 0..n { out.byte(load.byte()) }
         }
     }
-    out.finish(sym)
+    out.finish('A', sym)
 }
 fn main(args: [][]u8) -> u8 {
     if args.len < 3 {
@@ -45,7 +45,7 @@ fn main(args: [][]u8) -> u8 {
             mem.forget(texts)
             for c in name { out.byte(c) }
             out.byte(0)
-            out.finish(sym)
+            out.finish('A', sym)
             continue
         }
         say.where = name

@@ -8,9 +8,9 @@ use say
 
 pub const NONE: u16 = 0xffff        // no function: a variable, or nothing
 const INTERRUPT: u16 = 12           // what one puts there, and a call of the system
-var count: u16                      // behind the last one is who stands for all whose addresses are used
+pub var count: u16                      // behind the last one is who stands for all whose addresses are used
 // Of each: the most it has on the stack itself; where its calls begin, or NONE.
-pub var own: []mut u16
+pub var alone: []mut u16
 var first: []mut u16
 // What it calls, and what is on the stack then, with the address to come back to; NONE behind the last.
 var calls: usize
@@ -24,9 +24,9 @@ fn words_of(n: usize) -> []mut u16 from static {
 }
 pub fn start(n: u16) {
     count = n
-    own = words_of(usize(n) + 1)
+    alone = words_of(usize(n) + 1)
     first = words_of(usize(n) + 1)
-    for x in &mut own { x.* = 0 }
+    for x in &mut alone { x.* = 0 }
     for x in &mut first { x.* = NONE }
     taken = mem.bytes(usize(n))
     for x in &mut taken { x.* = 0 }
@@ -35,6 +35,7 @@ pub fn start(n: u16) {
 var taken: []mut u8
 // The address of that one is used for something else than a call.
 pub fn take(n: u16) { if n < count { taken[n] = 1 } }
+// The next word of `calls`: nothing else is kept while that grows.
 fn row(x: u16) {
     unsafe { (mem.next() as *u16).* = x }
     many += 1
@@ -53,42 +54,37 @@ fn call(to: u16, deep: u16) {
     row(deep)
 }
 
+// A function that is known by another number: of a part, or of the library.
+pub fn same(f: u16, as_: u16) {
+    first[f] = many
+    row(as_)
+    row(0)
+    row(NONE)
+}
+
 // ---- one function ----
 pub var code: []mut u8 = ""
-// Where addresses are in it, and of which function, in order.
-pub var refs: []mut u16
-pub var n_refs: usize
 // For each byte of it: 0 where nobody came by; else 1 more than what is on the stack there. WAIT: a way leads
-// there and was not followed yet.
+// there and was not followed yet. Where an address is: whose, and then ADDRESS.
 const WAIT: u16 = 0x8000
+const ADDRESS: u16 = 0x7fff
 var deep: []mut u16
 var again: bool
 var place: usize
-// Room for n bytes with k addresses. It is given back by `look`.
-pub fn begin(f: u16, n: u16, k: u16) {
+// Room for n bytes. It lasts until the mark of who calls goes.
+pub fn begin(f: u16, n: u16) {
     now_ = f
     code = mem.some(usize(n))
-    refs = mem.numbers(usize(k) * 2)
-    n_refs = 0
+    deep = mem.numbers(usize(n))
+    for x in &mut deep { x.* = 0 }
 }
 pub fn ref(at: u16, of: u16) {
-    refs[n_refs] = at
-    refs[n_refs + 1] = of
-    n_refs += 2
+    if usize(at) + 1 >= deep.len { say.bad("an address is outside of its function") }
+    deep[at] = of
+    deep[at + 1] = ADDRESS
 }
 // What the address at p is of; NONE when it is none of a function.
-var last_ref: usize
-fn of(p: usize) -> u16 {
-    if last_ref < n_refs && usize(refs[last_ref]) > p { last_ref = 0 }
-    while last_ref < n_refs {
-        let at = usize(refs[last_ref])
-        if at == p { return refs[last_ref + 1] }
-        if at > p { return NONE }
-        last_ref += 2
-    }
-    last_ref = 0
-    return NONE
-}
+fn of(p: usize) -> u16 { return if p + 1 < deep.len && deep[p + 1] == ADDRESS { deep[p] } else { NONE } }
 fn word(p: usize) -> u16 {
     if p + 1 >= code.len { return 0 }
     return u16(code[p]) << 8 | u16(code[p + 1])
@@ -100,12 +96,11 @@ fn goes(p: usize, d: u16) {
     deep[p] = d + 1 | WAIT
     if p < place { again = true }
 }
+// Of a variable or a text: functions whose addresses are in it.
+pub fn look_at_data() { for p in 0..code.len { used(p) } }
 pub fn look() {
     first[now_] = many
     from = many
-    deep = mem.numbers(code.len)
-    for x in &mut deep { x.* = 0 }
-    last_ref = 0
     place = 0
     goes(0, 0)
     loop {
@@ -116,7 +111,7 @@ pub fn look() {
     }
     row(NONE)
 }
-fn most(d: u16) { own[now_] = max(own[now_], d) }
+fn reaches(d: u16) { alone[now_] = max(alone[now_], d) }
 fn size(m: u8) -> u16 {
     var n: u16 = 0
     for k in 0..8 { if m >> k & 1 != 0 { n += if k < 4 { 1 } else { 2 } } }
@@ -159,7 +154,7 @@ fn way() {
         if was & WAIT == 0 && was > d { return }
         d = max(d, max(was & ~WAIT, 1) - 1)
         deep[place] = d + 1
-        most(d)
+        reaches(d)
         let p = place
         var op = code[p]
         var q = p + 1
@@ -169,9 +164,12 @@ fn way() {
             q += 1
         }
         match op >> 4 {
-            0, 9, 13 => {
+            0 | 9 | 13 => {
                 q += 1
-                if op == 0x0e { return past(q) }
+                if op == 0x0e {
+                    place = q
+                    return
+                }
             }
             1 => {
                 if op == 0x16 || op == 0x17 {
@@ -179,7 +177,8 @@ fn way() {
                     let to = q + usize(word(q - 2))
                     if op == 0x16 {
                         goes(to, d)
-                        return past(q)
+                        place = q
+                        return
                     }
                     inside(to)
                 } else if op == 0x1a || op == 0x1c || op >= 0x1e { q += 1 }
@@ -192,7 +191,10 @@ fn way() {
                     q += 1
                 }
                 if op != 0x21 { goes(q + usize(far), d) }
-                if op == 0x20 { return past(q) }
+                if op == 0x20 {
+                    place = q
+                    return
+                }
             }
             3 => {
                 if op < 0x34 {
@@ -207,29 +209,39 @@ fn way() {
                     q += 1
                     if op == 0x34 { d += size(m) } else if op == 0x35 {
                         down(size(m))
-                        if m >= 128 { return past(q) }
+                        if m >= 128 {
+                            place = q
+                            return
+                        }
                     }
-                } else if op == 0x39 || op == 0x3b { return past(q) } else if op == 0x3c { q += 1 } else if op == 0x3f { most(d + INTERRUPT) }
+                } else if op == 0x39 || op == 0x3b {
+                    place = q
+                    return
+                } else if op == 0x3c { q += 1 } else if op == 0x3f { reaches(d + INTERRUPT) }
             }
-            4, 5 => {}
-            6, 10, 14 => {
+            4 | 5 => {}
+            6 | 10 | 14 => {
                 q = indexed(q)
                 if op == 0x6e {
                     if table != NONE { ways(table) } else { call(count, d) }
-                    return past(q)
+                    place = q
+                    return
                 }
                 if op == 0xad {
                     call(count, d + 2)
-                    most(d + 2)
+                    reaches(d + 2)
                 }
             }
-            7, 11, 15 => {
+            7 | 11 | 15 => {
                 let f = of(q)
                 if op == 0x7e || op == 0xbd {
                     let more = if op == 0x7e { 0 } else { 2 }
                     if f != NONE { if word(q) == 0 { call(f, d + more) } else if f == now_ { goes(usize(word(q)), d + more) } }
-                    most(d + more)
-                    if op == 0x7e { return past(q + 2) }
+                    reaches(d + more)
+                    if op == 0x7e {
+                        place = q + 2
+                        return
+                    }
                 } else { used(q) }
                 q += 2
             }
@@ -246,14 +258,13 @@ fn way() {
                 } else { q += 1 }
             }
         }
-        most(d)
+        reaches(d)
         place = q
     }
 }
-fn past(q: usize) { place = q }
 // A call of a place in the same routine.
 fn inside(to: usize) {
-    most(d + 2)
+    reaches(d + 2)
     goes(to, d + 2)
 }
 // Of a table there is an address of this function after the other.
@@ -266,12 +277,22 @@ fn ways(table: u16) {
 }
 
 // ---- who asks ----
+// Who asks does so in front of the code of all others: there the code for that is, and so no place in a
+// function moves, and nothing that was told of it. Where that is, or 0.
+pub var gates: []mut u16
+// Where what is at `place` is called, when `more` is added to that.
+pub fn gate(f: u16, more: u16, place: u16) -> u16 { return if more == 0 && gates[f] != 0 { gates[f] } else { place } }
 pub var asks: []mut u8          // 1 for those
 pub var need: []mut u16         // from each one to the next who asks
+var state: []mut u8 = ""
+var back: []mut u16
+var next: []mut u16
+var sum: []mut u16
 var order: []mut u16            // as they were finished: who is called is before who calls, but for rounds
 var done: usize
 // Those whose addresses are used are called by the one behind the last.
-pub fn choose(main: u16) {
+// `over` is who says that there is no more.
+pub fn choose(main: u16, over: u16) {
     first[count] = many
     from = many
     for i in 0..count { if taken[i] != 0 && first[i] != NONE { call(i, 0) } }
@@ -279,20 +300,24 @@ pub fn choose(main: u16) {
     let all = usize(count) + 1
     asks = mem.bytes(all)
     need = words_of(all)
+    want = words_of(all)
+    gates = words_of(all)
     order = words_of(all)
     // 1 on the way from main to here, 2 done; from whom it was called, which of its calls is next, and what is on the stack.
-    let state = mem.bytes(all)
-    let back = words_of(all)
-    let next = words_of(all)
-    let sum = words_of(all)
+    state = mem.bytes(all)
+    back = words_of(all)
+    next = words_of(all)
+    sum = words_of(all)
     for i in 0..all {
         asks[i] = 0
+        want[i] = 0
+        gates[i] = 0
         state[i] = 0
-        need[i] = own[i]
+        need[i] = alone[i]
         next[i] = first[i]
     }
     let rows = mem.words(calls)[..usize(many)]
-    var f = main
+    var f = over
     state[f] = 1
     back[f] = NONE
     sum[f] = 0
@@ -305,7 +330,12 @@ pub fn choose(main: u16) {
             order[done] = f
             done += 1
             f = back[f]
-            if f == NONE { break }
+            if f != NONE { continue }
+            if state[main] != 0 { break }
+            f = main
+            state[f] = 1
+            back[f] = NONE
+            sum[f] = 0
             continue
         }
         next[f] = k + 2
@@ -321,9 +351,26 @@ pub fn choose(main: u16) {
         }
     }
 }
-// What each of them needs, when one who asks wants `over` at most. Who still gets more after many turns is in a
-// round that was not seen: it asks too.
-pub fn add_up(over: u16) {
+// What each of them needs until the next who asks, and what these want to see: `more` on top of that. Who still gets
+// more after many turns is in a round that was not seen: it asks too. Gives whether anybody asks.
+pub fn add_up(over: u16, more: u16) -> bool {
+    add(0)
+    add(need[over])
+    var any = false
+    for f in 0..count {
+        if asks[f] == 0 { continue }
+        want[f] = need[f] + more
+        most = max(most, want[f])
+        any = true
+    }
+    return any
+}
+// What main needs when the first who asks gets all that one may want.
+pub fn from_main(main: u16) -> u16 {
+    add(most)
+    return need[main]
+}
+fn add(over: u16) {
     let rows = mem.words(calls)[..usize(many)]
     var turns: u8 = 0
     loop {
@@ -347,4 +394,26 @@ pub fn add_up(over: u16) {
         turns += 1
         if turns == 100 { say.bad("something goes wrong with the stack") }
     }
+}
+pub var want: []mut u16
+pub var most: u16
+// main asks as well, for as much as it needs.
+pub fn also(f: u16, n: u16) {
+    asks[f] = 1
+    want[f] = max(want[f], n)
+}
+pub const GROUP: u8 = 14         // so many may jump to the same place
+// Where each of them asks, from `here` on. Gives where that ends.
+pub fn lay(here: u16) -> u16 {
+    var to = here
+    var k: u8 = 0
+    for f in 0..count {
+        if asks[f] == 0 { continue }
+        if k == 0 { to += 3 }
+        gates[f] = to
+        to += 9
+        k += 1
+        if k == GROUP { k = 0 }
+    }
+    return to
 }

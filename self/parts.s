@@ -81,6 +81,10 @@ panic:  tfr x,u
         ldd #0
         swi
 eol.:   fcb 10
+; There is no more stack: see self/link/src/stack.ku.
+over:   leax full.,pcr
+        jsr panic.
+full.:  fcb 115,116,97,99,107,32,111,118,101,114,102,108,111,119,0
 ; D bytes from X to the address on the stack, which goes.
 copy:   pshs y,u
         tfr d,y

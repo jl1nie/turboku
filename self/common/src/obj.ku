@@ -107,7 +107,8 @@ pub fn part_is(sym: u16, name: []u8) {
 
 // ---- code that is written at once ----
 pub var dry: bool               // only counted
-pub fn begin(sym: u16) { record('A', sym, here) }
+// kind: F a function, A a variable or a text.
+pub fn begin(kind: u8, sym: u16) { record(kind, sym, here) }
 pub fn byte(x: u8) {
     here += 1
     if !dry { send(&mut code, x) }

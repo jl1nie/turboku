@@ -16,7 +16,7 @@ use place
 // What is there already: a variable with a value, or (`old`) the code of a function that ku-cache
 // has found in what was made the last time.
 fn data(sym: u16, old: bool) {
-    obj.begin(sym)
+    obj.begin(if old { 'F' } else { 'A' }, sym)
     loop {
         let n = load.byte()
         if n == 0 { return }
@@ -59,7 +59,7 @@ fn main(args: []mut []u8) -> u8 {
         known.begins()
         let name = load.text()
         if k == 'S' {
-            obj.begin(sym)
+            obj.begin('A', sym)
             for c in name { obj.byte(c) }
             obj.byte(0)
             continue

@@ -235,11 +235,11 @@ fn places(count: u16) -> bool {
         let x = files.word(&mut files.b)
         let y = files.word(&mut files.b)
         match k {
-            'A' | 'E' => {
+            'F' | 'A' | 'E' => {
                 var here = x
-                if k == 'A' { here = y }
+                if k != 'E' { here = y }
                 if last != names.NONE { names.all[last].size = here - names.all[last].at }
-                if k == 'A' {
+                if k != 'E' {
                     if x >= count { return false }
                     names.all[x].at = y
                     last = x

@@ -5,6 +5,7 @@ use files
 use mem
 use parts
 use say
+use stack
 use str
 
 const FORM: u8 = 1
@@ -13,7 +14,7 @@ const MOST: u16 = 300           // as in ku-pack
 // are. place: where it comes in the program; of a routine which part it is.
 struct Sym { kind: u8, size: u16, name: usize, refs: usize, n: u16, from: u16, place: u16, need: bool }
 var all: [MOST]Sym
-var count: u16
+pub var count: u16
 var data: []mut u8 = ""         // up to where the bytes begin
 fn number(p: usize) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
 fn text(p: usize) -> []u8 { return data[p + 1..p + 1 + usize(data[p])] }
@@ -95,7 +96,25 @@ pub fn address(i: u16) -> u16 {
     if all[i].kind == 'X' { return parts.place[all[i].place] }
     return all[i].place
 }
-pub fn write() {
+// How much stack each takes that is needed, as number `base` + i. Those without a name are variables and texts.
+pub fn look(base: u16, others: u16) {
+    for i in 0..count {
+        let y = &all[i]
+        if !y.need { continue }
+        if y.kind == 'X' { stack.same(base + i, others + y.place) }
+        if y.kind != 'C' { continue }
+        let m = mem.mark()
+        stack.begin(base + i, y.size)
+        files.go(&mut files.more, y.from)
+        for c in &mut stack.code { c.* = files.get(&mut files.more) }
+        for j in 0..usize(y.n) {
+            let r = y.refs + j * 4
+            stack.ref(number(r), base + number(r + 2))
+        }
+        if data[y.name] != 0 { stack.look() } else { stack.look_at_data() }
+    }
+}
+pub fn write(base: u16) {
     files.over = false
     for i in 0..count {
         if !all[i].need || all[i].kind != 'C' { continue }
@@ -105,7 +124,9 @@ pub fn write() {
         var k: u16 = 0
         while k < all[i].size {
             if r != end && number(r) == k {
-                let v = files.word(&mut files.more) + address(number(r + 2))
+                let more = files.word(&mut files.more)
+                let to = number(r + 2)
+                let v = more + stack.gate(base + to, more, address(to))
                 files.put(u8(v >> 8))
                 files.put(u8(v))
                 k += 2

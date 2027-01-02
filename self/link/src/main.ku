@@ -15,6 +15,7 @@ use files
 use parts
 use ahead
 use os9
+use stack
 
 fn bad(t: []u8) -> ! { say.bad(t) }
 
@@ -51,11 +52,52 @@ fn address(w: u16) -> u16 {
         _ => bad("something is mentioned that is not there")
     }
 }
+// For `stack` the symbols come first, then the parts, then what is in the library.
+var parts_: u16
+var ahead_: u16
+fn number_of(w: u16) -> u16 { return if w >= symbols { parts_ + u16(routines[w - symbols]) } else { w } }
 fn too_much() -> ! { bad("the program needs too much memory") }
 var main_: u16 = 0xffff
 var gives: bool                 // it has a result
 var gets: bool                  // arguments
+// Symbol a is something from elsewhere with a name of b letters. Gives its number for `stack`.
+fn other(a: u16, b: u16) -> u16 {
+    how[a] = PART
+    var i = parts.PARTS
+    if let Some(k) = parts.mine(s[..b]) { i = k } else if let Some(k) = ahead.find(s[..b]) {
+        how[a] = AHEAD
+        is_at(a, k)
+        return ahead_ + k
+    } else { i = parts.find(s[..b]) }
+    is_at(a, u16(i))
+    return parts_ + u16(i)
+}
+// The code between two symbols, when k says that the first is a function or a variable: how much stack
+// it takes.
+var next_ref: u16
+var more_refs: bool
+fn piece(k: u8, sym: u16, from: u16, end: u16) {
+    if k == 0 { return }
+    let m = mem.mark()
+    stack.begin(sym, end - from)
+    for c in &mut stack.code { c.* = files.get(&mut files.code) }
+    while more_refs && next_ref < end {
+        stack.ref(next_ref - from, number_of(files.word(&mut files.refs)))
+        another()
+    }
+    if k == 'F' { stack.look() } else { stack.look_at_data() }
+}
+fn another() {
+    files.over = false
+    next_ref = files.word(&mut files.refs)
+    more_refs = !files.over
+    files.over = false
+}
 fn record_all() -> u16 {
+    another()
+    var last: u8 = 0
+    var which: u16 = 0
+    var from: u16 = 0
     let start = parts.org() + parts.length(0)
     var r: u8 = 0
     loop {
@@ -64,7 +106,11 @@ fn record_all() -> u16 {
         let a = files.word(&mut files.syms)
         let b = files.word(&mut files.syms)
         match k {
-            'A' => {
+            'F' | 'A' => {
+                piece(last, which, from, b)
+                last = k
+                which = a
+                from = b
                 how[a] = ABS
                 is_at(a, b + start)
             }
@@ -76,16 +122,7 @@ fn record_all() -> u16 {
             }
             'X' => {
                 name(b)
-                if let Some(i) = parts.mine(s[..b]) {
-                    how[a] = PART
-                    is_at(a, u16(i))
-                } else if let Some(i) = ahead.find(s[..b]) {
-                    how[a] = AHEAD
-                    is_at(a, i)
-                } else {
-                    how[a] = PART
-                    is_at(a, u16(parts.find(s[..b])))
-                }
+                stack.same(a, other(a, b))
             }
             'N' => {
                 if r == 32 { bad("too many routines") }
@@ -99,7 +136,10 @@ fn record_all() -> u16 {
                 gives = b & 1 != 0
                 gets = b & 2 != 0
             }
-            'E' => return a + start
+            'E' => {
+                piece(last, which, from, a)
+                return a + start
+            }
             _ => bad("the file with the symbols is damaged")
         }
     }
@@ -115,7 +155,9 @@ fn functions() {
         let x = files.get(&mut files.code)
         if files.over { break }
         if more && at == next {
-            let v = (u16(x) << 8 | u16(files.get(&mut files.code))) + address(files.word(&mut files.refs))
+            let to = u16(x) << 8 | u16(files.get(&mut files.code))
+            let w = files.word(&mut files.refs)
+            let v = to + stack.gate(number_of(w), to, address(w))
             files.put(u8(v >> 8))
             files.put(u8(v))
             at += 2
@@ -144,6 +186,11 @@ fn sizes(name: []u8) -> u16 {
     where = mem.bytes(usize(symbols) * 2)
     how = mem.bytes(usize(symbols))
     for h in &mut how { h.* = 0 }
+    parts_ = symbols
+    ahead_ = symbols + u16(parts.count)
+    stack.start(ahead_ + ahead.count)
+    files.open(&mut files.code, name, 't')
+    files.open(&mut files.refs, name, 'r')
     let end = record_all()
     files.close(&mut files.syms, name, 's')
     if main_ == 0xffff { bad("there is no fn main") }
@@ -169,6 +216,74 @@ fn done(size: u16, last: u16, one: bool, wanted: bool) {
         con.putn(os9.bytes())
     } else if wanted { con.write("; too big for one file with kur") }
     con.write("\n")
+}
+// ---- the stack ----
+const INTERRUPT: u16 = 12        // what one puts there, as it may come at any time
+var needs: u16                  // from main to the first who asks
+var first: u16                  // the same, with as much as that one wants to see
+var wants: u16
+var moves: bool                 // the program says where its memory ends
+var limit: u16                  // where that is then
+var says: u8                    // the part that says that there is no more
+// Who asks, and for how much.
+fn stacks() {
+    ahead.look(ahead_, parts_)
+    says = parts.attempt("over.")
+    for i in 1..parts.count { if parts.need[i] && parts.look_at(i, parts_, main_) { moves = true } }
+    stack.choose(main_, parts_ + u16(says))
+    if !stack.add_up(parts_ + u16(says), INTERRUPT) { parts.undo() }
+    needs = stack.need[main_] + 2 + INTERRUPT
+    first = stack.from_main(main_) + 2
+    wants = max(needs, stack.most)
+}
+var full: u16
+// Gives everything a place behind the functions, which end at `end`: who asks, the parts, the code of the
+// library, variables without a value. Gives where that ends.
+fn lay(end: u16, variables: u16) -> u16 {
+    var here = stack.lay(end)
+    if moves {
+        limit = here
+        here += 2
+    }
+    for i in 1..parts.count {
+        if parts.need[i] {
+            parts.place[i] = here
+            here += parts.length(i)
+        }
+    }
+    here = ahead.code(here)
+    full = here
+    top = max(here, parts.org() + parts.least())
+    let last = ahead.rest(top + variables)
+    if here < end || last < top { too_much() }
+    rest = last - top
+    return last
+}
+fn gates(last: u16) {
+    var k: u8 = 0
+    for f in 0..stack.count {
+        if stack.gates[f] == 0 { continue }
+        if k == 0 {
+            files.put(0x7e)
+            files.word_to(parts.place[says])
+        }
+        // cmps #end+want, or cmps limit; blo; jmp
+        files.put(0x11)
+        if moves && f != main_ {
+            files.put(0xbc)
+            files.word_to(limit)
+        } else {
+            files.put(0x8c)
+            files.word_to(last + stack.want[f])
+        }
+        files.put(0x25)
+        files.put(0xf7 - k * 9)
+        files.put(0x7e)
+        files.word_to(if f < symbols { address(f) } else if f < ahead_ { parts.place[f - parts_] } else { ahead.address(f - ahead_) })
+        k += 1
+        if k == stack.GROUP { k = 0 }
+    }
+    if moves { files.word_to(last + stack.most) }
 }
 fn main(args: [][]u8) -> u8 {
     if args.len < 3 {
@@ -209,41 +324,41 @@ fn main(args: [][]u8) -> u8 {
     }
     let args_ = gets && fuzix()
     if args_ { parts.find("args") }
-    // Where everything is: the code of functions, the parts, variables without a value.
+    stacks()
+    // Where everything is. When all of it does not leave enough for the stack for certain, main asks too.
+    let variables = rest
+    var last = lay(end, variables)
+    let sure = if fuzix() { parts.top() - 0x200 } else { parts.top() }
+    if sure - last < needs || last > sure {
+        says = parts.find("over.")
+        stack.also(main_, needs)
+        last = lay(end, variables)
+    }
+    if last > parts.top() || parts.top() + (if fuzix() { 0x3fe } else { 0 }) - last < needs { too_much() }
     files.open(&mut files.code, name, 't')
     files.open(&mut files.refs, name, 'r')
-    var here = end
-    for i in 1..parts.count {
-        if parts.need[i] {
-            parts.place[i] = here
-            here += parts.length(i)
-        }
-    }
-    here = ahead.code(here)
-    let full = here
-    here = max(here, parts.org() + parts.least())
-    top = here
-    let last = ahead.rest(top + rest)
-    rest = last - top
-    if last < top || last > parts.top() { too_much() }
     parts.place[0] = parts.org()
     parts.made[0] = parts.org()
     parts.made[1] = parts.org() + parts.halt()
     parts.made[2] = top
     parts.made[3] = last
-    let size = here - parts.org()
+    let size = top - parts.org()
     if fuzix() { header(size) }
-    let entry = address(main_)
+    parts.made[4] = max(wants, first)
+    parts.made[5] = stack.most
+    parts.made[6] = limit
+    let entry = stack.gate(main_, 0, address(main_))
     var one = false
     if kur.len != 0 { one = os9.fits(kur, name, size, last) }
     files.create(name)
     if one { os9.begin(size) }
     // What makes the arguments goes first.
-    parts.write(0, if args_ { parts.place[parts.find("args")] } else { entry })
+    parts.write(0, if args_ { parts.place[parts.find("args")] } else { entry }, parts_)
     functions()
-    for j in 1..parts.count { if parts.need[j] { parts.write(j, entry) } }
-    ahead.write()
-    for j in full..here { files.put(0) }
+    gates(last)
+    for j in 1..parts.count { if parts.need[j] { parts.write(j, entry, parts_) } }
+    ahead.write(ahead_)
+    for j in full..top { files.put(0) }
     if one { os9.end(name) }
     files.flush()
     files.close(&mut files.out, name, 0)

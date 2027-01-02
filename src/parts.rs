@@ -43,9 +43,9 @@ pub fn file(more: &[(String, Rc<str>)]) -> Vec<u8> {
 pub fn file_for(t: &Target, more: &[(String, Rc<str>)]) -> Vec<u8> {
     let own = |n: &str| (n.to_string(), crate::modules::part(TEXT, n.trim_end_matches('.')).unwrap());
     let mut all = match t.name {
-        "fuzix" => vec![own("start"), own("panic."), own("copy"), own("args")],
+        "fuzix" => vec![own("start"), own("panic."), own("copy"), own("args"), own("over.")],
         // Here main may always be given no arguments: one that wants none does not look.
-        _ => vec![("start".into(), plain(t.start)), ("panic.".into(), plain(t.panic)), own("copy")],
+        _ => vec![("start".into(), plain(t.start)), ("panic.".into(), plain(t.panic)), own("copy"), own("over.")],
     };
     all.extend(crate::runtime::HELPERS.iter().map(|h| (h.0.to_string(), h.1.to_string())));
     all.extend(more.iter().map(|m| (m.0.clone(), m.1.to_string())));

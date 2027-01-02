@@ -64,6 +64,10 @@ pub fn put(x: u8) {
     out.n += 1
     if out.n == out.buf.len { flush() }
 }
+pub fn word_to(x: u16) {
+    put(u8(x >> 8))
+    put(u8(x))
+}
 pub fn flush() {
     let n = out.n
     out.n = 0

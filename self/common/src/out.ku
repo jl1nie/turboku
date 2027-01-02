@@ -103,12 +103,12 @@ fn relay(j: Shared<Jump>) {
     }
     j.kind = 1
 }
-// Complete: sizes the jumps and writes it.
-pub fn finish(sym: u16) {
+// Complete: sizes the jumps and writes it. kind: as for obj.begin.
+pub fn finish(kind: u8, sym: u16) {
     let at = obj.here
     let code = mem.made()
     let n = mem.n
-    obj.record('A', sym, at)
+    obj.record(kind, sym, at)
     var change = true
     again()
     while change {

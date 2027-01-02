@@ -76,7 +76,7 @@ pub fn places() {
         let k = record()
         if k == 'E' || k == 0 { return }
         match k {
-            'A' => all[check(a)].at = first + b
+            'F' | 'A' => all[check(a)].at = first + b
             'X' => for i in 0..b { files.byte(&mut files.syms) }
             'N' => {
                 if r == 32 { say.bad("too many routines") }

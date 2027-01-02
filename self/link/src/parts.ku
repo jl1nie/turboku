@@ -4,6 +4,7 @@ use disk
 use files
 use mem
 use say
+use stack
 use str
 
 // Each file has how many there are; where a program begins and must end; how many bytes it has at
@@ -14,15 +15,19 @@ use str
 // for FUZIX with the header. A function that is not right has 0xffff addresses, and the bytes say
 // what is wrong with it.
 const HEAD: usize = 8
-const PARTS: u8 = 200
+pub const PARTS: u8 = 200
 const WRONG: u16 = 0xffff
 pub var data: []mut u8 = ""      // the files
 var parts: [PARTS]usize         // where in it, behind the names
 pub var place: [PARTS]u16
 pub var need: [PARTS]bool
+var before: [PARTS]bool
 pub var count: u8
 var ours: u8                    // from here on they are of the program
-pub var made: [5]u16            // where it begins, stops, where its variables begin and end, and 0
+// Where it begins, stops, where its variables begin and end; what the stack needs, what those who ask want,
+// and where that is added to the end; and 0.
+pub var made: [8]u16
+pub const LIMIT: u8 = 6
 fn number(p: usize) -> u16 { return u16(data[p]) << 8 | u16(data[p + 1]) }
 pub fn org() -> u16 { return number(1) }
 pub fn top() -> u16 { return number(3) }
@@ -109,10 +114,34 @@ fn needed(k: u8) {
         if n < 224 { needed(of(k, n)) }
     }
 }
+// The part of that name is there as well until `undo`.
+pub fn attempt(name: []u8) -> u8 {
+    before = need
+    return find(name)
+}
+pub fn undo() { need = before }
+// How much stack a part takes, as number `base` + i. Whether it uses LIMIT.
+pub fn look_at(i: u8, base: u16, main: u16) -> bool {
+    let m = mem.mark()
+    let from = body(i)
+    let n = length(i)
+    stack.begin(base + u16(i), n)
+    for (j, c) in data[from..from + usize(n)].enumerate() { stack.code[j] = c }
+    var r = parts[i] + 4
+    var uses = false
+    while r != from {
+        let k = data[r + 2]
+        stack.ref(number(r), if k == 255 { main } else if k < 224 { base + u16(of(i, k)) } else { stack.NONE })
+        if k >= 224 && k != 255 && k & 7 == LIMIT { uses = true }
+        r += 3
+    }
+    stack.look()
+    return uses
+}
 // Where its bytes are.
 pub fn body(i: u8) -> usize { return body_at(parts[i]) }
 // With the addresses in it; that of main too.
-pub fn write(i: u8, main: u16) {
+pub fn write(i: u8, main: u16, base: u16) {
     let from = body(i)
     var r = parts[i] + 4
     while r != from {
@@ -120,7 +149,7 @@ pub fn write(i: u8, main: u16) {
         let at = from + usize(k)
         var v = number(at)
         let n = data[r + 2]
-        if n == 255 { v += main } else if n < 224 { v += place[of(i, n)] } else {
+        if n == 255 { v += main } else if n < 224 { v += stack.gate(base + u16(of(i, n)), v, place[of(i, n)]) } else {
             v += made[n & 7]
             if n < 240 { v -= place[i] + k + 2 }
         }

@@ -88,7 +88,7 @@ fn main(args: [][]u8) -> u8 {
             for i in 0..n { files.byte(&mut files.syms) }
         }
         if k == 'L' { code.starts(a, b) }
-        if k == 'A' || k == 'E' {
+        if k == 'F' || k == 'A' || k == 'E' {
             var end = b
             if k == 'E' { end = a }
             if last != syms.count { code.show(last, from, usize(end - from)) }

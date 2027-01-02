@@ -1713,7 +1713,7 @@ pub fn function(sym: u16, body: Option<Shared<tree.St>>) {
         stack_up()
         if saved != 0 { b2(0x35, saved | 0x80) } else { b(0x39) }
     }
-    out.finish(sym)
+    out.finish('F', sym)
 }
 fn stack_up() {
     depth = frame

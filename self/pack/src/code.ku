@@ -71,7 +71,7 @@ fn symbols() -> u16 {
         let k = byte()
         let a = word()
         let b = word()
-        if k == 'A' || k == 'E' {
+        if k == 'F' || k == 'A' || k == 'E' {
             // The end has its place first.
             var here = b
             if k == 'E' { here = a }
