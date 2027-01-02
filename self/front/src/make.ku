@@ -362,7 +362,7 @@ fn variable_of(n: Shared<fr.Node>) -> Option<Shared<fr.Node>> {
     if n.op == fr.LOCAL && n.ty == fr.as_var(n.a).ty { return Some(n.a) }
     if n.op != fr.DEREF || n.a.op != fr.LOCAL { return None }
     let v = fr.as_var(n.a.a)
-    if v.lo != 1 || v.flags & fr.VLENT == 0 { return None }
+    if v.lo != 1 || v.flags & fr.VLENT == 0 || sy.res(sy.to(v.ty)) != sy.res(n.ty) { return None }
     return Some(n.a.a)
 }
 // `e` is taken apart here, and names have been given: the next stage but one finds out what

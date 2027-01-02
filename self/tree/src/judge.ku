@@ -962,6 +962,7 @@ fn taken(want: u8, lend: bool) -> Option<Shared<Set>> {
         popped = false
         return s
     } else if half != Some(v) || slot_is_known(v) {
+        if !stays_on { tell(NOT_TAKEN, spot.line, None, false, None, 0) }
         half = None
         let all = now(v)
         stays(v, all)
@@ -1237,11 +1238,11 @@ fn use_change(e: Shared<fr.Node>) {
 // What this leads to is changed, or what is found in it does.
 fn use_lead(e: Shared<fr.Node>) {
     mem.deep()
+    if sy.k(e.ty) == sy.PTR && sy.n(sy.res(e.ty)) & sy.REF != 0 { return }
     if let Some(v) = outer(e) {
         if e.a.op != fr.LOCAL { use_(v, CHANGED) }
         return
     }
-    if sy.k(e.ty) == sy.PTR && sy.n(sy.res(e.ty)) & sy.REF != 0 { return }
     match e.op {
         fr.LOCAL => {
             let v = fr.as_var(e.a)
@@ -1350,7 +1351,12 @@ fn stmt(s: Shared<fr.St>) {
 fn apart(v: Shared<fr.Var>) {
     let t = of_var(v)
     if sy.k(t) != sy.STRUCT { return }
-    if sy.sym(sy.res(t)).flags & sy.OWN != 0 { now(v) }
+    let i = slot(v)
+    if i == NO { return }
+    var asks = sy.sym(sy.res(t)).flags & sy.OWN != 0
+    // What it looks at may be gone, but not itself.
+    if lost(state[i]) && let Some(x) = state[i] && as_lost(x.item).text == GAVE { asks = true }
+    if asks { now(v) }
     if slot_is_known(v) { stays(v, state[slot(v)]) }
     if has(t) & (SOLO | OWNER) != 0 { give(v, false) } else { touch(Some(v), None, false, true) }
 }
@@ -1378,7 +1384,7 @@ fn gets_one(s: Shared<fr.St>) {
             where(s.b)
             g = lends(!is_calm(v) && lent(v.ty) == sy.WRITE, has(v.ty))
         } else {
-            calm_ = is_calm(v)
+            calm_ = is_calm(v) || lent(v.ty) == sy.READ || sy.k(v.ty) == sy.SLICE && sy.n(sy.res(v.ty)) != 1
             stays_on = s.op == fr.INIT && s.val == 1
             g = value(s.b, is_made(v))
             calm_ = false
@@ -1415,6 +1421,8 @@ fn length(e: Shared<fr.Node>) {
     }
     popped = e.op == fr.SUB
     touch(it.x, it.way, true, popped)
+    // With nothing in it, it can be used again.
+    if e.op == fr.CONST && it.way == None && let Some(v) = it.x && is_there(v) { state[slot(v)] = None }
 }
 fn itself(s: Option<Shared<Set>>, deep: bool) { for x in s.follow(|s| s.rest) { if is_loan(x.item) && x.item.of == it.x && meets(deep, x.item.way, it.way) { tell(meeting(x.item, true), spot.line, it.x, is_far(it.x, x.item.way), it.x, x.item.line) } } }
 // A value is put into a place. whole: that is a variable.
@@ -1438,7 +1446,7 @@ fn swap(s: Shared<fr.St>, n: Shared<fr.St>) {
     place(s.b)
     let was = found()
     itself(was, true)
-    fills(it.way == None && it.how & PART == 0, g, true)
+    fills(it.x != None && it.way == None && it.how & PART == 0, g, true)
     let v = fr.as_var(s.a.a)
     declare(v)
     if is_there(v) { state[slot(v)] = was }
@@ -1698,6 +1706,7 @@ pub fn function(s: Shared<sy.Sym>, body: Option<Shared<fr.St>>) {
     // What main gets is there as long as the program.
     params(fr.fun.all, fr.fun.result, if sy.is_in(s, 1) && sy.name(s) == token.MAIN { STAT } else { PARAM })
     list(body)
+    if !gone { returns(None) }
     itself_ = None
     for c in fr.whole.closures.follow(|c| c.next) {
         mine = uses_of(c)
@@ -1705,6 +1714,7 @@ pub fn function(s: Shared<sy.Sym>, body: Option<Shared<fr.St>>) {
         for u in mine.follow(|u| u.next) { push(Some(u.v), of_type(if u.how & STANDS != 0 { leads(of_var(u.v), u.how & CHANGED != 0) } else { has(of_var(u.v)) }, with(root(PARAM | FULL, Some(u.v)), None))) }
         params(c.all, c.result, PARAM)
         list(c.body)
+        if !gone { returns(None) }
     }
     spot.line = last
 }
