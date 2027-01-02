@@ -864,7 +864,7 @@ impl TE {
     fn fresh(&self) -> bool {
         matches!(self.k, TEK::Make(..) | TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Empty)
     }
-    fn calls(&self) -> bool {
+    pub(crate) fn calls(&self) -> bool {
         match &self.k {
             TEK::Call(..) | TEK::CallP(..) | TEK::Replace(..) | TEK::Do(..) | TEK::Panic(_) | TEK::Check(..) | TEK::Show(..) => true,
             TEK::Plain(a) | TEK::Half(a, _) => a.calls(),
@@ -3852,7 +3852,7 @@ impl<'a> FnCx<'a> {
     }
     /// Whether this variable may have another value once those are worked out.
     fn moves_on(&self, v: V, then: &[&TE]) -> bool {
-        (self.vars[v].addr_taken || self.vars[v].caught) && then.iter().any(|e| e.calls()) || then.iter().any(|e| crate::safe::trace::trace(self, &[TS::Expr((*e).clone())]).changes(v))
+        (self.vars[v].addr_taken || self.vars[v].caught) && then.iter().any(|e| e.calls()) || then.iter().any(|e| crate::safe::trace::trace(self, &[TS::Expr((*e).clone())]).changes(self, v))
     }
     fn slice(&mut self, a: TE, lo: Option<&Expr>, hi: Option<&Expr>, line: u32) -> Res<TE> {
         let lo = lo.map(|e| self.end(e)).transpose()?;
