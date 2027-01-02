@@ -19,6 +19,10 @@ pub struct Judged {
     /// The program in the core's form, or why it has none.
     pub core: Result<String, String>,
 }
+/// Somebody wants all mistakes of each function.
+pub(crate) fn on() -> bool {
+    CORE.with_borrow(|c| c.is_some())
+}
 /// Keeps the program of this check, if somebody asked for it.
 pub(crate) fn keep(p: &Core) {
     CORE.with_borrow_mut(|c| if let Some(c) = c && !p.early { *c = Some(super::lang::dump(&p.prog)) })

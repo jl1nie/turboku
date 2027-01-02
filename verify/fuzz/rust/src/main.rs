@@ -44,11 +44,16 @@ fn run(i: &Image, max: u64) -> String {
     // Who stops by a check or `panic` has not come back from `main`.
     if cpu.s == top { format!("done{told}") } else { "stop".into() }
 }
+/// All mistakes of each function, not only its first one.
+fn all(src: &str, t: &'static ku::project::Target) -> Option<String> {
+    let m = ku::modules::load("", src, &ku::modules::Places { target: t.files, ..Default::default() }).ok()?;
+    Some(ku::judged(&m).mistakes.iter().map(|e| e.to_string()).collect::<Vec<_>>().join("\n"))
+}
 fn one(src: &str, runs: bool) -> (String, String) {
     let t = &ku::project::TARGETS[0];
     let p = match ku::front_for(src, t) {
         Ok(p) => p,
-        Err(e) => return (e.to_string(), "-".into()),
+        Err(e) => return (all(src, t).unwrap_or(e.to_string()), "-".into()),
     };
     if !runs {
         return ("takes".into(), "-".into());

@@ -44,7 +44,7 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
         return err(f.vars[v].line, format!("'{}' has to be taken apart here, as this is what drops it: let {}(...) = {0}", f.vars[v].name, f.cx.show(&f.res(&f.vars[v].ty))));
     }
     let mut flags = std::collections::HashSet::new();
-    if owns && points > 0 && acts.values().any(|a| !a.is_empty()) {
+    if owns && points > 0 {
         flags = crate::fill::fill(f, body, acts)?
     }
     if new && !f.cx.is_extern(me) {
