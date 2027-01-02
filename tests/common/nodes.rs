@@ -157,8 +157,8 @@ pub const WRONG: &[(&str, &str, &str)] = &[
     ("view new", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { s: []u8 } new unsafe room.take\nfn g() { var a: [4]u8\n let k = new K(a[..2]) }", "a node would keep a view of 'a'"),
     ("view given", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { }\nstruct K { s: []u8 } new unsafe room.take\nfn g(s: []u8) { let k = new K(s) }", "nobody said that it lives long enough"),
     // What is in a node may still turn, by another Shared to it.
-    ("turns deep", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { match e { Call(ref mut p) => if let Some(ref mut i) = p.args { none(e)\n i = i }, _ => {} }\n}\nfn none(e: Shared<Ex>) { if let Call(ref mut p) = e { p.args = None } }", "would lead into an enum"),
-    ("gone", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { if let Some(ref mut i) = h.r { h.r = None\n i = i } }", "would lead into an enum"),
+    ("turns deep", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { match e { Call(ref mut p) => if let Some(ref mut i) = p.args { none(e)\n i.* = i.* }, _ => {} }\n}\nfn none(e: Shared<Ex>) { if let Call(ref mut p) = e { p.args = None } }", "would lead into an enum"),
+    ("gone", "fn f(e: Shared<Ex>, v: Shared<Var>, h: Shared<Has>) { if let Some(ref mut i) = h.r { h.r = None\n i.* = i.* } }", "would lead into an enum"),
     ("a list of nodes themselves", "var l: [..4]Ex", "write Shared<Ex>"),
     ("no value for each", "fn g() { var a: [2]Shared<Ex>\n eval(a[0]) }", "needs a value"),
     ("not a function", "struct S { a: u8 } new unsafe ADD", "there is no fn"),

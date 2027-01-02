@@ -66,9 +66,6 @@ enum St {
 /// meet it is what it is on the others.
 type Ctx = BTreeMap<V, St>;
 
-pub(crate) fn new() -> bool {
-    std::env::var("KU_RULES").map_or(true, |x| x != "old")
-}
 /// A value on its way, as long as others are worked out beside it.
 const PARTS: V = V::MAX;
 
@@ -397,25 +394,25 @@ impl Judge<'_, '_> {
             }
         }
     }
-    /// A value is put into a place. `more`: what was there stays, as with `push`.
-    fn put(&self, s: &mut Ctx, i: &Pi, all: Option<V>, t: &Ty, mut h: Has, deep: bool, more: bool) {
+    /// A value is put into a place.
+    fn put(&self, s: &mut Ctx, i: &Pi, p: &Place, mut h: Has, deep: bool) {
+        let (all, t) = (p.all_of(), &p.ty);
         // What is put there must not look at what is there now.
         if let Some(l) = h.ls.iter().find(|l| Some(l.x) == i.x && meets(deep, &l.way, &i.way)).filter(|_| !self.plain(t)) {
             self.wrong(format!("{} changes, but {} from line {} is used later, by which it is {}", self.lent(l), self.name(i.x.unwrap()), l.line, if l.change { "changed" } else { "looked at" }))
         }
         self.touch(s, i.x, &i.way, true, deep);
-        if !more {
-            for st in s.values_mut() {
-                if let St::Has(q) = st {
-                    over(i.x, &i.way, &mut q.ls)
-                }
+        for st in s.values_mut() {
+            if let St::Has(q) = st {
+                over(i.x, &i.way, &mut q.ls)
             }
-            over(i.x, &i.way, &mut h.ls)
         }
+        over(i.x, &i.way, &mut h.ls);
         if let Some(v) = all.filter(|v| !matches!(self.around.get(v), Some((true, _)))) {
             s.insert(v, St::Has(h));
         } else if !self.plain(t) {
-            i.rs.iter().for_each(|r| self.keeps(&h.rs, r, None));
+            let node = p.way.iter().any(|w| matches!(w, (Step::To, Ty::Ref(_)))).then_some("a node");
+            i.rs.iter().for_each(|r| self.keeps(&h.rs, r, node));
             self.add_to(s, &h, &i.rs)
         }
     }
@@ -619,7 +616,7 @@ impl Judge<'_, '_> {
                     return;
                 }
                 let i = self.place(s, p);
-                self.put(s, &i, p.all_of(), &p.ty, h, false, false)
+                self.put(s, &i, p, h, false)
             }
             Do::Swap(old, p, v) => {
                 let h = self.take(s, *v, self.ty(*v));
@@ -628,7 +625,7 @@ impl Judge<'_, '_> {
                 if let Some(l) = was.ls.iter().find(|l| Some(l.x) == i.x && meets(true, &l.way, &i.way)) {
                     self.wrong(format!("{} changes, but {} from line {} is used later, by which it is {}", self.lent(l), self.name(i.x.unwrap()), l.line, if l.change { "changed" } else { "looked at" }))
                 }
-                self.put(s, &i, p.all_of(), &p.ty, h, true, false);
+                self.put(s, &i, p, h, true);
                 self.pop(s, *old);
                 s.insert(*old, St::Has(was));
             }

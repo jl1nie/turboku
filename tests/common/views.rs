@@ -172,7 +172,13 @@ fn zero() -> P { return pp }"#, "is used later"),
  return b[0] }
 fn set(b: &mut [8]u8, x: u8) { b[1] = x }
 fn main() { var a: [8]u8
- set(&mut a, next_(&mut a)) }"#, ""),
+ set(&mut a, next_(&mut a)) }"#, "is used later"),
+    ("worked out, then lent", r#"!fn next_(b: &mut [8]u8) -> u8 { b[0] += 1
+ return b[0] }
+fn set(b: &mut [8]u8, x: u8) { b[1] = x }
+fn main() { var a: [8]u8
+ let n = next_(&mut a)
+ set(&mut a, n) }"#, ""),
     ("let of an address", r#"var a: [8]u8
  var b: [8]u8
 let p = &a[0]

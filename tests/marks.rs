@@ -23,12 +23,13 @@ fn wrong() {
         assert!(e.contains(&format!("'{mark}' gives back what {who} leads to")), "{name}: {e}")
     })
 }
+/// Of more than eight marks in one function the first eight are followed.
 #[test]
-fn eight_and_no_more() {
-    let body = |b: &str, more| ku::front_for(&whole(&marks::holding(b, more)), &TARGETS[0]).err().map(|e| e.to_string());
+fn the_first_eight() {
+    let late = |more| marks::holding(" let m = here()\n let a = cons(4, None)\n arena.back(m)\n if a.v == 9 { return 2 }\n", more);
+    assert!(ku::front_for(&whole(&late(7)), &TARGETS[0]).err().is_some_and(|e| e.to_string().contains("'m' gives back what 'a' leads to")));
     for (name, b, n) in marks::HOLDS {
-        assert_eq!(body(b, 8 - n), None, "{name}");
-        let e = body(b, 9 - n).unwrap_or_else(|| panic!("accepted: {name}"));
-        assert!(e.ends_with("more than 8 marks in one function; split it"), "{name}: {e}")
+        assert_eq!(ku::front_for(&whole(&marks::holding(b, 9 - n)), &TARGETS[0]).err().map(|e| e.to_string()), None, "{name}")
     }
+    assert_eq!(ku::front_for(&whole(&late(8)), &TARGETS[0]).err().map(|e| e.to_string()), None)
 }

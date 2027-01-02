@@ -27,7 +27,7 @@ pub(crate) fn check(f: &mut FnCx, body: &mut Vec<TS>, me: usize) -> Res<Vec<bool
     let mut plan = Plan::default();
     let bodies = trace::all(f, body);
     bodies.iter().enumerate().try_for_each(|(n, t)| own::check(f, t, n, &mut plan))?;
-    if crate::safe::rules::new() { crate::safe::rules::all(f, &bodies, me, &plan) }
+    crate::safe::rules::all(f, &bodies, me, &plan);
     crate::safe::views::all(f, &bodies, me, &plan);
     let Plan { acts, whole, bodies: _ } = plan;
     // What drops a type would call itself without an end.

@@ -8,16 +8,15 @@
 use super::calls::Past;
 use super::origin::{Got, Has, May, Of, Origin, State};
 use super::trace::{Do, Ev, Part, Place, Root, Step};
-use super::types::{givers, has_mark, mark, room};
+use super::types::{givers, has_mark, room};
 use super::views::View;
 use crate::ir::V;
-use crate::moves::{inside_of, parts_of};
-use crate::sema::{FnCx, TE, TEK, TS, Ty};
+use crate::sema::{FnCx, Ty};
 use std::collections::{BTreeSet, HashMap};
 
 /// By which calls a mark may have been made, and the global variables lent to those.
 pub(crate) type Made = (BTreeSet<usize>, BTreeSet<usize>);
-/// How many variables of a function may be marks. The ku version has a bit for each.
+/// How many variables of a function are followed that are marks, the first ones. The ku version has a bit for each.
 const MARKS: usize = 8;
 
 /// Whether this body has a mark.
@@ -32,7 +31,8 @@ impl Origin<'_, '_> {
     }
     /// A node that comes from somewhere: it may be from the time of all marks that are held.
     pub fn got(&mut self, node: usize, how: Got, held: &[V], line: u32) -> Has {
-        held.iter().map(|m| (self.loan(Of::Held(*m, node, how), line), 0, May::Read)).collect()
+        let held: Vec<V> = held.iter().copied().filter(|m| self.follows(*m)).collect();
+        held.into_iter().map(|m| (self.loan(Of::Held(m, node, how), line), 0, May::Read)).collect()
     }
     /// A copy of a variable is as old as that. What lies in anything else is got now.
     pub fn old(&self, p: &Place) -> bool {
@@ -73,6 +73,11 @@ impl Origin<'_, '_> {
             | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(_) | Do::Point(_) => vec![],
         }
     }
+    /// Whether this is one of the first marks with a name; those without one are there only for a moment.
+    fn follows(&self, v: V) -> bool {
+        let named = |v: &V| self.f.vars.get(*v).is_some_and(|x| x.level == self.level) && self.held(*v);
+        v >= self.f.vars.len() || (0..v).filter(named).count() < MARKS
+    }
     fn held(&self, v: V) -> bool {
         has_mark(self.f.cx, &self.t.types[v]).is_some()
     }
@@ -82,12 +87,12 @@ impl Origin<'_, '_> {
             return;
         }
         for (from, to, stays) in self.moves(e) {
-            let all: Vec<(usize, usize)> = (0..self.loans.len()).filter_map(|l| match self.loans[l].of {
-                Of::Held(m, node, how) if m == from => Some((l, self.loan(Of::Held(to, node, how), self.loans[l].line))),
+            let all: Vec<(usize, Option<usize>)> = (0..self.loans.len()).filter_map(|l| match self.loans[l].of {
+                Of::Held(m, node, how) if m == from => Some((l, self.follows(to).then(|| self.loan(Of::Held(to, node, how), self.loans[l].line)))),
                 Of::Held(..) | Of::Place(_) | Of::Caller(..) | Of::Given(_) | Of::Stays | Of::Raw => None,
             }).collect();
             for h in s.values_mut() {
-                let new: Vec<_> = h.iter().filter_map(|(l, d, c)| all.iter().find(|a| a.0 == *l).map(|a| (a.1, *d, *c))).collect();
+                let new: Vec<_> = h.iter().filter_map(|(l, d, c)| all.iter().find(|a| a.0 == *l).and_then(|a| Some((a.1?, *d, *c)))).collect();
                 if !stays {
                     h.retain(|l| !all.iter().any(|a| a.0 == l.0))
                 }
@@ -188,49 +193,6 @@ impl View<'_, '_> {
             self.went(args, Some(by), s, &all);
             let lent: Vec<V> = args.iter().filter_map(|a| self.lent(*a)).collect();
             self.went(&lent, None, s, &all)
-        }
-    }
-}
-/// The variables that get a mark somewhere in these statements, those without a name too. Gives how
-/// many more places hold one for a time: `replace` has the new and the old one, `let _ =` what it gets.
-fn places(f: &FnCx, b: &mut [TS], out: &mut BTreeSet<V>) -> usize {
-    fn ex(f: &FnCx, e: &mut TE, out: &mut BTreeSet<V>) -> usize {
-        let mut more = if matches!(e.k, TEK::Replace(..)) && mark(f.cx, &f.res(&e.ty)).is_some() { 2 } else { 0 };
-        if let TEK::Do(b, _) = &mut e.k {
-            more += places(f, b, out)
-        }
-        more + parts_of(e).into_iter().map(|e| ex(f, e, out)).sum::<usize>()
-    }
-    let mut more = 0;
-    for s in b {
-        if let TS::Expr(TE { k: TEK::Do(b, _), ty, .. }) = s
-            && b.is_empty()
-            && mark(f.cx, &f.res(ty)).is_some()
-        {
-            more += 1
-        }
-        let vars: Vec<V> = match s {
-            TS::Init(TE { k: TEK::Local(v), .. }, _) | TS::Set(TE { k: TEK::Local(v), .. }, _) | TS::Decl(v) => vec![*v],
-            TS::Take(_, l) => l.iter().map(|v| v.0).collect(),
-            TS::MatchE(_, l, ..) => l.iter().flat_map(|w| &w.1).map(|v| v.0).collect(),
-            TS::Update(..) | TS::Init(..) | TS::Set(..) | TS::Expr(_) | TS::If(..) | TS::While(..) | TS::Loop(..) | TS::Steps(..) | TS::For(..) | TS::Each(..) | TS::Match(..)
-            | TS::Break | TS::Continue | TS::Return(_) | TS::Never | TS::Fail | TS::End(_) | TS::Point(_) => vec![],
-        };
-        out.extend(vars.into_iter().filter(|v| !f.vars[*v].param && mark(f.cx, &f.res(&f.vars[*v].ty)).is_some()));
-        let (e, b) = inside_of(s);
-        more += e.into_iter().map(|e| ex(f, e, out)).sum::<usize>();
-        more += b.into_iter().map(|b| places(f, b, out)).sum::<usize>()
-    }
-    more
-}
-/// A function that holds more marks than the ku version has bits for is told so. Asked before anything gets a name
-/// that the source does not have.
-pub(crate) fn count(f: &FnCx, body: &[TS], line: u32) {
-    for b in std::iter::once(body).chain(f.clos.iter().map(|c| &c.body[..])) {
-        let mut all = BTreeSet::new();
-        let more = places(f, &mut b.to_vec(), &mut all);
-        if all.len() + more > MARKS {
-            f.cx.view(line, format!("more than {MARKS} marks in one function; split it"))
         }
     }
 }

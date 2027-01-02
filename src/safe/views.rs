@@ -1,12 +1,14 @@
-//! The walk of the rules of docs/LANGUAGE.md 26 over the events of a function: backward to find who is used later,
-//! forward to find what everybody looks at, and once more to ask the rules at each event.
+//! Mistakes that break no memory: a global variable changes while something looks at it, and what lies in an arena is
+//! used after its mark went (LANGUAGE.md 26, "what else is found"). Here it counts what the functions do that are
+//! called. A walk over the events of a function: backward to find who is used later, forward to find what everybody
+//! looks at, and once more to ask at each event.
 use super::calls::{Callee, Does, Flows, Over, Site, inner};
 use super::lend::Access;
-use super::origin::{May, Of, Origin, Spot, State};
+use super::origin::{Has, May, Of, Origin, Spot, State};
 use super::marks;
 use super::own::Plan;
 use super::shown;
-use super::trace::{Do, Ev, Part, Place, Root, Trace};
+use super::trace::{Do, Ev, Place, Root, Trace};
 use super::types::{drops, has_mark, rooms, views};
 use super::who;
 use crate::ir::V;
@@ -17,14 +19,11 @@ use std::rc::Rc;
 
 pub(crate) struct View<'a, 'b> {
     pub o: Origin<'a, 'b>,
-    /// The function, and what stands for this body among all that are called: a closure is one of its own.
-    pub me: usize,
+    /// What stands for this body among all that are called: a closure is one of its own.
     pub id: usize,
     said: RefCell<HashSet<(u32, String)>>,
     /// The calls, by their events; only those that somebody gets to.
     pub sites: HashMap<usize, usize>,
-    /// The event at which each variable began.
-    begun: Vec<usize>,
     pub made: HashMap<V, marks::Made>,
 }
 impl View<'_, '_> {
@@ -38,9 +37,6 @@ impl View<'_, '_> {
     }
     pub fn file(&self) -> Rc<str> {
         self.o.f.cx.file()
-    }
-    pub fn main(&self) -> bool {
-        self.o.f.cx.roots.contains(&self.me)
     }
     /// Whether the rules look after what this leads to: who follows a pointer answers for it.
     pub fn leads(&self, v: V) -> bool {
@@ -57,16 +53,6 @@ impl View<'_, '_> {
             Root::Global(g) => format!("'{}'", self.o.f.cx.globals[g].0),
             Root::Var(v) if p.far > 0 => format!("what {} leads to", self.name(v)),
             Root::Var(v) => self.name(v),
-        }
-    }
-    pub fn what(&self, of: &Of) -> String {
-        match of {
-            Of::Place(p) => self.spot(p),
-            Of::Caller(v, _) => format!("what {} leads to", self.name(*v)),
-            Of::Given(Callee::Fn(f)) if f >> 40 == 0 => format!("what '{}' gave", self.o.f.cx.fn_name(*f)),
-            Of::Given(_) => "what a function gave".to_string(),
-            Of::Stays | Of::Raw => "something global".to_string(),
-            Of::Held(m, ..) => self.name(*m),
         }
     }
 }
@@ -170,13 +156,7 @@ pub(crate) fn check(f: &FnCx, t: &Trace, codes: &[BTreeSet<Callee>], level: usiz
             }
         }
     }
-    let mut begun = vec![0; f.vars.len()];
-    for (i, e) in t.evs.iter().enumerate() {
-        if let Do::Begin(v) = e.what {
-            begun[v] = i
-        }
-    }
-    let mut v = View { o, me, id: if level == 0 { me } else { inner(me, level - 1) }, said: RefCell::default(), sites: HashMap::new(), begun, made: HashMap::new() };
+    let mut v = View { o, id: if level == 0 { me } else { inner(me, level - 1) }, said: RefCell::default(), sites: HashMap::new(), made: HashMap::new() };
     v.calls();
     v.makes();
     let mut names = shown::wanted().then(|| shown::body(&f.cx.fn_name(me), t, level, plan, |g| f.cx.fn_name(g).to_string()));
@@ -240,10 +220,8 @@ impl View<'_, '_> {
             self.does(&a, s)
         }
         match &e.what {
-            Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Look(..) | Do::Aim(_) | Do::Tag(_) | Do::Change(..) | Do::Open(..) | Do::Drop(_) | Do::Return(None)
-            | Do::Point(_) => (),
-            Do::Def(v, parts) => self.together(s, *v, parts, e.line),
-            Do::Put(p, t) | Do::Swap(_, p, t) | Do::Fill(p, t) => self.stays(s, p, *t, e.line),
+            Do::Join | Do::Either | Do::Head | Do::Out(_) | Do::Begin(_) | Do::Def(..) | Do::Put(..) | Do::Swap(..) | Do::Fill(..) | Do::Look(..) | Do::Aim(_) | Do::Tag(_)
+            | Do::Change(..) | Do::Open(..) | Do::Drop(_) | Do::End(_) | Do::Turn(_) | Do::Fail(_) | Do::Return(None) | Do::Point(_) => (),
             Do::Call(r, who, args) => {
                 let args: Vec<V> = args.iter().map(|a| a.0).collect();
                 let site = self.sites[&i];
@@ -251,46 +229,27 @@ impl View<'_, '_> {
                 self.twice(*r, &self.o.who(*who), s, later, e.line);
                 self.passed(&args, site, s, later)
             }
-            Do::End(v) | Do::Turn(v) | Do::Fail(v) => later.iter().for_each(|z| self.ends(v, &self.name(*z), &s[z])),
-            Do::Return(Some(t)) => if let Some(h) = s.get(t) && self.leads(*t) { self.gives(h, e.line) },
+            Do::Return(Some(t)) => if let Some(h) = s.get(t) && self.leads(*t) { self.gives(h) },
         }
         self.back(e, s, later, gone);
         for (i, v) in gone.iter().enumerate() {
             let mut by = vec![];
-            let looks = drops(self.o.f.cx, &self.o.t.types[*v], &mut by);
+            drops(self.o.f.cx, &self.o.t.types[*v], &mut by);
             let line = if e.line > 0 { e.line } else { self.o.f.vars[*v].line };
             // Those that are cleaned up after it use what is in them then.
             let after = gone[i + 1..].iter().filter(|w| drops(self.o.f.cx, &self.o.t.types[**w], &mut vec![]) && s.contains_key(w));
             let later: Vec<V> = later.iter().chain(after).copied().collect();
             by.into_iter().for_each(|d| self.called(self.site(vec![Callee::Fn(d)], vec![]), s, &later, &[], line));
-            // Who cleans it up gets it as a whole, and may change what it leads to.
-            if looks {
-                let spot = Spot { root: Root::Var(*v), way: vec![], far: 0, more: false };
-                let a = Access { spot, change: true, deep: true, by: 0, who: None, turns: vec![], away: false, stray: false };
-                later.iter().for_each(|z| self.hit(&a, &self.name(*z), &s[z], line))
-            }
-            // What was cleaned up before it is gone, and at the end of a block all that began after it.
-            if looks && let Some(h) = s.get(v) && !matches!(e.what, Do::Put(..)) {
-                self.ends(&gone[..i], &self.name(*v), h);
-                if let Do::End(of) = &e.what {
-                    let young: Vec<V> = of.iter().copied().filter(|w| self.begun[*w] > self.begun[*v]).collect();
-                    self.ends(&young, &self.name(*v), h)
-                }
-            }
         }
     }
-    /// What a closure changes, nothing else that it uses may look at.
-    fn together(&self, s: &State, to: V, parts: &[Part], line: u32) {
-        for (i, p) in parts.iter().enumerate() {
-            let Part::Uses(p, true) = p else { continue };
-            for (j, q) in parts.iter().enumerate() {
-                if let Part::Uses(Place { root: Root::Var(w), .. }, _) = q && i != j && let Some(h) = s.get(w) {
-                    let a = Access { spot: self.o.spot(p), change: true, deep: true, by: 0, who: None, turns: vec![], away: false, stray: false };
-                    self.hit(&a, &self.name(*w), h, line)
-                }
+    /// Where that leads, for those who call it.
+    fn gives(&self, has: &Has) {
+        for (l, ..) in has {
+            let of = &self.o.loans[*l].of;
+            if matches!(of, Of::Given(_) | Of::Stays | Of::Raw) || matches!(of, Of::Place(p) if matches!(p.root, Root::Global(_))) {
+                self.flows().gives(self.id, of)
             }
         }
-        let _ = to;
     }
     /// What this function does with global variables, by their names or by what it has of them.
     fn does(&self, a: &Access, s: &State) {

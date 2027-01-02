@@ -190,7 +190,7 @@ impl View<'_, '_> {
         for (l, _, c) in has {
             let loan = &self.o.loans[*l];
             match &loan.of {
-                Of::Place(p) if (matches!(p.root, Root::Global(_)) || !super::rules::new()) && (!a.stray || inner(p)) && (a.change || *c == May::Change) && overlap(p, a) => {
+                Of::Place(p) if matches!(p.root, Root::Global(_)) && (!a.stray || inner(p)) && (a.change || *c == May::Change) && overlap(p, a) => {
                     let how = if *c == May::Change { "changed" } else { "looked at" };
                     let (what, does) = (self.spot(p), if a.change { "changes" } else { "is looked at" });
                     self.tell(line, format!("{what} {does}, but {who} from line {} is used later, by which it is {how}", loan.line));

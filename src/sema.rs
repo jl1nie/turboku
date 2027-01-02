@@ -1669,7 +1669,6 @@ impl<'a> FnCx<'a> {
         }
         c.plain_words(&mut body);
         let me = c.cx.fn_ids[&f.name];
-        crate::safe::marks::count(c, &body, f.line);
         let whole = crate::moves::check(c, &mut body, me)?;
         for v in 0..f.params.len() {
             let t = c.res(&c.vars[v].ty);
