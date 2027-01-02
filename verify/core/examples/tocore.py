@@ -401,10 +401,10 @@ class Fn:
                 s.tmp(env, ('pair', product(cs), product(vs)), ('mk', c, v), lambda x, env: k(('new', n, j, x), env))))
         return more(0, [], env)
     def maybe(s, c):
-        """`if let Some(v) = e` of an `Option<Shared<T>>`, as the compiler writes it out: `v` and `e`."""
+        """`if let Some(v) = e` of an `Option<&T>`, as the compiler writes it out: `v` and `e`."""
         if name(K(c)) != 'Do' or len(args(K(c))[0]) != 1: return None
         l, x = args(K(c)); l = l[0]
-        if l[0] != 'Init' or name(K(x)) != 'Bin' or args(K(x))[0] != 'Ne' or name(K(l[1][1])) != 'Cast' or name(T(l[1][1])) not in ('Ref', 'Fn') or name(K(args(K(x))[2])) != 'Int': return None
+        if l[0] != 'Init' or name(K(x)) != 'Bin' or args(K(x))[0] != 'Ne' or name(K(l[1][1])) != 'Cast' or name(T(l[1][1])) not in ('Ref', 'Fn', 'Lent') or name(K(args(K(x))[2])) != 'Int': return None
         e = args(K(l[1][1]))[0]
         return (int(args(K(l[1][0]))[0]), e) if name(T(e)) == 'Enum' else None
     def some(s, v, e, env, yes, no):

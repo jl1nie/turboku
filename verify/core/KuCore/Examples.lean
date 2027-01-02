@@ -291,11 +291,37 @@ def escaped : Prog := ⟨[], [⟨[.ref false u8], .unit, [], .decl u8 (.set (.va
     .set (.var 0) (.fn false 1 0 (.pair (.ref false u8) .unit) 4)])))))
   (.decl .unit (.set (.var 1) (.via 0 []))))⟩], 1, [], calls⟩
 
+/-- What is written goes only where it can be written. `own struct W { f: []u8 } drop c  fn g(a: &mut &W) { }  fn at(p: &W) { var r = &p.*  let y = &r.f  g(&mut r)  y.len }
+var b = W(..)  at(&b)  var r = &b  let y = &r.f  g(&mut r)  y.len  c(b)`: `g` can change `r`, but not what is in `b` behind an `&`. -/
+abbrev W : Ty := .own 3 view
+def seen : Prog := let look (r : Nat) : Stmt := .decl (.ref false view) (.decl (.ref true (.ref false W)) (.decl .unit (.decl u16 (all [
+    .set (.var (r + 1)) (.lend false (.fld (.deref (.var r)) true)), .set (.var (r + 2)) (.lend true (.var r)), .set (.var (r + 3)) (.call 0 [r + 2]), .set (.var (r + 4)) (.len (.deref (.var (r + 1))))]))))
+  ⟨[], [⟨[.ref true (.ref false W)], .unit, [], .skip⟩, ⟨[W], .unit, [], .decl view (.set (.var 1) (.apart 3 0))⟩,
+  ⟨[.ref false W], .unit, [], .decl (.ref false W) (.seq (.set (.var 1) (.lend false (.deref (.var 0)))) (look 1))⟩,
+  ⟨[], .unit, [], .decl W (all [.decl view (.seq (.set (.var 1) (.start view)) (.set (.var 0) (.own 3 1))),
+    .decl (.ref false W) (all [.set (.var 1) (.lend false (.var 0)), .decl .unit (.set (.var 2) (.call 2 [1])), look 1]), .decl .unit (.set (.var 1) (.call 1 [0]))])⟩], 3, [], []⟩
+
+/-- A closure reads two variables, and one of them looks at the other. `var x: []u8  let y = &x  run(|| { x.len  y.len })` -/
+def beside : Prog := ⟨[], [run, ⟨[.ref false view, .ref false (.ref false view)], .unit, [], .decl u16 (.seq (.set (.var 2) (.len (.deref (.var 0)))) (.set (.var 2) (.len (.deref (.deref (.var 1))))))⟩,
+  ⟨[], .unit, [], let A : Ty := .ref false (.ref false view); let t : Ty := .pair (.ref false view) (.pair A .unit)
+    .decl view (.decl (.ref false view) (.decl (.ref false view) (.decl A (.decl .unit (.decl (.pair A .unit) (.decl t (.decl (.fn true 1) (all [.set (.var 0) (.start view),
+      .set (.var 1) (.lend false (.var 0)), .set (.var 2) (.lend false (.var 0)), .set (.var 3) (.lend false (.var 1)), .set (.var 4) .unit, .set (.var 5) (.mk 3 4), .set (.var 6) (.mk 2 5),
+      .set (.var 7) (.fn true 1 1 t 6), .decl .unit (.set (.var 8) (.call 0 [7])), .decl u16 (.set (.var 8) (.len (.deref (.var 1))))]))))))))⟩], 2, [], calls⟩
+
+/-- With `&mut &mut` it is not so: what is called can have a value look at itself. `own struct V { v: []u8, a: [2]u8 } drop c  fn g(x: &mut &mut V) { x.*.v = x.*.a[..] }
+var b = V(..)  var r = &mut b  g(&mut r)  c(b)`, where `c` reads `v[0]` of what it was given. -/
+def itself : Prog := let V : Ty := .own 3 (.pair view (.arr 2 u8)); let at_ (b : Bool) : Place := .fld (.fld (.deref (.deref (.var 0))) true) b
+  ⟨[], [⟨[.ref true (.ref true V)], .unit, [], .decl u16 (.decl u16 (all [.set (.var 1) (.lit u16 0), .set (.var 2) (.lit u16 1), .set (at_ false) (.cutA false (at_ true) 2 1 2)]))⟩,
+  ⟨[V], .unit, [], .decl (.pair view (.arr 2 u8)) (.decl u16 (.decl u8 (all [.set (.var 1) (.apart 3 0), .set (.var 2) (.lit u16 0), .set (.var 3) (.get (.at (.fld (.var 1) false) 2))])))⟩,
+  ⟨[], .unit, [], .decl V (all [.decl view (.decl (.arr 2 u8) (.decl (.pair view (.arr 2 u8)) (all [.set (.var 1) (.start view), .set (.var 2) (.start (.arr 2 u8)), .set (.var 3) (.mk 1 2), .set (.var 0) (.own 3 3)]))),
+    .decl (.ref true V) (.decl (.ref true (.ref true V)) (.decl .unit (all [.set (.var 1) (.lend true (.var 0)), .set (.var 2) (.lend true (.var 1)), .set (.var 3) (.call 0 [2])]))),
+    .decl .unit (.set (.var 1) (.call 1 [0]))])⟩], 2, [], []⟩
+
 /-- An index outside stops the program. -/
 def outside : Prog := ⟨[⟨.arr 2 u8, true, .pair (.num 1) (.pair (.num 2) .unit)⟩], [⟨[], .unit, [], .decl u8 (.seq (.set (.var 0) (.lit u8 2)) (.decl u8 (.set (.var 1) (.get (.idx (.glob 0) 2 0)))))⟩], 0, [], []⟩
 
-theorem goods : (good sum && good cut && good words && good names && good shelf && good grove && good torn && good files && good apart && good counted && good shorter) = true := by decide +kernel
-theorem bads : (bad longer && bad own && bad keep && bad other && bad into && bad unset && bad shared && bad borrowed && bad truth && bad sliced && bad kept && bad inside && bad again && bad forgot && bad half && bad after && bad over && bad opened && bad smuggled && bad spent && bad escaped) = true := by decide +kernel
+theorem goods : (good sum && good cut && good words && good names && good shelf && good grove && good torn && good files && good apart && good counted && good shorter && good seen && good beside) = true := by decide +kernel
+theorem bads : (bad longer && bad own && bad keep && bad other && bad into && bad unset && bad shared && bad borrowed && bad truth && bad sliced && bad kept && bad inside && bad again && bad forgot && bad half && bad after && bad over && bad opened && bad smuggled && bad spent && bad escaped && bad itself) = true := by decide +kernel
 theorem only_strict : (!twice.taken && twice.takenBy false && says twice 200 == "done") = true := by decide +kernel
 /-- What the strict rules are for: refused only by them, and it breaks. -/
 theorem needed : (!turned.taken && turned.takenBy false && says turned 200 == "broken" && !both.taken && both.takenBy false && says both 200 == "broken"
@@ -316,4 +342,6 @@ theorem apart_safe : apart.Safe := taken_safe apart (by decide +kernel)
 theorem cut_safe : cut.Safe := taken_safe cut (by decide +kernel)
 theorem counted_safe : counted.Safe := taken_safe counted (by decide +kernel)
 theorem shorter_safe : shorter.Safe := taken_safe shorter (by decide +kernel)
+theorem seen_safe : seen.Safe := taken_safe seen (by decide +kernel)
+theorem beside_safe : beside.Safe := taken_safe beside (by decide +kernel)
 end KuCore.Examples

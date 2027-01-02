@@ -30,7 +30,7 @@ variable {W : World} {E : Env} {G : Tys} {P : Prog} {σ : Mem} {A : Ctx}
 def Here (σ : Mem) (p : α → Prop) : α → Mem → Prop := fun a σ' => σ' = σ ∧ p a
 
 /-- What `conts` says of a root is in what it says of all. -/
-theorem conts_mem {r : Root} (rd : (r.deep || r.at_ == .stat) = true) : ∀ (rs : List Root) cs, r ∈ rs → conts A rs = some cs → ∃ c, conts1 A r = some c ∧ ∀ q, q ∈ c → q ∈ cs := by
+theorem conts_mem {r : Root} (rd : (r.deep || r.at_ == .stat) = true) : ∀ (rs : List Root) cs, r ∈ rs → conts A rs = some cs → ∃ c, conts1 A r = some c ∧ ∀ q, q ∈ (if r.w then c else c.map Root.calm) → q ∈ cs := by
   intro rs
   induction rs with
   | nil => intro cs m; simp at m
@@ -86,18 +86,31 @@ theorem conts_ok (gd : W.Good P) (hp : Old W G) {rs cs : List Root} {w m : Bool}
   obtain ⟨r, mem, b, fl⟩ := d
   have rd : (r.deep || r.at_ == .stat) = true := by
     cases q : r.deep
-    · rcases fl q with f | ⟨f, _⟩
+    · rcases fl.1 q with f | ⟨f, _⟩
       · exact absurd f dp.not_flat
       · simp [f]
     · rfl
   obtain ⟨c, h1, h2⟩ := conts_mem rd rs cs mem h
   refine World.dens.mono (fun _ _ => id) (fun _ _ => id) h2 ?_
+  -- Behind what is only looked at nothing can be written.
+  suffices dc : W.dens E G c (w && m) q by
+    split
+    · exact dc
+    · rename_i nw
+      have : w = false := by
+        cases w with
+        | false => rfl
+        | true => exact absurd (fl.2 (by simpa using nw) rfl) dp.not_flat
+      subst this
+      obtain ⟨r, mem, k⟩ := dc
+      exact ⟨_, List.mem_map.2 ⟨r, mem, rfl⟩, root_calm k (.inl rfl)⟩
   -- What the world says, as roots.
-  have world : ∀ p m, W.B p m q ∨ Stays W.ng W.G₀ m q → W.dens E G [⟨.past p, true⟩, ⟨.stat, false⟩] m q := by
+  have world : ∀ p m, W.B p m q ∨ Stays W.ng W.G₀ m q → W.dens E G [⟨.past p, true, true⟩, ⟨.stat, false, false⟩] m q := by
     intro p m k
     rcases k with k | ⟨lt, k⟩
     · exact ⟨_, List.mem_cons_self, k, by simp⟩
-    · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, lt, fun _ => k.elim (fun k => .inr ⟨rfl, k⟩) fun k => .inl (k.now hp (Nat.lt_of_lt_of_le lt.1 gd.ngb) tq)⟩
+    · have k := k.imp id (·.now hp (Nat.lt_of_lt_of_le lt.1 gd.ngb) tq)
+      exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, lt, fun _ => k.elim (fun k => .inr ⟨rfl, k⟩) .inl, fun _ e => k.resolve_left (by simp [e])⟩
   unfold World.lie at b
   unfold conts1 at h1
   split at b <;> rename_i z <;> simp only [z] at h1
@@ -113,10 +126,12 @@ theorem conts_ok (gd : W.Good P) (hp : Old W G) {rs cs : List Root} {w m : Bool}
     have ob := Good.obj (a := c) gd (.inr b)
     exact world _ _ (gd.closed _ w c m q (.inr b) (dp.whole.old gd hp ob) (kw ob))
   · cases h1
-    refine ⟨_, List.mem_singleton.2 rfl, (gd.globs _ m q b).1 (kw (Nat.lt_of_lt_of_le b gd.ngb)), fun z => .inr ⟨rfl, ?_⟩⟩
-    rcases fl z with f | ⟨_, f⟩
-    · exact absurd f dp.not_flat
-    · simp [f]
+    refine ⟨_, List.mem_singleton.2 rfl, (gd.globs _ m q b).1 (kw (Nat.lt_of_lt_of_le b gd.ngb)), fun z => .inr ⟨rfl, ?_⟩, fun z e => ?_⟩
+    · rcases fl.1 z with f | ⟨_, f⟩
+      · exact absurd f dp.not_flat
+      · simp [f]
+    · simp only [Bool.and_eq_true] at e
+      exact absurd (fl.2 z e.1) dp.not_flat
 
 /-- A root under `filled` leads to an object with a value. -/
 theorem filled_keep (gd : W.Good P) {rs : List Root} {m : Bool} {a : Addr} (f : filled A rs = true) (d : W.lies E G rs m a) :
@@ -150,7 +165,7 @@ theorem conts_sat (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) {r
   obtain ⟨r, mem, b, fl⟩ := d
   have rd : (r.deep || r.at_ == .stat) = true := by
     cases q : r.deep
-    · rcases fl q with f | ⟨f, _⟩
+    · rcases fl.1 q with f | ⟨f, _⟩
       · exact absurd f dp.not_flat
       · simp [f]
     · rfl
@@ -426,7 +441,7 @@ theorem PlaceOk.ent (gd : W.Good P) (hp : Heap P W G σ) {i : PI} {a : Addr} (h 
 /-- A place in a global variable or a node. -/
 theorem stat_place (gd : W.Good P) (hp : Heap P W G σ) {a : Addr} {t : Ty} {w : Bool} (lt : a.obj < W.ng) (so : SolidA W.G₀ a) (ty : Typed G a t) : PlaceOk W E G σ A (statPI t w) a := by
   have lb := Nat.lt_of_lt_of_le lt gd.ngb
-  have d := dens_ofPlace (W := W) (E := E) (rs := [⟨.stat, true⟩]) (m := w) ty ⟨_, List.mem_singleton.2 rfl, ⟨lt, so⟩, by simp⟩
+  have d := dens_ofPlace (W := W) (E := E) (rs := [⟨.stat, true, true⟩]) (m := w) ty ⟨_, List.mem_singleton.2 rfl, ⟨lt, so⟩, by simp⟩
   exact ⟨ty, dens_lies d, ty.elim fun U g => stat_live hp lt so lb g.1,
     .inr ⟨.inr rfl, a, .inr (.inr ⟨lt, so⟩), ⟨[], (to_nil _).symm⟩, fun _ => .refl ty, .old lb⟩, fun _ => d⟩
 
@@ -450,7 +465,7 @@ theorem addr_sat (gd : W.Good P) (hp : Heap P W G σ) (vs : Vars W G σ E A) : �
     obtain ⟨o, v, e', _, g, c, k⟩ := vs.var x t s e
     have ty : Typed G ⟨o, []⟩ t := ⟨t, g, by simp [Ty.sub]⟩
     simp only [Sat, addr, e']
-    have d := dens_ofPlace (W := W) (E := E) (rs := [⟨.loc x, true⟩]) (m := true) ty ⟨_, List.mem_singleton.2 rfl, e', by simp⟩
+    have d := dens_ofPlace (W := W) (E := E) (rs := [⟨.loc x, true, true⟩]) (m := true) ty ⟨_, List.mem_singleton.2 rfl, e', by simp⟩
     exact ⟨rfl, ty, dens_lies d, ⟨v, t, t, c, g, by simp [Ty.sub], goes_nil v⟩, .inl ⟨x, t, rfl, e', g, by simp [Way], rfl, rfl⟩, fun _ => d⟩
   | glob g =>
     intro i h

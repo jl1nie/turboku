@@ -102,10 +102,12 @@ inductive At
   deriving Repr, DecidableEq, Inhabited
 
 /-- Where a reference may lead. `deep`: to something with references in it, or that is not known. Without `deep` it leads to something
-without references; to a global variable it may lead to any thing then, but nobody writes references by way of it. -/
+without references; to a global variable it may lead to any thing then, but nobody writes references by way of it. `w`: references may be
+written by way of it. Without `w` there is an `&` on the way, or it leads to something without references: what lies there is looked at, and stays. -/
 structure Root where
   at_ : At
   deep : Bool
+  w : Bool
   deriving Repr, DecidableEq, Inhabited
 
 inductive Step
@@ -136,11 +138,14 @@ inductive St
 abbrev Ctx := List (Ty × St)
 
 /-- All of them leads to something without references. -/
-def flat (rs : List Root) : List Root := rs.map fun r => { r with deep := false }
+def flat (rs : List Root) : List Root := rs.map fun r => { r with deep := false, w := false }
+
+/-- It is only looked at by that way. -/
+def Root.calm (r : Root) : Root := if r.at_ == .stat then ⟨.stat, false, false⟩ else { r with w := false }
 
 /-- The roots of a value of this type. -/
 def ofVal (t : Ty) (rs : List Root) : List Root :=
-  if t.plain then [] else if !t.deep then flat rs else if t.stores then rs else rs.map fun r => if r.at_ == .stat then ⟨.stat, false⟩ else r
+  if t.plain then [] else if !t.deep then flat rs else if t.stores then rs else rs.map Root.calm
 
 /-- The roots of a place of this type. -/
 def ofPlace (t : Ty) (rs : List Root) : List Root := if t.plain then flat rs else rs.filter fun r => r.deep || r.at_ == .stat
@@ -151,8 +156,8 @@ def conts1 (A : Ctx) (r : Root) : Option (List Root) :=
   | .loc y => match A[y]? with
     | some (_, .has rs _) => some rs
     | _ => none
-  | .par p | .past p => some [⟨.past p, true⟩, ⟨.stat, false⟩]
-  | .stat => some [⟨.stat, r.deep⟩]
+  | .par p | .past p => some [⟨.past p, true, true⟩, ⟨.stat, false, false⟩]
+  | .stat => some [⟨.stat, r.deep, r.w⟩]
 
 def conts (A : Ctx) : List Root → Option (List Root)
   | [] => some []
@@ -160,7 +165,8 @@ def conts (A : Ctx) : List Root → Option (List Root)
     if r.deep || r.at_ == .stat then do
       let a ← conts1 A r
       let b ← conts A rs
-      some (a ++ b)
+      -- Behind an `&` nothing can be written.
+      some ((if r.w then a else a.map Root.calm) ++ b)
     else conts A rs
 
 def St.loans : St → List Loan
@@ -206,7 +212,7 @@ integers it does not matter. -/
 def PI.lends (i : PI) : Bool := !i.shut || i.own
 
 /-- Any place in global variables or nodes. -/
-def statPI (t : Ty) (w : Bool) : PI := ⟨t, ofPlace t [⟨.stat, true⟩], w, none, [], [], true, false⟩
+def statPI (t : Ty) (w : Bool) : PI := ⟨t, ofPlace t [⟨.stat, true, true⟩], w, none, [], [], true, false⟩
 
 def isInt (A : Ctx) (x : Nat) : Bool :=
   match A[x]? with
@@ -216,7 +222,7 @@ def isInt (A : Ctx) (x : Nat) : Bool :=
 def place (P : Prog) (A : Ctx) : Place → Option PI
   | .var x => do
     let (t, _) ← A[x]?
-    some ⟨t, ofPlace t [⟨.loc x, true⟩], true, some x, [], [], false, false⟩
+    some ⟨t, ofPlace t [⟨.loc x, true, true⟩], true, some x, [], [], false, false⟩
   | .glob g => do
     let G ← P.globs[g]?
     some (statPI G.ty G.mutable)
@@ -370,14 +376,14 @@ def tyAt (A : Ctx) (x : Nat) : Option Ty :=
 
 /-- These roots can be kept in such a place: `par` and `past` only what was there already, and what stays anyway. -/
 def canKeep (stores : Nat → Bool) (rs : List Root) (r : Root) : Bool :=
-  !r.deep || match r.at_ with
+  !r.deep || !r.w || match r.at_ with
     | .loc _ => true
-    | .par p | .past p => stores p && rs.all fun s => s.at_ == .past p || s == ⟨.stat, false⟩
+    | .par p | .past p => stores p && rs.all fun s => s.at_ == .past p || s == ⟨.stat, false, false⟩
     | .stat => rs.all (·.at_ == .stat)
 
 def addTo (rs : List Root) (ls : List Loan) (to : List Root) (A : Ctx) : Ctx :=
   A.mapIdx fun y (t, s) => (t, match s with
-    | .has qs ks => if to.contains ⟨.loc y, true⟩ then .has (qs ++ rs.filter (!qs.contains ·)) (ks ++ ls.filter (!ks.contains ·)) else s
+    | .has qs ks => if to.contains ⟨.loc y, true, true⟩ then .has (qs ++ rs.filter (!qs.contains ·)) (ks ++ ls.filter (!ks.contains ·)) else s
     | _ => s)
 
 /-- A value is put into a place. `more`: what was there stays, as with `push`. -/
@@ -398,6 +404,9 @@ def put (strict : Bool) (stores : Nat → Bool) (A : Ctx) (i : PI) (p : Place) (
 
 def sub (a b : List Root) : Bool := a.all (b.contains ·)
 
+/-- They lead nowhere that the second do not say. -/
+def within (a b : List Root) : Bool := a.all fun r => b.any fun q => q.at_ == r.at_ && (q.deep || !r.deep) && (q.w || !r.w)
+
 def union (a b : List Root) : List Root := b ++ a.filter (!b.contains ·)
 
 /-- All that lies behind these roots, as long as it takes: that it is all is asked afterwards. -/
@@ -405,7 +414,7 @@ def behind (A : Ctx) : Nat → List Root → Option (List Root)
   | 0, b => some b
   | n + 1, b => do
     let c ← conts A b
-    if sub c b then some b else behind A n (union c b)
+    if within c b then some b else behind A n (union c b)
 
 structure Arg where
   ty : Ty
@@ -420,7 +429,7 @@ structure Arg where
 def argOf (A : Ctx) (a : Ty × List Root × List Loan) : Option Arg := do
   if !a.1.deep then some ⟨a.1, a.2.1, [], a.2.2, []⟩ else
   let b ← conts A a.2.1
-  let b ← behind A (A.length + 8) (union b [⟨.stat, false⟩])
+  let b ← behind A (A.length + 8) (union b [⟨.stat, false, false⟩])
   let ks := loansAt A (a.2.1 ++ b)
   some ⟨a.1, a.2.1, b, a.2.2 ++ ks, ks⟩
 
@@ -430,7 +439,7 @@ def Arg.puts (a : Arg) : Bool := a.ty.stores && !a.ty.isFn
 
 /-- What `par` and the global variables lead to was seen to when that was given. -/
 def each (l : List (Ty × List Root × List Loan)) : List (Ty × List Root × List Loan) := l.flatMap fun a =>
-  if a.1.isFn then (a.2.1.filter fun r => r.deep && match r.at_ with | .loc _ | .past _ => true | _ => false).map fun r => (.ref true a.1, [r], a.2.2) else []
+  if a.1.isFn then (a.2.1.filter fun r => r.deep && r.w && match r.at_ with | .loc _ | .past _ => true | _ => false).map fun r => (.ref true a.1, [r], a.2.2) else []
 
 /-- What the function that is called may have put there. -/
 def after (args : List Arg) (A : Ctx) : Ctx :=
@@ -438,8 +447,8 @@ def after (args : List Arg) (A : Ctx) : Ctx :=
 
 /-- Where an argument leads there are values, and a deep root of it leads only to what the argument says. -/
 def closed (A : Ctx) (a : Arg) : Bool :=
-  filled A (a.D ++ a.B) && (!a.ty.deep || a.B.contains ⟨.stat, false⟩ && (loansAt A (a.D ++ a.B)).all (a.ks.contains ·) && match conts A (a.D ++ a.B) with
-    | some c => sub c a.B
+  filled A (a.D ++ a.B) && (!a.ty.deep || a.B.contains ⟨.stat, false, false⟩ && (loansAt A (a.D ++ a.B)).all (a.ks.contains ·) && match conts A (a.D ++ a.B) with
+    | some c => within c a.B
     | none => false)
 
 def argsOf (A : Ctx) : List (Ty × List Root × List Loan) → Option (List Arg)
@@ -458,7 +467,7 @@ def callOf (stores : Nat → Bool) (A : Ctx) (F : Fn) (l : List (Ty × List Root
     ∧ (args ++ more).all (fun a => !a.puts || (a.D ++ a.B).all (canKeep stores a.B))
   then
     let from_ := (args.zipIdx.filter fun a => F.src.contains a.2).map (·.1)
-    some ⟨F.ret, ofVal F.ret (⟨.stat, true⟩ :: from_.flatMap fun a => a.D ++ a.B), from_.flatMap (·.ls), A'⟩
+    some ⟨F.ret, ofVal F.ret (⟨.stat, true, true⟩ :: from_.flatMap fun a => a.D ++ a.B), from_.flatMap (·.ls), A'⟩
   else none
 
 /-! ## Expressions -/
@@ -796,7 +805,7 @@ def stmt (strict : Bool) (P : Prog) (F : Fn) (A : Ctx) : Stmt → Option Out
 /-! ## The program -/
 
 /-- What a function starts with. -/
-def Fn.start (F : Fn) : Ctx := F.params.mapIdx fun i t => (t, .has (ofVal t [⟨.par i, true⟩]) [])
+def Fn.start (F : Fn) : Ctx := F.params.mapIdx fun i t => (t, .has (ofVal t [⟨.par i, true, true⟩]) [])
 
 /-- Nothing else lies there when a function without a result ends by itself. -/
 def fnOk (strict : Bool) (P : Prog) (F : Fn) : Bool :=

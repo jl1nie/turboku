@@ -373,7 +373,7 @@ theorem vars_start (gd : W.Good P) {F : Fn} {ws : List Val} (en : Entry P W G σ
     simp at l
     rw [List.getElem?_range' l] at e; simp at e; exact ⟨l, e.symm⟩
   have ex := withTys_ext en.heap F.params
-  have get : ∀ {x : Nat} {t : Ty} {s : St}, F.start[x]? = some (t, s) → F.params[x]? = some t ∧ s = .has (ofVal t [⟨.par x, true⟩]) [] ∧ ∃ l : x < ws.length, True := by
+  have get : ∀ {x : Nat} {t : Ty} {s : St}, F.start[x]? = some (t, s) → F.params[x]? = some t ∧ s = .has (ofVal t [⟨.par x, true, true⟩]) [] ∧ ∃ l : x < ws.length, True := by
     intro x t s m
     simp only [Fn.start, List.getElem?_mapIdx, Option.map_eq_some_iff] at m
     obtain ⟨t', m, e⟩ := m
