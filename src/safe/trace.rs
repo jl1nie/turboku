@@ -5,7 +5,7 @@
 //! that has no name in the source gets a number behind those of the variables.
 use crate::ast::{BinOp, Lend};
 use crate::ir::V;
-use crate::sema::{FnCx, TE, TEK, TS, Ty, subst};
+use crate::sema::{FnCx, Kind, TE, TEK, TS, Ty, subst};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) enum Root {
@@ -412,7 +412,7 @@ impl Tracer<'_, '_> {
                 }
                 let v = self.val(a);
                 // How far a loop of the compiler goes was known when it began.
-                let own = matches!(a.k, TEK::Local(v) if matches!(self.f.vars[v].kind, crate::sema::Kind::Made | crate::sema::Kind::Walks));
+                let own = matches!(a.k, TEK::Local(v) if matches!(self.f.vars[v].kind, Kind::Made | Kind::Walks) || matches!(self.f.res(&self.f.vars[v].ty), Ty::Lent(..)));
                 let was = self.counts;
                 self.counts |= own;
                 self.seen(b);
