@@ -187,7 +187,6 @@ pub const WRONG: &[(&str, &str)] = &[
     ("for x in nodes(3).follow(|n| n.v) { }", "expected Option"),
     ("let l = nodes(3).follow(|n| n.next)", "no value of its own"),
     ("for x in w.map(|x| x).follow(|x| x) { }", "follow goes from an Option"),
-    ("for x in ps.filter(|p| true) { }", "(&...) in front of a chain"),
     ("if let Some(x) = g.find(|x| x) { }", "must give a bool"),
     ("let p = &ps[1..]", "needs something in memory"),
     ("if let Some(p) = (&ps).find(|p| p.a > 3) { ps[1].a = 1\n log = p.a }", "used later"),

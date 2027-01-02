@@ -657,6 +657,8 @@ class Fn:
                 def each(i, env):
                     if i == len(l): return s.block(a, env, n)
                     nm, h, f = l[i]; q = part(base, f, len(ts)); vt = ('ref', int(h == 'mut'), ts[f]) if h else ts[f]
+                    # LANGUAGE.md 26, rule 7: what moves is given away where it gets its name, if somebody uses that.
+                    if not h and how == 'none' and not P.copies(vt) and repr(nm) in repr(a): s.gone(p, env)
                     return ('decl', c.ty(vt), seq(('set', ('var', env.d), ('lend', vt[1], q) if h else ('get', q)), each(i + 1, env.new(nm, vt))))
                 return each(0, e2)
             def no():

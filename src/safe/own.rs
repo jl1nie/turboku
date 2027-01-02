@@ -370,7 +370,7 @@ impl Own<'_, '_> {
                 self.touch(p);
                 self.at(s, p, e)?
             }
-            Do::Change(p, _) => self.touch(p),
+            Do::Change(p) => self.touch(p),
             Do::Open(p, names, apart) => {
                 let takes = *apart && matches!(p.ty, Ty::Struct(i, _) if self.f.cx.structs[i].own) || names.iter().any(|n| self.f.takes(n.0));
                 match p.all_of() {
