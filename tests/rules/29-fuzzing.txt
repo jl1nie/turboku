@@ -593,3 +593,56 @@ fn main() { var b: [2]bool
    return y.b[n] })}") }
   print(" ")
   for y in (&x).rev() { print("{run(|| { return y.a })}") } } }
+# 短い書き方が、長い書き方と同じ判定になる
+! 3 borrow
+struct S { f: Option<u8>, g: u8 }
+fn test(mut x: S) { let Some(ref z) = x.f else { return }
+ x.f = None
+ let _ = z.* }
+fn main() { }
+! 2 moved
+fn test(x: &mut u8, c: bool) { let y = if c { x } else { x }
+ x.* = 1 }
+fn main() { }
+! 3 moved
+fn main() { var x: u8 = 12
+ var y: &mut u8 = &mut x
+ for i in 0..2 { var z: &mut u8 = loop { break y } } }
+! 4 moved
+fn twice(f: &fn()) { f() }
+fn main() { var x: u8 = 12
+ var y: &mut u8 = &mut x
+ twice(|| { let z = { y } }) }
+! 4 borrow
+var b: [2]u8
+fn f() -> u8 { return b[0] }
+fn main() {
+ for y in (&mut b).map(|q| q) { y.* = f() } }
+= 7 9 0
+var g: [4]u8 = [1, 5, 7, 9]
+var ps: [3]u8
+fn main() { for (x, p) in g.filter(|x| x > 6).zip(&mut ps) { p.* = x }
+ print("{ps[0]} {ps[1]} {ps[2]}") }
+= 1
+var yes = true
+fn main() { var x: [2]u8
+ var y: []mut u8 = if yes { &mut x[..] } else { &mut x[1..] }
+ y[0] = 1
+ print("{x[0]}") }
+= 13 27 
+own struct O { f: []u8, g: u8 } drop c
+fn c(o: O) { let O(_, g) = o
+ print("{g} ") }
+fn test(mut x: O) { c(x)
+ x = O("p", 27) }
+fn main() { test(O("bb", 13)) }
+= 1
+use arena
+var trees: arena.Arena
+enum K { Nu(u8), In(bool) } new trees
+struct S { f: Shared<K>, g: u8 }
+fn main() { arena.start(&mut trees, 100)
+ var x = S(new K.In(true), 0)
+ let y = &mut x.g
+ if let In(z) = x.f { y.* = u8(z) }
+ print("{x.g}") }
