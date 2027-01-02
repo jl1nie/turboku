@@ -272,7 +272,7 @@ impl Bounds<'_, '_> {
     }
     fn full(&self, k: Key) -> (i64, i64) {
         match k {
-            Var(v) => self.f.res(&self.f.vars[v].ty).range(),
+            Var(v) => self.f.cx.machine.range(&self.f.res(&self.f.vars[v].ty)),
             Len(_) => (0, 65535),
         }
     }
@@ -296,7 +296,7 @@ impl Bounds<'_, '_> {
     fn range(&self, e: &TE) -> (i64, i64) {
         match self.f.res(&e.ty) {
             Ty::Bool => (0, 1),
-            t if t.int() => t.range(),
+            t if t.int() => self.f.cx.machine.range(&t),
             _ => (i64::MIN / 4, i64::MAX / 4),
         }
     }

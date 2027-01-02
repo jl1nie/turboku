@@ -5,6 +5,7 @@
 //! function gets a default, so inference never crosses a function boundary.
 use crate::ast::{Room, self, BinOp, EK, Expr, GOES_ON, Item, Lend, SK, Stmt, TK, Top, TyE, UnOp};
 use crate::ir::{self, Base, Datum, Ex, K, Op, Rel, S, V};
+use crate::machine::Machine;
 use crate::{Res, err, opt};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -108,18 +109,6 @@ impl Cx {
     }
 }
 impl Ty {
-    /// What is left of the value in this type.
-    fn cut(&self, v: i64) -> i64 {
-        match self {
-            Ty::U8 => v as u8 as i64,
-            Ty::I8 => v as i8 as i64,
-            Ty::U16 | Ty::Usize => v as u16 as i64,
-            Ty::I16 => v as i16 as i64,
-            Ty::U32 => v as u32 as i64,
-            Ty::I32 => v as i32 as i64,
-            _ => v,
-        }
-    }
     pub(crate) fn int(&self) -> bool {
         matches!(self, Ty::U8 | Ty::I8 | Ty::U16 | Ty::I16 | Ty::U32 | Ty::I32 | Ty::Usize)
     }
@@ -133,16 +122,6 @@ impl Ty {
     /// Kept in two variables and passed as two words: high and low, or address and length.
     pub(crate) fn pair(&self) -> bool {
         self.wide() || matches!(self, Ty::Slice(..))
-    }
-    pub(crate) fn range(&self) -> (i64, i64) {
-        match self {
-            Ty::U8 => (0, 255),
-            Ty::I8 => (-128, 127),
-            Ty::U16 | Ty::Usize => (0, 65535),
-            Ty::U32 => (0, 0xffff_ffff),
-            Ty::I32 => (-0x8000_0000, 0x7fff_ffff),
-            _ => (-32768, 32767),
-        }
     }
 }
 #[derive(Debug, Clone)]
@@ -333,6 +312,7 @@ pub(crate) struct Clo {
 #[derive(Default)]
 pub(crate) struct Cx {
     range: crate::codegen::Range,
+    pub machine: &'static Machine,
     pub structs: Vec<StructDef>,
     struct_ids: HashMap<String, usize>,
     pub enums: Vec<EnumDef>,
@@ -470,9 +450,9 @@ fn define(cx: &mut Cx, items: &[Top], n: usize, names: &HashMap<&str, usize>, se
                     return err(val.line, format!("expected {}, found {}", cx.show(&t), c.ty.as_ref().map_or("an integer".into(), |c| cx.show(c))));
                 }
                 if c.any {
-                    c = CVal { v: t.cut(c.v), ty: None, any: false }
+                    c = CVal { v: cx.machine.cut(&t, c.v), ty: None, any: false }
                 }
-                if t.int() && !(t.range().0..=t.range().1).contains(&c.v) {
+                if t.int() && !cx.machine.fits(&t, c.v) {
                     return err(val.line, format!("{} does not fit in {}", c.v, cx.show(&t)));
                 }
                 c.ty = Some(t)
@@ -944,19 +924,49 @@ impl Cx {
     pub(crate) fn size(&self, t: &Ty, line: u32) -> Res<u32> {
         Ok(match t {
             Ty::Arr(n, t) => {
-                let s = n * self.size(t, line)?;
-                if s > 0xffff {
+                let s = *n as u64 * self.size(t, line)? as u64;
+                if s > self.machine.most as u64 {
                     return err(line, "array is larger than the address space");
                 }
-                s
+                s as u32
             }
             Ty::Struct(..) | Ty::Enum(..) | Ty::List(..) => self.layout(t, None, line)?.1,
             Ty::Var(_) | Ty::Param(_) => return err(line, "the size of this type is not known here"),
             Ty::Void => 0,
             Ty::U8 | Ty::I8 | Ty::Bool => 1,
-            Ty::U16 | Ty::I16 | Ty::Usize | Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_) | Ty::Fn(_) => 2,
-            Ty::Clo(_) | Ty::Slice(..) | Ty::U32 | Ty::I32 => 4,
+            Ty::U16 | Ty::I16 => 2,
+            Ty::Usize | Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_) | Ty::Fn(_) => self.machine.word,
+            Ty::Clo(_) | Ty::Slice(..) => 2 * self.machine.word,
+            Ty::U32 | Ty::I32 => 4,
         })
+    }
+    /// Values of this type lie at multiples of this.
+    fn even(&self, t: &Ty) -> u32 {
+        let any = |f: &mut dyn Iterator<Item = Ty>| f.map(|t| self.even(&t)).max().unwrap_or(1);
+        match t {
+            _ if self.machine.even == 1 => 1,
+            Ty::U8 | Ty::I8 | Ty::Bool | Ty::Void => 1,
+            Ty::Arr(_, t) => self.even(t),
+            Ty::List(n, t) => if *n < 256 { self.even(t) } else { self.machine.even },
+            Ty::Struct(i, a) => any(&mut self.structs[*i].fields.iter().map(|f| subst(&f.1, a))),
+            Ty::Enum(i, a) => any(&mut self.enums[*i].variants.iter().flat_map(|v| &v.1).map(|t| subst(t, a))),
+            _ => self.machine.even,
+        }
+    }
+    /// Where values lie that follow each other from `start` on, and where they end.
+    fn laid(&self, f: &[Ty], start: u32, a: &[Ty], line: u32) -> Res<(Vec<u32>, u32)> {
+        let (mut o, mut at) = (Vec::new(), start);
+        for t in f {
+            let t = subst(t, a);
+            let size = self.size(&t, line)?;
+            at = at.next_multiple_of(self.even(&t));
+            o.push(at);
+            at = at.saturating_add(size);
+            if at > self.machine.most {
+                return err(line, "this type is larger than the address space");
+            }
+        }
+        Ok((o, at))
     }
     fn fn_ty(&self, params: &[(TyE, Lend)], ret: &Option<Box<TyE>>) -> Res<Rc<FnTy>> {
         let mut f = FnTy { params: vec![], ret: Ty::Void };
@@ -1017,22 +1027,12 @@ impl Cx {
     }
     /// Offsets of the values of a struct or of one variant, and the size of the whole type.
     pub(crate) fn layout(&self, t: &Ty, variant: Option<usize>, line: u32) -> Res<(Vec<u32>, u32)> {
-        let place = |f: &[Ty], start: u32, a: &[Ty]| -> Res<(Vec<u32>, u32)> {
-            let (mut o, mut at) = (Vec::new(), start);
-            for t in f {
-                o.push(at);
-                at += self.size(&subst(t, a), line)?;
-                if at > 0xffff {
-                    return err(line, "this type is larger than the address space");
-                }
-            }
-            Ok((o, at))
-        };
         if let Ty::List(n, e) = t {
             self.listed(e, line)?;
-            let head = if *n < 256 { 1 } else { 2 };
-            let size = head + self.size(&Ty::Arr(*n, e.clone()), line)?;
-            return if size > 0xffff { err(line, "this list is larger than the address space") } else { Ok((vec![0, head], size)) };
+            let all = self.size(&Ty::Arr(*n, e.clone()), line)?;
+            let head = self.size(&self.counter(*n), line)?.next_multiple_of(self.even(e));
+            let size = (head as u64 + all as u64).next_multiple_of(self.even(t) as u64);
+            return if size > self.machine.most as u64 { err(line, "this list is larger than the address space") } else { Ok((vec![0, head], size as u32)) };
         }
         let d = self.depth.get();
         if d > 40 {
@@ -1051,14 +1051,14 @@ impl Cx {
         let r = match t {
             Ty::Struct(i, a) => {
                 let f: Vec<Ty> = self.structs[*i].fields.iter().map(|f| f.1.clone()).collect();
-                place(&f, 0, a).and_then(|r| if r.1 == 0 { err(line, format!("struct {} is empty", self.structs[*i].name)) } else { Ok(r) })
+                self.laid(&f, 0, a, line).and_then(|r| if r.1 == 0 { err(line, format!("struct {} is empty", self.structs[*i].name)) } else { Ok(r) })
             }
-            Ty::Enum(..) if let Some(n) = self.niche(t) => Ok((if Some(n) == variant { vec![0] } else { vec![] }, 2)),
+            Ty::Enum(..) if let Some(n) = self.niche(t) => Ok((if Some(n) == variant { vec![0] } else { vec![] }, self.machine.word)),
             Ty::Enum(i, a) => {
                 let (mut size, mut off) = (1, vec![]);
                 let mut bad = None;
                 for (n, v) in self.enums[*i].variants.iter().enumerate() {
-                    match place(&v.1, 1, a) {
+                    match self.laid(&v.1, 1, a, line) {
                         Ok((o, s)) => {
                             size = size.max(s);
                             if Some(n) == variant {
@@ -1079,7 +1079,15 @@ impl Cx {
             _ => unreachable!(),
         };
         self.depth.set(d);
-        r
+        r.map(|(o, n)| (o, n.next_multiple_of(self.even(t))))
+    }
+    /// What a list with room for so many counts in.
+    fn counter(&self, n: u32) -> Ty {
+        match n {
+            0..256 => Ty::U8,
+            256..0x10000 => Ty::U16,
+            _ => Ty::Usize,
+        }
     }
     /// Two variants, one with nothing in it and the other with a pointer: kept as the pointer,
     /// or 0. The number of the one with the pointer.
@@ -1129,11 +1137,19 @@ impl Cx {
         matches!(t, Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_)) || self.niche(t).is_some()
     }
     /// Width of a value in registers: 1 (B), 2 (D), 3 (tag in B, the rest in X); 0 for memory only.
+    /// With addresses of four bytes: 1, 2 or 4, and 0 for all that is no number and no address.
     fn w(&self, t: &Ty) -> u8 {
         match t {
             t if self.node(t) => 0,
             Ty::U8 | Ty::I8 | Ty::Bool => 1,
-            Ty::U16 | Ty::I16 | Ty::Usize | Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_) | Ty::Fn(_) => 2,
+            Ty::U16 | Ty::I16 => 2,
+            Ty::Usize | Ty::Ptr(_) | Ty::Lent(..) | Ty::Ref(_) | Ty::Fn(_) => self.machine.word as u8,
+            // There a struct is always in memory, and an enum is when it has values.
+            Ty::Struct(..) | Ty::Enum(..) if self.machine.word == 4 => match self.size(t, 0) {
+                _ if self.niche(t).is_some() => 4,
+                Ok(1) if matches!(t, Ty::Enum(..)) => 1,
+                _ => 0,
+            },
             Ty::Enum(i, a) => match self.size(t, 0) {
                 Ok(n @ 1..=3) if self.enums[*i].variants.iter().all(|v| v.1.iter().all(|f| self.w(&subst(f, a)) != 0)) => n as u8,
                 _ => 0,
@@ -1215,7 +1231,7 @@ impl Cx {
         Ok(())
     }
     pub(crate) fn agg(&self, t: &Ty) -> bool {
-        t.pair() || matches!(t, Ty::Arr(..) | Ty::List(..) | Ty::Struct(..) | Ty::Enum(..)) && !matches!(self.w(t), 1 | 2)
+        t.pair() || matches!(t, Ty::Arr(..) | Ty::List(..) | Ty::Struct(..) | Ty::Enum(..)) && !matches!(self.w(t), 1 | 2 | 4)
     }
     fn show_args(&self, a: &[Ty]) -> String {
         if a.is_empty() {
@@ -1233,7 +1249,7 @@ impl Cx {
     /// The bytes that `new` takes: a variant gets no more than it needs.
     fn node_size(&self, t: &Ty, variant: Option<usize>, line: u32) -> Res<u32> {
         let Ty::Enum(i, _) = t else { return self.size(t, line) };
-        self.enums[*i].variants[variant.unwrap()].1.iter().try_fold(1, |n, t| Ok(n + self.size(t, line)?))
+        Ok(self.laid(&self.enums[*i].variants[variant.unwrap()].1, 1, &[], line)?.1)
     }
     fn ty(&self, t: &TyE) -> Res<Ty> {
         let r = self.any_ty(t)?;
@@ -1293,8 +1309,8 @@ impl Cx {
             TK::Slice(e, m) => Ty::Slice(Rc::new(self.ty(e)?), *m),
             TK::List(n, e) => {
                 let v = self.cval(n)?.v;
-                if !(1..=65535).contains(&v) {
-                    return err(t.line, "a list has room for 1 to 65535 elements");
+                if !(1..=self.machine.most as i64).contains(&v) {
+                    return err(t.line, format!("a list has room for 1 to {} elements", self.machine.most));
                 }
                 let e = self.ty(e)?;
                 self.listed(&e, t.line)?;
@@ -1302,8 +1318,8 @@ impl Cx {
             }
             TK::Arr(n, e) => {
                 let v = self.cval(n)?.v;
-                if !(1..=65535).contains(&v) {
-                    return err(t.line, "array length must be 1 to 65535");
+                if !(1..=self.machine.most as i64).contains(&v) {
+                    return err(t.line, format!("array length must be 1 to {}", self.machine.most));
                 }
                 Ty::Arr(v as u32, Rc::new(self.ty(e)?))
             }
@@ -1343,7 +1359,7 @@ impl Cx {
         let ok = |v, ty| Ok(CVal { v, ty, any: false });
         // Every step must fit the type, once there is one.
         let fits = |v: i64, ty: Option<Ty>| match &ty {
-            Some(t) if t.int() && !(t.range().0..=t.range().1).contains(&v) => err(e.line, format!("{v} does not fit in {}", self.show(t))),
+            Some(t) if t.int() && !self.machine.fits(t, v) => err(e.line, format!("{v} does not fit in {}", self.show(t))),
             _ => ok(v, ty),
         };
         match &e.k {
@@ -1373,17 +1389,13 @@ impl Cx {
                     if !matches!(a.ty, None | Some(Ty::Usize)) {
                         return err(e.line, "pointers convert to and from usize only");
                     }
-                    if a.v as u16 == 0 {
+                    if self.machine.cut(&Ty::Usize, a.v) == 0 {
                         return err(e.line, "nothing is at address 0; what may be missing is an Option<*T>");
                     }
                 }
                 let v = match t {
-                    Ty::U8 => a.v as u8 as i64,
-                    Ty::I8 => a.v as i8 as i64,
-                    Ty::I16 => a.v as i16 as i64,
-                    Ty::U16 | Ty::Usize | Ty::Ptr(_) => a.v as u16 as i64,
-                    Ty::U32 => a.v as u32 as i64,
-                    Ty::I32 => a.v as i32 as i64,
+                    Ty::Ptr(_) => self.machine.cut(&Ty::Usize, a.v),
+                    _ if t.int() => self.machine.cut(&t, a.v),
                     _ => return err(e.line, "cannot convert a constant to this type"),
                 };
                 ok(v, Some(t))
@@ -1404,6 +1416,7 @@ impl Cx {
                         Some(Ty::U8) => !a.v & 0xff,
                         Some(Ty::U32) => !a.v & 0xffff_ffff,
                         Some(Ty::I32) => !a.v,
+                        Some(Ty::Usize) => self.machine.cut(&Ty::Usize, !a.v),
                         _ => !a.v & 0xffff,
                     }, a.ty),
                     UnOp::LNot => ok((a.v == 0) as i64, Some(Ty::Bool)),
@@ -1422,7 +1435,7 @@ impl Cx {
                 if !shift && let Some(t) = a.ty.clone().or(b.ty.clone()) {
                     for x in [&mut a, &mut b] {
                         if x.ty.is_none() {
-                            *x = fits(if x.any { t.cut(x.v) } else { x.v }, Some(t.clone()))?
+                            *x = fits(if x.any { self.machine.cut(&t, x.v) } else { x.v }, Some(t.clone()))?
                         }
                     }
                 }
@@ -1451,7 +1464,7 @@ impl Cx {
                 }
                 let any = v < 0 && (a.any || b.any);
                 match a.ty.or(b.ty.filter(|_| !shift)) {
-                    Some(t) => fits(if any { t.cut(v) } else { v }, Some(t)),
+                    Some(t) => fits(if any { self.machine.cut(&t, v) } else { v }, Some(t)),
                     None => Ok(CVal { v, ty: None, any }),
                 }
             }
@@ -1508,11 +1521,13 @@ impl Cx {
                 if v.len() > *n as usize {
                     return err(e.line, format!("the list has room for {n} elements, here are {}", v.len()));
                 }
-                let k = v.len() as u16;
-                out.extend(if *n < 256 { vec![k as u8] } else { k.to_be_bytes().into() }.into_iter().map(Datum::Byte));
+                let k = v.len() as u32;
+                let (off, size) = self.layout(t, None, e.line)?;
+                let (from, head) = (weigh(self, out), self.size(&self.counter(*n), e.line)? as usize);
+                out.extend(k.to_be_bytes()[4 - head..].iter().map(|b| Datum::Byte(*b)));
+                fill(self, out, from + off[1]);
                 v.iter().try_for_each(|e| self.datum(e, x, out))?;
-                let rest = (*n - k as u32) * self.size(x, e.line)?;
-                out.extend((0..rest).map(|_| Datum::Byte(0)));
+                fill(self, out, from + size);
                 return Ok(());
             }
             (EK::List(v), Ty::Arr(n, x)) => {
@@ -1547,7 +1562,7 @@ impl Cx {
             }
             self.strs.push(s.clone());
             out.push(Datum::Str(self.strs.len() - 1));
-            out.extend((s.len() as u16).to_be_bytes().map(Datum::Byte));
+            out.extend(self.machine.bytes(s.len() as u32).into_iter().map(Datum::Byte));
             return Ok(());
         }
         if let (EK::Name(n), Ty::Fn(want)) = (&e.k, t)
@@ -1566,7 +1581,7 @@ impl Cx {
             let v = &self.enums[*i].variants;
             match &e.k {
                 EK::Name(x) if *x == v[1 - n].0 => {
-                    out.extend([Datum::Byte(0), Datum::Byte(0)]);
+                    out.extend(self.machine.bytes(0).into_iter().map(Datum::Byte));
                     return Ok(());
                 }
                 EK::Call(x, args) if *x == v[n].0 && args.len() == 1 => {
@@ -1589,24 +1604,39 @@ impl Cx {
             if self.own(t) {
                 return err(e.line, format!("a {} has one owner and cannot be the first value of a global", self.show(t)));
             }
-            return args.iter().zip(&fields).try_for_each(|(x, f)| self.datum(x, &subst(&f.1, a), out));
+            let (off, size) = self.layout(t, None, e.line)?;
+            let from = weigh(self, out);
+            for ((x, f), o) in args.iter().zip(&fields).zip(off) {
+                fill(self, out, from + o);
+                self.datum(x, &subst(&f.1, a), out)?
+            }
+            fill(self, out, from + size);
+            return Ok(());
         }
         let c = self.cval(e)?;
-        let v = if c.any { t.cut(c.v) } else { c.v };
+        let v = if c.any { self.machine.cut(t, c.v) } else { c.v };
         if c.ty.as_ref().map_or(!t.int(), |c| c != t) {
             return err(e.line, format!("expected {}, found {}", self.show(t), c.ty.map_or("an integer".into(), |c| self.show(&c))));
         }
-        if t.int() && !(t.range().0..=t.range().1).contains(&v) {
+        if t.int() && !self.machine.fits(t, v) {
             return err(e.line, format!("{v} does not fit in {}", self.show(t)));
         }
         match self.w(t) {
             1 => out.push(Datum::Byte(v as u8)),
             2 => out.extend((v as u16).to_be_bytes().map(Datum::Byte)),
+            4 => out.extend((v as u32).to_be_bytes().map(Datum::Byte)),
             _ if t.wide() => out.extend((v as u32).to_be_bytes().map(Datum::Byte)),
             _ => return err(e.line, "this type cannot be initialised here"),
         }
         Ok(())
     }
+}
+/// The bytes that these are, and zeros up to so many.
+fn weigh(cx: &Cx, d: &[Datum]) -> u32 {
+    d.iter().map(|d| if let Datum::Byte(_) = d { 1 } else { cx.machine.word }).sum()
+}
+fn fill(cx: &Cx, d: &mut Vec<Datum>, to: u32) {
+    d.extend((weigh(cx, d)..to).map(|_| Datum::Byte(0)))
 }
 /// A condition: a value, or a variant to look for that takes statements.
 enum Test {
@@ -1877,13 +1907,13 @@ impl<'a> FnCx<'a> {
         }
         for (v, t, line) in &self.lits {
             let t = self.res(t);
-            if t.int() && !(t.range().0..=t.range().1).contains(v) {
+            if t.int() && !self.cx.machine.fits(&t, *v) {
                 return err(*line, format!("{v} does not fit in {}", self.cx.show(&t)));
             }
         }
         for (t, lo, hi, line) in &self.ranges {
             let t = self.res(t);
-            if !(t.range().0..=t.range().1).contains(lo) || *hi - 1 > t.range().1 {
+            if !self.cx.machine.fits(&t, *lo) || *hi - 1 > self.cx.machine.range(&t).1 {
                 return err(*line, format!("range {lo}..{hi} does not fit in {}", self.cx.show(&t)));
             }
         }
@@ -2554,7 +2584,7 @@ impl<'a> FnCx<'a> {
             let rel = if k == n { BinOp::Ne } else { BinOp::Eq };
             let zero = |t: Ty| Box::new(te(TEK::Int(0), t));
             let [(v, _)] = binds[..] else {
-                return Ok(te(TEK::Bin(rel, Box::new(te(TEK::Cast(Box::new(x)), Ty::U16)), zero(Ty::U16)), Ty::Bool));
+                return Ok(te(TEK::Bin(rel, Box::new(te(TEK::Cast(Box::new(x)), Ty::Usize)), zero(Ty::Usize)), Ty::Bool));
             };
             let t = self.vars[v].ty.clone();
             let me = te(TEK::Local(v), t.clone());
@@ -2934,7 +2964,7 @@ impl<'a> FnCx<'a> {
                             return err(k.line, "the key has another type");
                         }
                         if c.any {
-                            c.v = self.res(&e.ty).cut(c.v)
+                            c.v = self.cx.machine.cut(&self.res(&e.ty), c.v)
                         }
                         if c.ty.is_none() && self.res(&e.ty) == Ty::Bool {
                             return err(k.line, "expected bool, found an integer");
@@ -3175,7 +3205,7 @@ impl<'a> FnCx<'a> {
                     }
                 };
                 let p = TE { k: TEK::Str(i), ty: Ty::Ptr(Rc::new(Ty::U8)), line };
-                let n = TE { k: TEK::Int(s.len() as i64), ty: Ty::U16, line };
+                let n = TE { k: TEK::Int(s.len() as i64), ty: Ty::Usize, line };
                 te(TEK::Slice(Box::new(p), Box::new(n)), Ty::Slice(Rc::new(Ty::U8), false))
             }
             EK::Name(n) => {
@@ -3247,7 +3277,7 @@ impl<'a> FnCx<'a> {
                 if let (TEK::Int(v), r) = (&a.k, self.res(&t))
                     && r.int()
                 {
-                    return te(TEK::Int(r.cut(if *op == UnOp::Neg { -v } else { !v })), t);
+                    return te(TEK::Int(self.cx.machine.cut(&r, if *op == UnOp::Neg { -v } else { !v })), t);
                 }
                 te(TEK::Un(*op, Box::new(a)), t)
             }
@@ -3353,7 +3383,7 @@ impl<'a> FnCx<'a> {
                         {
                             return err(line, format!("index {v} is outside the array of {n}"));
                         }
-                        let i = below(i, made(TEK::Int(n as i64), Ty::U16, line), false);
+                        let i = below(i, made(TEK::Int(n as i64), Ty::Usize, line), false);
                         te(TEK::Index(Box::new(a), Box::new(i), true), (*t).clone())
                     }
                     Ty::Ptr(_) if let (TEK::Str(n), TEK::Int(v)) = (&a.k, &i.k)
@@ -3362,7 +3392,7 @@ impl<'a> FnCx<'a> {
                         err(line, format!("index {v} is outside the text of {}", self.cx.strs[*n].len()))
                     }
                     Ty::Ptr(t) if let TEK::Str(n) = a.k => {
-                        let i = below(i, made(TEK::Int(self.cx.strs[n].len() as i64), Ty::U16, line), false);
+                        let i = below(i, made(TEK::Int(self.cx.strs[n].len() as i64), Ty::Usize, line), false);
                         te(TEK::Index(Box::new(a), Box::new(i), false), (*t).clone())
                     }
                     Ty::Ptr(t) => match (self.raw_into(&a, &t), &*t).1 {
@@ -3373,7 +3403,7 @@ impl<'a> FnCx<'a> {
                             {
                                 return err(line, format!("index {v} is outside the array of {n}"));
                             }
-                            let i = below(i, made(TEK::Int(*n as i64), Ty::U16, line), false);
+                            let i = below(i, made(TEK::Int(*n as i64), Ty::Usize, line), false);
                             let d = TE { k: TEK::Deref(Box::new(a)), ty: (*t).clone(), line };
                             te(TEK::Index(Box::new(d), Box::new(i), true), ety)
                         }
@@ -3386,7 +3416,7 @@ impl<'a> FnCx<'a> {
                     Ty::List(..) => self.item(a, i),
                     Ty::Slice(t, m) => {
                         if let Some(v) = self.sure(&i)
-                            && !(0..65535).contains(&if matches!(i.k, TEK::Int(_)) { v } else { Ty::U16.cut(v) })
+                            && !(0..self.cx.machine.range(&Ty::Usize).1).contains(&if matches!(i.k, TEK::Int(_)) { v } else { self.cx.machine.cut(&Ty::Usize, v) })
                         {
                             return err(line, format!("index {v} is outside the slice"));
                         }
@@ -3396,7 +3426,7 @@ impl<'a> FnCx<'a> {
                             let v = self.fresh_var(a, Ty::Slice(t.clone(), m), line, &mut first);
                             (after(first, v.clone()), v)
                         };
-                        let i = below(i, made(TEK::Half(Box::new(again), false), Ty::U16, line), false);
+                        let i = below(i, made(TEK::Half(Box::new(again), false), Ty::Usize, line), false);
                         let p = TE { k: TEK::Half(Box::new(a), true), ty: Ty::Ptr(t.clone()), line };
                         te(TEK::Index(Box::new(p), Box::new(i), false), (*t).clone())
                     }
@@ -3557,7 +3587,7 @@ impl<'a> FnCx<'a> {
                 }
                 let far = |t: &Ty| matches!(t, Ty::Ptr(_) | Ty::Fn(_)) || self.cx.niche(t).is_some();
                 if far(&t) != far(&from) {
-                    // Addresses are 16 bits.
+                    // Addresses are as wide as a usize.
                     let int = if far(&from) { &t } else { &from };
                     if !matches!(int, Ty::Usize | Ty::Var(_)) {
                         return err(line, "pointers convert to and from usize only");
@@ -3571,27 +3601,20 @@ impl<'a> FnCx<'a> {
                     // The literal itself takes the new type.
                     let fits = matches!(from, Ty::Var(_));
                     if fits {
-                        let target = if t.int() { t.clone() } else { Ty::U16 };
+                        let target = if t.int() { t.clone() } else { Ty::Usize };
                         // u8(-1) and u8(0x1234) keep the low bits, as at run time.
                         self.unlit(v, &a.ty);
                         let any = if v < 0 { Ty::I32 } else { Ty::U32 };
                         self.unify(&from, if t.wide() { &t } else { &any });
-                        let v = match target {
-                            Ty::U32 => v as u32 as i64,
-                            Ty::I32 => v as i32 as i64,
-                            Ty::U8 => v as u8 as i64,
-                            Ty::I8 => v as i8 as i64,
-                            Ty::I16 => v as i16 as i64,
-                            _ => v as u16 as i64,
-                        };
+                        let v = self.cx.machine.cut(&target, v);
                         return te(TEK::Int(v), t);
                     }
                     if from.int() && t.int() {
-                        return te(TEK::Int(t.cut(v)), t);
+                        return te(TEK::Int(self.cx.machine.cut(&t, v)), t);
                     }
                 }
                 if let (Some(v), true) = (self.sure(&a), t.int()) {
-                    return te(TEK::Int(t.cut(v)), t);
+                    return te(TEK::Int(self.cx.machine.cut(&t, v)), t);
                 }
                 te(TEK::Cast(Box::new(a)), t)
             }
@@ -3691,7 +3714,7 @@ impl<'a> FnCx<'a> {
     /// How many elements a list has, as it is kept, and the room for them.
     fn count(&self, l: &TE) -> TE {
         let Ty::List(n, _) = self.res(&l.ty) else { unreachable!() };
-        TE { k: TEK::Field(Box::new(l.clone()), 0), ty: if n < 256 { Ty::U8 } else { Ty::U16 }, line: l.line }
+        TE { k: TEK::Field(Box::new(l.clone()), 0), ty: self.cx.counter(n), line: l.line }
     }
     fn room(&self, l: &TE) -> TE {
         let Ty::List(n, t) = self.res(&l.ty) else { unreachable!() };
@@ -3708,7 +3731,7 @@ impl<'a> FnCx<'a> {
         let line = l.line;
         let mut first = vec![];
         let l = if l.calls() { self.place_once(l, &mut first) } else { l };
-        let n = made(TEK::Cast(Box::new(self.count(&l))), Ty::U16, line);
+        let n = made(TEK::Cast(Box::new(self.count(&l))), Ty::Usize, line);
         // Statements in front go with the index, which comes behind the address.
         let i = below(i, n, false);
         if first.is_empty() {
@@ -3726,8 +3749,8 @@ impl<'a> FnCx<'a> {
         }
         self.mark_addr(a);
         let (from, len, t) = match self.res(&a.ty) {
-            Ty::Arr(n, t) => (a.clone(), TE { k: TEK::Int(n as i64), ty: Ty::U16, line }, t),
-            Ty::List(_, t) => (self.room(a), TE { k: TEK::Cast(Box::new(self.count(a))), ty: Ty::U16, line }, t),
+            Ty::Arr(n, t) => (a.clone(), TE { k: TEK::Int(n as i64), ty: Ty::Usize, line }, t),
+            Ty::List(_, t) => (self.room(a), TE { k: TEK::Cast(Box::new(self.count(a))), ty: Ty::Usize, line }, t),
             _ => unreachable!(),
         };
         let p = TE { k: TEK::Addr(Box::new(from), write), ty: Ty::Ptr(t.clone()), line };
@@ -3739,7 +3762,7 @@ impl<'a> FnCx<'a> {
         if let TEK::Str(n) = e.k
             && self.unify(t, &Ty::U8)
         {
-            let len = TE { k: TEK::Int(self.cx.strs[n].len() as i64), ty: Ty::U16, line };
+            let len = TE { k: TEK::Int(self.cx.strs[n].len() as i64), ty: Ty::Usize, line };
             return Ok(Some(TE { k: TEK::Slice(Box::new(e.clone()), Box::new(len)), ty: Ty::Slice(t.clone(), false), line }));
         }
         let (Ty::Ptr(to) | Ty::Lent(to, _)) = self.res(&e.ty) else { return Ok(None) };
@@ -3848,17 +3871,21 @@ impl<'a> FnCx<'a> {
             return err(line, "a 32-bit value cannot be used here (index, range, match, pointer step); convert it, like u16(x)");
         }
         if let (&TEK::Int(v), Ty::Var(_)) = (&e.k, self.res(&e.ty)) {
-            if !(0..=65535).contains(&v) {
+            if !self.cx.machine.fits(&Ty::Usize, v) {
                 return err(line, format!("{v} is not a place in a slice"));
             }
             self.unlit(v, &e.ty);
-            self.unify(&e.ty, &Ty::U16);
-            return Ok(TE { k: TEK::Int(v), ty: Ty::U16, line });
+            self.unify(&e.ty, &Ty::Usize);
+            return Ok(TE { k: TEK::Int(v), ty: Ty::Usize, line });
         }
         if let Some(v) = self.sure(&e) {
-            return Ok(TE { k: TEK::Int(Ty::U16.cut(v)), ty: Ty::U16, line });
+            return Ok(TE { k: TEK::Int(self.cx.machine.cut(&Ty::Usize, v)), ty: Ty::Usize, line });
         }
-        Ok(if matches!(self.res(&e.ty), Ty::U16 | Ty::Usize) { e } else { TE { k: TEK::Cast(Box::new(e)), ty: Ty::U16, line } })
+        Ok(match self.res(&e.ty) {
+            Ty::Usize => e,
+            Ty::U16 if self.cx.machine.word == 2 => e,
+            _ => TE { k: TEK::Cast(Box::new(e)), ty: Ty::Usize, line },
+        })
     }
     /// Whether this variable may have another value once those are worked out.
     fn moves_on(&self, v: V, then: &[&TE]) -> bool {
@@ -3880,7 +3907,7 @@ impl<'a> FnCx<'a> {
                 } else {
                     self.once(a, &mut first)
                 };
-                (te(TEK::Half(Box::new(a.clone()), true), Ty::Ptr(t.clone())), Some(te(TEK::Half(Box::new(a), false), Ty::U16)), t)
+                (te(TEK::Half(Box::new(a.clone()), true), Ty::Ptr(t.clone())), Some(te(TEK::Half(Box::new(a), false), Ty::Usize)), t)
             }
             Ty::Ptr(t) if !matches!(*t, Ty::Arr(..) | Ty::List(..)) => (self.raw_into(&a, &t), (a, None, t)).1,
             Ty::Arr(..) | Ty::List(..) | Ty::Ptr(_) => {
@@ -3901,7 +3928,7 @@ impl<'a> FnCx<'a> {
             t => return err(line, format!("[ .. ] takes a part of an array, a slice, a list or what a pointer points to, found {}", self.cx.show(&t))),
         };
         let lo = match lo {
-            Some(e) if matches!(e.k, TEK::Local(v) if hi.as_ref().is_some_and(|h| self.moves_on(v, &[h]))) => Some(self.fresh_var(e, Ty::U16, line, &mut first)),
+            Some(e) if matches!(e.k, TEK::Local(v) if hi.as_ref().is_some_and(|h| self.moves_on(v, &[h]))) => Some(self.fresh_var(e, Ty::Usize, line, &mut first)),
             Some(e) => Some(self.once(e, &mut first)),
             None => None,
         };
@@ -3937,8 +3964,8 @@ impl<'a> FnCx<'a> {
             None | Some(TE { k: TEK::Int(0), .. }) => (p, hi),
             Some(l) => {
                 let n = match (&hi.k, &l.k) {
-                    (TEK::Int(y), TEK::Int(x)) => te(TEK::Int(y - x), Ty::U16),
-                    _ => te(TEK::Bin(BinOp::Sub, Box::new(hi), Box::new(l.clone())), Ty::U16),
+                    (TEK::Int(y), TEK::Int(x)) => te(TEK::Int(y - x), Ty::Usize),
+                    _ => te(TEK::Bin(BinOp::Sub, Box::new(hi), Box::new(l.clone())), Ty::Usize),
                 };
                 (te(TEK::Bin(BinOp::Add, Box::new(p), Box::new(l)), Ty::Ptr(t.clone())), n)
             }
@@ -4101,9 +4128,10 @@ impl<'a> FnCx<'a> {
             let s = TE { k: TEK::Slice(Box::new(x.clone()), Box::new(word(self.cx.strs[n].len() as i64))), ty: Ty::Slice(Rc::new(Ty::U8), false), line };
             return self.shown(&s, how, to);
         }
-        let fill = |s: TE| if wide == 0 { Ok(s) } else { call("fmt.fill", vec![s, word(wide)]) };
+        let fill = |s: TE| if wide == 0 { Ok(s) } else { call("fmt.fill", vec![s, TE { ty: Ty::Usize, ..word(wide) }]) };
         let s = if int {
-            let long = ty.wide();
+            let size = ty == Ty::Usize && self.cx.machine.word == 4;
+            let long = ty.wide() || size;
             let short = |x: &TE, t: Ty| if self.res(&x.ty) == t { x.clone() } else { TE { k: TEK::Cast(Box::new(x.clone())), ty: t, line } };
             if mark & 8 != 0 {
                 let c = short(x, Ty::U8);
@@ -4111,6 +4139,8 @@ impl<'a> FnCx<'a> {
                     return call("con.putc", vec![c]);
                 }
                 call("fmt.one", vec![c, word(wide)])?
+            } else if to.is_empty() && h == 0 && size {
+                return call("con.putsize", vec![x.clone()]);
             } else if to.is_empty() && h == 0 && !long && !ty.signed() {
                 return call("con.putn", vec![short(x, Ty::U16)]);
             } else {
@@ -4165,7 +4195,7 @@ impl<'a> FnCx<'a> {
                         self.unlit(v, &t);
                         self.lits.push((v.abs(), t.clone(), line))
                     }
-                    return Ok(Some(te(TEK::Int(self.res(&t).cut(v.abs())), t)));
+                    return Ok(Some(te(TEK::Int(self.cx.machine.cut(&self.res(&t), v.abs())), t)));
                 }
                 let r = self.fresh_var(x, t.clone(), line, &mut b);
                 let c = te(TEK::Bin(BinOp::Lt, Box::new(r.clone()), Box::new(te(TEK::Int(0), t.clone()))), Ty::Bool);
@@ -4406,7 +4436,7 @@ impl<'a> FnCx<'a> {
     /// What it is, if there is nothing in it but numbers.
     fn sure(&self, e: &TE) -> Option<i64> {
         let t = self.res(&e.ty);
-        Some(t.cut(match &e.k {
+        Some(self.cx.machine.cut(&t, match &e.k {
             TEK::Int(v) => *v,
             TEK::Un(UnOp::Neg, a) => -self.sure(a)?,
             TEK::Un(UnOp::Not, a) => !self.sure(a)?,
@@ -4430,7 +4460,7 @@ impl<'a> FnCx<'a> {
                 // The low bits are right, however large it gets.
                 v = x.wrapping_mul(y)
             }
-            return Ok(TE { k: TEK::Int(self.res(&ty).cut(v)), ty, line });
+            return Ok(TE { k: TEK::Int(self.cx.machine.cut(&self.res(&ty), v)), ty, line });
         }
         if !(i32::MIN as i64..=u32::MAX as i64).contains(&v) {
             return err(line, format!("constant {v} does not fit in 32 bits"));
@@ -4457,9 +4487,9 @@ impl<'a> FnCx<'a> {
                 let t = a.ty.clone();
                 if !matches!(b.k, TEK::Int(_))
                     && let Some(y) = self.sure(&b)
-                    && !(0..32).contains(&Ty::U8.cut(y))
+                    && (y as u8) >= 32
                 {
-                    return err(line, format!("a shift by {} leaves nothing", Ty::U8.cut(y)));
+                    return err(line, format!("a shift by {} leaves nothing", (y as u8)));
                 }
                 if let TEK::Int(y) = b.k {
                     if !(0..32).contains(&y) {

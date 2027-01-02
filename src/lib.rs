@@ -12,6 +12,7 @@ pub mod irfile;
 pub mod lexer;
 pub mod link;
 pub mod m68k;
+pub mod machine;
 pub mod modules;
 pub mod project;
 mod fill;
