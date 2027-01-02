@@ -628,7 +628,8 @@ swap:   exg a,b
 ```
 
 - Only the declaration goes in the `.ku`; the body goes in the `.s` of the same name. One function runs from `name:` at the start of a line to the next name. Those not used are not included.
-- A function must be complete in itself; it cannot call others. Jump targets are `1:` with `1b` and `1f`.
+- A function must be complete in itself; it cannot call others. Jump targets are `1:` with `1b` and `1f`. A name for one has a dot in it, like `loop.`, or no `:` behind it (`name:` is where the next function begins). It is known in that function only, and can be given only once there.
+- There are the instructions of the 6809, and `fcb`, `fdb`, `rmb` and `equ`. A branch is short where that reaches and long where it does not, also when it is written `lbra`. A place in the ROM can be called, as in `jsr $e000`. `bss.` and `end.` are where the variables begin and end, `start.` is where the program begins and `halt.` where it stops.
 - **The declaration always has `unsafe` in front**, because nobody checks that the assembly does what it says. `unsafe extern fn f` is an `unsafe fn`: a call needs an `unsafe { }` (chapter 26). `unsafe extern safe fn f` says that no values and no order of calls can break memory; then it is called like any other. `safe` is a word of the language only there, behind `extern`.
 - It can be a function pointer. It is never inlined.
 

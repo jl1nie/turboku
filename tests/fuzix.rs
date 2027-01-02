@@ -260,6 +260,76 @@ start_of: ldx #bss.
     fs::write(m.0.join("low.s"), "sum: bra far\n").unwrap();
     refused("pub unsafe extern safe fn sum(s: []u8) -> u16", "use low\nfn main() { low.sum(\"x\") }", "'far' is not known");
 }
+/// A name in one function is not that of another one, and what an operand says is what is made, or it is refused.
+#[test]
+fn names_and_operands_of_assembly() {
+    let m = Mixed::new("names", "\
+one:    ldb #step.
+step.   equ 1
+        bra go.
+        ldb #99
+go.:    clra
+        rts
+two:    ldb #step.
+step.   equ 2
+        bra go.
+        ldb #98
+        nop
+go.:    clra
+        rts
+third:  leas -2,s       ; what the address in the table leads to
+        leax table.,pcr
+        stx ,s
+        ldb ten.,pcr
+        tfr s,x
+        ldx [,x++]
+        abx
+        tfr x,d
+        leas 2,s
+        rts
+table.  fdb 300
+ten.    fcb ten
+ten     equ 10
+");
+    let low = "pub unsafe extern safe fn one() -> u16\npub unsafe extern safe fn two() -> u16\npub unsafe extern safe fn third() -> u16\n";
+    for (main, sum) in [("low.one() + low.two() * 16", 0x21), ("low.two() + low.one() * 16", 0x12), ("low.third()", 310)] {
+        let p = m.front(low, &format!("use low\nfn main() -> u8 {{ if {main} == {sum} {{ return 7 }}\n return 1 }}")).unwrap();
+        for o in options() {
+            let i = ku::link::build(&p, &o, fuzix()).unwrap();
+            assert_eq!(World::default().run(&i, None, &["t"], 10_000).unwrap().b, 7, "{main}")
+        }
+    }
+    // Between two words that are nowhere else.
+    let made = |t: &str| -> Result<Vec<u8>, String> {
+        fs::write(m.0.join("low.s"), format!("f: fdb $f1e2,$d3c4\n{t}\n fdb $c4d3,$e2f1\nfive. equ 5\nplace. rts\n")).unwrap();
+        let p = m.front("pub unsafe extern safe fn f()", "use low\nfn main() { low.f() }")?;
+        let c = ku::link::build(&p, &Options::default(), &project::TARGETS[0]).map_err(|e| e.to_string())?.code;
+        let at = |w: [u8; 4]| c.windows(4).position(|x| x == w).unwrap();
+        Ok(c[at([0xf1, 0xe2, 0xd3, 0xc4]) + 4..at([0xc4, 0xd3, 0xe2, 0xf1])].to_vec())
+    };
+    for (t, want) in [
+        (" ldd [,x++]", &[0xec, 0x91][..]), (" ldd [,--y]", &[0xec, 0xb3]), (" ldd ,x++", &[0xec, 0x81]), (" lda ,-u", &[0xa6, 0xc2]),
+        (" fcb five.,five.+1,$ff", &[5, 6, 0xff]), (" andcc #five.", &[0x1c, 5]), (" orcc #five.+1", &[0x1a, 6]), (" lda <five.", &[0x96, 5]),
+        (" jsr $e000", &[0xbd, 0xe0, 0]), (" jmp $e000", &[0x7e, 0xe0, 0]),
+        ("1: ldx #2f-1b", &[]), ("1: leax 1b,pcr", &[0x30, 0x8d, 0xff, 0xfc]), (" swi2", &[0x10, 0x3f]),
+    ] {
+        match made(t) {
+            Ok(b) if !want.is_empty() => assert_eq!(b, want, "{t}"),
+            Err(_) if want.is_empty() => (),
+            x => panic!("{t}: {x:02x?}"),
+        }
+    }
+    for (t, why) in [
+        (" lda 5,d", "no such instruction"), (" ldd ,x+++", "no such instruction"), (" ldd [,x+]", "operand"), (" ldd 3,x+", "operand"), (" lda x,dp", "operand"),
+        (" sta #5", "no such instruction"), (" leax #5", "no such instruction"), (" rts 5", "no such instruction"), (" ldd", "no such instruction"), (" bne #5", "no such instruction"),
+        (" rmb five.", "rmb takes a number"), (" fcb #5", ""), (" label five.", "unknown instruction"),
+        (" fcb place.", "is no byte"), (" lda #place.", "is no byte"), (" lda <place.", "is no byte"),
+        ("five. equ 6", "'five.' is there twice"), ("other. equ far.", "'far.' is not known there"), (" ldx #far.", "'far.' is not known there"),
+    ] {
+        let e = made(t).err().unwrap_or_else(|| panic!("accepted: {t}"));
+        assert!(e.contains(why) && e.contains("low.f"), "{t}: {e}")
+    }
+}
 /// fork, waitpid, pipe, dup2 and execve.
 #[test]
 fn processes() {
