@@ -116,8 +116,10 @@ fn declaration() {
         word()
         if here() == '<' { say.bad("a function for any type cannot be made ahead") }
         let end = at
-        if public {
-            room.bytes(if bare { "pub unsafe extern fn" } else { "pub unsafe extern safe fn" })
+        if public || is_end(t[from..end]) {
+            // The compiler calls what ends a value, whoever can see it.
+            if public { room.bytes("pub ") }
+            room.bytes(if bare { "unsafe extern fn" } else { "unsafe extern safe fn" })
             at = from
             go(true, true)
             line()
@@ -133,23 +135,35 @@ fn declaration() {
     }
     at = start
     go(true, false)
-    // `new` of a mark only names a function.
-    if !str.eq(w, "own") { nodes(start) }
+    nodes(start, str.eq(w, "own"))
     line()
+}
+// Whether a type of this file names that function behind `drop`; with a space in front.
+var ends: [4][]u8
+fn is_end(name: []u8) -> bool {
+    for e in &ends { if str.eq(e.*, name[1..]) { return true } }
+    return false
 }
 // Nobody could tell a program which nodes the functions of the library change, nor which variables. A file with
 // these stays as it is, and every program that uses it compiles it.
 var apart: bool
 var whole: u32                  // those: a bit for each
-fn nodes(start: usize) {
+fn nodes(start: usize, has_end: bool) {
     let end = at
     while at > start && t[at - 1] != '}' { at -= 1 }
-    var new = false
+    var last = ""
     while at > start {
         let w = word()
         if w.len == 0 { break }
-        if new { apart = true }
-        new = str.eq(w, "new")
+        // `new` of a mark only names a function.
+        if str.eq(last, "new") && !has_end { apart = true }
+        if str.eq(last, "drop") {
+            ends[3] = ends[2]
+            ends[2] = ends[1]
+            ends[1] = ends[0]
+            ends[0] = w
+        }
+        last = w
     }
     at = end
 }
@@ -184,6 +198,7 @@ fn one(from: []u8, to: []u8, i: u8) {
     // The first time only to know what is mentioned.
     room.start(12000)
     apart = false
+    for e in &mut ends { e.* = "" }
     go_over()
     for u in &mut uses[..many] { u.kept = mentions(room.made(), t[u.from..u.to]) }
     room.n = 0

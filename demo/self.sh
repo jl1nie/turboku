@@ -29,7 +29,7 @@ all() {
 	mkdir "$2"
 	cp -r "$w/kit/lib" "$w/kit/parts" "$w/kit/ku-debug" "$2/"
 	pids=
-	for p in ku lex decl parse borrow lower opt gen gen2 cache link list pack tku; do
+	for p in ku lex decl parse tree borrow lower opt gen gen2 cache link list pack tku; do
 		case $p in
 		ku) one "$1" "$2" self/ku ku & ;;
 		tku) one "$1" "$2" tku tku & ;;

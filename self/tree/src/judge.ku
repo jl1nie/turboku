@@ -1480,6 +1480,7 @@ fn gets_one(s: Shared<fr.St>) {
         if is_alias(v) {
             where(s.b)
             if let Some(x) = alias(v) { x.to = it } else { aliases = Some(new Alias(aliases, v, it)) }
+            if is_there(v) { state[slot(v)] = None }
             return
         }
         if aim == Some(v) && s.b.op == fr.CONST && s.b.val != 0 {
