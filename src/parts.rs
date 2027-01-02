@@ -45,7 +45,7 @@ pub fn file_for(t: &Target, more: &[(String, Rc<str>)]) -> Vec<u8> {
     let mut all = match t.name {
         "fuzix" => vec![own("start"), own("panic."), own("copy"), own("args")],
         // Here main may always be given no arguments: one that wants none does not look.
-        _ => vec![("start".into(), t.start.replace("args?", "")), ("panic.".into(), t.panic.into()), own("copy")],
+        _ => vec![("start".into(), plain(t.start)), ("panic.".into(), plain(t.panic)), own("copy")],
     };
     all.extend(crate::runtime::HELPERS.iter().map(|h| (h.0.to_string(), h.1.to_string())));
     all.extend(more.iter().map(|m| (m.0.clone(), m.1.to_string())));
@@ -65,6 +65,15 @@ pub fn file_for(t: &Target, more: &[(String, Rc<str>)]) -> Vec<u8> {
     out.extend(halt.to_be_bytes());
     out.extend(parts);
     out
+}
+/// Of the lines that are there only for some programs (a word and `?` in front), those that
+/// every program of the ku version has.
+fn plain(text: &str) -> String {
+    text.lines().filter_map(|l| match l.split_once('?') {
+        Some(("args", l)) => Some(format!("{l}\n")),
+        Some((k, _)) if !k.is_empty() && k.bytes().all(|b| b.is_ascii_lowercase()) => None,
+        _ => Some(format!("{l}\n")),
+    }).collect()
 }
 /// One part, and where `halt.` is in it. `names`: all of them.
 pub fn part(name: &str, mut items: Vec<Item>, names: &[&str]) -> (Vec<u8>, Option<u16>) {
