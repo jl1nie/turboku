@@ -227,7 +227,7 @@ impl Prog {
             writeln!(o.s, "{} {n}: {}{e}", if *change { "var" } else { "let" }, self.ty(t)).unwrap()
         }
         for f in &self.funs {
-            let params = f.params.iter().map(|(n, t)| format!("{n}: {}", self.ty(t))).collect::<Vec<_>>().join(", ");
+            let params = f.params.iter().map(|(n, t)| format!("mut {n}: {}", self.ty(t))).collect::<Vec<_>>().join(", ");
             let ret = if f.ret == T::None { String::new() } else { format!(" -> {}{}", self.ty(&f.ret), f.from.as_ref().map_or(String::new(), |n| format!(" from {n}"))) };
             writeln!(o.s, "{}fn {}({params}){ret} {{", if f.open { "pub " } else { "" }, f.name).unwrap();
             if f.name == "main" && !self.nodes.is_empty() { o.s += "    unsafe { arena.give(&mut trees, &mut room) }\n" }
@@ -338,7 +338,7 @@ impl Out<'_> {
             K::Call(f, a) => (format!("{f}({})", list(a)), 20),
             K::Lend(a) => (format!("&{}", self.ex(a, false, 11)), 11),
             K::Closure(l, b) => {
-                let names = l.iter().map(|l| l.0.clone()).collect::<Vec<_>>().join(", ");
+                let names = l.iter().map(|l| format!("mut {}", l.0)).collect::<Vec<_>>().join(", ");
                 match &b[..] {
                     // Where nobody else says what type it gives, it says so itself.
                     [S { k: Sk::Return(Some(b)), .. }] => (format!("|{names}| {}", self.ex(b, matches!(e.t, T::Lent(..)), 0)), 0),
@@ -366,7 +366,7 @@ impl Out<'_> {
                 o.line(&last);
                 (format!("{{\n{}{}}}", o.s, "    ".repeat(self.deep)), 1)
             }
-            K::Replace(a, b) => (format!("replace({}, {})", self.ex(a, false, 0), self.ex(b, true, 0)), 20),
+            K::Replace(a, b) => (format!("replace(&mut {}, {})", self.ex(a, false, 0), self.ex(b, true, 0)), 20),
             K::Push(a, b) => (format!("{}.push({})", self.ex(a, false, 20), self.ex(b, true, 0)), 20),
             K::Pop(a) => (format!("{}.pop()", self.ex(a, false, 20)), 20),
             K::Try(a) => (format!("{}?", self.ex(a, false, 20)), 20),

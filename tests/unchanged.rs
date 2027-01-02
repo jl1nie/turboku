@@ -1,5 +1,5 @@
 //! That the programs for the 6809 stay as they are, byte for byte, when something else is changed.
-//!   KU_SAME=file cargo test --release --test same -- --nocapture
+//!   KU_SAME=file cargo test --release --test unchanged -- --nocapture
 //! The first time it writes a line for each program into the file: a sum of the image, or its first
 //! mistake. From then on it compares with that. Run it before the change, and again behind it.
 use ku::codegen::{Inline, Options};
