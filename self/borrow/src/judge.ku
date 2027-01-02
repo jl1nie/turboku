@@ -415,7 +415,9 @@ fn meets(i: u16, e: Shared<event.Ev>, v: Shared<event.Var>) {
         }
         Def(x, d) => {
             if e.mask & mask != 0 { itself(e, v, d.srcs) }
-            if after(i, v) && x != v && !of_one(x, v) { row(i, e, v, true, false) }
+            // An address on its way changes nothing and looks at nothing: see `begins` in walk.ku.
+            let step = x.name == names.NOBODY && x.flags & event.ENV == 0 && x.ty & 111 == 104
+            if after(i, v) && x != v && !step && !of_one(x, v) { row(i, e, v, true, false) }
         }
         Call(f) => {
             if after(i, v) { looks_at(f, e.line, v) }

@@ -78,6 +78,10 @@ impl<'a, 'b> Changes<'a, 'b> {
                 } else {
                     self.use_val(e, !named && made, u)
                 }
+                if let (TS::Init(..), TEK::Local(v)) = (s, &l.k) && matches!(self.f.res(&self.f.vars[*v].ty), T::Lent(_, true)) && self.walks(*v, e) {
+                    // All that it walks over is lent for writing, also where nothing is written.
+                    self.lead(l, u)
+                }
                 if !matches!((s, &l.k), (TS::Init(..), TEK::Local(_))) {
                     self.change(l, u);
                     self.use_place(l, u)

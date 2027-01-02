@@ -207,8 +207,10 @@ impl<'a> Look<'a, '_> {
             l.iter().filter_map(|c| goal(c)).for_each(|g| patterns(g.1, &mut names));
             self.ex(c);
             self.list(b[0]);
-            // All of these are names of the block, and of what stands before it.
-            names.iter().for_each(|v| _ = self.here.insert(*v, self.all.get(v).copied().unwrap_or(0)));
+            // All of these are names of the block, and of what stands before it, but not of what a loop in there does behind a turn.
+            let mut behind = Look { f: self.f, all: HashMap::new(), here: HashMap::new() };
+            l.iter().filter_map(|c| goal(c)).for_each(|g| turns(g.1, &mut behind));
+            names.iter().for_each(|v| _ = self.here.insert(*v, self.all.get(v).copied().unwrap_or(0) - behind.all.get(v).copied().unwrap_or(0)));
             return b[1..].iter().for_each(|b| self.list(b));
         }
         let (e, b) = inside(s);
@@ -233,6 +235,29 @@ fn patterns(b: &[TS], out: &mut Vec<V>) {
         }
         inside(s).1.into_iter().for_each(|b| patterns(b, out))
     }
+}
+/// What loops do behind each turn.
+fn turns<'a>(b: &'a [TS], out: &mut Look<'a, '_>) {
+    for s in b {
+        if let TS::Steps(.., step) = s {
+            out.list(step)
+        }
+        inside(s).1.into_iter().for_each(|b| turns(b, out))
+    }
+}
+/// Whether something behind this was lent for writing in any case.
+fn lends(b: &Block, of: &Place) -> bool {
+    fn behind(p: &Place, of: &Place) -> bool {
+        p == of || match p {
+            Place::Deref(p) | Place::Idx(p, ..) | Place::At(p, _) => behind(p, of),
+            _ => false,
+        }
+    }
+    b.iter().any(|s| match &s.1 {
+        Stmt::Set(_, Exp::Lend(true, p)) => behind(p, of),
+        Stmt::Block(b) => lends(b, of),
+        _ => false,
+    })
 }
 /// A condition that gives names: the variable that is set where it holds, and how that is found out.
 fn goal(c: &TE) -> Option<(V, &[TS])> {
@@ -1395,6 +1420,15 @@ impl<'a> Unfold<'a, '_, '_> {
             let u = self.pty(&p);
             let changed = uses.changed.contains(&v);
             let (x, stands) = match &u {
+                Ty::Ref(m, _) | Ty::Slice(m, _) if let Some(o) = self.off.get(&v).copied() => {
+                    // A name that walks over elements: the one where it is now.
+                    let m = changed && *m;
+                    let b = if let Ty::Ref(_, t) = &u && let Ty::Arr(n, _) = **t { Base::Arr(Place::Deref(Box::new(p)), n) } else { Base::Slice(p) };
+                    let (Base::Arr(q, _) | Base::Slice(q)) = &b else { unreachable!() };
+                    let t = self.inner(q);
+                    let q = self.element((b, Some(o)), None, t);
+                    (self.tmp(Ty::Ref(m, Rc::new(self.pty(&q))), Exp::Lend(m, q)), false)
+                }
                 Ty::Fn(..) if !uses.set.contains(&v) => (self.tmp(u.clone(), Exp::Get(p)), false),
                 Ty::Ref(m, _) | Ty::Slice(m, _) if !uses.set.contains(&v) && !(*m && (uses.given.contains(&v) || uses.lent.contains(&v))) => (self.reborrow(p, changed && *m), false),
                 _ => (self.tmp(Ty::Ref(changed, Rc::new(u.clone())), Exp::Lend(changed, p)), true),
@@ -1646,6 +1680,9 @@ impl<'a> Unfold<'a, '_, '_> {
                 let t = self.pty(&p);
                 if t.copy() {
                     self.tmp(t, Exp::Get(p));
+                } else if !lends(&self.out, &p) {
+                    // Nobody may have looked at an element in this turn. Who lent one does so again in the next turn.
+                    self.reborrow(p, true);
                 }
                 return;
             }
