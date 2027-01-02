@@ -607,11 +607,12 @@ fn follow(p: u8) {
     it.how &= MAY | FREE
     if how == sy.READ {
         it.how = FREE
-        if it.way != None {
-            // It is copied first: that place may change then.
+        if it.way != None || it.x == None {
+            // It is copied first: that place may change then, whoever led there.
             touch(it.x, it.way, false, true)
             it.x = None
             it.way = None
+            it.loans = None
         }
     }
     let s = behind(it.roots)
@@ -825,6 +826,8 @@ fn value(e: Shared<fr.Node>, lend: bool) -> Option<Shared<Set>> {
         where(e)
         return lends(!calm && lent(e.ty) == sy.WRITE, has(e.ty))
     }
+    // Where something ends that somebody goes over was looked for when that was lent.
+    if (e.op == fr.ADD || e.op == fr.SUB) && lent(e.a.ty) != 0 { return None }
     asked(e.a)
     if e.op >= fr.LAND { asked(fr.as_two(e).b) }
     return None
@@ -1277,9 +1280,16 @@ fn gets_one(s: Shared<fr.St>) {
             holds()
             return
         }
-        calm_ = is_calm(v)
-        let g = value(s.b, is_made(v))
-        calm_ = false
+        var g: Option<Shared<Set>> = None
+        if lent(v.ty) != 0 && lent(s.b.ty) == 0 && sy.k(s.b.ty) == sy.PTR && v.lo != 1 {
+            // An address that the compiler made for it.
+            where(s.b)
+            g = lends(!is_calm(v) && lent(v.ty) == sy.WRITE, has(v.ty))
+        } else {
+            calm_ = is_calm(v)
+            g = value(s.b, is_made(v))
+            calm_ = false
+        }
         declare(v)
         place(a)
         if it.how & ASKS != 0 {
